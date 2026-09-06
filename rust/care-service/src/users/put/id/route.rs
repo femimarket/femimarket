@@ -30,18 +30,19 @@ pub(crate) async fn id(
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
         .ok_or_else(|| (StatusCode::NOT_FOUND, format!("no user {id}")))?;
-    let management = me.users.iter().any(|user| user.user_type == UserType::Management);
-    let user = if management {
+    let user = if let Some(management) = me.users.iter().find(|user| user.user_type == UserType::Management) {
         User {
             user_type: user.user_type,
             first_name: user.first_name,
             last_name: user.last_name,
+            updated_by: management.id.clone(),
             ..target
         }
     } else if me.users.iter().any(|mine| mine.id == target.id) {
         User {
             first_name: user.first_name,
             last_name: user.last_name,
+            updated_by: target.id.clone(),
             ..target
         }
     } else {

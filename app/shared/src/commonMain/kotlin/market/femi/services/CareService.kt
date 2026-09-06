@@ -18,6 +18,7 @@ import kotlinx.serialization.json.put
 import market.femi.care.apis.ShiftsApi
 import market.femi.care.apis.UsersApi
 import market.femi.care.models.User
+import market.femi.care.models.UserServiceUsers
 
 @Serializable
 data class CandidateName(
@@ -34,7 +35,7 @@ interface CareService {
     suspend fun createCandidateName(candidateId: String, firstName: String, lastName: String)
     suspend fun getCandidateName(candidateId: String): CandidateName
     suspend fun getShiftsNearby(postcode: String, min: Int, max: Int): String
-    suspend fun createUser(user: User): User
+    suspend fun createServiceUser(firstName: String, lastName: String): User
     suspend fun getUser(id: String): User
     suspend fun listServiceUsers(): List<User>
     var user: User?
@@ -112,11 +113,11 @@ class RealOpenApiCareService(
         return response.body()
     }
 
-    override suspend fun createUser(user: User): User {
-        val response = UsersApi(url, http.client).create(user)
+    override suspend fun createServiceUser(firstName: String, lastName: String): User {
+        val response = UsersApi(url, http.client).serviceUsers_0(UserServiceUsers(firstName, lastName))
         if (!response.success) {
-            log.e { "[createUser] ${response.status}" }
-            error("[createUser] ${response.status}")
+            log.e { "[createServiceUser] ${response.status}" }
+            error("[createServiceUser] ${response.status}")
         }
         return response.body()
     }

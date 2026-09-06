@@ -46,9 +46,16 @@ www.femi.market, femi.market {
 		uri strip_prefix /api/localisation
 		reverse_proxy localhost:9016
 	}
+	redir /blog /blog/
+	handle_path /blog/* {
+		root * /Users/u/wordpress
+		encode gzip
+		php_fastcgi 127.0.0.1:9000
+		file_server
+	}
 	# 2. Your Web App (handles everything else)
 	handle {
-		reverse_proxy localhost:9000
+		reverse_proxy localhost:8999
 	}
 }
 springcarerecruitment.com, www.springcarerecruitment.com {

@@ -1,5 +1,6 @@
-package market.femi.carer.CareServiceUser
+package market.femi.carer.serviceuser
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,72 +9,53 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
-import kotlin.time.Clock
-import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
+import market.femi.CareServiceUserCreateUserNameRoute
 import market.femi.State
 import market.femi.care.models.User
-import market.femi.care.models.UserType
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun CareServiceUserCreateUserName(state: State) {
-    var firstName by remember { mutableStateOf("") }
-    var lastName by remember { mutableStateOf("") }
+fun CareServiceUserId(state: State, id: String) {
+    var serviceUser by remember { mutableStateOf<User?>(null) }
+    LaunchedEffect(id) {
+        serviceUser = state.care.getUser(id)
+    }
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Service user's name") },
-                subtitle = { Text("Basic information") },
+                title = { serviceUser?.let { Text(listOfNotNull(it.firstName, it.lastName).joinToString(" ")) } },
+                subtitle = { Text("Their profile, section by section") },
                 navigationIcon = {
                     IconButton(onClick = { state.nav.goBack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    IconButton(
-                        onClick = {
-                            state.scope.launch {
-                                val user = state.care.createUser(
-                                    User(
-                                        id = "",
-                                        userType = UserType.ServiceUser,
-                                        firstName = firstName,
-                                        lastName = lastName,
-                                        matrixId = null,
-                                        createdAt = Clock.System.now().toLocalDateTime(TimeZone.UTC),
-                                    ),
-                                )
-                                state.nav.openCareServiceUserId(user.id)
-                            }
-                        },
-                        enabled = firstName.isNotBlank() && lastName.isNotBlank(),
-                    ) {
-                        Icon(Icons.Filled.Check, contentDescription = "Save")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -94,20 +76,20 @@ fun CareServiceUserCreateUserName(state: State) {
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            OutlinedTextField(
-                value = firstName,
-                onValueChange = { firstName = it },
-                label = { Text("First name") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = lastName,
-                onValueChange = { lastName = it },
-                label = { Text("Surname") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            serviceUser?.let {
+                ListItem(
+                    overlineContent = { Text("Basic information") },
+                    headlineContent = { Text("Name") },
+                    supportingContent = { Text("First name and last name as written on their care plan") },
+                    leadingContent = { Icon(Icons.Filled.Person, contentDescription = null) },
+                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    tonalElevation = 1.dp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { state.nav.backStack.add(CareServiceUserCreateUserNameRoute(it.id)) },
+                )
+            }
         }
     }
 }

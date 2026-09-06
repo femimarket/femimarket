@@ -25,15 +25,8 @@ pub(crate) fn route() -> Router<Pool> {
         message = tracing::field::Empty,
     ),
 )]
-pub(crate) async fn service_users(
-    State(pool): State<Pool>,
-    me: Result<Me, (StatusCode, String)>,
-) -> Result<Json<Vec<User>>, (StatusCode, String)> {
+pub(crate) async fn service_users(State(pool): State<Pool>, me: Me) -> Result<Json<Vec<User>>, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let me = me.map_err(|(status, message)| {
-        span.record("status", status.as_u16()).record("message", tracing::field::display(&message));
-        (status, message)
-    })?;
     span.record("user", tracing::field::display(&me.matrix_user.matrix_user_id));
     if !me.users.iter().any(|user| user.user_type == UserType::Management) {
         span.record("status", 403).record("message", "only management may list service users");

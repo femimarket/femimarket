@@ -25,7 +25,7 @@ cmd = "cargo r -r -p meta-service -- $HOME/dbapps/femi/dufs --port 9005"
 
 [music]
 dir = "$HOME/apps/femi/rust/music-service"
-env = { PORT = "9000", RUST_LOG = "info" }
+env = { PORT = "8999", RUST_LOG = "info" }
 cmd = "cargo r -r -p music-service -- --fs-url $HOME/dbapps/femi/dufs serve --web-dir $HOME/swiftapps/femi/Kmp/webApp/build/dist/wasmJs/productionExecutable --alibaba-studio-api your-alibaba-studio-api-key --alibaba-studio-base https://your-alibaba-endpoint.aliyuncs.com/compatible-mode/v1 --fal-key your-fal-key-id:your-fal-key-secret --comfy-key your-comfyui-api-key --ngrok-ai your-ngrok-auth-token --ngrok-ai-url https://your-ngrok-subdomain.ngrok-free.app --comfy-ltx2-3a2v-workflow $HOME/comfyuiapps/femi/ltx23a2v.json --comfy-flux2-klein-i2i-workflow $HOME/comfyuiapps/femi/image_flux2_klein_image_edit_4b_base.json --comfy-flux2-dev-i2i-workflow $HOME/comfyuiapps/femi/flux2_dev_i2i.json --sslpub $HOME/sslapps/femi/cert.pem --sslpriv $HOME/sslapps/femi/key.pem --qwen-asr-0-6b-dir $HOME/business/_bin/qwen-aligner"
 
 [care]
@@ -67,10 +67,6 @@ cmd = "cargo r -r -p localisation-service -- --database-url mysql://u:abc123@loc
 dir = "$HOME/htmlapps/springcarerecruitment.com"
 cmd = "npm start"
 
-# not needed
-[remittance]
-dir = "$HOME/apps/remittance"
-cmd = "./gradlew jsBrowserDevelopmentRun"
 
 # not needed
 [jobs]
@@ -88,3 +84,15 @@ cmd = "python3 server.py"
 [timesheet]
 dir = "$HOME/jsapps/timesheet"
 cmd = "npm start -- --port 9008 -H 0.0.0.0"
+
+[wordpress]
+dir = "$HOME/wordpress"
+cmd = "exec /opt/homebrew/opt/php/sbin/php-fpm -F"
+
+[caddy]
+dir = "$HOME/caddyapps/femi"
+cmd = "caddy run"
+
+[frpc]
+dir = "$HOME/frpapps/femi"
+cmd = "frpc -c femi.toml"

@@ -1,3 +1,3 @@
-SELECT id, user_type, first_name, last_name, matrix_id, parent_id, created_at
+SELECT id, user_type, first_name, last_name, matrix_id, created_by, updated_by, created_at, updated_at
 FROM care.users
 WHERE id = :id;

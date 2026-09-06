@@ -103,7 +103,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .collect();
                 files.sort();
                 for file in files {
-                    conn.query_drop(std::fs::read_to_string(file)?).await?;
+                    let result = conn.query_drop(std::fs::read_to_string(&file)?).await;
+                    if !file.to_string_lossy().contains("optional") {
+                        result?;
+                    }
                 }
             }
             drop(conn);

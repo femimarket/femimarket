@@ -43,9 +43,9 @@ import market.femi.carer.CarerTasks
 import market.femi.carer.CareAccount
 import market.femi.carer.CareCandidateCheck
 import market.femi.carer.CareServers
-import market.femi.carer.CareServiceUser.CareServiceUserCreateUserName
-import market.femi.carer.CareServiceUser.CareServiceUserId
-import market.femi.carer.CareServiceUser.CareServiceUserList
+import market.femi.carer.serviceuser.CareServiceUserCreateUserName
+import market.femi.carer.serviceuser.CareServiceUserId
+import market.femi.carer.serviceuser.CareServiceUserList
 import market.femi.match.MatchQuestionnaire
 import market.femi.match.MatchCheck
 import market.femi.match.MatchQuestionnaireList
@@ -93,7 +93,7 @@ class RouterState(private val state: State): ActiveShowState() {
     val route by derivedStateOf {
         backStack.last()
     }
-    private fun navigateTo(route: Route) {
+    fun navigateTo(route: Route) {
         if (backStack.lastOrNull() != route) backStack.add(route)
     }
     fun goBack() {
@@ -251,12 +251,6 @@ class RouterState(private val state: State): ActiveShowState() {
     fun openCareServiceUserList() {
         navigateTo(CareServiceUserListRoute)
     }
-    fun openCareServiceUserCreateUserName() {
-        navigateTo(CareServiceUserCreateUserNameRoute)
-    }
-    fun openCareServiceUserId(id: String) {
-        backStack[backStack.lastIndex] = CareServiceUserIdRoute(id)
-    }
     fun openCareTasks() {
         navigateTo(CareTasksRoute)
     }
@@ -396,7 +390,6 @@ val routes: Map<Route, @Composable (State) -> Unit> = mapOf(
     CareAvailabilityNewRoute to { state -> CarerAvailabilityNew(state) },
     CareServersRoute to { state -> CareServers(state) },
     CareServiceUserListRoute to { state -> CareServiceUserList(state) },
-    CareServiceUserCreateUserNameRoute to { state -> CareServiceUserCreateUserName(state) },
     CareTasksRoute to { state -> CarerTasks(state) },
     CareAccountRoute to { state -> CareAccount(state) },
     CareCandidateCheckRoute to { state -> CareCandidateCheck(state) },
@@ -455,6 +448,7 @@ fun Router(state: State){
             entry<MatchQuestionnaireRoute> { route -> MatchQuestionnaire(state, route.questionnaire) }
             entry<TechComposableRoute> { route -> TechComposable(state, route.composableId) }
             entry<CareServiceUserIdRoute> { route -> CareServiceUserId(state, route.id) }
+            entry<CareServiceUserCreateUserNameRoute> { route -> CareServiceUserCreateUserName(state, route.id) }
         },
     )
 }
@@ -513,7 +507,7 @@ data object CareAvailabilityRoute : CareRoute
 data object CareAvailabilityNewRoute : CareRoute
 data object CareServersRoute : CareRoute
 data object CareServiceUserListRoute : CareRoute
-data object CareServiceUserCreateUserNameRoute : CareRoute
+data class CareServiceUserCreateUserNameRoute(val id: String?) : CareRoute
 data class CareServiceUserIdRoute(val id: String) : CareRoute
 data object CareTasksRoute : CareRoute
 data object CareAccountRoute : CareRoute

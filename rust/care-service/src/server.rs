@@ -66,7 +66,7 @@ async fn log_requests(request: Request, next: Next) -> Response {
 
 #[derive(utoipa::OpenApi)]
 #[openapi(paths(
-    users::post::create::route::create,
+    users::post::service_users::route::service_users,
     users::put::id::route::id,
     users::get::list::route::list,
     users::get::me::route::me,

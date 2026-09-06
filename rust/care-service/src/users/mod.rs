@@ -25,6 +25,8 @@ pub struct User {
     pub first_name: Option<String>,
     pub last_name: Option<String>,
     pub matrix_id: Option<i32>,
-    pub parent_id: Option<String>,
+    pub created_by: String,
+    pub updated_by: String,
     pub created_at: chrono::NaiveDateTime,
+    pub updated_at: chrono::NaiveDateTime,
 }
