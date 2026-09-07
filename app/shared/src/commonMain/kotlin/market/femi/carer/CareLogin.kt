@@ -41,6 +41,7 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
@@ -82,7 +83,7 @@ fun CareLogin(state: State) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(Res.string.splash_care)) },
+                title = { Text(stringResource(Res.string.splash_care), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     if (state.nav.backStack.size > 1) {
                         IconButton(onClick = { state.nav.goBack() }) {

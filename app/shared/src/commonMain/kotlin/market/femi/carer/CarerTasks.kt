@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import femi.app.shared.generated.resources.Res
@@ -203,7 +204,7 @@ fun CarerTasks(state: State) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(Res.string.care_nav_tasks)) },
+                title = { Text(stringResource(Res.string.care_nav_tasks), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     if (state.nav.backStack.size > 1) {
                         IconButton(onClick = { state.nav.goBack() }) {

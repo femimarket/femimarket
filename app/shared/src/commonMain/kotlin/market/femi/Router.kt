@@ -44,6 +44,7 @@ import market.femi.carer.CareAccount
 import market.femi.carer.CareCandidateCheck
 import market.femi.carer.CareServers
 import market.femi.carer.serviceuser.CareServiceUserCreateUserName
+import market.femi.carer.serviceuser.CareServiceUserDateOfBirth
 import market.femi.carer.serviceuser.CareServiceUserId
 import market.femi.carer.serviceuser.CareServiceUserList
 import market.femi.match.MatchQuestionnaire
@@ -449,6 +450,7 @@ fun Router(state: State){
             entry<TechComposableRoute> { route -> TechComposable(state, route.composableId) }
             entry<CareServiceUserIdRoute> { route -> CareServiceUserId(state, route.id) }
             entry<CareServiceUserCreateUserNameRoute> { route -> CareServiceUserCreateUserName(state, route.id) }
+            entry<CareServiceUserDateOfBirthRoute> { route -> CareServiceUserDateOfBirth(state, route.id) }
         },
     )
 }
@@ -509,6 +511,7 @@ data object CareServersRoute : CareRoute
 data object CareServiceUserListRoute : CareRoute
 data class CareServiceUserCreateUserNameRoute(val id: String?) : CareRoute
 data class CareServiceUserIdRoute(val id: String) : CareRoute
+data class CareServiceUserDateOfBirthRoute(val id: String) : CareRoute
 data object CareTasksRoute : CareRoute
 data object CareAccountRoute : CareRoute
 data object CareCandidateCheckRoute : CareRoute

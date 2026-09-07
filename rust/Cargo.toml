@@ -6,7 +6,7 @@
 #[dependencies]
 [workspace]
 resolver = "3"
-members = ["id3-write-protagonist", "id3-extract-image", "id3-extract-protagonist", "id3-write-sylt", "id3-read", "fal-z-image-turbo", "music-service", "meta-service", "care-service", "chat-service", "travel-service", "motis-service", "match-service", "ui-service", "matrix-service", "matrix-service/client", "localisation-service"]
+members = ["id3-write-protagonist", "id3-extract-image", "id3-extract-protagonist", "id3-write-sylt", "id3-read", "fal-z-image-turbo", "music-service", "meta-service", "care-service", "chat-service", "travel-service", "motis-service", "match-service", "ui-service", "matrix-service", "matrix-service/client", "localisation-service", "geo-service", "infra-service"]
 
 
 [workspace.dependencies]
@@ -24,6 +24,7 @@ axum = "0.8"
 axum-extra = { version = "0.10", features = ["typed-header"] }
 url = "2.5.8"
 mysql_async = { version = "0.37.1", features = ["chrono"] }
+tokio-postgres = "0.7"
 uuid = { version = "1", features = ["v4"] }
 tower-http = { version = "0.6", features = ["cors"] }
 utoipa = { version = "5", features = ["axum_extras", "chrono"] }

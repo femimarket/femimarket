@@ -62,6 +62,11 @@ dir = "$HOME/apps/femi/rust"
 env = { RUST_LOG = "info" }
 cmd = "cargo r -r -p localisation-service -- --database-url mysql://u:abc123@localhost/localisation serve --port 9016"
 
+[geo]
+dir = "$HOME/apps/femi/rust"
+env = { RUST_LOG = "info" }
+cmd = "cargo r -r -p geo-service -- serve --port 9018"
+
 # not needed
 [spring]
 dir = "$HOME/htmlapps/springcarerecruitment.com"

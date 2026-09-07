@@ -46,6 +46,10 @@ www.femi.market, femi.market {
 		uri strip_prefix /api/localisation
 		reverse_proxy localhost:9016
 	}
+	handle /api/geo* {
+		uri strip_prefix /api/geo
+		reverse_proxy localhost:9018
+	}
 	redir /blog /blog/
 	handle_path /blog/* {
 		root * /Users/u/wordpress

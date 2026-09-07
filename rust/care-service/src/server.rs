@@ -68,6 +68,7 @@ async fn log_requests(request: Request, next: Next) -> Response {
 #[openapi(paths(
     users::post::service_users::route::service_users,
     users::put::id::route::id,
+    users::put::date_of_birth::route::date_of_birth,
     users::get::list::route::list,
     users::get::me::route::me,
     users::get::service_users::route::service_users,

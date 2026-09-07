@@ -1,0 +1,2 @@
+INSERT INTO country (id) VALUES ('ZZ')
+ON CONFLICT (id) DO NOTHING;

@@ -15,6 +15,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import femi.app.shared.generated.resources.Res
 import femi.app.shared.generated.resources.care_account_service_users
 import femi.app.shared.generated.resources.care_account_staffs
@@ -36,7 +37,7 @@ fun CareAccount(state: State) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(Res.string.care_nav_account)) },
+                title = { Text(stringResource(Res.string.care_nav_account), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     if (state.nav.backStack.size > 1) {
                         IconButton(onClick = { state.nav.goBack() }) {

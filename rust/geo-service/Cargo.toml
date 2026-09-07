@@ -1,0 +1,19 @@
+[package]
+name = "geo-service"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+tokio = { workspace = true }
+tokio-postgres = { workspace = true }
+fast-osmpbf = "0.2"
+csv = { workspace = true }
+strum = { version = "0.28", features = ["derive"] }
+clap = { workspace = true }
+clap-verbosity-flag = { workspace = true }
+axum = { workspace = true }
+tower-http = { workspace = true }
+utoipa = { workspace = true }
+serde = { workspace = true }
+tracing = { version = "0.1.41" }
+tracing-subscriber = { version = "0.3.20", features = ["env-filter"] }

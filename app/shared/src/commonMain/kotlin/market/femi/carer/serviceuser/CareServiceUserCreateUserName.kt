@@ -38,6 +38,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
@@ -73,7 +74,7 @@ fun CareServiceUserCreateUserName(state: State, id: String?) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Service user's name") },
+                title = { Text("Service user's name", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 subtitle = { Text("Basic information") },
                 navigationIcon = {
                     IconButton(onClick = { state.nav.goBack() }) {

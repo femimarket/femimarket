@@ -17,7 +17,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import market.femi.care.apis.ShiftsApi
 import market.femi.care.apis.UsersApi
+import kotlinx.datetime.LocalDate
 import market.femi.care.models.User
+import market.femi.care.models.UserDateOfBirth
 import market.femi.care.models.UserServiceUsers
 
 @Serializable
@@ -37,6 +39,7 @@ interface CareService {
     suspend fun getShiftsNearby(postcode: String, min: Int, max: Int): String
     suspend fun createServiceUser(firstName: String, lastName: String): User
     suspend fun getUser(id: String): User
+    suspend fun updateDateOfBirth(id: String, dateOfBirth: LocalDate): User
     suspend fun listServiceUsers(): List<User>
     var user: User?
     val users: List<User>
@@ -54,6 +57,15 @@ class RealOpenApiCareService(
 
     override var user by mutableStateOf<User?>(null)
     override var users by mutableStateOf<List<User>>(emptyList())
+
+    override suspend fun updateDateOfBirth(id: String, dateOfBirth: LocalDate): User {
+        val response = UsersApi(url, http.client).dateOfBirth(id, UserDateOfBirth(dateOfBirth))
+        if (!response.success) {
+            log.e { "[updateDateOfBirth] ${response.status}" }
+            error("[updateDateOfBirth] ${response.status}")
+        }
+        return response.body()
+    }
 
     override suspend fun listServiceUsers(): List<User> {
         val response = UsersApi(url, http.client).serviceUsers()

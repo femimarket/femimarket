@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import market.femi.CareServiceUserCreateUserNameRoute
@@ -55,7 +56,7 @@ fun CareServiceUserList(state: State) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Service users") },
+                title = { Text("Service users", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 subtitle = { Text("Everyone you care for") },
                 navigationIcon = {
                     if (state.nav.backStack.size > 1) {

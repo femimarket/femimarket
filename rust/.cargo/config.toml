@@ -1,3 +1,4 @@
 [env]
 DATABASE_URL = "mysql://u:abc123@localhost"
 MATRIX_URL = "https://matrix.femi.market"
+GEO_DATABASE_URL = "postgres://u@localhost/postgres"

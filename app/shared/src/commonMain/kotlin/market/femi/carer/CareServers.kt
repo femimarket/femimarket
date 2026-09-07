@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import market.femi.Footer
@@ -57,7 +58,7 @@ fun CareServers(state: State) {
 //        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { Text("Your server, your data") },
+                title = { Text("Your server, your data", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 subtitle = { Text("Your data stays with whoever runs your service.") },
 //                scrollBehavior = scrollBehavior,
                 navigationIcon = {
