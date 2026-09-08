@@ -1284,7 +1284,7 @@ class Cost {
 
 
 
-const val TEST_FS_URL = "https://fs.femi.market"
+const val TEST_FS_URL = "https://femi.market"
 const val TEST_DB_URL = "https://db.femi.market"
 const val TEST_CODEC_URL = "https://codec.femi.market"
 const val TEST_META_URL = "https://meta.femi.market"
@@ -1298,7 +1298,7 @@ const val TEST_MATCH_SESSION_ID = ""
 const val TEST_MATRIX_REFRESH_TOKEN = ""
 const val TEST_MATRIX_CLIENT_ID = ""
 const val TEST_MATRIX_URL = "https://matrix.femi.market"
-const val ID = "3"
+const val ID = "4"
 const val FS_URL_KEY = "FS_URL_KEY$ID"
 const val DB_URL_KEY = "DB_URL_KEY$ID"
 const val CODEC_URL_KEY = "CODEC_URL_KEY$ID"

@@ -2,3 +2,25 @@
 DATABASE_URL = "mysql://u:abc123@localhost"
 MATRIX_URL = "https://matrix.femi.market"
 GEO_DATABASE_URL = "postgres://u@localhost/postgres"
+CADDYFILE = { value = "infra-service/src/commands/caddy/Caddyfile", relative = true }
+TRAVEL_DATABASE_URL = "mysql://u:abc123@localhost/care"
+UI_DATABASE_URL = "mysql://u:abc123@localhost/ui"
+LOCALISATION_DATABASE_URL = "mysql://u:abc123@localhost/localisation"
+SSLPUB = "/Users/u/sslapps/femi/cert.pem"
+SSLPRIV = "/Users/u/sslapps/femi/key.pem"
+WORDPRESS = "/Users/u/wordpress"
+PHP_FPM = "127.0.0.1:9000"
+POSTGRES_DATADIR = "/Users/u/dbapps/femi/postgres"
+MARIADB_DATADIR = "/Users/u/dbapps/femi/mariadb"
+SURREAL_DATADIR = "/Users/u/dbapps/femi/surrealdb"
+FRPC_DIR = "/Users/u/frpapps/femi"
+TIMESHEET_DIR = "/Users/u/jsapps/timesheet"
+SPRING_DIR = "/Users/u/htmlapps/springcarerecruitment.com"
+WEB_DIR = { value = "../app/webApp/build/dist/wasmJs/productionExecutable", relative = true }
+MEDIA_DIR = "/Users/u/dbapps/femi/dufs"
+
+SERVICE_SPRINGCARERECRUITMENT_COM = '{"run":"cd $HOME/htmlapps/springcarerecruitment.com && npm start","addr":"0.0.0.0:9001","ssldir":"/Users/u/sslapps/femi/","color":"bright magenta"}'
+SERVICE_FEMI_MARKET = '{"ssldir":"/Users/u/sslapps/femi/"}'
+SERVICE_MARIADB = '{"run":"mariadb-admin -u u -pabc123 shutdown; mariadbd --datadir=$HOME/dbapps/femi/mariadb"}'
+SERVICE_KOTLIN_JOB = '{"run":"cd $HOME/pythonapps/kotlin-job && PORT=9017 python3 server.py","path":"/kotlin","addr":"0.0.0.0:9017"}'
+#SERVICE_TIMESHEET_FEMI_MARKET = '{"run":"cd $HOME/jsapps/timesheet && npm start -- --port 9008 -H 0.0.0.0","addr":"0.0.0.0:9008","ssldir":"/Users/u/sslapps/femi/"}'

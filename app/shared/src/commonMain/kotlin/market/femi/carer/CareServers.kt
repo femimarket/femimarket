@@ -51,7 +51,11 @@ import market.femi.care.models.UserType
 @Composable
 fun CareServers(state: State) {
     LaunchedEffect(Unit) {
-        state.care.getMe()
+        try {
+            state.care.getMe()
+        } catch (e: Exception) {
+            state.log.e(e) { "[CareServers] care user load failed: ${e.message}" }
+        }
     }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(

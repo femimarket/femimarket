@@ -1,0 +1,15 @@
+[package]
+name = "wordpress-service"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+tokio = { workspace = true }
+clap = { workspace = true }
+clap-verbosity-flag = { workspace = true }
+axum = { workspace = true }
+tower = { workspace = true }
+tower-http = { workspace = true, features = ["fs", "compression-gzip"] }
+fastcgi-client = { version = "0.12", features = ["tokio", "http"] }
+tracing = { version = "0.1.41" }
+tracing-subscriber = { version = "0.3.20", features = ["env-filter"] }

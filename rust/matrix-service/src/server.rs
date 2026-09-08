@@ -90,7 +90,7 @@ pub enum Command {
 
 #[derive(Clone)]
 pub struct AppState {
-    pub cli: Cli,
+    pub matrix_url: String,
     pub pool: Pool,
 }
 
@@ -113,10 +113,10 @@ impl utoipa::Modify for SecurityAddon {
 #[openapi(servers((url = "https://femi.market/api/matrix")), paths(crate::users::get::me::route::me), modifiers(&SecurityAddon))]
 pub struct ApiDoc;
 
-pub async fn start_server(cli: Cli) -> Result<Router, Box<dyn std::error::Error>> {
+pub async fn start_server(database_url: &str, matrix_url: &str) -> Result<Router, Box<dyn std::error::Error>> {
     tracing::info!("Starting server");
     let pool = Pool::new(
-        mysql_async::OptsBuilder::from_opts(mysql_async::Opts::from_url(&cli.database_url)?)
+        mysql_async::OptsBuilder::from_opts(mysql_async::Opts::from_url(database_url)?)
             .setup(vec!["SET time_zone = '+00:00'"]),
     );
     Ok(Router::new()
@@ -129,5 +129,5 @@ pub async fn start_server(cli: Cli) -> Result<Router, Box<dyn std::error::Error>
                 .allow_headers(Any),
         )
         .layer(axum::middleware::from_fn(log_requests))
-        .with_state(AppState { cli, pool }))
+        .with_state(AppState { matrix_url: matrix_url.to_string(), pool }))
 }

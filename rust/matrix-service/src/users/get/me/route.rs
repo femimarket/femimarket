@@ -25,7 +25,7 @@ pub(crate) async fn me(
     bearer: Option<TypedHeader<Authorization<Bearer>>>,
 ) -> Result<Json<User>, StatusCode> {
     let TypedHeader(Authorization(bearer)) = bearer.ok_or(StatusCode::UNAUTHORIZED)?;
-    super::handle::me(&state.pool, &state.cli.matrix_url, bearer.token())
+    super::handle::me(&state.pool, &state.matrix_url, bearer.token())
         .await
         .map_err(|error| {
             tracing::error!(%error, "users get failed");

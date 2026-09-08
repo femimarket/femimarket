@@ -76,9 +76,13 @@ import kotlin.math.roundToInt
 @Composable
 fun CareLogin(state: State) {
     LaunchedEffect(Unit){
-        state.matrix.checkLogin()
-        state.care.getMe()
-        state.care.user = state.care.user ?: state.care.users.firstOrNull()
+        try {
+            state.matrix.checkLogin()
+            state.care.getMe()
+            state.care.user = state.care.user ?: state.care.users.firstOrNull()
+        } catch (e: Exception) {
+            state.log.e(e) { "[CareLogin] login check failed: ${e.message}" }
+        }
     }
     Scaffold(
         topBar = {

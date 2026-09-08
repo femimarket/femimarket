@@ -5,3 +5,27 @@ edition = "2024"
 
 [dependencies]
 clap = { workspace = true }
+clap-verbosity-flag = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_path_to_error = { workspace = true }
+tracing = { version = "0.1.41" }
+tracing-subscriber = { version = "0.3.20", features = ["env-filter"] }
+tokio = { workspace = true }
+tokio-postgres = { workspace = true }
+mysql_async = { workspace = true }
+libc = "0.2"
+owo-colors = "4"
+axum = { workspace = true }
+tower = { workspace = true }
+tower-http = { workspace = true, features = ["fs", "set-header"] }
+reqwest = { workspace = true, features = ["stream"] }
+axum-server = { workspace = true }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+care-service = { path = "../care-service" }
+travel-service = { path = "../travel-service" }
+ui-service = { path = "../ui-service" }
+localisation-service = { path = "../localisation-service" }
+geo-service = { path = "../geo-service" }
+matrix-service = { path = "../matrix-service" }
+wordpress-service = { path = "../wordpress-service" }

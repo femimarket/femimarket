@@ -13,11 +13,6 @@ rstar = "0.13.0"
 rayon = "1"
 serde = { workspace = true }
 serde_json = { workspace = true }
-bincode = "1"
-gtfs-structures = "=0.47.0"
-vulture = "0.24"
-jiff = "0.2"
-valhalla = "0.6"
 motis-service = { path = "../motis-service" }
 zip = { workspace = true }
 csv = { workspace = true }

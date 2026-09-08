@@ -1,0 +1,238 @@
+use axum::body::Body;
+use axum::extract::Request;
+use axum::http::header::{CONNECTION, CONTENT_LENGTH, HOST, TRANSFER_ENCODING};
+use axum::http::StatusCode;
+use axum::response::{Redirect, Response};
+use axum::routing::{any, get};
+use axum::Router;
+use owo_colors::{AnsiColors, OwoColorize};
+use rustls::pki_types::pem::PemObject;
+use rustls::pki_types::{CertificateDer, PrivateKeyDer};
+use tokio::io::AsyncBufReadExt;
+use tower::ServiceExt;
+
+#[derive(serde::Deserialize)]
+pub struct Service {
+    #[serde(skip)]
+    pub host: Option<String>,
+    pub run: Option<String>,
+    pub path: Option<String>,
+    pub addr: Option<String>,
+    pub ssldir: Option<std::path::PathBuf>,
+    pub color: Option<String>,
+}
+
+pub async fn serve(
+    database_url: &str,
+    travel_database_url: &str,
+    ui_database_url: &str,
+    localisation_database_url: &str,
+    geo_database_url: &str,
+    matrix_url: &str,
+    web_dir: &std::path::Path,
+    media_dir: &std::path::Path,
+    wp_dir: &std::path::Path,
+    php_fpm: &str,
+    pg_dir: &std::path::Path,
+    surreal_dir: &std::path::Path,
+    frpc_dir: &std::path::Path,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let services = std::env::vars()
+        .filter(|(name, _)| name.starts_with("SERVICE_"))
+        .map(|(name, value)| {
+            let host = name["SERVICE_".len()..].to_ascii_lowercase().replace('_', ".");
+            let service: Service =
+                serde_path_to_error::deserialize(&mut serde_json::Deserializer::from_str(&value)).map_err(|error| format!("{host}: {error}"))?;
+            Ok::<_, Box<dyn std::error::Error>>(Service { host: Some(host), ..service })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let width = services.iter().filter_map(|service| service.host.as_deref()).map(str::len).max().ok_or("no SERVICE_ variable set")?;
+    let provider = rustls::crypto::ring::default_provider();
+    let mut resolver = rustls::server::ResolvesServerCertUsingSni::new();
+    for service in &services {
+        let (Some(host), Some(dir)) = (&service.host, &service.ssldir) else { continue };
+        for served in [host.clone(), format!("www.{host}")] {
+            let cert_file = dir.join(format!("{served}.crt"));
+            let key_file = dir.join(format!("{served}.key"));
+            let chain = CertificateDer::pem_file_iter(&cert_file)
+                .map_err(|error| format!("{}: {error}", cert_file.display()))?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|error| format!("{}: {error}", cert_file.display()))?;
+            let key = PrivateKeyDer::from_pem_file(&key_file).map_err(|error| format!("{}: {error}", key_file.display()))?;
+            resolver
+                .add(&served, rustls::sign::CertifiedKey::from_der(chain, key, &provider)?)
+                .map_err(|error| format!("{served}: {error}"))?;
+            tracing::info!("{served} certificate from {}", cert_file.display());
+        }
+    }
+    let childs = services
+        .iter()
+        .filter_map(|service| match (&service.host, &service.run) {
+            (Some(host), Some(run)) => Some((host, run, &service.color)),
+            _ => None,
+        })
+        .map(|(host, run, color)| {
+            let colour = match color {
+                Some(color) => color
+                    .parse::<owo_colors::DynColors>()
+                    .map_err(|_| format!("{host}: color `{color}` is not one owo-colors knows"))?,
+                None => owo_colors::DynColors::Ansi(
+                    [AnsiColors::BrightRed, AnsiColors::BrightGreen, AnsiColors::BrightYellow, AnsiColors::BrightBlue, AnsiColors::BrightMagenta, AnsiColors::BrightCyan]
+                        [host.bytes().map(usize::from).sum::<usize>() % 6],
+                ),
+            };
+            let mut child = tokio::process::Command::new("sh")
+                .args(["-c", run])
+                .process_group(0)
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::piped())
+                .kill_on_drop(true)
+                .spawn()
+                .map_err(|error| format!("{host}: {error}"))?;
+            let prefix = format!("{host:width$} |");
+            let stdout = child.stdout.take().ok_or(format!("{host}: no stdout"))?;
+            let out = prefix.clone();
+            tokio::spawn(async move {
+                let mut lines = tokio::io::BufReader::new(stdout).lines();
+                while let Ok(Some(line)) = lines.next_line().await {
+                    println!("{} {line}", out.color(colour));
+                }
+            });
+            let stderr = child.stderr.take().ok_or(format!("{host}: no stderr"))?;
+            tokio::spawn(async move {
+                let mut lines = tokio::io::BufReader::new(stderr).lines();
+                while let Ok(Some(line)) = lines.next_line().await {
+                    println!("{} {line}", prefix.color(colour));
+                }
+            });
+            tracing::info!("{host} started `{run}`, pid {:?}", child.id());
+            Ok::<_, Box<dyn std::error::Error>>(child)
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut config = rustls::ServerConfig::builder_with_provider(std::sync::Arc::new(provider))
+        .with_safe_default_protocol_versions()?
+        .with_no_client_auth()
+        .with_cert_resolver(std::sync::Arc::new(resolver));
+    config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
+    let tls = axum_server::tls_rustls::RustlsConfig::from_config(std::sync::Arc::new(config));
+
+    let mut postgres = super::postgres::postgres(pg_dir, geo_database_url).await?;
+    let mut surreal = super::surrealdb::surrealdb(surreal_dir).await?;
+    let mut couchdb = super::couch::couch().await?;
+    let mut phpfm = super::phpfm::phpfm(wp_dir)?;
+    let mut frpc = super::frpc::frpc(frpc_dir)?;
+    let client = reqwest::Client::new();
+
+    let matrix = client.clone();
+    let root = Router::new()
+        .route("/.well-known/matrix/{*path}", any(move |request| forward(matrix.clone(), "https://matrix.femi.market".to_string(), request)))
+        .nest("/api/care", care_service::server::start_server(database_url).await?)
+        .nest("/api/travel", travel_service::server::start_server(travel_database_url).await?)
+        .nest("/api/ui", ui_service::server::start_server(ui_database_url).await?)
+        .nest("/api/localisation", localisation_service::server::start_server(localisation_database_url).await?)
+        .nest("/api/geo", geo_service::server::start_server(geo_database_url).await?)
+        .nest("/api/matrix", matrix_service::server::start_server(database_url, matrix_url).await?)
+        .route("/blog", get(|| async { Redirect::temporary("/blog/") }))
+        .nest("/blog/", wordpress_service::server::start_server(wp_dir, php_fpm).await?)
+        .merge(super::web::web(web_dir, media_dir).await?);
+
+    let root = services.iter().fold(root, |root, service| {
+        let (Some(path), Some(addr)) = (&service.path, &service.addr) else { return root };
+        let proxy = client.clone();
+        let slash = format!("{path}/");
+        let target = slash.clone();
+        let addr = addr.clone();
+        root.route(path, get(move || async move { Redirect::temporary(&target) }))
+            .nest(&slash, Router::new().fallback(move |request| forward(proxy.clone(), format!("http://{addr}"), request)))
+    });
+
+    let services = std::sync::Arc::new(services);
+    let router = Router::new().fallback(move |request: Request| {
+        let root = root.clone();
+        let client = client.clone();
+        let services = services.clone();
+        async move {
+            let host = match request.uri().authority() {
+                Some(authority) => authority.host().to_string(),
+                None => request
+                    .headers()
+                    .get(HOST)
+                    .and_then(|host| host.to_str().ok())
+                    .and_then(|host| host.split(':').next())
+                    .ok_or(StatusCode::BAD_REQUEST)?
+                    .to_string(),
+            };
+            match services.iter().find(|service| service.host.as_deref() == Some(host.as_str()) || service.host.as_deref() == host.strip_prefix("www.")) {
+                Some(Service { addr: Some(addr), path: None, .. }) => forward(client, format!("http://{addr}"), request).await,
+                _ => {
+                    let Ok(response) = root.oneshot(request).await;
+                    Ok(response)
+                }
+            }
+        }
+    });
+
+    tokio::spawn(
+        axum_server::bind("0.0.0.0:80".parse::<std::net::SocketAddr>()?).serve(
+            Router::new()
+                .fallback(|request: Request| async move {
+                    let host = request.headers().get(HOST).and_then(|host| host.to_str().ok()).ok_or(StatusCode::BAD_REQUEST)?;
+                    Ok::<_, StatusCode>(Redirect::permanent(&format!("https://{host}{}", request.uri())))
+                })
+                .into_make_service(),
+        ),
+    );
+
+    let mut terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
+    tokio::select! {
+        served = axum_server::bind_rustls("0.0.0.0:443".parse::<std::net::SocketAddr>()?, tls).serve(router.into_make_service_with_connect_info::<std::net::SocketAddr>()) => served?,
+        interrupted = tokio::signal::ctrl_c() => interrupted?,
+        _ = terminate.recv() => {}
+    }
+
+    tracing::info!("interrupting postgres, surreal, couchdb, php-fpm, frpc and every service");
+    for pid in [postgres.id(), surreal.id(), couchdb.id(), phpfm.id(), frpc.id()].into_iter().flatten() {
+        unsafe { libc::kill(pid as libc::pid_t, libc::SIGINT) };
+    }
+    for pid in childs.iter().filter_map(|child| child.id()) {
+        unsafe { libc::kill(-(pid as libc::pid_t), libc::SIGINT) };
+    }
+    let stopped = async {
+        postgres.wait().await?;
+        surreal.wait().await?;
+        couchdb.wait().await?;
+        phpfm.wait().await?;
+        frpc.wait().await?;
+        for mut child in childs {
+            child.wait().await?;
+        }
+        Ok::<_, std::io::Error>(())
+    };
+    if tokio::time::timeout(std::time::Duration::from_secs(5), stopped).await.is_err() {
+        tracing::warn!("a child is still running after 5 s, killing");
+    }
+    Ok(())
+}
+
+async fn forward(client: reqwest::Client, upstream: String, request: Request) -> Result<Response, StatusCode> {
+    let path = request.uri().path_and_query().map(|path| path.as_str().to_string()).ok_or(StatusCode::BAD_REQUEST)?;
+    let (parts, body) = request.into_parts();
+    let mut upstream_request = client.request(parts.method, format!("{upstream}{path}"));
+    for (name, value) in &parts.headers {
+        if name != HOST && name != CONTENT_LENGTH && name != TRANSFER_ENCODING && name != CONNECTION {
+            upstream_request = upstream_request.header(name, value);
+        }
+    }
+    let upstream_response = upstream_request
+        .body(reqwest::Body::wrap_stream(body.into_data_stream()))
+        .send()
+        .await
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let mut response = Response::builder().status(upstream_response.status());
+    for (name, value) in upstream_response.headers() {
+        if name != TRANSFER_ENCODING && name != CONNECTION {
+            response = response.header(name, value);
+        }
+    }
+    response.body(Body::from_stream(upstream_response.bytes_stream())).map_err(|_| StatusCode::BAD_GATEWAY)
+}
