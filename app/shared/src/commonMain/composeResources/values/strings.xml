@@ -248,7 +248,7 @@
     <string name="care_nav_tasks">Tasks</string>
     <string name="care_nav_jobs">Jobs</string>
     <string name="care_account_staffs">Staffs</string>
-    <string name="care_account_service_users">Service users</string>
+    <string name="care_account_users">Users</string>
     <string name="music_nav_songs">Songs</string>
     <string name="music_nav_studio">Studio</string>
     <string name="music_nav_explore">Explore</string>

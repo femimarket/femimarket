@@ -1,5 +1,6 @@
 pub mod get_clients;
 pub mod get_staffs;
+pub mod init;
 pub mod publish_postcodes;
 pub mod publish_rota;
 pub mod serve;

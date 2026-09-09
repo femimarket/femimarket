@@ -1,4 +1,4 @@
-//! A hard blacklist over a span of days: while active, the workers it names
+ //! A hard blacklist over a span of days: while active, the workers it names
 //! (blacklisted_workers junction) may NEVER serve this client. A wall, not
 //! guidance. Append-only, ended early at most once with a reason - a ban
 //! lifted is a dated, reasoned event like the ban itself.

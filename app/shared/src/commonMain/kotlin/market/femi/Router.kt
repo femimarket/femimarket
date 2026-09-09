@@ -43,10 +43,10 @@ import market.femi.carer.CarerTasks
 import market.femi.carer.CareAccount
 import market.femi.carer.CareCandidateCheck
 import market.femi.carer.CareServers
-import market.femi.carer.serviceuser.CareServiceUserCreateUserName
-import market.femi.carer.serviceuser.CareServiceUserDateOfBirth
-import market.femi.carer.serviceuser.CareServiceUserId
-import market.femi.carer.serviceuser.CareServiceUserList
+import market.femi.carer.users.CareUserCreateUserName
+import market.femi.carer.users.CareUserDateOfBirth
+import market.femi.carer.users.CareUserId
+import market.femi.carer.users.CareUserList
 import market.femi.match.MatchQuestionnaire
 import market.femi.match.MatchCheck
 import market.femi.match.MatchQuestionnaireList
@@ -249,8 +249,8 @@ class RouterState(private val state: State): ActiveShowState() {
     fun openCareServers() {
         navigateTo(CareServersRoute)
     }
-    fun openCareServiceUserList() {
-        navigateTo(CareServiceUserListRoute)
+    fun openCareUserList() {
+        navigateTo(CareUserListRoute)
     }
     fun openCareTasks() {
         navigateTo(CareTasksRoute)
@@ -390,7 +390,7 @@ val routes: Map<Route, @Composable (State) -> Unit> = mapOf(
     CareAvailabilityRoute to { state -> CarerAvailability(state) },
     CareAvailabilityNewRoute to { state -> CarerAvailabilityNew(state) },
     CareServersRoute to { state -> CareServers(state) },
-    CareServiceUserListRoute to { state -> CareServiceUserList(state) },
+    CareUserListRoute to { state -> CareUserList(state) },
     CareTasksRoute to { state -> CarerTasks(state) },
     CareAccountRoute to { state -> CareAccount(state) },
     CareCandidateCheckRoute to { state -> CareCandidateCheck(state) },
@@ -448,9 +448,9 @@ fun Router(state: State){
             }
             entry<MatchQuestionnaireRoute> { route -> MatchQuestionnaire(state, route.questionnaire) }
             entry<TechComposableRoute> { route -> TechComposable(state, route.composableId) }
-            entry<CareServiceUserIdRoute> { route -> CareServiceUserId(state, route.id) }
-            entry<CareServiceUserCreateUserNameRoute> { route -> CareServiceUserCreateUserName(state, route.id) }
-            entry<CareServiceUserDateOfBirthRoute> { route -> CareServiceUserDateOfBirth(state, route.id) }
+            entry<CareUserIdRoute> { route -> CareUserId(state, route.id) }
+            entry<CareUserCreateUserNameRoute> { route -> CareUserCreateUserName(state, route.id) }
+            entry<CareUserDateOfBirthRoute> { route -> CareUserDateOfBirth(state, route.id) }
         },
     )
 }
@@ -508,10 +508,10 @@ data object CareUncoveredRoute : CareRoute
 data object CareAvailabilityRoute : CareRoute
 data object CareAvailabilityNewRoute : CareRoute
 data object CareServersRoute : CareRoute
-data object CareServiceUserListRoute : CareRoute
-data class CareServiceUserCreateUserNameRoute(val id: String?) : CareRoute
-data class CareServiceUserIdRoute(val id: String) : CareRoute
-data class CareServiceUserDateOfBirthRoute(val id: String) : CareRoute
+data object CareUserListRoute : CareRoute
+data class CareUserCreateUserNameRoute(val id: String?) : CareRoute
+data class CareUserIdRoute(val id: String) : CareRoute
+data class CareUserDateOfBirthRoute(val id: String) : CareRoute
 data object CareTasksRoute : CareRoute
 data object CareAccountRoute : CareRoute
 data object CareCandidateCheckRoute : CareRoute

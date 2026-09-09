@@ -149,6 +149,7 @@ fun CareServers(state: State) {
                                             UserType.Staff -> "Staff"
                                             UserType.Candidate -> "Candidate"
                                             UserType.Management -> "Management"
+                                            UserType.Company -> "Company"
                                         },
                                     )
                                 },

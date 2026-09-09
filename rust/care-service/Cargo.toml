@@ -9,6 +9,7 @@ utoipa = { workspace = true }
 travel-service = { path = "../travel-service" }
 matrix-client = { path = "../matrix-service/client" }
 mysql_async = { workspace = true }
+surrealdb = { workspace = true }
 tokio = { workspace = true }
 clap = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }

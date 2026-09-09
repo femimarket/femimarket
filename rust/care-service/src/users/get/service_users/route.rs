@@ -5,7 +5,7 @@ use axum::Router;
 use mysql_async::Pool;
 
 use crate::users::route::Me;
-use crate::users::{User, UserType};
+use crate::users::User;
 
 pub(crate) fn route() -> Router<Pool> {
     Router::new().route("/users/service-users", axum::routing::get(service_users))
@@ -15,7 +15,7 @@ pub(crate) fn route() -> Router<Pool> {
     get,
     path = "/users/service-users",
     tag = "users",
-    responses((status = OK, body = Vec<User>), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String)),
+    responses((status = OK, body = Vec<User>), (status = UNAUTHORIZED, body = String)),
 )]
 #[tracing::instrument(
     skip_all,
@@ -28,11 +28,7 @@ pub(crate) fn route() -> Router<Pool> {
 pub(crate) async fn service_users(State(pool): State<Pool>, me: Me) -> Result<Json<Vec<User>>, (StatusCode, String)> {
     let span = tracing::Span::current();
     span.record("user", tracing::field::display(&me.matrix_user.matrix_user_id));
-    if !me.users.iter().any(|user| user.user_type == UserType::Management) {
-        span.record("status", 403).record("message", "only management may list service users");
-        return Err((StatusCode::FORBIDDEN, "only management may list service users".to_string()));
-    }
-    super::handle::service_users(&pool)
+    super::handle::service_users(&pool, me.matrix_user.id)
         .await
         .map(|users| {
             span.record("status", 200);

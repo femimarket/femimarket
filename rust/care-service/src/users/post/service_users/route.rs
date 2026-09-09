@@ -4,7 +4,7 @@ use axum::Json;
 use axum::Router;
 use mysql_async::Pool;
 
-use crate::users::post::service_users::UserServiceUsers;
+use crate::users::post::service_users::UserServiceUser;
 use crate::users::route::Me;
 use crate::users::{User, UserType};
 
@@ -16,7 +16,7 @@ pub(crate) fn route() -> Router<Pool> {
     post,
     path = "/users/service-users",
     tag = "users",
-    request_body = UserServiceUsers,
+    request_body = UserServiceUser,
     responses((status = OK, body = User), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String)),
 )]
 #[tracing::instrument(
@@ -30,7 +30,7 @@ pub(crate) fn route() -> Router<Pool> {
 pub(crate) async fn service_users(
     State(pool): State<Pool>,
     me: Me,
-    Json(body): Json<UserServiceUsers>,
+    Json(body): Json<UserServiceUser>,
 ) -> Result<Json<User>, (StatusCode, String)> {
     let span = tracing::Span::current();
     span.record("user", tracing::field::display(&me.matrix_user.matrix_user_id));
@@ -38,7 +38,7 @@ pub(crate) async fn service_users(
         span.record("status", 403).record("message", "only management may create service users");
         return Err((StatusCode::FORBIDDEN, "only management may create service users".to_string()));
     };
-    super::handle::service_users(&pool, management.id.clone(), body)
+    super::handle::service_users(&pool, management.id.clone(), management.company_id.clone(), body)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

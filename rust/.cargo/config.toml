@@ -18,9 +18,10 @@ TIMESHEET_DIR = "/Users/u/jsapps/timesheet"
 SPRING_DIR = "/Users/u/htmlapps/springcarerecruitment.com"
 WEB_DIR = { value = "../app/webApp/build/dist/wasmJs/productionExecutable", relative = true }
 MEDIA_DIR = "/Users/u/dbapps/femi/dufs"
+SURREALDB_URL = "surrealkv:///Users/u/dbapps/femi/surrealdb/femi"
 
-SERVICE_SPRINGCARERECRUITMENT_COM = '{"run":"cd $HOME/htmlapps/springcarerecruitment.com && npm start","addr":"0.0.0.0:9001","ssldir":"/Users/u/sslapps/femi/","color":"bright magenta"}'
+SERVICE_SPRINGCARERECRUITMENT_COM = '{"run":"cd $HOME/htmlapps/springcarerecruitment.com && npm start","addr":"localhost:9001","ssldir":"/Users/u/sslapps/femi/","color":"bright magenta"}'
 SERVICE_FEMI_MARKET = '{"ssldir":"/Users/u/sslapps/femi/"}'
 SERVICE_MARIADB = '{"run":"mariadb-admin -u u -pabc123 shutdown; mariadbd --datadir=$HOME/dbapps/femi/mariadb"}'
-SERVICE_KOTLIN_JOB = '{"run":"cd $HOME/pythonapps/kotlin-job && PORT=9017 python3 server.py","path":"/kotlin","addr":"0.0.0.0:9017"}'
-#SERVICE_TIMESHEET_FEMI_MARKET = '{"run":"cd $HOME/jsapps/timesheet && npm start -- --port 9008 -H 0.0.0.0","addr":"0.0.0.0:9008","ssldir":"/Users/u/sslapps/femi/"}'
+SERVICE_KOTLIN_JOB = '{"run":"cd $HOME/pythonapps/kotlin-job && PORT=9017 python3 server.py","path":"/kotlin","addr":"localhost:9017","strip_prefix":true}'
+SERVICE_TIMESHEET = '{"run":"cd $HOME/jsapps/timesheet && (grep -q trailingSlash next.config.mjs || ((grep -q basePath next.config.mjs || sed -i \"\" \"s|const nextConfig = {|const nextConfig = { basePath: \\\"/timesheet\\\",|\" next.config.mjs) && sed -i \"\" \"s|basePath: \\\"/timesheet\\\",|basePath: \\\"/timesheet\\\", trailingSlash: true,|\" next.config.mjs && npm run build)) && npm start -- --port 9008 -H 0.0.0.0","path":"/timesheet","addr":"localhost:9008"}'

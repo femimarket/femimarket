@@ -1,0 +1,10 @@
+ALTER TABLE care.users DROP FOREIGN KEY IF EXISTS `users_company_id`;
+ALTER TABLE care.users DROP FOREIGN KEY IF EXISTS `users_created_by`;
+ALTER TABLE care.users DROP FOREIGN KEY IF EXISTS `users_updated_by`;
+ALTER TABLE care.users MODIFY COLUMN id UUID NOT NULL DEFAULT UUID_v7();
+ALTER TABLE care.users MODIFY COLUMN company_id UUID NULL;
+ALTER TABLE care.users MODIFY COLUMN created_by UUID NOT NULL;
+ALTER TABLE care.users MODIFY COLUMN updated_by UUID NOT NULL;
+ALTER TABLE care.users ADD CONSTRAINT `users_company_id` FOREIGN KEY IF NOT EXISTS `users_company_id` (company_id) REFERENCES care.users (id);
+ALTER TABLE care.users ADD CONSTRAINT `users_created_by` FOREIGN KEY IF NOT EXISTS `users_created_by` (created_by) REFERENCES care.users (id);
+ALTER TABLE care.users ADD CONSTRAINT `users_updated_by` FOREIGN KEY IF NOT EXISTS `users_updated_by` (updated_by) REFERENCES care.users (id);

@@ -17,13 +17,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import femi.app.shared.generated.resources.Res
-import femi.app.shared.generated.resources.care_account_service_users
 import femi.app.shared.generated.resources.care_account_staffs
+import femi.app.shared.generated.resources.care_account_users
 import femi.app.shared.generated.resources.care_availability
-import femi.app.shared.generated.resources.care_clients
 import femi.app.shared.generated.resources.care_nav_account
 import femi.app.shared.generated.resources.care_nav_availability
 import femi.app.shared.generated.resources.care_staff
+import femi.app.shared.generated.resources.care_users
 import market.femi.CarouselMenu
 import market.femi.CarouselMenuItem
 import market.femi.Footer
@@ -57,9 +57,9 @@ fun CareAccount(state: State) {
             CarouselMenu(
                 items = listOf(
                     CarouselMenuItem(
-                        title = stringResource(Res.string.care_account_service_users),
-                        imagePainter = painterResource(Res.drawable.care_clients),
-                        onClick = { state.nav.openCareServiceUserList() },
+                        title = stringResource(Res.string.care_account_users),
+                        imagePainter = painterResource(Res.drawable.care_users),
+                        onClick = { state.nav.openCareUserList() },
                     ),
                     CarouselMenuItem(
                         title = stringResource(Res.string.care_nav_availability),

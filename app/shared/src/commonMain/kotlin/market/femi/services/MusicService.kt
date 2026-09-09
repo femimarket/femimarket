@@ -26,7 +26,7 @@ class RealOpenApiMusicService(
     override suspend fun uploadAsset(name: String, bytes: ByteArray): Asset {
         // the generated client leaves the multipart plumbing to the caller: the
         // Content-Disposition filename is REQUIRED — the server 400s without it.
-        val response = api.post(
+        val response = api.create(
             FormPart(
                 "file",
                 InputProvider(bytes.size.toLong()) { ByteReadPacket(bytes) },

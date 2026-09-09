@@ -1,5 +1,5 @@
 use crate::assignments::Assignment;
-use crate::availabilities::Availability;
+use crate::holidays::Holiday;
 use crate::banned_double_ups::BannedDoubleUp;
 use crate::blacklisted_workers::BlacklistedWorker;
 use crate::break_rules::BreakRule;
@@ -216,7 +216,7 @@ pub async fn solve(
     let staffs: Vec<Staff> = conn.query(include_str!("staffs.sql")).await?;
 
     let availability: HashMap<StaffDay, Vec<DayHours>> =
-        conn.exec::<Availability, _, _>(include_str!("availabilities.sql"), span.clone()).await?
+        conn.exec::<Holiday, _, _>(include_str!("holidays.sql"), span.clone()).await?
             .iter()
             .flat_map(|a| span_dates.iter()
                 .filter(|d| a.from_date <= **d && **d <= a.to_date)

@@ -1,0 +1,1 @@
+ALTER TABLE care.whitelists ADD SYSTEM VERSIONING;

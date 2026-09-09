@@ -10,39 +10,59 @@ pub mod route;
 
 use chrono::Timelike;
 use mysql_async::prelude::{FromRow, FromValue};
+use crate::users::Availability;
 
 #[derive(Clone, Debug, PartialEq, Eq, FromValue, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
-#[mysql(crate_name = "mysql_async", is_string)]
+#[mysql(crate_name = "mysql_async", is_string, rename_all = "snake_case")]
 pub enum ShiftType {
-    Blueprint,
-    Assigned,
+    Breakfast30,
+    Breakfast45,
+    Breakfast60,
+    Lunch30,
+    Lunch45,
+    Lunch60,
+    Tea30,
+    Tea45,
+    Tea60,
+    Bedtime30,
+    Bedtime45,
+    Bedtime60,
+    LongHours,
+    WakingNight,
+    LiveIn,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, FromValue, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+#[mysql(crate_name = "mysql_async", is_string)]
+pub enum Status {
+    Draft,
+    Active,
+    Cancelled,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, FromRow, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 #[mysql(crate_name = "mysql_async", table_name = "shifts")]
 pub struct Shift {
-    pub id: i32,
-    pub client_id: i32,
-    pub on_date: chrono::NaiveDate,
-    /// When the call may begin and how long it runs.
-    pub time_rule_id: i32,
-    /// The preference governing this call, like its other rules.
-    pub whitelist_id: Option<i32>,
-    pub blacklist_id: Option<i32>,
-    pub preference_id: Option<i32>,
-    /// Rows of one double-up share the leader row's id here; the leader
-    /// points at itself. Null = a single.
-    pub double_up_id: Option<i32>,
-    /// Roundsys shift pk, while that system is still pushed to.
-    pub roundsys_pk: Option<String>,
-    pub note: String,
-    /// Who asserted this fact, and when.
-    pub user_id: String,
+    pub id: String,
+    pub service_user_id: String,
+    pub availability: Availability,
+    pub shift_type: Option<ShiftType>,
+    pub earliest_start: Option<chrono::NaiveTime>,
+    pub latest_start: Option<chrono::NaiveTime>,
+    pub ideal_start: Option<chrono::NaiveTime>,
+    pub permissioned_from: Option<chrono::NaiveTime>,
+    pub permissioned_to: Option<chrono::NaiveTime>,
+    pub duration_mins: Option<i32>,
+    pub max_late_mins: Option<i32>,
+    pub staff1_id: Option<String>,
+    pub staff2_id: Option<String>,
+    pub staffs_required: i32,
+    pub status: Status,
+    pub reason: String,
+    pub created_by: String,
+    pub updated_by: String,
     pub created_at: chrono::NaiveDateTime,
-    /// Cancellation is the one sanctioned update. Null = live; set = the
-    /// why and when of the cancellation, in fields that say so themselves.
-    pub cancelled_note: Option<String>,
-    pub cancelled_at: Option<chrono::NaiveDateTime>,
+    pub updated_at: chrono::NaiveDateTime,
 }
 
 /// A shift joined with the time rule it points at and the client it serves:
@@ -72,7 +92,7 @@ pub struct ShiftTimeRuleClient {
     pub permissioned_to: Option<chrono::NaiveTime>,
     pub duration_mins: i32,
     pub max_late_mins: i32,
-    pub call_type: super::time_rules::CallType,
+    pub call_type: ShiftType,
     pub client_name: String,
     pub client_postcode_id: String,
 }

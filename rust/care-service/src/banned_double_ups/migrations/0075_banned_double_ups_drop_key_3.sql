@@ -1,0 +1,1 @@
+ALTER TABLE IF EXISTS care.banned_double_ups DROP FOREIGN KEY IF EXISTS `3`;

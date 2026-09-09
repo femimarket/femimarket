@@ -1,0 +1,2 @@
+ALTER TABLE IF EXISTS care.weight_penalty_per_minute_permissioned_stretch DROP FOREIGN KEY IF EXISTS `fk-weight_penalty_per_minute_permissioned_stretch-user_id`;
+ALTER TABLE IF EXISTS care.weight_penalty_per_minute_permissioned_stretch DROP FOREIGN KEY IF EXISTS `weight_penalty_per_minute_permissioned_stretch_ibfk_1`;

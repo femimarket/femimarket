@@ -1,5 +1,5 @@
 use axum::body::Body;
-use axum::extract::Request;
+use axum::extract::{OriginalUri, Request};
 use axum::http::header::{CONNECTION, CONTENT_LENGTH, HOST, TRANSFER_ENCODING};
 use axum::http::StatusCode;
 use axum::response::{Redirect, Response};
@@ -20,6 +20,8 @@ pub struct Service {
     pub addr: Option<String>,
     pub ssldir: Option<std::path::PathBuf>,
     pub color: Option<String>,
+    #[serde(default)]
+    pub strip_prefix: bool,
 }
 
 pub async fn serve(
@@ -125,7 +127,7 @@ pub async fn serve(
 
     let matrix = client.clone();
     let root = Router::new()
-        .route("/.well-known/matrix/{*path}", any(move |request| forward(matrix.clone(), "https://matrix.femi.market".to_string(), request)))
+        .route("/.well-known/matrix/{*path}", any(move |request| forward(matrix.clone(), "https://matrix.femi.market".to_string(), false, request)))
         .nest("/api/care", care_service::server::start_server(database_url).await?)
         .nest("/api/travel", travel_service::server::start_server(travel_database_url).await?)
         .nest("/api/ui", ui_service::server::start_server(ui_database_url).await?)
@@ -142,8 +144,9 @@ pub async fn serve(
         let slash = format!("{path}/");
         let target = slash.clone();
         let addr = addr.clone();
+        let strip_prefix = service.strip_prefix;
         root.route(path, get(move || async move { Redirect::temporary(&target) }))
-            .nest(&slash, Router::new().fallback(move |request| forward(proxy.clone(), format!("http://{addr}"), request)))
+            .nest(&slash, Router::new().fallback(move |request| forward(proxy.clone(), format!("http://{addr}"), strip_prefix, request)))
     });
 
     let services = std::sync::Arc::new(services);
@@ -163,7 +166,7 @@ pub async fn serve(
                     .to_string(),
             };
             match services.iter().find(|service| service.host.as_deref() == Some(host.as_str()) || service.host.as_deref() == host.strip_prefix("www.")) {
-                Some(Service { addr: Some(addr), path: None, .. }) => forward(client, format!("http://{addr}"), request).await,
+                Some(Service { addr: Some(addr), path: None, .. }) => forward(client, format!("http://{addr}"), false, request).await,
                 _ => {
                     let Ok(response) = root.oneshot(request).await;
                     Ok(response)
@@ -214,8 +217,13 @@ pub async fn serve(
     Ok(())
 }
 
-async fn forward(client: reqwest::Client, upstream: String, request: Request) -> Result<Response, StatusCode> {
-    let path = request.uri().path_and_query().map(|path| path.as_str().to_string()).ok_or(StatusCode::BAD_REQUEST)?;
+async fn forward(client: reqwest::Client, upstream: String, strip_prefix: bool, request: Request) -> Result<Response, StatusCode> {
+    let path = match strip_prefix {
+        true => request.uri().path_and_query(),
+        false => request.extensions().get::<OriginalUri>().and_then(|uri| uri.path_and_query()),
+    }
+    .map(|path| path.as_str().to_string())
+    .ok_or(StatusCode::BAD_REQUEST)?;
     let (parts, body) = request.into_parts();
     let mut upstream_request = client.request(parts.method, format!("{upstream}{path}"));
     for (name, value) in &parts.headers {

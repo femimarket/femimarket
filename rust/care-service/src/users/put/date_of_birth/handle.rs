@@ -10,6 +10,7 @@ pub(crate) async fn date_of_birth(pool: &Pool, id: String, updated_by: String, b
         include_str!("date_of_birth.sql"),
         params! {
             "date_of_birth" => body.date_of_birth,
+            "reason" => body.reason,
             "updated_by" => updated_by,
             "id" => &id,
         },

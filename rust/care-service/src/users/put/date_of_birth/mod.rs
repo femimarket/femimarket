@@ -4,4 +4,5 @@ pub mod route;
 #[derive(serde::Deserialize, utoipa::ToSchema)]
 pub struct UserDateOfBirth {
     pub date_of_birth: chrono::NaiveDate,
+    pub reason: String,
 }

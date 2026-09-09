@@ -1,0 +1,2 @@
+ALTER TABLE IF EXISTS care.weight_penalty_uncovered_high_priority_multiplier DROP FOREIGN KEY IF EXISTS `fk-weight_penalty_uncovered_high_priority_multiplier-user_id`;
+ALTER TABLE IF EXISTS care.weight_penalty_uncovered_high_priority_multiplier DROP FOREIGN KEY IF EXISTS `weight_penalty_uncovered_high_priority_multiplier_ibfk_1`;

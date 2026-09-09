@@ -1,0 +1,1 @@
+ALTER TABLE IF EXISTS care.passenger_rules DROP FOREIGN KEY IF EXISTS `2`;

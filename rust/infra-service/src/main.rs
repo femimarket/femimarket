@@ -17,6 +17,12 @@ enum Command {
         #[arg(long)]
         out: std::path::PathBuf,
     },
+    Migrate {
+        #[arg(long)]
+        service: std::path::PathBuf,
+        #[arg(long)]
+        name: String,
+    },
     Serve {
         #[arg(long, env = "DATABASE_URL")]
         database_url: String,
@@ -65,6 +71,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     match cli.command {
         Command::Caddy { caddyfile, out } => infra_service::commands::caddy::command::caddy(&caddyfile, &out),
+        Command::Migrate { service, name } => infra_service::commands::migrate::command::migrate(&service, &name),
         Command::Serve {
             database_url,
             travel_database_url,

@@ -4,7 +4,7 @@ pub mod activities;
 pub mod activity_links;
 pub mod assignment_types;
 pub mod assignments;
-pub mod availabilities;
+pub mod holidays;
 pub mod blacklisted_workers;
 pub mod blacklists;
 pub mod break_rules;

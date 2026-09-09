@@ -88,30 +88,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let database_url = cli.database_url;
     match cli.command {
         Command::Init => {
-            use mysql_async::prelude::*;
-            let pool = mysql_async::Pool::new(database_url.as_str());
-            let mut conn = pool.get_conn().await?;
-            let src = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src"));
-            for migrations in std::iter::once(src.join("migrations"))
-                .chain(std::fs::read_dir(src)?.flatten().map(|module| module.path().join("migrations")))
-                .filter(|migrations| migrations.is_dir())
-            {
-                let mut files: Vec<_> = std::fs::read_dir(migrations)?
-                    .flatten()
-                    .map(|file| file.path())
-                    .filter(|file| file.extension().is_some_and(|extension| extension == "sql"))
-                    .collect();
-                files.sort();
-                for file in files {
-                    let result = conn.query_drop(std::fs::read_to_string(&file)?).await;
-                    if !file.to_string_lossy().contains("optional") {
-                        result?;
-                    }
-                }
-            }
-            drop(conn);
-            pool.disconnect().await?;
-            println!("schema ready");
+            care_service::commands::init::init(&database_url).await?;
         }
         Command::Openapi => {
             use utoipa::OpenApi;
