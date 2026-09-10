@@ -1,0 +1,3 @@
+ALTER TABLE care.shifts ADD COLUMN IF NOT EXISTS weight INT NOT NULL DEFAULT 1;
+ALTER TABLE care.shifts ADD COLUMN IF NOT EXISTS max_early_leave_min INT NULL;
+ALTER TABLE care.shifts ADD COLUMN IF NOT EXISTS gender ENUM('Female', 'Male') NULL;

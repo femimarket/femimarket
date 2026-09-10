@@ -1,3 +1,3 @@
-SELECT id, staff_id, from_date, `to_date`, start_time, end_time, note, user_id, created_at, updated_note, updated_at, approved_note, approved
+SELECT id, staff_id, availability, is_on, reason, created_by, updated_by, created_at, updated_at
 FROM care.holidays
-WHERE updated_at IS NULL AND from_date <= :to_date AND `to_date` >= :from_date;
+WHERE is_on AND availability LIKE CONCAT(:day, '%');

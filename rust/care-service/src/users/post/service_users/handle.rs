@@ -13,7 +13,6 @@ pub(crate) async fn service_users(pool: &Pool, created_by: String, company_id: O
             "last_name" => body.last_name,
             "created_by" => created_by,
             "company_id" => company_id,
-            "reason" => body.reason,
         },
     )
     .await

@@ -5,5 +5,4 @@ pub mod route;
 pub struct UserServiceUser {
     pub first_name: String,
     pub last_name: String,
-    pub reason: String,
 }

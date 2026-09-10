@@ -21,6 +21,7 @@ BEGIN NOT ATOMIC
         friday_morning, friday_lunch, friday_tea, friday_evening, friday_night,
         saturday_morning, saturday_lunch, saturday_tea, saturday_evening, saturday_night,
         sunday_morning, sunday_lunch, sunday_tea, sunday_evening, sunday_night,
+        distinct_staff_per_day, staff_call_per_day, break_mins, break_required_after_mins, gender, transport,
         reason,
         created_by,
         updated_by,

@@ -25,6 +25,7 @@ dependencyResolutionManagement {
             }
         }
         mavenCentral()
+        maven("https://gitlab.com/api/v4/projects/75787860/packages/maven")
         ivy("https://github.com/r5py/r5/releases/download") {
             patternLayout { artifact("[revision]/[artifact]-[revision]-all.jar") }
             metadataSources { artifact() }

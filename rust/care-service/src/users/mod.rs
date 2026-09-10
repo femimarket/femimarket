@@ -58,6 +58,22 @@ pub enum Availability {
     SundayNight,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, FromValue, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+#[mysql(crate_name = "mysql_async", is_string)]
+pub enum Gender {
+    Female,
+    Male,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, FromValue, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+#[mysql(crate_name = "mysql_async", is_string)]
+pub enum Transport {
+    Public,
+    Car1,
+    Scooter0,
+    Bike0,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, FromRow, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 #[mysql(crate_name = "mysql_async", table_name = "users")]
 pub struct User {
@@ -108,6 +124,12 @@ pub struct User {
     pub sunday_tea: bool,
     pub sunday_evening: bool,
     pub sunday_night: bool,
+    pub distinct_staff_per_day: Option<i32>,
+    pub staff_call_per_day: Option<i32>,
+    pub break_mins: Option<i32>,
+    pub break_required_after_mins: Option<i32>,
+    pub gender: Option<Gender>,
+    pub transport: Option<Transport>,
     pub reason: String,
     pub created_by: String,
     pub updated_by: String,
