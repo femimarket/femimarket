@@ -1,10 +1,10 @@
 use mysql_async::prelude::*;
 use mysql_async::{params, Pool};
 
-use crate::users::post::service_users::UserServiceUser;
+use crate::users::post::service_users::UserPostServiceUser;
 use crate::users::User;
 
-pub(crate) async fn service_users(pool: &Pool, created_by: String, company_id: Option<String>, body: UserServiceUser) -> Result<Option<User>, mysql_async::Error> {
+pub(crate) async fn service_users(pool: &Pool, created_by: String, company_id: Option<String>, body: UserPostServiceUser) -> Result<Option<User>, mysql_async::Error> {
     let mut conn = pool.get_conn().await?;
     conn.exec_first(
         include_str!("service_users.sql"),

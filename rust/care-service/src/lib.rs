@@ -39,6 +39,7 @@ pub mod skills;
 // pub mod supervisions;
 // pub mod supervisors;
 // pub mod transport_modes;
+pub mod travel_times;
 pub mod users;
 // pub mod weight_min_same_client_gap_mins;
 // pub mod weight_penalty_non_preferred_worker;

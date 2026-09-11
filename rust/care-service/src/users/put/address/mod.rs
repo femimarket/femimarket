@@ -2,7 +2,7 @@ pub mod handle;
 pub mod route;
 
 #[derive(serde::Deserialize, utoipa::ToSchema)]
-pub struct UserAddress {
+pub struct UserPutAddress {
     pub address_line1: Option<String>,
     pub address_line2: Option<String>,
     pub town: Option<String>,

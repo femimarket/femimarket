@@ -6,7 +6,7 @@
 #[dependencies]
 [workspace]
 resolver = "3"
-members = ["id3-write-protagonist", "id3-extract-image", "id3-extract-protagonist", "id3-write-sylt", "id3-read", "fal-z-image-turbo", "music-service", "meta-service", "care-service", "chat-service", "travel-service", "motis-service", "match-service", "ui-service", "matrix-service", "matrix-service/client", "localisation-service", "geo-service", "infra-service", "wordpress-service"]
+members = ["id3-write-protagonist", "id3-extract-image", "id3-extract-protagonist", "id3-write-sylt", "id3-read", "fal-z-image-turbo", "music-service", "meta-service", "care-service", "chat-service", "travel-service", "motis-service", "match-service", "ui-service", "matrix-service", "matrix-service/client", "localisation-service", "geo-service", "infra-service", "wordpress-service", "zinc-service"]
 
 
 [workspace.dependencies]

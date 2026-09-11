@@ -1,0 +1,12 @@
+[package]
+name = "zinc-service"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+clap = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true, features = ["serde"] }
+cqrs-es = {version = "0.5.0"}
+uuid = { workspace = true, features = ["serde"] }

@@ -19,8 +19,8 @@ import market.femi.care.apis.ShiftsApi
 import market.femi.care.apis.UsersApi
 import kotlinx.datetime.LocalDate
 import market.femi.care.models.User
-import market.femi.care.models.UserDateOfBirth
-import market.femi.care.models.UserServiceUser
+import market.femi.care.models.UserPutDateOfBirth
+import market.femi.care.models.UserPostServiceUser
 
 @Serializable
 data class CandidateName(
@@ -156,7 +156,7 @@ class RealOpenApiCareService(
     }
 
     override suspend fun createServiceUser(firstName: String, lastName: String): User {
-        val response = UsersApi(url, http.client).serviceUsers_0(UserServiceUser(firstName, lastName))
+        val response = UsersApi(url, http.client).serviceUsers_0(UserPostServiceUser(firstName, lastName))
         if (!response.success) {
             log.e { "[createServiceUser] ${response.status}" }
             error("[createServiceUser] ${response.status}")

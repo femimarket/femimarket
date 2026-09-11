@@ -1,10 +1,10 @@
 use mysql_async::prelude::*;
 use mysql_async::{params, Pool};
 
-use crate::users::put::address::UserAddress;
+use crate::users::put::address::UserPutAddress;
 use crate::users::User;
 
-pub(crate) async fn address(pool: &Pool, id: String, matrix_id: i32, body: UserAddress) -> Result<Option<User>, mysql_async::Error> {
+pub(crate) async fn address(pool: &Pool, id: String, matrix_id: i32, body: UserPutAddress) -> Result<Option<User>, mysql_async::Error> {
     let mut conn = pool.get_conn().await?;
     conn.exec_drop(
         include_str!("address.sql"),

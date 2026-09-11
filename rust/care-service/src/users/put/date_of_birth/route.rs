@@ -4,7 +4,7 @@ use axum::Json;
 use axum::Router;
 use mysql_async::Pool;
 
-use crate::users::put::date_of_birth::UserDateOfBirth;
+use crate::users::put::date_of_birth::UserPutDateOfBirth;
 use crate::users::route::Me;
 use crate::users::{User, UserType};
 
@@ -17,7 +17,7 @@ pub(crate) fn route() -> Router<Pool> {
     path = "/users/{id}/date-of-birth",
     tag = "users",
     params(("id" = String, Path)),
-    request_body = UserDateOfBirth,
+    request_body = UserPutDateOfBirth,
     responses((status = OK, body = User), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
 )]
 #[tracing::instrument(
@@ -32,7 +32,7 @@ pub(crate) async fn date_of_birth(
     State(pool): State<Pool>,
     me: Me,
     Path(id): Path<String>,
-    Json(body): Json<UserDateOfBirth>,
+    Json(body): Json<UserPutDateOfBirth>,
 ) -> Result<Json<User>, (StatusCode, String)> {
     let span = tracing::Span::current();
     span.record("user", tracing::field::display(&me.matrix_user.matrix_user_id));

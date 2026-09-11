@@ -1606,6 +1606,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "cqrs-es"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "de58236a73fe80ff6cd1af71c5205ce5652033f0cb47b42f820d82481903fe12"
+dependencies = [
+ "async-trait",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.19",
+ "tokio",
+]
+
+[[package]]
 name = "crc"
 version = "3.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9576,6 +9589,18 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "zinc-service"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "clap 4.6.4",
+ "cqrs-es",
+ "serde",
+ "serde_json",
+ "uuid",
 ]
 
 [[package]]
