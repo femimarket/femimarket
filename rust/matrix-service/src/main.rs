@@ -1,5 +1,34 @@
+use clap::{Parser, Subcommand};
 use matrix_service::commands;
-use matrix_service::server::{Cli, Command};
+
+#[derive(Parser, Clone)]
+#[command(name = "matrix-service", about = "Matrix service")]
+pub struct Cli {
+    #[arg(long, env = "DATABASE_URL")]
+    pub database_url: String,
+    #[arg(long, env = "MATRIX_URL")]
+    pub matrix_url: String,
+    #[command(flatten)]
+    pub verbosity: clap_verbosity_flag::Verbosity,
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Subcommand, Clone)]
+pub enum Command {
+    Init,
+    Openapi,
+    Serve {
+        #[arg(long)]
+        port: u16,
+    },
+    Auth {
+        #[arg(long, env = "AUTH_DIR")]
+        auth_dir: std::path::PathBuf,
+        #[arg(long, env = "CLIENT_URI")]
+        client_uri: reqwest::Url,
+    },
+}
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -43,10 +72,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         Command::Openapi => {
             use utoipa::OpenApi;
-            println!("{}", matrix_service::server::ApiDoc::openapi().to_pretty_json()?);
+            println!("{}", matrix_service::commands::serve::ApiDoc::openapi().to_pretty_json()?);
         }
         Command::Serve { port } => {
-            commands::serve::serve(cli, port).await?;
+            commands::serve::serve(&cli.database_url, &cli.matrix_url, port).await?;
+        }
+        Command::Auth { auth_dir, client_uri } => {
+            commands::auth::command::auth(&cli.matrix_url, &auth_dir, client_uri).await?;
         }
     }
     Ok(())

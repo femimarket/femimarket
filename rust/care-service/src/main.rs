@@ -1,6 +1,7 @@
 use care_service::commands::get_clients::get_clients;
 use care_service::commands::get_staffs::get_staffs;
 use care_service::sync_travel_times;
+use care_service::users::Availability;
 use clap::{Parser, Subcommand};
 
 #[derive(Parser)]
@@ -67,6 +68,16 @@ enum Command {
         #[arg(long)]
         port: u16,
     },
+    Rota {
+        #[arg(long, env = "GEO_DATABASE_URL")]
+        geo_database_url: String,
+        #[arg(long, env = "MOTIS_URL")]
+        motis_url: String,
+        #[arg(long)]
+        parent_id: String,
+        #[arg(long, value_enum, num_args = 1.., required = true)]
+        availability: Vec<Availability>,
+    },
 }
 
 #[tokio::main]
@@ -88,11 +99,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let database_url = cli.database_url;
     match cli.command {
         Command::Init => {
-            care_service::commands::init::init(&database_url).await?;
+            care_service::commands::init::command::init(&database_url).await?;
         }
         Command::Openapi => {
             use utoipa::OpenApi;
-            println!("{}", care_service::server::ApiDoc::openapi().to_pretty_json()?);
+            println!("{}", care_service::commands::serve::ApiDoc::openapi().to_pretty_json()?);
         }
         Command::GetStaffs {
             region,
@@ -125,6 +136,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         Command::Serve { port } => {
             care_service::commands::serve::serve(&database_url, port).await?;
+        }
+        Command::Rota { geo_database_url, motis_url, parent_id, availability } => {
+            care_service::commands::rota::command::rota(&database_url, &geo_database_url, &motis_url, &parent_id, availability).await?;
         }
     }
     Ok(())

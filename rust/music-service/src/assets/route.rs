@@ -1,6 +1,6 @@
 use axum::Router;
 
-use crate::server::AppState;
+use crate::commands::serve::AppState;
 
 pub fn route() -> Router<AppState> {
     Router::new().merge(super::post::route::route())

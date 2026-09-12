@@ -59,7 +59,6 @@ pub mod weights;
 pub mod whitelists;
 // pub mod time_rules;
 pub mod commands;
-pub mod server;
 
 pub async fn sync_travel_times(
     server: &str,

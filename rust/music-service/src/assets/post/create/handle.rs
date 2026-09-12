@@ -5,7 +5,7 @@ use mysql_async::prelude::*;
 use tokio::io::{AsyncRead, AsyncReadExt};
 
 use crate::assets::{Asset, AssetType};
-use crate::server::AppState;
+use crate::commands::serve::AppState;
 
 // bytes go straight to disk, never held whole in ram. rows come last: a row
 // pointing at a file that never finished is the failure mode to avoid.
@@ -28,7 +28,7 @@ pub(crate) async fn create(
         return Err(format!("asset '{name}' already exists").into());
     }
 
-    let path = std::path::Path::new(&state.cli.fs_url).join(&name);
+    let path = std::path::Path::new(&state.fs_url).join(&name);
     let mut file = tokio::fs::File::create(&path).await?;
     tokio::io::copy(&mut reader, &mut file).await?;
 
@@ -59,7 +59,7 @@ pub(crate) async fn create(
                             .await?
                             .is_none()
                         {
-                            tokio::fs::write(std::path::Path::new(&state.cli.fs_url).join(&cover_name), &picture.data).await?;
+                            tokio::fs::write(std::path::Path::new(&state.fs_url).join(&cover_name), &picture.data).await?;
                             conn.exec_drop(
                                 include_str!("create.sql"),
                                 params! { "user_id" => user_id, "name" => &cover_name, "asset_type" => AssetType::FrontCover },

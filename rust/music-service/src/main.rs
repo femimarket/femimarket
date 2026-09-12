@@ -1,5 +1,48 @@
+use clap::{Parser, Subcommand};
 use music_service::commands;
-use music_service::server::{Cli, Command};
+
+#[derive(Parser, Clone)]
+#[command(name = "music-service", about = "Music service")]
+pub struct Cli {
+    #[arg(long, env = "DATABASE_URL")]
+    pub database_url: String,
+    #[arg(long, env = "MATRIX_URL")]
+    pub matrix_url: String,
+    #[arg(long, env = "FS_URL")]
+    pub fs_url: String,
+    #[command(flatten)]
+    pub verbosity: clap_verbosity_flag::Verbosity,
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Subcommand, Clone)]
+pub enum Command {
+    Init,
+    Openapi,
+    Serve {
+        #[arg(long,)]
+        web_dir: String,
+        #[arg(long,)]
+        alibaba_studio_api: String,
+        #[arg(long,)]
+        alibaba_studio_base: String,
+        #[arg(long,)]
+        fal_key: String,
+        #[arg(long,)]
+        comfy_key: String,
+        #[arg(long,)]
+        ngrok_ai: String,
+        #[arg(long,)]
+        ngrok_ai_url: String,
+        #[arg(long,)] qwen_asr_0_6b_dir: String,
+        #[arg(long,)] comfy_ltx2_3a2v_workflow: String,
+        #[arg(long,)] comfy_flux2_klein_i2i_workflow: String,
+        #[arg(long,)] comfy_flux2_dev_i2i_workflow: String,
+        #[arg(long,)] sslpub: String,
+        #[arg(long,)] sslpriv: String,
+    },
+}
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -43,7 +86,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         Command::Openapi => {
             use utoipa::OpenApi;
-            println!("{}", music_service::server::ApiDoc::openapi().to_pretty_json()?);
+            println!("{}", music_service::commands::serve::ApiDoc::openapi().to_pretty_json()?);
         }
         Command::Serve {
             web_dir,
@@ -61,7 +104,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             sslpriv,
         } => {
             commands::serve::serve(
-                cli.clone(),
+                &cli.database_url,
+                &cli.fs_url,
                 web_dir,
                 alibaba_studio_api,
                 alibaba_studio_base,

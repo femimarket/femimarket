@@ -8,6 +8,10 @@ futures = { workspace = true }
 utoipa = { workspace = true }
 travel-service = { path = "../travel-service" }
 matrix-client = { path = "../matrix-service/client" }
+geo-service = { path = "../geo-service" }
+tokio-postgres = { workspace = true }
+geo-client = { path = "../geo-service/client" }
+travel-client = { path = "../travel-service/client" }
 mysql_async = { workspace = true }
 surrealdb = { workspace = true }
 tokio = { workspace = true }

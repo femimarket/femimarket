@@ -17,6 +17,10 @@ enum Command {
         #[arg(long)]
         out: std::path::PathBuf,
     },
+    Init {
+        #[arg(long, env = "DATABASE_URL")]
+        database_url: String,
+    },
     Migrate {
         #[arg(long)]
         service: std::path::PathBuf,
@@ -26,8 +30,8 @@ enum Command {
     Serve {
         #[arg(long, env = "DATABASE_URL")]
         database_url: String,
-        #[arg(long, env = "TRAVEL_DATABASE_URL")]
-        travel_database_url: String,
+        #[arg(long, env = "MOTIS_URL")]
+        motis_url: String,
         #[arg(long, env = "UI_DATABASE_URL")]
         ui_database_url: String,
         #[arg(long, env = "LOCALISATION_DATABASE_URL")]
@@ -71,10 +75,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     match cli.command {
         Command::Caddy { caddyfile, out } => infra_service::commands::caddy::command::caddy(&caddyfile, &out),
+        Command::Init { database_url } => infra_service::commands::init::command::init(&database_url).await,
         Command::Migrate { service, name } => infra_service::commands::migrate::command::migrate(&service, &name),
         Command::Serve {
             database_url,
-            travel_database_url,
+            motis_url,
             ui_database_url,
             localisation_database_url,
             geo_database_url,
@@ -89,7 +94,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         } => {
             infra_service::commands::serve::command::serve(
                 &database_url,
-                &travel_database_url,
+                &motis_url,
                 &ui_database_url,
                 &localisation_database_url,
                 &geo_database_url,

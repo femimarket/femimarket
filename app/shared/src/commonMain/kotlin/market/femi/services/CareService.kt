@@ -62,7 +62,7 @@ class RealOpenApiCareService(
     override var users by mutableStateOf<List<User>>(emptyList())
 
     override suspend fun updateDateOfBirth(id: String, dateOfBirth: LocalDate): User {
-        val response = UsersApi(url, http.client).dateOfBirth(id, UserDateOfBirth(dateOfBirth))
+        val response = UsersApi(url, http.client).dateOfBirth(id, UserPutDateOfBirth(dateOfBirth, "!REPLACE_ME!"))
         if (!response.success) {
             log.e { "[updateDateOfBirth] ${response.status}" }
             error("[updateDateOfBirth] ${response.status}")

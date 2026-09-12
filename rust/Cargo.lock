@@ -1148,6 +1148,8 @@ dependencies = [
  "cp_sat",
  "csv",
  "futures",
+ "geo-client",
+ "geo-service",
  "matrix-client",
  "mysql_async",
  "reqwest 0.12.28",
@@ -1156,9 +1158,11 @@ dependencies = [
  "serde_urlencoded",
  "surrealdb",
  "tokio",
+ "tokio-postgres",
  "tower-http",
  "tracing",
  "tracing-subscriber",
+ "travel-client",
  "travel-service",
  "utoipa",
  "uuid",
@@ -2741,6 +2745,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "geo-client"
+version = "0.1.0"
+dependencies = [
+ "reqwest 0.13.4",
+ "serde",
+ "serde_json",
+ "serde_repr",
+ "url",
+]
+
+[[package]]
 name = "geo-service"
 version = "0.1.0"
 dependencies = [
@@ -2749,6 +2764,7 @@ dependencies = [
  "clap-verbosity-flag",
  "csv",
  "fast-osmpbf",
+ "matrix-service",
  "serde",
  "strum 0.28.0",
  "tokio",
@@ -3591,7 +3607,9 @@ dependencies = [
  "geo-service",
  "libc",
  "localisation-service",
+ "match-service",
  "matrix-service",
+ "music-service",
  "mysql_async",
  "owo-colors",
  "reqwest 0.12.28",
@@ -3607,6 +3625,7 @@ dependencies = [
  "tracing-subscriber",
  "travel-service",
  "ui-service",
+ "utoipa",
  "wordpress-service",
 ]
 
@@ -4577,7 +4596,9 @@ dependencies = [
  "chrono",
  "clap 4.6.4",
  "clap-verbosity-flag",
+ "matrix-client",
  "mysql_async",
+ "oauth2",
  "reqwest 0.12.28",
  "serde",
  "serde_json",
@@ -5108,6 +5129,7 @@ dependencies = [
  "getrandom 0.2.17",
  "http",
  "rand 0.8.7",
+ "reqwest 0.12.28",
  "serde",
  "serde_json",
  "serde_path_to_error",
@@ -8516,6 +8538,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "travel-client"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "reqwest 0.13.4",
+ "serde",
+ "serde_json",
+ "serde_repr",
+ "serde_with",
+ "url",
+]
+
+[[package]]
 name = "travel-service"
 version = "0.1.0"
 dependencies = [
@@ -8524,17 +8559,18 @@ dependencies = [
  "clap 4.6.4",
  "clap-verbosity-flag",
  "csv",
+ "geo-service",
  "motis-service",
  "mysql_async",
  "rayon",
  "rstar 0.13.0",
- "sea-orm",
  "serde",
  "serde_json",
  "tokio",
  "tower-http",
  "tracing",
  "tracing-subscriber",
+ "utoipa",
  "zip 6.0.0",
 ]
 

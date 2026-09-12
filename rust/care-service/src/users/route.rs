@@ -36,13 +36,7 @@ impl FromRequestParts<Pool> for Me {
         };
         let user = matrix_client::apis::users_api::me(&configuration)
             .await
-            .map_err(|e| match e {
-                matrix_client::apis::Error::ResponseError(response) => (
-                    StatusCode::UNAUTHORIZED,
-                    format!("{}/users/me {} {}", configuration.base_path, response.status, response.content),
-                ),
-                e => (StatusCode::UNAUTHORIZED, format!("{}/users/me {e}", configuration.base_path)),
-            })?;
+            .map_err(|e| (StatusCode::UNAUTHORIZED, e.to_string()))?;
         let users = super::get::me::handle::me(pool, user.id)
             .await
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;

@@ -18,7 +18,7 @@ pub enum UserType {
     Company,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, FromValue, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, FromValue, serde::Serialize, serde::Deserialize, utoipa::ToSchema, clap::ValueEnum)]
 #[mysql(crate_name = "mysql_async", is_string)]
 pub enum Availability {
     MondayMorning,
@@ -65,14 +65,7 @@ pub enum Gender {
     Male,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, FromValue, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
-#[mysql(crate_name = "mysql_async", is_string)]
-pub enum Transport {
-    Public,
-    Car1,
-    Scooter0,
-    Bike0,
-}
+pub use travel_service::travel::Transport;
 
 #[derive(Clone, Debug, PartialEq, Eq, FromRow, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 #[mysql(crate_name = "mysql_async", table_name = "users")]

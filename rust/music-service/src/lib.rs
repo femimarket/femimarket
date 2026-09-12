@@ -1,5 +1,4 @@
 pub mod commands;
-pub mod server;
 pub mod api;
 pub mod harness;
 pub mod assets;

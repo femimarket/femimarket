@@ -4,6 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+matrix-client = { path = "client" }
+oauth2 = "5"
 mysql_async = { workspace = true }
 tokio = { workspace = true }
 clap = { workspace = true }

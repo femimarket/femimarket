@@ -1,6 +1,9 @@
 [env]
 DATABASE_URL = "mysql://u:abc123@localhost"
 MATRIX_URL = "https://matrix.femi.market"
+MOTIS_URL = "http://localhost:9011"
+AUTH_DIR = "/Users/u/dbapps/femi/auth"
+CLIENT_URI = "https://femi.market"
 GEO_DATABASE_URL = "postgres://u@localhost/postgres"
 CADDYFILE = { value = "infra-service/src/commands/caddy/Caddyfile", relative = true }
 TRAVEL_DATABASE_URL = "mysql://u:abc123@localhost/care"

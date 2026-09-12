@@ -8,7 +8,7 @@ use axum_extra::TypedHeader;
 use futures::TryStreamExt;
 
 use crate::assets::Asset;
-use crate::server::AppState;
+use crate::commands::serve::AppState;
 
 pub(crate) fn route() -> Router<AppState> {
     Router::new().route("/assets", axum::routing::post(create))

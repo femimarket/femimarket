@@ -60,7 +60,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         Command::Openapi => {
             use utoipa::OpenApi;
-            println!("{}", match_service::server::ApiDoc::openapi().to_pretty_json()?);
+            println!("{}", match_service::commands::serve::ApiDoc::openapi().to_pretty_json()?);
         }
         Command::Serve { port } => {
             commands::serve::serve(&database_url, port).await?;

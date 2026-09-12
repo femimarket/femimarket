@@ -1,45 +1,33 @@
+use chrono::NaiveDate;
 use clap::{Parser, Subcommand};
 
 use travel_service::commands;
+use travel_service::travel::post::travel::TravelPostTravel;
+use geo_service::postcodes::Coord;
 
-#[derive(Parser)]
+#[derive(Parser, Clone)]
 #[command(name = "travel-service", about = "Travel time engine")]
-struct Cli {
-    #[arg(long, env = "DATABASE_URL")]
-    database_url: String,
+pub struct Cli {
+    #[arg(long, env = "MOTIS_URL")]
+    pub motis_url: String,
     #[command(flatten)]
-    verbosity: clap_verbosity_flag::Verbosity,
+    pub verbosity: clap_verbosity_flag::Verbosity,
     #[command(subcommand)]
-    command: Command,
+    pub command: Command,
 }
 
-#[derive(Subcommand)]
-enum Command {
-    LoadPostcodes {
-        #[arg(long)]
-        onspd: String,
-    },
+#[derive(Subcommand, Clone)]
+pub enum Command {
+    Openapi,
     Serve {
         #[arg(long)]
         port: u16,
     },
-    ExportTravelTimes {
+    Travel {
+        #[arg(long, num_args = 2, value_delimiter = ',', required = true)]
+        latlon: Vec<f64>,
         #[arg(long)]
-        from_date: String,
-        #[arg(long)]
-        to_date: String,
-    },
-    ComputeTravelTimes {
-        #[arg(long)]
-        from_date: String,
-        #[arg(long)]
-        to_date: String,
-        #[arg(long, env = "MOTIS_URL")]
-        motis_url: String,
-        #[arg(long, value_delimiter = ',', required = true)]
-        from_postcodes: Vec<String>,
-        #[arg(long, value_delimiter = ',', required = true)]
-        to_postcodes: Vec<String>,
+        date: Option<NaiveDate>,
     },
 }
 
@@ -59,38 +47,25 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     use tracing_subscriber::util::SubscriberInitExt;
     tracing_subscriber::registry().with(filter).with(f).init();
 
-    let database_url = cli.database_url;
     match cli.command {
+        Command::Openapi => {
+            use utoipa::OpenApi;
+            println!("{}", travel_service::commands::serve::ApiDoc::openapi().to_pretty_json()?);
+        }
         Command::Serve { port } => {
-            commands::serve::serve(&database_url, port).await?;
+            commands::serve::serve(&cli.motis_url, port).await?;
         }
-        Command::LoadPostcodes { onspd } => {
-            commands::load_postcodes::load_postcodes(&database_url, &onspd).await?;
-        }
-        Command::ExportTravelTimes { from_date, to_date } => {
-            commands::export_travel_times::export_travel_times(&database_url, &from_date, &to_date)
-                .await?;
-        }
-        Command::ComputeTravelTimes {
-            from_date,
-            to_date,
-            motis_url,
-            from_postcodes,
-            to_postcodes,
-        } => {
-            let trim = |list: Vec<String>| -> Vec<String> {
-                list.iter().map(|p| p.trim().to_string()).collect()
+        Command::Travel { latlon, date } => {
+            let [from_lat, from_long, to_lat, to_long] = latlon[..] else {
+                return Err(format!("expected --latlon as two lat,long values, got {latlon:?}").into());
             };
-            let report = commands::compute_travel_times::compute_travel_times(
-                &database_url,
-                &from_date,
-                &to_date,
-                &motis_url,
-                &trim(from_postcodes),
-                &trim(to_postcodes),
-            )
-            .await?;
-            println!("{report}");
+            let body = TravelPostTravel {
+                from: Coord { lat: from_lat, long: from_long },
+                to: Coord { lat: to_lat, long: to_long },
+                date,
+            };
+            let times = commands::travel::command::travel(&cli.motis_url, body).await?;
+            println!("{}", serde_json::to_string(&times)?);
         }
     }
     Ok(())

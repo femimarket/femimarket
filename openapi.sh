@@ -64,3 +64,10 @@ openapi-generator generate \
     --skip-validate-spec \
     -o rust/matrix-service/client \
     --additional-properties packageName=matrix-client
+GEO_DATABASE_URL="x" cargo run -q --manifest-path rust/Cargo.toml -p geo-service -- openapi > rust/target/geo-service-openapi.json
+openapi-generator generate \
+    -i rust/target/geo-service-openapi.json \
+    -g rust \
+    --skip-validate-spec \
+    -o rust/geo-service/client \
+    --additional-properties packageName=geo-client

@@ -26,7 +26,7 @@ pub struct Service {
 
 pub async fn serve(
     database_url: &str,
-    travel_database_url: &str,
+    motis_url: &str,
     ui_database_url: &str,
     localisation_database_url: &str,
     geo_database_url: &str,
@@ -128,14 +128,14 @@ pub async fn serve(
     let matrix = client.clone();
     let root = Router::new()
         .route("/.well-known/matrix/{*path}", any(move |request| forward(matrix.clone(), "https://matrix.femi.market".to_string(), false, request)))
-        .nest("/api/care", care_service::server::start_server(database_url).await?)
-        .nest("/api/travel", travel_service::server::start_server(travel_database_url).await?)
-        .nest("/api/ui", ui_service::server::start_server(ui_database_url).await?)
-        .nest("/api/localisation", localisation_service::server::start_server(localisation_database_url).await?)
-        .nest("/api/geo", geo_service::server::start_server(geo_database_url).await?)
-        .nest("/api/matrix", matrix_service::server::start_server(database_url, matrix_url).await?)
+        .nest("/api/care", care_service::commands::serve::start_server(database_url).await?)
+        .nest("/api/travel", travel_service::commands::serve::start_server(motis_url).await?)
+        .nest("/api/ui", ui_service::commands::serve::start_server(ui_database_url).await?)
+        .nest("/api/localisation", localisation_service::commands::serve::start_server(localisation_database_url).await?)
+        .nest("/api/geo", geo_service::commands::serve::start_server(geo_database_url).await?)
+        .nest("/api/matrix", matrix_service::commands::serve::start_server(database_url, matrix_url).await?)
         .route("/blog", get(|| async { Redirect::temporary("/blog/") }))
-        .nest("/blog/", wordpress_service::server::start_server(wp_dir, php_fpm).await?)
+        .nest("/blog/", wordpress_service::commands::serve::start_server(wp_dir, php_fpm).await?)
         .merge(super::web::web(web_dir, media_dir).await?);
 
     let root = services.iter().fold(root, |root, service| {

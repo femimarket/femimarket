@@ -6,7 +6,7 @@ use axum_extra::headers::authorization::Bearer;
 use axum_extra::headers::Authorization;
 use axum_extra::TypedHeader;
 
-use crate::server::AppState;
+use crate::commands::serve::AppState;
 use crate::users::User;
 
 pub(crate) fn route() -> Router<AppState> {

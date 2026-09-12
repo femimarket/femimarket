@@ -4,8 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-sea-orm = { workspace = true }
 mysql_async = { workspace = true }
+utoipa = { workspace = true }
 tokio = { workspace = true }
 clap = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
@@ -14,6 +14,7 @@ rayon = "1"
 serde = { workspace = true }
 serde_json = { workspace = true }
 motis-service = { path = "../motis-service" }
+geo-service = { path = "../geo-service" }
 zip = { workspace = true }
 csv = { workspace = true }
 axum = { workspace = true }

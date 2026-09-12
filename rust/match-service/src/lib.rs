@@ -9,7 +9,6 @@ pub mod prices;
 pub mod questionnaire_questions;
 pub mod questionnaires;
 pub mod questions;
-pub mod server;
 pub mod session_answers;
 pub mod sessions;
 pub mod translation_bold_spans;
