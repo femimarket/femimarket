@@ -6,6 +6,7 @@
 //! anything means appending a new rule (note mandatory) and repointing.
 
 pub mod get;
+pub mod put;
 pub mod route;
 
 use chrono::Timelike;

@@ -40,7 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
-import market.femi.CareUserAvailabilityRoute
+import market.femi.CareUserServiceUserAvailabilityRoute
 import market.femi.CareUserCreateUserNameRoute
 import market.femi.CareUserDateOfBirthRoute
 import market.femi.State
@@ -113,7 +113,7 @@ fun CareUserId(state: State, id: String) {
                     tonalElevation = 1.dp,
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable { state.nav.backStack.add(CareUserAvailabilityRoute(it.id)) },
+                        .clickable { state.nav.backStack.add(CareUserServiceUserAvailabilityRoute(it.id)) },
                 )
             }
         }

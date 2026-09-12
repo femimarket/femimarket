@@ -18,6 +18,8 @@ import kotlinx.serialization.json.put
 import market.femi.care.apis.ShiftsApi
 import market.femi.care.apis.UsersApi
 import kotlinx.datetime.LocalDate
+import market.femi.care.models.Shift
+import market.femi.care.models.ShiftPutRule
 import market.femi.care.models.User
 import market.femi.care.models.UserPutDateOfBirth
 import market.femi.care.models.UserPostServiceUser
@@ -41,6 +43,9 @@ interface CareService {
     suspend fun getUser(id: String): User
     suspend fun updateDateOfBirth(id: String, dateOfBirth: LocalDate): User
     suspend fun listServiceUsers(): List<User>
+    suspend fun listServiceUserShifts(id: String): List<Shift>
+    suspend fun getShift(id: String): Shift
+    suspend fun updateShiftRule(id: String, shiftPutRule: ShiftPutRule): Shift
     suspend fun listStaffs(): List<User>
     suspend fun listCandidates(): List<User>
     suspend fun listCompanies(): List<User>
@@ -107,12 +112,16 @@ class RealOpenApiCareService(
     }
 
     override suspend fun getMe() {
-        val response = UsersApi(url, http.client).me()
-        if (!response.success) {
-            log.e { "[getMe] ${response.status}" }
-            error("[getMe] ${response.status}")
+        try {
+            val response = UsersApi(url, http.client).me()
+            if (!response.success) {
+                log.e { "[getMe] ${response.status}" }
+                return
+            }
+            users = response.body()
+        } catch (e: Exception) {
+            log.e(e) { "[getMe] ${e.message}" }
         }
-        users = response.body()
     }
 
     override suspend fun createCandidate(): String {
@@ -169,6 +178,33 @@ class RealOpenApiCareService(
         if (!response.success) {
             log.e { "[getUser] ${response.status}" }
             error("[getUser] ${response.status}")
+        }
+        return response.body()
+    }
+
+    override suspend fun listServiceUserShifts(id: String): List<Shift> {
+        val response = ShiftsApi(url, http.client).serviceUser(id)
+        if (!response.success) {
+            log.e { "[listServiceUserShifts] ${response.status}" }
+            error("[listServiceUserShifts] ${response.status}")
+        }
+        return response.body()
+    }
+
+    override suspend fun getShift(id: String): Shift {
+        val response = ShiftsApi(url, http.client).id(id)
+        if (!response.success) {
+            log.e { "[getShift] ${response.status}" }
+            error("[getShift] ${response.status}")
+        }
+        return response.body()
+    }
+
+    override suspend fun updateShiftRule(id: String, shiftPutRule: ShiftPutRule): Shift {
+        val response = ShiftsApi(url, http.client).rule(id, shiftPutRule)
+        if (!response.success) {
+            log.e { "[updateShiftRule] ${response.status}" }
+            error("[updateShiftRule] ${response.status}")
         }
         return response.body()
     }

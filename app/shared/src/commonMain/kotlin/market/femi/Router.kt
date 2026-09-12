@@ -43,7 +43,8 @@ import market.femi.carer.CarerTasks
 import market.femi.carer.CareAccount
 import market.femi.carer.CareCandidateCheck
 import market.femi.carer.CareServers
-import market.femi.carer.users.CareUserAvailability
+import market.femi.carer.users.CareUserServiceUserAvailability
+import market.femi.carer.users.CareUserServiceUserShift
 import market.femi.carer.users.CareUserCreateUserName
 import market.femi.carer.users.CareUserDateOfBirth
 import market.femi.carer.users.CareUserId
@@ -452,7 +453,8 @@ fun Router(state: State){
             entry<CareUserIdRoute> { route -> CareUserId(state, route.id) }
             entry<CareUserCreateUserNameRoute> { route -> CareUserCreateUserName(state, route.id) }
             entry<CareUserDateOfBirthRoute> { route -> CareUserDateOfBirth(state, route.id) }
-            entry<CareUserAvailabilityRoute> { route -> CareUserAvailability(state, route.id) }
+            entry<CareUserServiceUserAvailabilityRoute> { route -> CareUserServiceUserAvailability(state, route.id) }
+            entry<CareUserServiceUserShiftRoute> { route -> CareUserServiceUserShift(state, route.id) }
         },
     )
 }
@@ -514,7 +516,8 @@ data object CareUserListRoute : CareRoute
 data class CareUserCreateUserNameRoute(val id: String?) : CareRoute
 data class CareUserIdRoute(val id: String) : CareRoute
 data class CareUserDateOfBirthRoute(val id: String) : CareRoute
-data class CareUserAvailabilityRoute(val id: String) : CareRoute
+data class CareUserServiceUserAvailabilityRoute(val id: String) : CareRoute
+data class CareUserServiceUserShiftRoute(val id: String) : CareRoute
 data object CareTasksRoute : CareRoute
 data object CareAccountRoute : CareRoute
 data object CareCandidateCheckRoute : CareRoute

@@ -79,7 +79,11 @@ async fn log_requests(request: Request, next: Next) -> Response {
     users::get::companies::route::companies,
     users::get::id::route::id,
     shifts::get::list::route::list,
+    shifts::get::service_user::route::service_user,
+    shifts::get::id::route::id,
     shifts::get::nearby::route::nearby,
+    shifts::put::status::route::status,
+    shifts::put::rule::route::rule,
 ))]
 pub struct ApiDoc;
 

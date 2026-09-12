@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -105,6 +106,7 @@ fun CareLogin(state: State) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(padding)) {
         val viewportHeight = maxHeight
         val scrollState = rememberScrollState()
+        val scope = rememberCoroutineScope()
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -270,7 +272,9 @@ fun CareLogin(state: State) {
                 }
             } else {
                 Button(
-                    onClick = { state.scope.launch {
+                    onClick = {
+                        scope.launch { scrollState.animateScrollTo(scrollState.maxValue) }
+                        state.scope.launch {
                         state.matrix.login()
                         state.care.getMe()
                         state.care.user = state.care.user ?: state.care.users.firstOrNull()
