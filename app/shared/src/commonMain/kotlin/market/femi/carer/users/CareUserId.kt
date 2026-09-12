@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Cake
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -39,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
+import market.femi.CareUserAvailabilityRoute
 import market.femi.CareUserCreateUserNameRoute
 import market.femi.CareUserDateOfBirthRoute
 import market.femi.State
@@ -101,6 +103,17 @@ fun CareUserId(state: State, id: String) {
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
                         .clickable { state.nav.backStack.add(CareUserDateOfBirthRoute(it.id)) },
+                )
+                ListItem(
+                    overlineContent = { Text("Availability") },
+                    headlineContent = { Text("When they can be seen") },
+                    leadingContent = { Icon(Icons.Filled.CalendarMonth, contentDescription = null) },
+                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    tonalElevation = 1.dp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { state.nav.backStack.add(CareUserAvailabilityRoute(it.id)) },
                 )
             }
         }
