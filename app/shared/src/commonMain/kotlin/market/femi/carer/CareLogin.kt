@@ -67,11 +67,13 @@ import femi.app.shared.generated.resources.matrix_logo
 import femi.app.shared.generated.resources.splash_care
 import io.github.kdroidfilter.composemediaplayer.VideoPlayerSurface
 import io.github.kdroidfilter.composemediaplayer.rememberVideoPlayerState
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import market.femi.State
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -273,9 +275,10 @@ fun CareLogin(state: State) {
             } else {
                 Button(
                     onClick = {
-                        scope.launch { scrollState.animateScrollTo(scrollState.maxValue) }
                         state.scope.launch {
-                        state.matrix.login()
+                        state.matrix.login {
+                            scope.launch { scrollState.animateScrollTo(scrollState.maxValue) }
+                        }
                         state.care.getMe()
                         state.care.user = state.care.user ?: state.care.users.firstOrNull()
                     } },

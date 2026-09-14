@@ -17,10 +17,21 @@ import de.connect2x.trixnity.clientserverapi.client.oauth2.OAuth2DeviceAuthoriza
 import de.connect2x.trixnity.clientserverapi.client.oauth2.OAuth2MatrixClientAuthProvider
 import de.connect2x.trixnity.clientserverapi.client.oauth2.OAuth2MatrixClientAuthProviderData
 import de.connect2x.trixnity.clientserverapi.client.oauth2.oAuth2
+import de.connect2x.trixnity.clientserverapi.model.room.CreateRoom
+import de.connect2x.trixnity.clientserverapi.model.room.GetEvents
+import de.connect2x.trixnity.clientserverapi.model.sync.Sync
 import de.connect2x.trixnity.core.MSC3814
 import de.connect2x.trixnity.core.MSC4143
 import de.connect2x.trixnity.core.MSC4354
 import de.connect2x.trixnity.core.MatrixServerException
+import de.connect2x.trixnity.core.model.EventId
+import de.connect2x.trixnity.core.model.RoomAliasId
+import de.connect2x.trixnity.core.model.RoomId
+import de.connect2x.trixnity.core.model.UserId
+import de.connect2x.trixnity.core.model.events.ClientEvent
+import de.connect2x.trixnity.core.model.events.m.RelatesTo
+import de.connect2x.trixnity.core.model.events.m.RelationType
+import de.connect2x.trixnity.core.model.events.m.room.Membership
 import de.connect2x.trixnity.core.model.events.block.m.TextContentBlock
 import de.connect2x.trixnity.core.model.events.block.m.TopicContentBlock
 import de.connect2x.trixnity.core.model.events.m.DehydratedDeviceEventContent
@@ -96,6 +107,8 @@ import de.connect2x.trixnity.core.serialization.events.stateOf
 import de.connect2x.trixnity.core.serialization.events.toDeviceOf
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import market.femi.State
 
 interface MatrixService {
@@ -104,9 +117,31 @@ interface MatrixService {
     val userCode: String?
     val verificationUri: String?
     suspend fun checkLogin()
-    suspend fun login()
+    suspend fun login(afterReceiveCode:() -> Unit ={})
     suspend fun signOut()
+    suspend fun listRooms(): List<ChatRoom>
+    suspend fun listPosts(): List<ChatMessage>
+    suspend fun listMessages(id: String): List<ChatMessage>
+    suspend fun loginRequest(): String
+    suspend fun reply(id: String, body: String)
 }
+
+data class ChatRoom(
+    val id: String,
+    val name: String,
+)
+
+data class ChatMessage(
+    val id: String,
+    val sender: String,
+    val body: String,
+    val loginRequest: Boolean,
+    val originTimestamp: Long,
+)
+
+const val CAREBOT = "@carebot:femi.market"
+const val LOGIN_REQUEST = "market.femi.login_request"
+const val LOGIN_REQUEST_BODY = "Staff login request"
 
 fun createRealMatrixService(kv: KvService, http: HttpService): MatrixService = RealOpenApiMatrixService(kv, http)
 
@@ -116,8 +151,8 @@ class RealOpenApiMatrixService(
     private val log: LogService = createRealLogService("RealOpenApiMatrixService"),
 ) : MatrixService {
 
-//    override var isLoggedIn by mutableStateOf(kv.matrixAccessToken.isNotEmpty())
-//        private set
+    var sync by mutableStateOf(false)
+
     override var userId by mutableStateOf("")
         private set
 
@@ -239,6 +274,10 @@ class RealOpenApiMatrixService(
         api.authentication.whoAmI().fold(
             onSuccess = {
                 userId = it.userId.full
+                if (!sync) {
+                    api.sync.start()
+                    sync = true
+                }
             },
             onFailure = { error ->
                 if (error is MatrixServerException && error.statusCode == HttpStatusCode.Unauthorized) {
@@ -259,12 +298,71 @@ class RealOpenApiMatrixService(
         onLogout(LogoutInfo(isSoft = false, isLocked = false))
     }
 
+    override suspend fun listRooms(): List<ChatRoom> = api.sync.sync().getOrThrow().room?.join.orEmpty().map { (roomId, joined) ->
+        ChatRoom(
+            id = roomId.full,
+            name = (joined.state?.events.orEmpty() + joined.timeline?.events.orEmpty())
+                .filter { it.content is NameEventContent }
+                .map { (it.content as NameEventContent).name }
+                .lastOrNull() ?: roomId.full,
+        )
+    }
+
+    private suspend fun carebotRoom(): RoomId? = api.room.getRoomAlias(RoomAliasId(userId.replaceFirst('@', '#'))).getOrNull()?.roomId
+
+    private fun chatMessage(event: ClientEvent.RoomEvent.MessageEvent<*>): ChatMessage? = (event.content as? RoomMessageEventContent)?.let { content ->
+        ChatMessage(
+            id = event.id.full,
+            sender = event.sender.full,
+            body = content.body,
+            loginRequest = content.type == LOGIN_REQUEST,
+            originTimestamp = event.originTimestamp,
+        )
+    }
+
+    override suspend fun listPosts(): List<ChatMessage> {
+        val sync = api.sync.sync().getOrThrow()
+        val room = carebotRoom() ?: return emptyList()
+        return api.room.getEvents(room, from = sync.nextBatch, dir = GetEvents.Direction.BACKWARDS, limit = 100).getOrThrow().chunk.orEmpty()
+            .filterIsInstance<ClientEvent.RoomEvent.MessageEvent<*>>()
+            .filter { it.sender.full == userId && (it.content as? RoomMessageEventContent)?.relatesTo == null }
+            .mapNotNull { chatMessage(it) }
+    }
+
+    override suspend fun listMessages(id: String): List<ChatMessage> {
+        val room = carebotRoom(api.sync.sync().getOrThrow()) ?: return emptyList()
+        val root = api.room.getEvent(room, EventId(id)).getOrThrow()
+        val replies = api.room.getRelations(room, EventId(id), RelationType.Thread).getOrThrow().chunk
+        return (listOf(root) + replies)
+            .filterIsInstance<ClientEvent.RoomEvent.MessageEvent<*>>()
+            .mapNotNull { chatMessage(it) }
+            .sortedBy { it.originTimestamp }
+    }
+
+    override suspend fun loginRequest(): String {
+        val room = carebotRoom(api.sync.sync().getOrThrow())
+            ?: api.room.createRoom(invite = setOf(UserId(CAREBOT)), preset = CreateRoom.Request.Preset.PRIVATE, isDirect = true).getOrThrow()
+        return api.room.sendMessageEvent(
+            room,
+            RoomMessageEventContent.Unknown(
+                type = LOGIN_REQUEST,
+                body = LOGIN_REQUEST_BODY,
+                raw = JsonObject(mapOf("msgtype" to JsonPrimitive(LOGIN_REQUEST), "body" to JsonPrimitive(LOGIN_REQUEST_BODY))),
+            ),
+        ).getOrThrow().full
+    }
+
+    override suspend fun reply(id: String, body: String) {
+        val room = carebotRoom(api.sync.sync().getOrThrow()) ?: error("no room with $CAREBOT")
+        api.room.sendMessageEvent(room, RoomMessageEventContent.TextBased.Text(body, relatesTo = RelatesTo.Thread(EventId(id)))).getOrThrow()
+    }
+
     override var userCode by mutableStateOf<String?>(null)
         private set
     override var verificationUri by mutableStateOf<String?>(null)
         private set
 
-    override suspend fun login() {
+    override suspend fun login(afterReceiveCode: () -> Unit) {
         val flow = OAuth2DeviceAuthorizationLoginFlowImpl(
             baseUrl = Url(kv.matrixUrl),
             applicationType = ApplicationType.Native,
@@ -276,6 +374,7 @@ class RealOpenApiMatrixService(
         val request = flow.createAuthRequest().getOrThrow()
         userCode = request.userCode
         verificationUri = (request.verificationUriComplete ?: request.verificationUri).toString()
+        afterReceiveCode()
         try {
             store.setAuthData(flow.waitForLogin().getOrThrow())
             checkLogin()

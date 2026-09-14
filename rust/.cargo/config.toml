@@ -28,3 +28,11 @@ SERVICE_FEMI_MARKET = '{"ssldir":"/Users/u/sslapps/femi/"}'
 SERVICE_MARIADB = '{"run":"mariadb-admin -u u -pabc123 shutdown; mariadbd --datadir=$HOME/dbapps/femi/mariadb"}'
 SERVICE_KOTLIN_JOB = '{"run":"cd $HOME/pythonapps/kotlin-job && PORT=9017 python3 server.py","path":"/kotlin","addr":"localhost:9017","strip_prefix":true}'
 SERVICE_TIMESHEET = '{"run":"cd $HOME/jsapps/timesheet && (grep -q trailingSlash next.config.mjs || ((grep -q basePath next.config.mjs || sed -i \"\" \"s|const nextConfig = {|const nextConfig = { basePath: \\\"/timesheet\\\",|\" next.config.mjs) && sed -i \"\" \"s|basePath: \\\"/timesheet\\\",|basePath: \\\"/timesheet\\\", trailingSlash: true,|\" next.config.mjs && npm run build)) && npm start -- --port 9008 -H 0.0.0.0","path":"/timesheet","addr":"localhost:9008"}'
+
+MATRIX_ORG = "femi.market"
+MATRIX_ROOT = "femi"
+MATRIX_BOTS = "care,music"
+MATRIX_YAML = "/Users/u/ansibleapps/matrix-docker-ansible-deploy"
+MATRIX_TOKENS = "/Users/u/envapps/femi"
+MATRIX_ADMIN_CLIENT_ID = "/Users/u/envapps/femi/matrix_admin_client_id"
+MATRIX_ADMIN_CLIENT_SECRET = "/Users/u/envapps/femi/matrix_admin_client_secret"

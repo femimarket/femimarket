@@ -143,8 +143,8 @@ kotlin {
 
             implementation(project.dependencies.platform(libs.trixnity.bom))
             implementation(libs.trixnity.clientserverapi.client)
-            implementation(libs.trixnity.messenger)              // Core Messenger ViewModels & State logic
-            implementation(libs.trixnity.messenger.compose.view)
+
+            implementation(libs.human.readable)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

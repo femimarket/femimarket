@@ -14,6 +14,7 @@ composeMultiplatform = "1.11.1"
 documentfile = "1.1.0"
 filekitCore = "0.14.2"
 filekitDialogs = "0.14.2"
+humanReadable = "1.13.1"
 junit = "4.13.2"
 kermit = "2.1.0"
 kotlin = "2.4.10"
@@ -55,6 +56,7 @@ filekit-coil = { module = "io.github.vinceglb:filekit-coil", version.ref = "file
 filekit-dialogs = { module = "io.github.vinceglb:filekit-dialogs", version.ref = "filekitDialogs" }
 filekit-core = { module = "io.github.vinceglb:filekit-core", version.ref = "filekitCore" }
 filekit-dialogs-compose = { module = "io.github.vinceglb:filekit-dialogs-compose", version.ref = "filekitCore" }
+human-readable = { module = "nl.jacobras:Human-Readable", version.ref = "humanReadable" }
 kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 kotlin-testJunit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }

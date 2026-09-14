@@ -39,6 +39,8 @@ import market.femi.carer.register.CareSponsorship
 import market.femi.carer.register.CareChecklist
 import market.femi.carer.CarerAvailability
 import market.femi.carer.CarerAvailabilityNew
+import market.femi.carer.CareChatList
+import market.femi.carer.CareChatThread
 import market.femi.carer.CarerTasks
 import market.femi.carer.CareAccount
 import market.femi.carer.CareCandidateCheck
@@ -257,6 +259,12 @@ class RouterState(private val state: State): ActiveShowState() {
     fun openCareTasks() {
         navigateTo(CareTasksRoute)
     }
+    fun openCareChatList() {
+        navigateTo(CareChatListRoute)
+    }
+    fun openCareChatThread(id: String?) {
+        navigateTo(CareChatThreadRoute(id))
+    }
     fun openCareResume() {
         navigateTo(CareCandidateCheckRoute)
     }
@@ -394,6 +402,7 @@ val routes: Map<Route, @Composable (State) -> Unit> = mapOf(
     CareServersRoute to { state -> CareServers(state) },
     CareUserListRoute to { state -> CareUserList(state) },
     CareTasksRoute to { state -> CarerTasks(state) },
+    CareChatListRoute to { state -> CareChatList(state) },
     CareAccountRoute to { state -> CareAccount(state) },
     CareCandidateCheckRoute to { state -> CareCandidateCheck(state) },
     CareNamesRoute to { state -> CareNames(state) },
@@ -451,6 +460,7 @@ fun Router(state: State){
             entry<MatchQuestionnaireRoute> { route -> MatchQuestionnaire(state, route.questionnaire) }
             entry<TechComposableRoute> { route -> TechComposable(state, route.composableId) }
             entry<CareUserIdRoute> { route -> CareUserId(state, route.id) }
+            entry<CareChatThreadRoute> { route -> CareChatThread(state, route.id) }
             entry<CareUserCreateUserNameRoute> { route -> CareUserCreateUserName(state, route.id) }
             entry<CareUserDateOfBirthRoute> { route -> CareUserDateOfBirth(state, route.id) }
             entry<CareUserServiceUserAvailabilityRoute> { route -> CareUserServiceUserAvailability(state, route.id) }
@@ -519,6 +529,8 @@ data class CareUserDateOfBirthRoute(val id: String) : CareRoute
 data class CareUserServiceUserAvailabilityRoute(val id: String) : CareRoute
 data class CareUserServiceUserShiftRoute(val id: String) : CareRoute
 data object CareTasksRoute : CareRoute
+data object CareChatListRoute : CareRoute
+data class CareChatThreadRoute(val id: String?) : CareRoute
 data object CareAccountRoute : CareRoute
 data object CareCandidateCheckRoute : CareRoute
 data object CareNamesRoute : CareRoute

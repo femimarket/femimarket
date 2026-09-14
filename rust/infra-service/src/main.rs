@@ -20,6 +20,20 @@ enum Command {
     Init {
         #[arg(long, env = "DATABASE_URL")]
         database_url: String,
+        #[arg(long, env = "MATRIX_URL")]
+        matrix_url: String,
+        #[arg(long, env = "MATRIX_ORG")]
+        matrix_org: String,
+        #[arg(long, env = "MATRIX_ROOT")]
+        matrix_root: String,
+        #[arg(long, env = "MATRIX_BOTS", value_delimiter = ',')]
+        matrix_bots: Vec<String>,
+        #[arg(long, env = "MATRIX_TOKENS")]
+        matrix_tokens: std::path::PathBuf,
+        #[arg(long, env = "MATRIX_ADMIN_CLIENT_ID")]
+        matrix_admin_client_id: std::path::PathBuf,
+        #[arg(long, env = "MATRIX_ADMIN_CLIENT_SECRET")]
+        matrix_admin_client_secret: std::path::PathBuf,
     },
     Migrate {
         #[arg(long)]
@@ -75,7 +89,28 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     match cli.command {
         Command::Caddy { caddyfile, out } => infra_service::commands::caddy::command::caddy(&caddyfile, &out),
-        Command::Init { database_url } => infra_service::commands::init::command::init(&database_url).await,
+        Command::Init {
+            database_url,
+            matrix_url,
+            matrix_org,
+            matrix_root,
+            matrix_bots,
+            matrix_tokens,
+            matrix_admin_client_id,
+            matrix_admin_client_secret,
+        } => {
+            infra_service::commands::init::command::init(
+                &database_url,
+                &matrix_url,
+                &matrix_org,
+                &matrix_root,
+                &matrix_bots,
+                &matrix_tokens,
+                &matrix_admin_client_id,
+                &matrix_admin_client_secret,
+            )
+            .await
+        }
         Command::Migrate { service, name } => infra_service::commands::migrate::command::migrate(&service, &name),
         Command::Serve {
             database_url,

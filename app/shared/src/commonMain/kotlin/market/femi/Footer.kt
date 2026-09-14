@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Explore
@@ -29,7 +29,7 @@ import femi.app.shared.generated.resources.care_nav_account
 import femi.app.shared.generated.resources.care_nav_jobs
 import femi.app.shared.generated.resources.care_nav_rota
 import femi.app.shared.generated.resources.care_nav_servers
-import femi.app.shared.generated.resources.care_nav_tasks
+import femi.app.shared.generated.resources.care_nav_chat
 import femi.app.shared.generated.resources.company_footer
 import femi.app.shared.generated.resources.music_nav_explore
 import femi.app.shared.generated.resources.music_nav_servers
@@ -151,6 +151,17 @@ fun Footer(state: State) {
                 label = { Text(stringResource(Res.string.care_nav_servers)) },
             )
             NavigationBarItem(
+                selected = state.nav.route == CareJobsShiftsRoute || state.nav.route == CareJobsRoute || state.nav.route == CareCandidateCheckRoute,
+                onClick = { state.footer.clickJobs() },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Filled.Work,
+                        contentDescription = null,
+                    )
+                },
+                label = { Text(stringResource(Res.string.care_nav_jobs)) },
+            )
+            NavigationBarItem(
                 selected = state.nav.route == CareRotaRoute,
                 onClick = { state.nav.openCareRota() },
                 icon = {
@@ -162,26 +173,15 @@ fun Footer(state: State) {
                 label = { Text(stringResource(Res.string.care_nav_rota)) },
             )
             NavigationBarItem(
-                selected = state.nav.route == CareTasksRoute,
-                onClick = { state.nav.openCareTasks() },
+                selected = state.nav.route == CareChatListRoute,
+                onClick = { state.nav.openCareChatList() },
                 icon = {
                     Icon(
-                        imageVector = Icons.Filled.Checklist,
+                        imageVector = Icons.Filled.Chat,
                         contentDescription = null,
                     )
                 },
-                label = { Text(stringResource(Res.string.care_nav_tasks)) },
-            )
-            NavigationBarItem(
-                selected = state.nav.route == CareJobsShiftsRoute || state.nav.route == CareJobsRoute || state.nav.route == CareCandidateCheckRoute,
-                onClick = { state.footer.clickJobs() },
-                icon = {
-                    Icon(
-                        imageVector = Icons.Filled.Work,
-                        contentDescription = null,
-                    )
-                },
-                label = { Text(stringResource(Res.string.care_nav_jobs)) },
+                label = { Text(stringResource(Res.string.care_nav_chat)) },
             )
             NavigationBarItem(
                 selected = state.nav.route == CareAccountRoute,
