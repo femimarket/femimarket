@@ -1,3 +1,3 @@
 SELECT country
-FROM care.users
+FROM user.users
 WHERE id = :parent_id;

@@ -47,7 +47,7 @@ import androidx.window.core.layout.WindowSizeClass
 import market.femi.CareUserCreateUserNameRoute
 import market.femi.CareUserIdRoute
 import market.femi.State
-import market.femi.care.models.User
+import market.femi.user.models.User
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -71,7 +71,7 @@ fun CareUserList(state: State) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Users", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { Text("Users - CareUserList.kt", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 subtitle = { Text("Service users, staff, candidates and companies") },
                 navigationIcon = {
                     if (state.nav.backStack.size > 1) {

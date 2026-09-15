@@ -12,7 +12,8 @@ strum = { version = "0.28", features = ["derive"] }
 clap = { workspace = true }
 clap-verbosity-flag = { workspace = true }
 axum = { workspace = true }
-matrix-service = { path = "../matrix-service" }
+axum-extra = { workspace = true }
+user-client = { path = "../user-service/client" }
 tower-http = { workspace = true }
 utoipa = { workspace = true }
 serde = { workspace = true }

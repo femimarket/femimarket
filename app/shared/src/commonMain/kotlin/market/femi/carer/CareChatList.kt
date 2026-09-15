@@ -35,24 +35,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import femi.app.shared.generated.resources.Res
 import femi.app.shared.generated.resources.care_chat_find_a_job
-import femi.app.shared.generated.resources.care_chat_login_request_title
 import femi.app.shared.generated.resources.care_chat_staff_login
 import femi.app.shared.generated.resources.care_chat_start_chat
 import femi.app.shared.generated.resources.care_nav_chat
 import market.femi.Footer
 import market.femi.State
-import market.femi.services.ChatMessage
+import market.femi.chat.models.Post
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CareChatList(state: State) {
-    var posts by remember { mutableStateOf(emptyList<ChatMessage>()) }
+    var posts by remember { mutableStateOf(emptyList<Post>()) }
     var error by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         try {
-            posts = state.matrix.listPosts()
+            posts = state.chat.posts(state.user.userId)
         } catch (e: Exception) {
             state.log.e(e) { "[CareChatList] ${e.message}" }
             error = e.toString()
@@ -109,7 +108,7 @@ fun CareChatList(state: State) {
             else -> LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
                 items(posts) { post ->
                     ListItem(
-                        headlineContent = { Text(if (post.loginRequest) stringResource(Res.string.care_chat_login_request_title) else post.body) },
+                        headlineContent = { Text(post.body) },
                         modifier = Modifier.clickable { state.nav.openCareChatThread(post.id) },
                     )
                 }

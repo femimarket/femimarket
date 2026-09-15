@@ -44,7 +44,7 @@ import market.femi.CareUserServiceUserAvailabilityRoute
 import market.femi.CareUserCreateUserNameRoute
 import market.femi.CareUserDateOfBirthRoute
 import market.femi.State
-import market.femi.care.models.User
+import market.femi.user.models.User
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -56,7 +56,7 @@ fun CareUserId(state: State, id: String) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { serviceUser?.let { Text(listOfNotNull(it.firstName, it.lastName).joinToString(" "), maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+                title = { serviceUser?.let { Text(listOfNotNull(it.firstName, it.lastName).joinToString(" ") + " - CareUserId.kt", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
                 subtitle = { Text("Their profile, section by section") },
                 navigationIcon = {
                     IconButton(onClick = { state.nav.goBack() }) {

@@ -2,12 +2,13 @@ package market.femi.carer.users
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,8 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,6 +47,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
@@ -56,7 +60,7 @@ import market.femi.care.models.Availability
 import market.femi.care.models.Shift
 import market.femi.care.models.ShiftPutRule
 import market.femi.care.models.Status
-import market.femi.care.models.User
+import market.femi.user.models.User
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -75,18 +79,10 @@ fun CareUserServiceUserAvailability(state: State, id: String) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { serviceUser?.let { Text("${listOfNotNull(it.firstName, it.lastName).joinToString(" ")}'s Availability", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+                title = { serviceUser?.let { Text("${listOfNotNull(it.firstName, it.lastName).joinToString(" ")}'s Availability - CareUserServiceUserAvailability.kt", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
                 navigationIcon = {
                     IconButton(onClick = { state.nav.goBack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    IconButton(
-                        onClick = { reasonDialog = true },
-                        enabled = draftShifts != shifts,
-                    ) {
-                        Icon(Icons.Filled.Check, contentDescription = "Save")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -125,8 +121,10 @@ fun CareUserServiceUserAvailability(state: State, id: String) {
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    BoxWithConstraints {
+                    val compact = maxWidth < 600.dp
                     FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = if (compact) Modifier.horizontalScroll(rememberScrollState()) else Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                         itemVerticalAlignment = Alignment.Bottom,
                         maxItemsInEachRow = 8,
@@ -140,7 +138,7 @@ fun CareUserServiceUserAvailability(state: State, id: String) {
                                 )
                             }
                             Column(
-                                modifier = Modifier.weight(1f),
+                                modifier = if (compact) Modifier.width(72.dp) else Modifier.weight(1f),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
@@ -174,7 +172,17 @@ fun CareUserServiceUserAvailability(state: State, id: String) {
                                                 }
                                             },
                                             onLongClick = { slotMenu = shift.availability },
-                                        ),
+                                        )
+                                        .pointerInput(shift.availability) {
+                                            awaitPointerEventScope {
+                                                while (true) {
+                                                    val event = awaitPointerEvent()
+                                                    if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                                        slotMenu = shift.availability
+                                                    }
+                                                }
+                                            }
+                                        },
                                 ) {
                                     DropdownMenu(
                                         expanded = slotMenu == shift.availability,
@@ -188,13 +196,13 @@ fun CareUserServiceUserAvailability(state: State, id: String) {
                                             },
                                         )
                                         DropdownMenuItem(
-                                            text = { Text("Apply these rules to every other ${timeOfDay(shift.availability.value).lowercase()} day") },
+                                            text = { Text("Apply every other ${timeOfDay(shift.availability.value).lowercase()}") },
                                             onClick = {
                                                 slotMenu = null
-                                                val others = draftShifts.filter { timeOfDay(it.availability.value) == timeOfDay(shift.availability.value) } - shift
+                                                val sameTimeShifts = draftShifts.filter { timeOfDay(it.availability.value) == timeOfDay(shift.availability.value) } - shift
                                                 draftShifts = draftShifts.map { draft ->
                                                     when (draft) {
-                                                        in others -> draft.copy(
+                                                        in sameTimeShifts -> draft.copy(
                                                             durationMins = shift.durationMins,
                                                             earliestStart = shift.earliestStart,
                                                             endTime = shift.endTime,
@@ -221,7 +229,14 @@ fun CareUserServiceUserAvailability(state: State, id: String) {
                             }
                         }
                     }
+                    }
                 }
+            }
+            Button(
+                onClick = { reasonDialog = true },
+                enabled = draftShifts != shifts,
+            ) {
+                Text("Save")
             }
         }
     }
@@ -257,7 +272,6 @@ fun CareUserServiceUserAvailability(state: State, id: String) {
                                         weight = it.weight,
                                         durationMins = it.durationMins,
                                         earliestStart = it.earliestStart,
-                                        endTime = it.endTime,
                                         gender = it.gender,
                                         idealStart = it.idealStart,
                                         latestStart = it.latestStart,
@@ -265,7 +279,6 @@ fun CareUserServiceUserAvailability(state: State, id: String) {
                                         permissionedFrom = it.permissionedFrom,
                                         permissionedTo = it.permissionedTo,
                                         shiftType = it.shiftType,
-                                        startTime = it.startTime,
                                     ),
                                 )
                             }

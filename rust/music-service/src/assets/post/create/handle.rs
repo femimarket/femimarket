@@ -15,7 +15,7 @@ use crate::commands::serve::AppState;
 // means is already said by each side's asset_type — the link itself stays dumb.
 pub(crate) async fn create(
     state: &AppState,
-    user_id: i32,
+    user_id: String,
     name: String,
     mut reader: impl AsyncRead + Unpin,
 ) -> Result<Asset, Box<dyn std::error::Error + Send + Sync>> {
@@ -40,12 +40,12 @@ pub(crate) async fn create(
         infer::MatcherType::Audio => {
             conn.exec_drop(
                 include_str!("create.sql"),
-                params! { "user_id" => user_id, "name" => &name, "asset_type" => AssetType::Song },
+                params! { "user_id" => &user_id, "name" => &name, "asset_type" => AssetType::Song },
             )
             .await?;
             let asset = Asset {
                 id: conn.last_insert_id().ok_or("asset was not inserted")? as i32,
-                user_id,
+                user_id: user_id.clone(),
                 name: name.clone(),
                 asset_type: AssetType::Song,
             };
@@ -62,7 +62,7 @@ pub(crate) async fn create(
                             tokio::fs::write(std::path::Path::new(&state.fs_url).join(&cover_name), &picture.data).await?;
                             conn.exec_drop(
                                 include_str!("create.sql"),
-                                params! { "user_id" => user_id, "name" => &cover_name, "asset_type" => AssetType::FrontCover },
+                                params! { "user_id" => &user_id, "name" => &cover_name, "asset_type" => AssetType::FrontCover },
                             )
                             .await?;
                             let cover_id = conn.last_insert_id().ok_or("front cover was not inserted")? as i32;

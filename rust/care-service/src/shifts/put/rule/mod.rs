@@ -15,8 +15,6 @@ pub struct ShiftPutRule {
     pub permissioned_to: Option<chrono::NaiveTime>,
     pub duration_mins: Option<i32>,
     pub max_late_mins: Option<i32>,
-    pub start_time: Option<chrono::NaiveTime>,
-    pub end_time: Option<chrono::NaiveTime>,
     pub weight: i32,
     pub max_early_leave_min: i32,
     pub staffs_early_leave_count: i32,

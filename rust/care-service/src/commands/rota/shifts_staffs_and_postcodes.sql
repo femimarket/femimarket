@@ -6,7 +6,7 @@ BEGIN NOT ATOMIC
     FROM care.shifts
     WHERE parent_id = :parent_id AND JSON_CONTAINS(:availabilities, JSON_QUOTE(availability));
     SELECT id, user_type, first_name, last_name, date_of_birth, address_line1, address_line2, town,
-        postcode, country, matrix_id, company_id,
+        postcode, country, company_id,
         monday_morning, monday_lunch, monday_tea, monday_evening, monday_night,
         tuesday_morning, tuesday_lunch, tuesday_tea, tuesday_evening, tuesday_night,
         wednesday_morning, wednesday_lunch, wednesday_tea, wednesday_evening, wednesday_night,
@@ -15,8 +15,8 @@ BEGIN NOT ATOMIC
         saturday_morning, saturday_lunch, saturday_tea, saturday_evening, saturday_night,
         sunday_morning, sunday_lunch, sunday_tea, sunday_evening, sunday_night,
         distinct_staff_per_day, staff_call_per_day, break_mins, break_required_after_mins,
-        gender, transport, reason, created_by, updated_by, created_at, updated_at
-    FROM care.users
+        gender, transport, reason, created_by, updated_by, created_at, updated_at, matrix_id, username, NULL AS password
+    FROM user.users
     WHERE id IN (
         SELECT whitelists.staff_id
         FROM care.whitelists
@@ -26,8 +26,8 @@ BEGIN NOT ATOMIC
     SELECT staffs.postcode AS from_postcode, service_users.postcode AS to_postcode
     FROM care.whitelists
     JOIN care.shifts ON shifts.id = whitelists.shift_id
-    JOIN care.users AS staffs ON staffs.id = whitelists.staff_id
-    JOIN care.users AS service_users ON service_users.id = shifts.service_user_id
+    JOIN user.users AS staffs ON staffs.id = whitelists.staff_id
+    JOIN user.users AS service_users ON service_users.id = shifts.service_user_id
     WHERE shifts.parent_id = :parent_id AND JSON_CONTAINS(:availabilities, JSON_QUOTE(shifts.availability))
         AND staffs.postcode <> service_users.postcode
     UNION
@@ -36,18 +36,18 @@ BEGIN NOT ATOMIC
     JOIN care.shifts AS shifts_a ON shifts_a.id = whitelists_a.shift_id
     JOIN care.whitelists AS whitelists_b ON whitelists_b.staff_id = whitelists_a.staff_id
     JOIN care.shifts AS shifts_b ON shifts_b.id = whitelists_b.shift_id
-    JOIN care.users AS service_users_a ON service_users_a.id = shifts_a.service_user_id
-    JOIN care.users AS service_users_b ON service_users_b.id = shifts_b.service_user_id
+    JOIN user.users AS service_users_a ON service_users_a.id = shifts_a.service_user_id
+    JOIN user.users AS service_users_b ON service_users_b.id = shifts_b.service_user_id
     WHERE shifts_a.parent_id = :parent_id AND shifts_b.parent_id = :parent_id
         AND JSON_CONTAINS(:availabilities, JSON_QUOTE(shifts_a.availability))
         AND JSON_CONTAINS(:availabilities, JSON_QUOTE(shifts_b.availability))
         AND ADDTIME(shifts_a.earliest_start, SEC_TO_TIME(shifts_a.duration_mins * 60)) <= shifts_b.latest_start
         AND service_users_a.postcode <> service_users_b.postcode;
     SELECT country
-    FROM care.users
+    FROM user.users
     WHERE id = :parent_id;
     SELECT DISTINCT postcode
-    FROM care.users
+    FROM user.users
     WHERE id IN (
         SELECT shifts.service_user_id
         FROM care.shifts
@@ -59,7 +59,7 @@ BEGIN NOT ATOMIC
         WHERE shifts.parent_id = :parent_id AND JSON_CONTAINS(:availabilities, JSON_QUOTE(shifts.availability))
     );
     SELECT id, user_type, first_name, last_name, date_of_birth, address_line1, address_line2, town,
-        postcode, country, matrix_id, company_id,
+        postcode, country, company_id,
         monday_morning, monday_lunch, monday_tea, monday_evening, monday_night,
         tuesday_morning, tuesday_lunch, tuesday_tea, tuesday_evening, tuesday_night,
         wednesday_morning, wednesday_lunch, wednesday_tea, wednesday_evening, wednesday_night,
@@ -68,8 +68,8 @@ BEGIN NOT ATOMIC
         saturday_morning, saturday_lunch, saturday_tea, saturday_evening, saturday_night,
         sunday_morning, sunday_lunch, sunday_tea, sunday_evening, sunday_night,
         distinct_staff_per_day, staff_call_per_day, break_mins, break_required_after_mins,
-        gender, transport, reason, created_by, updated_by, created_at, updated_at
-    FROM care.users
+        gender, transport, reason, created_by, updated_by, created_at, updated_at, matrix_id, username, NULL AS password
+    FROM user.users
     WHERE id IN (
         SELECT shifts.service_user_id
         FROM care.shifts

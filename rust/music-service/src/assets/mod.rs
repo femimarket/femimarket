@@ -18,7 +18,7 @@ pub enum AssetType {
 #[mysql(crate_name = "mysql_async", table_name = "assets")]
 pub struct Asset {
     pub id: i32,
-    pub user_id: i32,
+    pub user_id: String,
     // the filename in the file store — how every other service addresses the asset
     pub name: String,
     pub asset_type: AssetType,

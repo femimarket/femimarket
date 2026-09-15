@@ -1,19 +1,10 @@
 use clap::{Parser, Subcommand};
-use matrix_sdk::ruma::{OwnedRoomId, OwnedUserId};
 
 #[derive(Parser)]
-#[command(name = "chat-service", about = "Matrix chat SDK bot")]
+#[command(name = "chat-service", about = "Post and reply chat service")]
 struct Cli {
     #[arg(long, env = "DATABASE_URL")]
     database_url: String,
-    #[arg(long, env = "MATRIX_URL")]
-    matrix_url: String,
-    #[arg(long, env = "CHAT_ROOM_ID")]
-    room_id: OwnedRoomId,
-    #[arg(long, env = "CHAT_ACCESS_TOKEN")]
-    access_token: String,
-    #[arg(long, env = "CHAT_BOT_ID")]
-    bot_id: OwnedUserId,
     #[command(flatten)]
     verbosity: clap_verbosity_flag::Verbosity,
     #[command(subcommand)]
@@ -23,7 +14,13 @@ struct Cli {
 #[derive(Subcommand)]
 enum Command {
     Init,
-    Serve,
+    Openapi,
+    Serve {
+        #[arg(long, env = "MATRIX_SERVICE_URL")]
+        matrix_service_url: String,
+        #[arg(long)]
+        port: u16,
+    },
 }
 
 #[tokio::main]
@@ -46,9 +43,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         Command::Init => {
             chat_service::commands::init::command::init(&cli.database_url).await?;
         }
-        Command::Serve => {
-            let access_token = tokio::fs::read_to_string(&cli.access_token).await?;
-            chat_service::commands::serve::command::serve(&cli.database_url, &cli.matrix_url, cli.room_id, access_token, cli.bot_id).await?;
+        Command::Openapi => {
+            use utoipa::OpenApi;
+            println!("{}", chat_service::commands::serve::ApiDoc::openapi().to_pretty_json()?);
+        }
+        Command::Serve { matrix_service_url, port } => {
+            chat_service::commands::serve::serve(&cli.database_url, &matrix_service_url, port).await?;
         }
     }
     Ok(())

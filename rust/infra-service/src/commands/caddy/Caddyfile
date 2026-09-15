@@ -10,8 +10,8 @@ www.femi.market, femi.market {
 		uri strip_prefix /api/match
 		reverse_proxy localhost:9013
 	}
-	handle /api/matrix* {
-		uri strip_prefix /api/matrix
+	handle /api/user* {
+		uri strip_prefix /api/user
 		reverse_proxy localhost:9015
 	}
 	handle {

@@ -99,7 +99,8 @@ kotlin {
                 layout.buildDirectory.dir("generated/source/care-service/src/commonMain/kotlin"),
                 layout.buildDirectory.dir("generated/source/match-service/src/commonMain/kotlin"),
                 layout.buildDirectory.dir("generated/source/ui-service/src/commonMain/kotlin"),
-                layout.buildDirectory.dir("generated/source/matrix-service/src/commonMain/kotlin"),
+                layout.buildDirectory.dir("generated/source/user-service/src/commonMain/kotlin"),
+                layout.buildDirectory.dir("generated/source/chat-service/src/commonMain/kotlin"),
                 layout.buildDirectory.dir("generated/source/music-service/src/commonMain/kotlin"),
             )
         }
@@ -140,9 +141,6 @@ kotlin {
             implementation(libs.coil.network.ktor3)
 
             implementation(libs.material.kolor)
-
-            implementation(project.dependencies.platform(libs.trixnity.bom))
-            implementation(libs.trixnity.clientserverapi.client)
 
             implementation(libs.human.readable)
         }

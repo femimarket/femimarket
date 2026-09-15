@@ -33,8 +33,8 @@ pub(crate) async fn service_user(
     Path(id): Path<String>,
 ) -> Result<Json<Vec<Shift>>, (StatusCode, String)> {
     let span = tracing::Span::current();
-    span.record("user", tracing::field::display(&me.matrix_user.matrix_user_id));
-    let target = crate::users::get::id::handle::id(&pool, &id)
+    span.record("user", tracing::field::display(&me.user.id));
+    let target = user_service::users::get::id::handle::id(&pool, &id)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -44,10 +44,8 @@ pub(crate) async fn service_user(
             span.record("status", 404).record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, format!("no user {id}"))
         })?;
-    let management = me.users.iter().any(|user| {
-        user.user_type == UserType::Management && target.company_id.is_some() && user.company_id == target.company_id
-    });
-    if !management && !me.users.iter().any(|mine| mine.id == target.id) {
+    let management = me.user.user_type == UserType::Management && target.company_id.is_some() && me.user.company_id == target.company_id;
+    if !management && me.user.id != target.id {
         span.record("status", 403).record("message", "only the owner or management may read a service user's shifts");
         return Err((StatusCode::FORBIDDEN, "only the owner or management may read a service user's shifts".to_string()));
     }

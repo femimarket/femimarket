@@ -80,7 +80,8 @@ import io.github.vinceglb.filekit.readBytes
 import market.femi.money.MoneyApp
 import market.femi.services.MoneyService
 import market.femi.services.MusicService
-import market.femi.services.MatrixService
+import market.femi.services.UserService
+import market.femi.services.ChatService
 import market.femi.services.createRealMoneyService
 import market.femi.services.HttpService
 import market.femi.services.createRealHttpService
@@ -88,7 +89,8 @@ import market.femi.services.createRealMusicService
 import market.femi.services.createRealCareService
 import market.femi.services.createRealMatchService
 import market.femi.services.createRealUiService
-import market.femi.services.createRealMatrixService
+import market.femi.services.createRealUserService
+import market.femi.services.createRealChatService
 import market.femi.services.createRealCodecService
 import market.femi.services.createRealDbService
 import market.femi.services.createRealFsService2
@@ -115,7 +117,8 @@ interface IState {
     val care: CareService
     val match: MatchService
     val ui: UiService
-    val matrix: MatrixService
+    val user: UserService
+    val chat: ChatService
     val musicService: MusicService
     val money: MoneyService
 }
@@ -143,7 +146,8 @@ class State(
     override val care: CareService = createRealCareService(kv, http),
     override val match: MatchService = createRealMatchService(kv),
     override val ui: UiService = createRealUiService(kv),
-    override val matrix: MatrixService = createRealMatrixService(kv, http),
+    override val user: UserService = createRealUserService(kv, http),
+    override val chat: ChatService = createRealChatService(kv, http),
     override val musicService: MusicService = createRealMusicService(kv, http),
     override val money: MoneyService = createRealMoneyService(kv),
 //    val frameClock: FakeFrameClock = FakeFrameClock(),
@@ -173,7 +177,6 @@ class State(
     val importDialog = ImportDialog(this)
     val audioDialog = SelectAudioDialogState(this)
     val musicLines = MusicLinesState(this)
-    val login = LoginState(this)
     val lyricsDialog = EditLyricsDialogState(this)
     val faqsDialog = FaqsState(this)
     val socialMediaBlueprintDialog = SocialMediaBlueprintDialogState(this)
@@ -722,7 +725,7 @@ class ImportDialog(val state: State) : ActiveShowState(onShow = { state.showMenu
 
 
     fun addSong() = state.scope.launch {
-        if (state.kv.matrixAccessToken.isEmpty()) {
+        if (state.kv.password.isEmpty()) {
             state.nav.openLogin()
             return@launch
         }
@@ -1292,12 +1295,10 @@ const val TEST_LLM_URL = "https://llm.femi.market"
 const val TEST_API_URL = "https://femi.market"
 const val TEST_DB_USER = "admin"
 const val TEST_DB_PASS = "abc123"
-const val TEST_MATRIX_ACCESS_TOKEN = ""
+const val TEST_USERNAME = ""
+const val TEST_PASSWORD = ""
 const val TEST_CANDIDATE_ID = ""
 const val TEST_MATCH_SESSION_ID = ""
-const val TEST_MATRIX_REFRESH_TOKEN = ""
-const val TEST_MATRIX_CLIENT_ID = ""
-const val TEST_MATRIX_URL = "https://matrix.femi.market"
 const val ID = "4"
 const val FS_URL_KEY = "FS_URL_KEY$ID"
 const val DB_URL_KEY = "DB_URL_KEY$ID"
@@ -1311,10 +1312,8 @@ const val DB_USER_KEY = "DB_USER_KEY$ID"
 const val DB_PASS_KEY = "DB_PASS_KEY$ID"
 const val MUSIC_INFO_KEY = "MUSIC_INFO_KEY$ID"
 const val CARE_LOGIN_KEY = "CARE_LOGIN_KEY$ID"
-const val MATRIX_ACCESS_TOKEN_KEY = "MATRIX_ACCESS_TOKEN_KEY$ID"
-const val MATRIX_REFRESH_TOKEN_KEY = "MATRIX_REFRESH_TOKEN_KEY$ID"
-const val MATRIX_CLIENT_ID_KEY = "MATRIX_CLIENT_ID_KEY$ID"
-const val MATRIX_URL_KEY = "MATRIX_URL_KEY$ID"
+const val USERNAME_KEY = "USERNAME_KEY$ID"
+const val PASSWORD_KEY = "PASSWORD_KEY$ID"
 const val TABLE_AUDIO = "audios"
 const val TABLE_VIDEO = "videos"
 const val TABLE_IMAGE = "images"

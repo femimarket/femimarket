@@ -33,7 +33,7 @@ pub(crate) async fn id(
     Path(id): Path<String>,
 ) -> Result<Json<Shift>, (StatusCode, String)> {
     let span = tracing::Span::current();
-    span.record("user", tracing::field::display(&me.matrix_user.matrix_user_id));
+    span.record("user", tracing::field::display(&me.user.id));
     let shift = super::handle::id(&pool, &id)
         .await
         .map_err(|error| {
@@ -44,10 +44,8 @@ pub(crate) async fn id(
             span.record("status", 404).record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, format!("no shift {id}"))
         })?;
-    let management = me.users.iter().any(|user| {
-        user.user_type == UserType::Management && user.company_id.as_deref() == Some(shift.parent_id.as_str())
-    });
-    if !management && !me.users.iter().any(|mine| mine.id == shift.service_user_id) {
+    let management = me.user.user_type == UserType::Management && me.user.company_id.as_deref() == Some(shift.parent_id.as_str());
+    if !management && me.user.id != shift.service_user_id {
         span.record("status", 403).record("message", "only the owner or management may read a shift");
         return Err((StatusCode::FORBIDDEN, "only the owner or management may read a shift".to_string()));
     }

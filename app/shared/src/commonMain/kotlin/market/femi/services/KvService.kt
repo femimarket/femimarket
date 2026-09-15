@@ -15,10 +15,11 @@ import market.femi.DB_URL_KEY
 import market.femi.DB_USER_KEY
 import market.femi.FS_URL_KEY
 import market.femi.LLM_URL_KEY
-import market.femi.MATRIX_ACCESS_TOKEN_KEY
-import market.femi.MATRIX_CLIENT_ID_KEY
-import market.femi.MATRIX_REFRESH_TOKEN_KEY
 import market.femi.META_URL_KEY
+import market.femi.PASSWORD_KEY
+import market.femi.TEST_PASSWORD
+import market.femi.TEST_USERNAME
+import market.femi.USERNAME_KEY
 import market.femi.CARE_LOGIN_KEY
 import market.femi.MUSIC_INFO_KEY
 import market.femi.TEST_API_URL
@@ -28,11 +29,6 @@ import market.femi.TEST_DB_URL
 import market.femi.TEST_DB_USER
 import market.femi.TEST_FS_URL
 import market.femi.TEST_LLM_URL
-import market.femi.TEST_MATRIX_ACCESS_TOKEN
-import market.femi.TEST_MATRIX_CLIENT_ID
-import market.femi.TEST_MATRIX_REFRESH_TOKEN
-import market.femi.MATRIX_URL_KEY
-import market.femi.TEST_MATRIX_URL
 import market.femi.TEST_META_URL
 
 interface KvService: Settings {                                         // a named byte store; the web adapter backs it with the picked FS directory
@@ -46,10 +42,8 @@ interface KvService: Settings {                                         // a nam
     var dbPass: String
     var musicInfo: Boolean
     var careLogin: Boolean
-    var matrixAccessToken: String
-    var matrixRefreshToken: String
-    var matrixClientId: String
-    var matrixUrl: String
+    var username: String
+    var password: String
     var candidateId: String
     var matchSessionId: String
 
@@ -162,36 +156,20 @@ class RealKvService(
         }
 
 
-    private val matrixUrlState = mutableStateOf(getString(MATRIX_URL_KEY, TEST_MATRIX_URL))
-    override var matrixUrl: String
-        get() = matrixUrlState.value
+    private val usernameState = mutableStateOf(getString(USERNAME_KEY, TEST_USERNAME))
+    override var username: String
+        get() = usernameState.value
         set(value) {
-            matrixUrlState.value = value
-            putString(MATRIX_URL_KEY, value)
+            usernameState.value = value
+            putString(USERNAME_KEY, value)
         }
 
-    private val matrixAccessTokenState = mutableStateOf(getString(MATRIX_ACCESS_TOKEN_KEY, TEST_MATRIX_ACCESS_TOKEN))
-    override var matrixAccessToken: String
-        get() = matrixAccessTokenState.value
+    private val passwordState = mutableStateOf(getString(PASSWORD_KEY, TEST_PASSWORD))
+    override var password: String
+        get() = passwordState.value
         set(value) {
-            matrixAccessTokenState.value = value
-            putString(MATRIX_ACCESS_TOKEN_KEY, value)
-        }
-
-    private val matrixRefreshTokenState = mutableStateOf(getString(MATRIX_REFRESH_TOKEN_KEY, TEST_MATRIX_REFRESH_TOKEN))
-    override var matrixRefreshToken: String
-        get() = matrixRefreshTokenState.value
-        set(value) {
-            matrixRefreshTokenState.value = value
-            putString(MATRIX_REFRESH_TOKEN_KEY, value)
-        }
-
-    private val matrixClientIdState = mutableStateOf(getString(MATRIX_CLIENT_ID_KEY, TEST_MATRIX_CLIENT_ID))
-    override var matrixClientId: String
-        get() = matrixClientIdState.value
-        set(value) {
-            matrixClientIdState.value = value
-            putString(MATRIX_CLIENT_ID_KEY, value)
+            passwordState.value = value
+            putString(PASSWORD_KEY, value)
         }
 
 }
@@ -226,18 +204,12 @@ class FakeKvService : KvService {
     override var careLogin: Boolean
         get() = getBoolean(CARE_LOGIN_KEY, false)
         set(value) = putBoolean(CARE_LOGIN_KEY, value)
-    override var matrixAccessToken: String
-        get() = getString(MATRIX_ACCESS_TOKEN_KEY, TEST_MATRIX_ACCESS_TOKEN)
-        set(value) = putString(MATRIX_ACCESS_TOKEN_KEY, value)
-    override var matrixUrl: String
-        get() = getString(MATRIX_URL_KEY, TEST_MATRIX_URL)
-        set(value) = putString(MATRIX_URL_KEY, value.trimEnd('/'))
-    override var matrixRefreshToken: String
-        get() = getString(MATRIX_REFRESH_TOKEN_KEY, TEST_MATRIX_REFRESH_TOKEN)
-        set(value) = putString(MATRIX_REFRESH_TOKEN_KEY, value)
-    override var matrixClientId: String
-        get() = getString(MATRIX_CLIENT_ID_KEY, TEST_MATRIX_CLIENT_ID)
-        set(value) = putString(MATRIX_CLIENT_ID_KEY, value)
+    override var username: String
+        get() = getString(USERNAME_KEY, TEST_USERNAME)
+        set(value) = putString(USERNAME_KEY, value)
+    override var password: String
+        get() = getString(PASSWORD_KEY, TEST_PASSWORD)
+        set(value) = putString(PASSWORD_KEY, value)
     override var candidateId: String
         get() = getString(CANDIDATE_ID_KEY, TEST_CANDIDATE_ID)
         set(value) = putString(CANDIDATE_ID_KEY, value)

@@ -39,11 +39,18 @@ pub async fn kotlin() -> Result<(), Box<dyn std::error::Error>> {
             import_mappings: &[],
         },
         Kotlin {
-            service: "matrix-service",
-            package_name: "market.femi.matrix",
-            openapi: matrix_service::commands::serve::ApiDoc::openapi(),
-            type_mappings: &[],
-            import_mappings: &[],
+            service: "user-service",
+            package_name: "market.femi.user",
+            openapi: user_service::commands::serve::ApiDoc::openapi(),
+            type_mappings: &["DateTime=LocalDateTime"],
+            import_mappings: &["LocalDateTime=kotlinx.datetime.LocalDateTime"],
+        },
+        Kotlin {
+            service: "chat-service",
+            package_name: "market.femi.chat",
+            openapi: chat_service::commands::serve::ApiDoc::openapi(),
+            type_mappings: &["DateTime=LocalDateTime"],
+            import_mappings: &["LocalDateTime=kotlinx.datetime.LocalDateTime"],
         },
     ] {
         let spec = format!("{}/../target/{service}-openapi.json", env!("CARGO_MANIFEST_DIR"));

@@ -36,7 +36,7 @@ pub(crate) async fn rule(
     Json(body): Json<ShiftPutRule>,
 ) -> Result<Json<Shift>, (StatusCode, String)> {
     let span = tracing::Span::current();
-    span.record("user", tracing::field::display(&me.matrix_user.matrix_user_id));
+    span.record("user", tracing::field::display(&me.user.id));
     let target = crate::shifts::get::id::handle::id(&pool, &id)
         .await
         .map_err(|error| {
@@ -47,13 +47,11 @@ pub(crate) async fn rule(
             span.record("status", 404).record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, format!("no shift {id}"))
         })?;
-    let Some(management) = me.users.iter().find(|user| {
-        user.user_type == UserType::Management && user.company_id.as_deref() == Some(target.parent_id.as_str())
-    }) else {
+    if me.user.user_type != UserType::Management || me.user.company_id.as_deref() != Some(target.parent_id.as_str()) {
         span.record("status", 403).record("message", "only management may set shift rules");
         return Err((StatusCode::FORBIDDEN, "only management may set shift rules".to_string()));
-    };
-    super::handle::rule(&pool, id.clone(), management.id.clone(), body)
+    }
+    super::handle::rule(&pool, id.clone(), me.user.id.clone(), body)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

@@ -50,18 +50,17 @@ pub(crate) async fn create(
         span.record("status", 401).record("message", "no bearer token on the request");
         StatusCode::UNAUTHORIZED
     })?;
-    span.record("token", tracing::field::display(bearer.token()));
-    let configuration = matrix_client::apis::configuration::Configuration {
+    let configuration = user_client::apis::configuration::Configuration {
         bearer_access_token: Some(bearer.token().to_string()),
         ..Default::default()
     };
-    let user = matrix_client::apis::users_api::me(&configuration)
+    let user = user_client::apis::users_api::me(&configuration)
         .await
         .map_err(|error| {
             span.record("status", 401).record("message", tracing::field::display(&error));
             StatusCode::UNAUTHORIZED
         })?;
-    span.record("user", tracing::field::display(&user.matrix_user_id));
+    span.record("user", tracing::field::display(&user.id));
 
     while let Ok(Some(field)) = multipart.next_field().await {
         if field.name() == Some("file") {

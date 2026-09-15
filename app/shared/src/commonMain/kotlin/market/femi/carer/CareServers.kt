@@ -45,7 +45,7 @@ import androidx.window.core.layout.WindowSizeClass
 import market.femi.Footer
 import market.femi.State
 import market.femi.TEST_API_URL
-import market.femi.care.models.UserType
+import market.femi.user.models.UserType
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable

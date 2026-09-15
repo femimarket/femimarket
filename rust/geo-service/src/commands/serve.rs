@@ -1,7 +1,21 @@
 use axum::Router;
-use matrix_service::commands::serve::SecurityAddon;
 use std::sync::Arc;
 use tower_http::cors::{Any, CorsLayer};
+
+pub struct SecurityAddon;
+
+impl utoipa::Modify for SecurityAddon {
+    fn modify(&self, openapi: &mut utoipa::openapi::OpenApi) {
+        openapi.components.get_or_insert_default().add_security_scheme(
+            "bearer",
+            utoipa::openapi::security::SecurityScheme::Http(
+                utoipa::openapi::security::HttpBuilder::new()
+                    .scheme(utoipa::openapi::security::HttpAuthScheme::Bearer)
+                    .build(),
+            ),
+        );
+    }
+}
 
 #[derive(utoipa::OpenApi)]
 #[openapi(

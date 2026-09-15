@@ -44,7 +44,7 @@ import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
 import market.femi.CareUserIdRoute
 import market.femi.State
-import market.femi.care.models.User
+import market.femi.user.models.User
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -74,7 +74,7 @@ fun CareUserCreateUserName(state: State, id: String?) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Service user's name", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { Text("Service user's name - CareUserCreateUserName.kt", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 subtitle = { Text("Basic information") },
                 navigationIcon = {
                     IconButton(onClick = { state.nav.goBack() }) {

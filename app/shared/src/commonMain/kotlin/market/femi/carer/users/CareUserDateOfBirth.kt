@@ -42,7 +42,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import market.femi.State
-import market.femi.care.models.User
+import market.femi.user.models.User
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -73,7 +73,7 @@ fun CareUserDateOfBirth(state: State, id: String) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Service user's date of birth", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { Text("Service user's date of birth - CareUserDateOfBirth.kt", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 subtitle = { Text("Birthday") },
                 navigationIcon = {
                     IconButton(onClick = { state.nav.goBack() }) {

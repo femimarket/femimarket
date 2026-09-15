@@ -1,4 +1,4 @@
-use crate::{shifts, users};
+use crate::shifts;
 use axum::extract::{DefaultBodyLimit, Request};
 use axum::middleware::Next;
 use axum::response::Response;
@@ -66,18 +66,6 @@ async fn log_requests(request: Request, next: Next) -> Response {
 
 #[derive(utoipa::OpenApi)]
 #[openapi(paths(
-    users::post::service_users::route::service_users,
-    users::post::companies::route::companies,
-    users::put::id::route::id,
-    users::put::date_of_birth::route::date_of_birth,
-    users::put::address::route::address,
-    users::get::list::route::list,
-    users::get::me::route::me,
-    users::get::service_users::route::service_users,
-    users::get::staffs::route::staffs,
-    users::get::candidates::route::candidates,
-    users::get::companies::route::companies,
-    users::get::id::route::id,
     shifts::get::list::route::list,
     shifts::get::service_user::route::service_user,
     shifts::get::id::route::id,
@@ -95,7 +83,6 @@ pub async fn start_server(database_url: &str) -> Result<Router, Box<dyn std::err
     );
     Ok(Router::new()
         .merge(shifts::route::route())
-        .merge(users::route::route())
         .layer(DefaultBodyLimit::max((1024 * 1024) * 30))
         .layer(
             CorsLayer::new()

@@ -234,8 +234,10 @@
     <string name="care_login_service_title">Service and cost</string>
     <string name="care_login_service">You run it on your own servers, which makes it free. You can also use this as is for a test drive.</string>
     <string name="care_login_how_title">How to use</string>
-    <string name="care_login_how">To use this, you need to login via matrix.</string>
+    <string name="care_login_how">Your username and password are automatically generated and can be changed later.</string>
     <string name="care_login_enter">Login</string>
+    <string name="care_login_password">Password</string>
+    <string name="care_login_as_guest">Login as guest</string>
 
     <string name="music_select_import_title">Import Songs</string>
     <string name="music_select_title">Search Audio by Lyrics</string>

@@ -16,13 +16,13 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import market.femi.care.apis.ShiftsApi
-import market.femi.care.apis.UsersApi
+import market.femi.user.apis.UsersApi
 import kotlinx.datetime.LocalDate
 import market.femi.care.models.Shift
 import market.femi.care.models.ShiftPutRule
-import market.femi.care.models.User
-import market.femi.care.models.UserPutDateOfBirth
-import market.femi.care.models.UserPostServiceUser
+import market.femi.user.models.User
+import market.femi.user.models.UserPutDateOfBirth
+import market.femi.user.models.UserPostServiceUser
 
 @Serializable
 data class CandidateName(
@@ -60,14 +60,15 @@ class RealOpenApiCareService(
     private val kv: KvService,
     private val http: HttpService,
     private val log: LogService=createRealLogService("RealOpenApiCareService"),
-    private val url: String = "${kv.apiUrl}/api/care"
+    private val url: String = "${kv.apiUrl}/api/care",
+    private val userUrl: String = "${kv.apiUrl}/api/user"
 ) : CareService {
 
     override var user by mutableStateOf<User?>(null)
     override var users by mutableStateOf<List<User>>(emptyList())
 
     override suspend fun updateDateOfBirth(id: String, dateOfBirth: LocalDate): User {
-        val response = UsersApi(url, http.client).dateOfBirth(id, UserPutDateOfBirth(dateOfBirth, "!REPLACE_ME!"))
+        val response = UsersApi(userUrl, http.client).dateOfBirth(id, UserPutDateOfBirth(dateOfBirth, "!REPLACE_ME!"))
         if (!response.success) {
             log.e { "[updateDateOfBirth] ${response.status}" }
             error("[updateDateOfBirth] ${response.status}")
@@ -76,7 +77,7 @@ class RealOpenApiCareService(
     }
 
     override suspend fun listServiceUsers(): List<User> {
-        val response = UsersApi(url, http.client).serviceUsers()
+        val response = UsersApi(userUrl, http.client).serviceUsers()
         if (!response.success) {
             log.e { "[listServiceUsers] ${response.status}" }
             error("[listServiceUsers] ${response.status}")
@@ -85,7 +86,7 @@ class RealOpenApiCareService(
     }
 
     override suspend fun listStaffs(): List<User> {
-        val response = UsersApi(url, http.client).staffs()
+        val response = UsersApi(userUrl, http.client).staffs()
         if (!response.success) {
             log.e { "[listStaffs] ${response.status}" }
             error("[listStaffs] ${response.status}")
@@ -94,7 +95,7 @@ class RealOpenApiCareService(
     }
 
     override suspend fun listCandidates(): List<User> {
-        val response = UsersApi(url, http.client).candidates()
+        val response = UsersApi(userUrl, http.client).candidates()
         if (!response.success) {
             log.e { "[listCandidates] ${response.status}" }
             error("[listCandidates] ${response.status}")
@@ -103,7 +104,7 @@ class RealOpenApiCareService(
     }
 
     override suspend fun listCompanies(): List<User> {
-        val response = UsersApi(url, http.client).companies()
+        val response = UsersApi(userUrl, http.client).companies()
         if (!response.success) {
             log.e { "[listCompanies] ${response.status}" }
             error("[listCompanies] ${response.status}")
@@ -113,12 +114,12 @@ class RealOpenApiCareService(
 
     override suspend fun getMe() {
         try {
-            val response = UsersApi(url, http.client).me()
+            val response = UsersApi(userUrl, http.client).me()
             if (!response.success) {
                 log.e { "[getMe] ${response.status}" }
                 return
             }
-            users = response.body()
+            users = listOf(response.body())
         } catch (e: Exception) {
             log.e(e) { "[getMe] ${e.message}" }
         }
@@ -165,7 +166,7 @@ class RealOpenApiCareService(
     }
 
     override suspend fun createServiceUser(firstName: String, lastName: String): User {
-        val response = UsersApi(url, http.client).serviceUsers_0(UserPostServiceUser(firstName, lastName))
+        val response = UsersApi(userUrl, http.client).serviceUsers_0(UserPostServiceUser(firstName, lastName))
         if (!response.success) {
             log.e { "[createServiceUser] ${response.status}" }
             error("[createServiceUser] ${response.status}")
@@ -174,7 +175,7 @@ class RealOpenApiCareService(
     }
 
     override suspend fun getUser(id: String): User {
-        val response = UsersApi(url, http.client).id(id)
+        val response = UsersApi(userUrl, http.client).id(id)
         if (!response.success) {
             log.e { "[getUser] ${response.status}" }
             error("[getUser] ${response.status}")

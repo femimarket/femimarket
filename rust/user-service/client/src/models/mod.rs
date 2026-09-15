@@ -1,0 +1,16 @@
+pub mod gender;
+pub use self::gender::Gender;
+pub mod transport;
+pub use self::transport::Transport;
+pub mod user;
+pub use self::user::User;
+pub mod user_post_company;
+pub use self::user_post_company::UserPostCompany;
+pub mod user_post_service_user;
+pub use self::user_post_service_user::UserPostServiceUser;
+pub mod user_put_address;
+pub use self::user_put_address::UserPutAddress;
+pub mod user_put_date_of_birth;
+pub use self::user_put_date_of_birth::UserPutDateOfBirth;
+pub mod user_type;
+pub use self::user_type::UserType;

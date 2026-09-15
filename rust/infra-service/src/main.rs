@@ -26,8 +26,6 @@ enum Command {
         matrix_org: String,
         #[arg(long, env = "MATRIX_ROOT")]
         matrix_root: String,
-        #[arg(long, env = "MATRIX_BOTS", value_delimiter = ',')]
-        matrix_bots: Vec<String>,
         #[arg(long, env = "MATRIX_TOKENS")]
         matrix_tokens: std::path::PathBuf,
         #[arg(long, env = "MATRIX_ADMIN_CLIENT_ID")]
@@ -52,8 +50,6 @@ enum Command {
         localisation_database_url: String,
         #[arg(long, env = "GEO_DATABASE_URL")]
         geo_database_url: String,
-        #[arg(long, env = "MATRIX_URL")]
-        matrix_url: String,
         #[arg(long, env = "WEB_DIR")]
         web_dir: std::path::PathBuf,
         #[arg(long, env = "MEDIA_DIR")]
@@ -68,6 +64,24 @@ enum Command {
         surreal_datadir: std::path::PathBuf,
         #[arg(long, env = "FRPC_DIR")]
         frpc_dir: std::path::PathBuf,
+        #[arg(long, env = "MATRIX_SERVICE_URL")]
+        matrix_service_url: String,
+        #[arg(long, env = "MATRIX_URL")]
+        matrix_url: String,
+        #[arg(long, env = "MATRIX_ORG")]
+        matrix_org: String,
+        #[arg(long, env = "MATRIX_ROOT")]
+        matrix_root: String,
+        #[arg(long, env = "MATRIX_TOKENS")]
+        matrix_tokens: std::path::PathBuf,
+        #[arg(long, env = "USER_URL")]
+        user_url: String,
+        #[arg(long, env = "CHAT_URL")]
+        chat_url: String,
+        #[arg(long, env = "PASSWORD")]
+        password: String,
+        #[arg(long, env = "MATRIX_PORT")]
+        matrix_port: u16,
     },
 }
 
@@ -94,7 +108,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             matrix_url,
             matrix_org,
             matrix_root,
-            matrix_bots,
             matrix_tokens,
             matrix_admin_client_id,
             matrix_admin_client_secret,
@@ -104,7 +117,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 &matrix_url,
                 &matrix_org,
                 &matrix_root,
-                &matrix_bots,
                 &matrix_tokens,
                 &matrix_admin_client_id,
                 &matrix_admin_client_secret,
@@ -118,7 +130,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             ui_database_url,
             localisation_database_url,
             geo_database_url,
-            matrix_url,
             web_dir,
             media_dir,
             wordpress,
@@ -126,6 +137,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             postgres_datadir,
             surreal_datadir,
             frpc_dir,
+            matrix_service_url,
+            matrix_url,
+            matrix_org,
+            matrix_root,
+            matrix_tokens,
+            user_url,
+            chat_url,
+            password,
+            matrix_port,
         } => {
             infra_service::commands::serve::command::serve(
                 &database_url,
@@ -133,7 +153,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 &ui_database_url,
                 &localisation_database_url,
                 &geo_database_url,
-                &matrix_url,
                 &web_dir,
                 &media_dir,
                 &wordpress,
@@ -141,6 +160,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 &postgres_datadir,
                 &surreal_datadir,
                 &frpc_dir,
+                &matrix_service_url,
+                &matrix_url,
+                &matrix_org,
+                &matrix_root,
+                &matrix_tokens,
+                &user_url,
+                &chat_url,
+                &password,
+                matrix_port,
             )
             .await
         }

@@ -231,15 +231,15 @@ pub async fn travel(motis_url: &str, body: TravelPostTravel) -> Result<Vec<Trave
                     response
                         .itineraries
                         .iter()
-                        .map(|i| (i.end_time.with_timezone(&Utc) - departure).num_seconds())
-                        .min()
-                        .filter(|secs| *secs > 0 && *secs <= MAX_TRIP_SECONDS)
-                        .map(|secs| Travel {
+                        .min_by_key(|i| i.end_time)
+                        .map(|i| (i.start_time.with_timezone(&Utc), (i.end_time - i.start_time).num_seconds()))
+                        .filter(|(_, secs)| *secs > 0 && *secs <= MAX_TRIP_SECONDS)
+                        .map(|(start_time, secs)| Travel {
                             from,
                             to,
                             transport: Transport::Public,
                             travel_mins: ((secs + 30) / 60) as i32,
-                            departure_time: Some(departure),
+                            departure_time: Some(start_time),
                         }),
                 )
             }

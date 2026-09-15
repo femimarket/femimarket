@@ -2,7 +2,9 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::Json;
 use axum::Router;
-use matrix_service::users::route::Me;
+use axum_extra::headers::authorization::Bearer;
+use axum_extra::headers::Authorization;
+use axum_extra::TypedHeader;
 use std::sync::Arc;
 use tokio_postgres::Client;
 
@@ -31,11 +33,23 @@ pub(crate) fn route() -> Router<Arc<Client>> {
 )]
 pub(crate) async fn postcode(
     State(client): State<Arc<Client>>,
-    me: Me,
+    bearer: Option<TypedHeader<Authorization<Bearer>>>,
     Path((country, postcode)): Path<(Country, String)>,
 ) -> Result<Json<Postcode>, (StatusCode, String)> {
     let span = tracing::Span::current();
-    span.record("user", tracing::field::display(&me.matrix_user.matrix_user_id));
+    let TypedHeader(Authorization(bearer)) = bearer.ok_or_else(|| {
+        span.record("status", 401).record("message", "no bearer token on the request");
+        (StatusCode::UNAUTHORIZED, "no bearer token on the request".to_string())
+    })?;
+    let configuration = user_client::apis::configuration::Configuration {
+        bearer_access_token: Some(bearer.token().to_string()),
+        ..Default::default()
+    };
+    let user = user_client::apis::users_api::me(&configuration).await.map_err(|error| {
+        span.record("status", 401).record("message", tracing::field::display(&error));
+        (StatusCode::UNAUTHORIZED, error.to_string())
+    })?;
+    span.record("user", tracing::field::display(&user.id));
     super::handle::postcode(&client, country, &postcode)
         .await
         .map_err(|error| {

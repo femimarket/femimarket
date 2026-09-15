@@ -25,11 +25,13 @@ axum-server = { workspace = true }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 utoipa = { workspace = true }
 care-service = { path = "../care-service" }
+chat-service = { path = "../chat-service" }
+matrix-service = { path = "../matrix-service" }
 travel-service = { path = "../travel-service" }
 ui-service = { path = "../ui-service" }
 localisation-service = { path = "../localisation-service" }
 geo-service = { path = "../geo-service" }
-matrix-service = { path = "../matrix-service" }
+user-service = { path = "../user-service" }
 wordpress-service = { path = "../wordpress-service" }
 match-service = { path = "../match-service" }
 music-service = { path = "../music-service" }

@@ -18,8 +18,6 @@ pub(crate) async fn rule(pool: &Pool, id: String, updated_by: String, body: Shif
             "permissioned_to" => body.permissioned_to,
             "duration_mins" => body.duration_mins,
             "max_late_mins" => body.max_late_mins,
-            "start_time" => body.start_time,
-            "end_time" => body.end_time,
             "weight" => body.weight,
             "max_early_leave_min" => body.max_early_leave_min,
             "staffs_early_leave_count" => body.staffs_early_leave_count,
