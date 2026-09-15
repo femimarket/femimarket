@@ -135,7 +135,7 @@ fun CareChatThread(state: State, id: String?) {
                     }
                 }
                 itemsIndexed(replies) { index, message ->
-                    val mine = message.userId == state.user.userId
+                    val mine = message.userId == state.user.user?.id
                     val color = if (mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
                     val firstOfRun = index == 0 || replies[index - 1].userId != message.userId
                     val lastOfRun = index == replies.lastIndex || replies[index + 1].userId != message.userId

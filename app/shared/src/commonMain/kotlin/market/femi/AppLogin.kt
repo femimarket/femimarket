@@ -77,13 +77,11 @@ fun AppLogin(
     service: StringResource,
     howTitle: StringResource,
     how: StringResource,
-    onLogin: suspend () -> Unit,
     onEnter: () -> Unit,
 ) {
     LaunchedEffect(Unit){
         try {
             state.user.checkLogin()
-            onLogin()
         } catch (e: Exception) {
             state.log.e(e) { "[AppLogin] login check failed: ${e.message}" }
         }
@@ -252,7 +250,7 @@ fun AppLogin(
                 text = stringResource(how),
                 style = MaterialTheme.typography.bodyLarge,
             )
-            if (state.user.userId.isNotEmpty()) {
+            if (state.user.user != null) {
                 Button(onClick = onEnter) {
                     Text("Enter")
                 }
@@ -268,7 +266,6 @@ fun AppLogin(
                         state.scope.launch {
                             try {
                                 state.user.loginAnonymously()
-                                onLogin()
                             } catch (e: Exception) {
                                 state.log.e(e) { "[AppLogin] ${e.message}" }
                                 loginError.value = e.toString()
@@ -293,7 +290,6 @@ fun AppLogin(
                                     state.scope.launch {
                                         try {
                                             state.user.login(password.value)
-                                            onLogin()
                                             showLogin.value = false
                                             onEnter()
                                         } catch (e: Exception) {

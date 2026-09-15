@@ -1,8 +1,5 @@
 package market.femi.services
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.post
@@ -49,9 +46,6 @@ interface CareService {
     suspend fun listStaffs(): List<User>
     suspend fun listCandidates(): List<User>
     suspend fun listCompanies(): List<User>
-    var user: User?
-    val users: List<User>
-    suspend fun getMe()
 }
 
 fun createRealCareService(kv: KvService, http: HttpService): CareService = RealOpenApiCareService(kv, http)
@@ -63,9 +57,6 @@ class RealOpenApiCareService(
     private val url: String = "${kv.apiUrl}/api/care",
     private val userUrl: String = "${kv.apiUrl}/api/user"
 ) : CareService {
-
-    override var user by mutableStateOf<User?>(null)
-    override var users by mutableStateOf<List<User>>(emptyList())
 
     override suspend fun updateDateOfBirth(id: String, dateOfBirth: LocalDate): User {
         val response = UsersApi(userUrl, http.client).dateOfBirth(id, UserPutDateOfBirth(dateOfBirth, "!REPLACE_ME!"))
@@ -110,19 +101,6 @@ class RealOpenApiCareService(
             error("[listCompanies] ${response.status}")
         }
         return response.body()
-    }
-
-    override suspend fun getMe() {
-        try {
-            val response = UsersApi(userUrl, http.client).me()
-            if (!response.success) {
-                log.e { "[getMe] ${response.status}" }
-                return
-            }
-            users = listOf(response.body())
-        } catch (e: Exception) {
-            log.e(e) { "[getMe] ${e.message}" }
-        }
     }
 
     override suspend fun createCandidate(): String {

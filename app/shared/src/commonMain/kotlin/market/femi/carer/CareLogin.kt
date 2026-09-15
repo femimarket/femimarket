@@ -42,10 +42,6 @@ fun CareLogin(state: State) {
         service = Res.string.care_login_service,
         howTitle = Res.string.care_login_how_title,
         how = Res.string.care_login_how,
-        onLogin = {
-            state.care.getMe()
-            state.care.user = state.care.user ?: state.care.users.firstOrNull()
-        },
         onEnter = { state.nav.openCareServers() },
     )
 }

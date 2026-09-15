@@ -26,7 +26,6 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 utoipa = { workspace = true }
 care-service = { path = "../care-service" }
 chat-service = { path = "../chat-service" }
-matrix-service = { path = "../matrix-service" }
 travel-service = { path = "../travel-service" }
 ui-service = { path = "../ui-service" }
 localisation-service = { path = "../localisation-service" }

@@ -20,18 +20,6 @@ enum Command {
     Init {
         #[arg(long, env = "DATABASE_URL")]
         database_url: String,
-        #[arg(long, env = "MATRIX_URL")]
-        matrix_url: String,
-        #[arg(long, env = "MATRIX_ORG")]
-        matrix_org: String,
-        #[arg(long, env = "MATRIX_ROOT")]
-        matrix_root: String,
-        #[arg(long, env = "MATRIX_TOKENS")]
-        matrix_tokens: std::path::PathBuf,
-        #[arg(long, env = "MATRIX_ADMIN_CLIENT_ID")]
-        matrix_admin_client_id: std::path::PathBuf,
-        #[arg(long, env = "MATRIX_ADMIN_CLIENT_SECRET")]
-        matrix_admin_client_secret: std::path::PathBuf,
     },
     Migrate {
         #[arg(long)]
@@ -50,6 +38,8 @@ enum Command {
         localisation_database_url: String,
         #[arg(long, env = "GEO_DATABASE_URL")]
         geo_database_url: String,
+        #[arg(long, env = "USER_URL")]
+        user_url: String,
         #[arg(long, env = "WEB_DIR")]
         web_dir: std::path::PathBuf,
         #[arg(long, env = "MEDIA_DIR")]
@@ -64,24 +54,6 @@ enum Command {
         surreal_datadir: std::path::PathBuf,
         #[arg(long, env = "FRPC_DIR")]
         frpc_dir: std::path::PathBuf,
-        #[arg(long, env = "MATRIX_SERVICE_URL")]
-        matrix_service_url: String,
-        #[arg(long, env = "MATRIX_URL")]
-        matrix_url: String,
-        #[arg(long, env = "MATRIX_ORG")]
-        matrix_org: String,
-        #[arg(long, env = "MATRIX_ROOT")]
-        matrix_root: String,
-        #[arg(long, env = "MATRIX_TOKENS")]
-        matrix_tokens: std::path::PathBuf,
-        #[arg(long, env = "USER_URL")]
-        user_url: String,
-        #[arg(long, env = "CHAT_URL")]
-        chat_url: String,
-        #[arg(long, env = "PASSWORD")]
-        password: String,
-        #[arg(long, env = "MATRIX_PORT")]
-        matrix_port: u16,
     },
 }
 
@@ -103,26 +75,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     match cli.command {
         Command::Caddy { caddyfile, out } => infra_service::commands::caddy::command::caddy(&caddyfile, &out),
-        Command::Init {
-            database_url,
-            matrix_url,
-            matrix_org,
-            matrix_root,
-            matrix_tokens,
-            matrix_admin_client_id,
-            matrix_admin_client_secret,
-        } => {
-            infra_service::commands::init::command::init(
-                &database_url,
-                &matrix_url,
-                &matrix_org,
-                &matrix_root,
-                &matrix_tokens,
-                &matrix_admin_client_id,
-                &matrix_admin_client_secret,
-            )
-            .await
-        }
+        Command::Init { database_url } => infra_service::commands::init::command::init(&database_url).await,
         Command::Migrate { service, name } => infra_service::commands::migrate::command::migrate(&service, &name),
         Command::Serve {
             database_url,
@@ -130,6 +83,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             ui_database_url,
             localisation_database_url,
             geo_database_url,
+            user_url,
             web_dir,
             media_dir,
             wordpress,
@@ -137,15 +91,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             postgres_datadir,
             surreal_datadir,
             frpc_dir,
-            matrix_service_url,
-            matrix_url,
-            matrix_org,
-            matrix_root,
-            matrix_tokens,
-            user_url,
-            chat_url,
-            password,
-            matrix_port,
         } => {
             infra_service::commands::serve::command::serve(
                 &database_url,
@@ -153,6 +98,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 &ui_database_url,
                 &localisation_database_url,
                 &geo_database_url,
+                &user_url,
                 &web_dir,
                 &media_dir,
                 &wordpress,
@@ -160,15 +106,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 &postgres_datadir,
                 &surreal_datadir,
                 &frpc_dir,
-                &matrix_service_url,
-                &matrix_url,
-                &matrix_org,
-                &matrix_root,
-                &matrix_tokens,
-                &user_url,
-                &chat_url,
-                &password,
-                matrix_port,
             )
             .await
         }

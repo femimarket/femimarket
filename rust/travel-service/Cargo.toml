@@ -15,6 +15,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 motis-service = { path = "../motis-service" }
 geo-service = { path = "../geo-service" }
+user-service = { path = "../user-service" }
 zip = { workspace = true }
 csv = { workspace = true }
 axum = { workspace = true }

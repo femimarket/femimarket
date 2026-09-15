@@ -30,7 +30,7 @@ serde_path_to_error ={version = "=0.1.20"}
 url = {version = "2.5.8"}
 utoipa = { workspace = true }
 matrix-sdk = { workspace = true }
-user-client = { path = "../user-service/client" }
+user-service = { path = "../user-service" }
 mysql_async = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
 futures = { workspace = true }

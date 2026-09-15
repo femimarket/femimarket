@@ -65,7 +65,14 @@ pub enum Gender {
     Male,
 }
 
-use travel_service::travel::Transport;
+#[derive(Clone, Copy, Debug, PartialEq, Eq, FromValue, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+#[mysql(crate_name = "mysql_async", is_string)]
+pub enum Transport {
+    Public,
+    Car1,
+    Scooter0,
+    Bike0,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, FromRow, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 #[mysql(crate_name = "mysql_async", table_name = "users")]

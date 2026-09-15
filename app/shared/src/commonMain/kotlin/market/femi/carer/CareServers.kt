@@ -52,7 +52,7 @@ import market.femi.user.models.UserType
 fun CareServers(state: State) {
     LaunchedEffect(Unit) {
         try {
-            state.care.getMe()
+            state.user.checkLogin()
         } catch (e: Exception) {
             state.log.e(e) { "[CareServers] care user load failed: ${e.message}" }
         }
@@ -140,7 +140,7 @@ fun CareServers(state: State) {
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     Column(Modifier.selectableGroup()) {
-                        state.care.users.forEach { user ->
+                        state.user.user?.let { user ->
                             ListItem(
                                 headlineContent = {
                                     Text(
@@ -153,11 +153,11 @@ fun CareServers(state: State) {
                                         },
                                     )
                                 },
-                                leadingContent = { RadioButton(selected = state.care.user == user, onClick = null) },
+                                leadingContent = { RadioButton(selected = state.user.user == user, onClick = null) },
                                 modifier = Modifier.selectable(
-                                    selected = state.care.user == user,
+                                    selected = state.user.user == user,
                                     role = Role.RadioButton,
-                                    onClick = { state.care.user = user },
+                                    onClick = { state.user.user = user },
                                 ),
                             )
                         }

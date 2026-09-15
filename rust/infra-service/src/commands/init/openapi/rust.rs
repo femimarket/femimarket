@@ -9,11 +9,6 @@ struct Rust {
 pub async fn rust() -> Result<(), Box<dyn std::error::Error>> {
     for Rust { service, package_name, openapi } in [
         Rust {
-            service: "user-service",
-            package_name: "user-client",
-            openapi: user_service::commands::serve::ApiDoc::openapi(),
-        },
-        Rust {
             service: "geo-service",
             package_name: "geo-client",
             openapi: geo_service::commands::serve::ApiDoc::openapi(),
@@ -22,11 +17,6 @@ pub async fn rust() -> Result<(), Box<dyn std::error::Error>> {
             service: "travel-service",
             package_name: "travel-client",
             openapi: travel_service::commands::serve::ApiDoc::openapi(),
-        },
-        Rust {
-            service: "chat-service",
-            package_name: "chat-client",
-            openapi: chat_service::commands::serve::ApiDoc::openapi(),
         },
     ] {
         let spec = format!("{}/../target/{service}-openapi.json", env!("CARGO_MANIFEST_DIR"));

@@ -10,5 +10,4 @@ pub(crate) fn route() -> Router<Pool> {
         .merge(super::candidates::route::route())
         .merge(super::companies::route::route())
         .merge(super::id::route::route())
-        .merge(super::matrix_id::route::route())
 }

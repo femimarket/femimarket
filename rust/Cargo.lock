@@ -1315,18 +1315,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "chat-client"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "reqwest 0.13.4",
- "serde",
- "serde_json",
- "serde_repr",
- "url",
-]
-
-[[package]]
 name = "chat-service"
 version = "0.1.0"
 dependencies = [
@@ -1335,7 +1323,6 @@ dependencies = [
  "clap 4.6.4",
  "clap-verbosity-flag",
  "mysql_async",
- "reqwest 0.12.28",
  "serde",
  "tokio",
  "tower-http",
@@ -2794,7 +2781,7 @@ dependencies = [
  "tower-http",
  "tracing",
  "tracing-subscriber",
- "user-client",
+ "user-service",
  "utoipa",
 ]
 
@@ -3632,7 +3619,6 @@ dependencies = [
  "libc",
  "localisation-service",
  "match-service",
- "matrix-service",
  "music-service",
  "mysql_async",
  "owo-colors",
@@ -4603,27 +4589,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "matrix-service"
-version = "0.1.0"
-dependencies = [
- "axum",
- "chat-client",
- "chrono",
- "clap 4.6.4",
- "clap-verbosity-flag",
- "matrix-sdk",
- "mysql_async",
- "reqwest 0.12.28",
- "serde",
- "tokio",
- "tower-http",
- "tracing",
- "tracing-subscriber",
- "user-client",
- "utoipa",
-]
-
-[[package]]
 name = "matrix_indexed_db_futures"
 version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4865,7 +4830,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "url",
- "user-client",
+ "user-service",
  "utoipa",
  "uuid",
 ]
@@ -8582,6 +8547,7 @@ dependencies = [
  "tower-http",
  "tracing",
  "tracing-subscriber",
+ "user-service",
  "utoipa",
  "zip 6.0.0",
 ]
@@ -8784,19 +8750,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "daf8dba3b7eb870caf1ddeed7bc9d2a049f3cfdfae7cb521b087cc33ae4c49da"
 
 [[package]]
-name = "user-client"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "reqwest 0.13.4",
- "serde",
- "serde_json",
- "serde_repr",
- "serde_with",
- "url",
-]
-
-[[package]]
 name = "user-service"
 version = "0.1.0"
 dependencies = [
@@ -8806,13 +8759,13 @@ dependencies = [
  "clap 4.6.4",
  "clap-verbosity-flag",
  "mysql_async",
+ "reqwest 0.12.28",
  "serde",
  "serde_json",
  "tokio",
  "tower-http",
  "tracing",
  "tracing-subscriber",
- "travel-service",
  "utoipa",
  "uuid",
 ]

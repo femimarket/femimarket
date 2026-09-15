@@ -10,6 +10,8 @@ pub struct Cli {
     pub matrix_url: String,
     #[arg(long, env = "FS_URL")]
     pub fs_url: String,
+    #[arg(long, env = "USER_URL")]
+    pub user_url: String,
     #[command(flatten)]
     pub verbosity: clap_verbosity_flag::Verbosity,
     #[command(subcommand)]
@@ -106,6 +108,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             commands::serve::serve(
                 &cli.database_url,
                 &cli.fs_url,
+                &cli.user_url,
                 web_dir,
                 alibaba_studio_api,
                 alibaba_studio_base,

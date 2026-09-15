@@ -16,8 +16,6 @@ enum Command {
     Init,
     Openapi,
     Serve {
-        #[arg(long, env = "MATRIX_SERVICE_URL")]
-        matrix_service_url: String,
         #[arg(long)]
         port: u16,
     },
@@ -47,8 +45,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             use utoipa::OpenApi;
             println!("{}", chat_service::commands::serve::ApiDoc::openapi().to_pretty_json()?);
         }
-        Command::Serve { matrix_service_url, port } => {
-            chat_service::commands::serve::serve(&cli.database_url, &matrix_service_url, port).await?;
+        Command::Serve { port } => {
+            chat_service::commands::serve::serve(&cli.database_url, port).await?;
         }
     }
     Ok(())

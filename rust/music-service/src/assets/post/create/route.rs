@@ -50,11 +50,7 @@ pub(crate) async fn create(
         span.record("status", 401).record("message", "no bearer token on the request");
         StatusCode::UNAUTHORIZED
     })?;
-    let configuration = user_client::apis::configuration::Configuration {
-        bearer_access_token: Some(bearer.token().to_string()),
-        ..Default::default()
-    };
-    let user = user_client::apis::users_api::me(&configuration)
+    let user = user_service::users::get::me::handle::request(&state.user_url, bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 401).record("message", tracing::field::display(&error));

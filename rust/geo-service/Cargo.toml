@@ -13,7 +13,7 @@ clap = { workspace = true }
 clap-verbosity-flag = { workspace = true }
 axum = { workspace = true }
 axum-extra = { workspace = true }
-user-client = { path = "../user-service/client" }
+user-service = { path = "../user-service" }
 tower-http = { workspace = true }
 utoipa = { workspace = true }
 serde = { workspace = true }

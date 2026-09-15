@@ -4,9 +4,10 @@ use motis_service::apis::routing_api;
 use motis_service::models::Mode;
 use std::sync::Arc;
 use tokio::task::JoinSet;
+use user_service::users::Transport;
 
 use crate::travel::post::travel::TravelPostTravel;
-use crate::travel::{Transport, Travel};
+use crate::travel::Travel;
 
 const FIRST_DEPARTURE_MINUTES: u32 = 5 * 60;
 const LAST_DEPARTURE_MINUTES: u32 = 23 * 60;

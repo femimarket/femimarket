@@ -47,14 +47,14 @@ fun Login(state: State) {
             state.user.checkLogin()
         }
         Text(
-            text = if (state.user.userId.isNotEmpty()) "You are logged in" else "You are not logged in",
+            text = if (state.user.user != null) "You are logged in" else "You are not logged in",
             style = MaterialTheme.typography.headlineMedium,
         )
         Text(
             text = "Your username and password are automatically generated and can be changed later.",
             style = MaterialTheme.typography.bodyLarge,
         )
-        if (state.user.userId.isNotEmpty()) {
+        if (state.user.user != null) {
             OutlinedButton(onClick = { state.scope.launch { state.user.signOut() } }) {
                 Text("Log out")
             }

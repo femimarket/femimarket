@@ -96,7 +96,6 @@ impl utoipa::Modify for SecurityAddon {
         crate::users::get::candidates::route::candidates,
         crate::users::get::companies::route::companies,
         crate::users::get::id::route::id,
-        crate::users::get::matrix_id::route::matrix_id,
     ),
     modifiers(&SecurityAddon),
 )]

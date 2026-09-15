@@ -18,6 +18,8 @@ enum Command {
     Serve {
         #[arg(long)]
         port: u16,
+        #[arg(long, env = "USER_URL")]
+        user_url: String,
     },
     Populate {
         #[command(subcommand)]
@@ -66,7 +68,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     match cli.command {
         Command::Init => geo_service::commands::init::init(&cli.database_url).await,
         Command::Openapi => geo_service::commands::openapi::openapi(),
-        Command::Serve { port } => geo_service::commands::serve::serve(&cli.database_url, port).await,
+        Command::Serve { port, user_url } => geo_service::commands::serve::serve(&cli.database_url, &user_url, port).await,
         Command::Populate { source } => match source {
             Source::Osm { pbf, country } => geo_service::commands::populate::osm::osm(&cli.database_url, &pbf, country).await,
             Source::Csv { files, postcode, lat, long, country } => {

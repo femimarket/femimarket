@@ -67,7 +67,6 @@ async fn log_requests(request: Request, next: Next) -> Response {
 #[derive(Clone)]
 pub struct AppState {
     pub pool: Pool,
-    pub matrix_service_url: String,
 }
 
 impl FromRef<AppState> for Pool {
@@ -104,7 +103,7 @@ impl utoipa::Modify for SecurityAddon {
 )]
 pub struct ApiDoc;
 
-pub async fn start_server(database_url: &str, matrix_service_url: &str) -> Result<Router, Box<dyn std::error::Error>> {
+pub async fn start_server(database_url: &str) -> Result<Router, Box<dyn std::error::Error>> {
     tracing::info!("Starting server");
     let pool = Pool::new(
         mysql_async::OptsBuilder::from_opts(mysql_async::Opts::from_url(database_url)?)
@@ -121,11 +120,11 @@ pub async fn start_server(database_url: &str, matrix_service_url: &str) -> Resul
                 .allow_headers(Any),
         )
         .layer(axum::middleware::from_fn(log_requests))
-        .with_state(AppState { pool, matrix_service_url: matrix_service_url.to_string() }))
+        .with_state(AppState { pool }))
 }
 
-pub async fn serve(database_url: &str, matrix_service_url: &str, port: u16) -> Result<(), Box<dyn std::error::Error>> {
-    let app = start_server(database_url, matrix_service_url).await?;
+pub async fn serve(database_url: &str, port: u16) -> Result<(), Box<dyn std::error::Error>> {
+    let app = start_server(database_url).await?;
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
     tracing::info!("serving on {}", listener.local_addr()?);
     axum::serve(listener, app).await?;

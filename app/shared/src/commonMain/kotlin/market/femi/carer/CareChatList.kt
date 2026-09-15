@@ -51,7 +51,7 @@ fun CareChatList(state: State) {
     var expanded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         try {
-            posts = state.chat.posts(state.user.userId)
+            posts = state.chat.posts(state.user.user!!.id)
         } catch (e: Exception) {
             state.log.e(e) { "[CareChatList] ${e.message}" }
             error = e.toString()

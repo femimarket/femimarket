@@ -6,9 +6,10 @@ import androidx.compose.runtime.setValue
 import io.ktor.client.plugins.auth.authProviders
 import io.ktor.client.plugins.auth.providers.BearerAuthProvider
 import market.femi.user.apis.UsersApi
+import market.femi.user.models.User
 
 interface UserService {
-    val userId: String
+    var user: User?
     suspend fun checkLogin()
     suspend fun login(password: String)
     suspend fun loginAnonymously()
@@ -24,28 +25,27 @@ class RealOpenApiUserService(
     private val url: String = "${kv.apiUrl}/api/user",
 ) : UserService {
 
-    override var userId by mutableStateOf("")
-        private set
+    override var user by mutableStateOf<User?>(null)
 
     override suspend fun checkLogin() {
         if (kv.password.isEmpty()) {
-            userId = ""
+            user = null
             return
         }
         val response = UsersApi(url, http.client).me()
         if (!response.success) {
-            userId = ""
+            user = null
             log.e { "[checkLogin] ${response.status}" }
             return
         }
-        userId = response.body().id
+        user = response.body()
     }
 
     override suspend fun login(password: String) {
         kv.password = password
         http.client.authProviders.filterIsInstance<BearerAuthProvider>().forEach { it.clearToken() }
         checkLogin()
-        if (userId.isEmpty()) error("no user with this password")
+        if (user == null) error("no user with this password")
     }
 
     override suspend fun loginAnonymously() {
@@ -63,6 +63,6 @@ class RealOpenApiUserService(
         kv.username = ""
         kv.password = ""
         http.client.authProviders.filterIsInstance<BearerAuthProvider>().forEach { it.clearToken() }
-        userId = ""
+        user = null
     }
 }

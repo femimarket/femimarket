@@ -1,6 +1,13 @@
 use axum::Router;
 use std::sync::Arc;
+use tokio_postgres::Client;
 use tower_http::cors::{Any, CorsLayer};
+
+#[derive(Clone)]
+pub struct AppState {
+    pub client: Arc<Client>,
+    pub user_url: String,
+}
 
 pub struct SecurityAddon;
 
@@ -25,7 +32,7 @@ impl utoipa::Modify for SecurityAddon {
 )]
 pub struct ApiDoc;
 
-pub async fn start_server(database_url: &str) -> Result<Router, Box<dyn std::error::Error>> {
+pub async fn start_server(database_url: &str, user_url: &str) -> Result<Router, Box<dyn std::error::Error>> {
     tracing::info!("Starting server");
     let (client, connection) = tokio_postgres::connect(database_url, tokio_postgres::NoTls).await?;
     tokio::spawn(connection);
@@ -37,11 +44,11 @@ pub async fn start_server(database_url: &str) -> Result<Router, Box<dyn std::err
                 .allow_methods(Any)
                 .allow_headers(Any),
         )
-        .with_state(Arc::new(client)))
+        .with_state(AppState { client: Arc::new(client), user_url: user_url.to_string() }))
 }
 
-pub async fn serve(database_url: &str, port: u16) -> Result<(), Box<dyn std::error::Error>> {
-    let app = start_server(database_url).await?;
+pub async fn serve(database_url: &str, user_url: &str, port: u16) -> Result<(), Box<dyn std::error::Error>> {
+    let app = start_server(database_url, user_url).await?;
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
     tracing::info!("serving on {}", listener.local_addr()?);
     axum::serve(listener, app).await?;

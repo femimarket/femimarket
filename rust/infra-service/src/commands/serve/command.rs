@@ -30,6 +30,7 @@ pub async fn serve(
     ui_database_url: &str,
     localisation_database_url: &str,
     geo_database_url: &str,
+    user_url: &str,
     web_dir: &std::path::Path,
     media_dir: &std::path::Path,
     wp_dir: &std::path::Path,
@@ -37,15 +38,6 @@ pub async fn serve(
     pg_dir: &std::path::Path,
     surreal_dir: &std::path::Path,
     frpc_dir: &std::path::Path,
-    matrix_service_url: &str,
-    matrix_url: &str,
-    matrix_org: &str,
-    matrix_root: &str,
-    matrix_tokens: &std::path::Path,
-    user_url: &str,
-    chat_url: &str,
-    password: &str,
-    matrix_port: u16,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let services = std::env::vars()
         .filter(|(name, _)| name.starts_with("SERVICE_"))
@@ -138,9 +130,9 @@ pub async fn serve(
         .nest("/api/travel", travel_service::commands::serve::start_server(motis_url).await?)
         .nest("/api/ui", ui_service::commands::serve::start_server(ui_database_url).await?)
         .nest("/api/localisation", localisation_service::commands::serve::start_server(localisation_database_url).await?)
-        .nest("/api/geo", geo_service::commands::serve::start_server(geo_database_url).await?)
+        .nest("/api/geo", geo_service::commands::serve::start_server(geo_database_url, user_url).await?)
         .nest("/api/user", user_service::commands::serve::start_server(database_url).await?)
-        .nest("/api/chat", chat_service::commands::serve::start_server(database_url, matrix_service_url).await?)
+        .nest("/api/chat", chat_service::commands::serve::start_server(database_url).await?)
         .route("/blog", get(|| async { Redirect::temporary("/blog/") }))
         .nest("/blog/", wordpress_service::commands::serve::start_server(wp_dir, php_fpm).await?)
         .merge(super::web::web(web_dir, media_dir).await?);
@@ -198,7 +190,6 @@ pub async fn serve(
         served = axum_server::bind_rustls("0.0.0.0:443".parse::<std::net::SocketAddr>()?, tls).serve(router.into_make_service_with_connect_info::<std::net::SocketAddr>()) => served?,
         interrupted = tokio::signal::ctrl_c() => interrupted?,
         _ = terminate.recv() => {}
-        matrix = matrix_service::commands::serve::serve(database_url, matrix_url, matrix_org, matrix_root, matrix_tokens, user_url, chat_url, password, matrix_port) => matrix?,
     }
 
     tracing::info!("interrupting postgres, surreal, couchdb, php-fpm, frpc and every service");

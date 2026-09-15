@@ -40,16 +40,6 @@ pub(crate) async fn post(State(state): State<AppState>, me: Me, Json(body): Json
             span.record("status", 500).record("message", "insert returned no row");
             (StatusCode::INTERNAL_SERVER_ERROR, "insert returned no row".to_string())
         })?;
-    reqwest::Client::new()
-        .post(format!("{}/threads/thread", state.matrix_service_url))
-        .json(&post)
-        .send()
-        .await
-        .and_then(reqwest::Response::error_for_status)
-        .map_err(|error| {
-            span.record("status", 500).record("message", tracing::field::display(&error));
-            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
-        })?;
     span.record("status", 200);
     Ok(Json(post))
 }
