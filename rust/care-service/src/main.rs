@@ -9,6 +9,8 @@ use clap::{Parser, Subcommand};
 struct Cli {
     #[arg(long, env = "DATABASE_URL")]
     database_url: String,
+    #[arg(long, env = "USER_URL")]
+    user_url: String,
     #[command(flatten)]
     verbosity: clap_verbosity_flag::Verbosity,
     #[command(subcommand)]
@@ -135,7 +137,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 &database_url, rota_id, &region, &rockstar_version, &cookie, go).await?;
         }
         Command::Serve { port } => {
-            care_service::commands::serve::serve(&database_url, port).await?;
+            care_service::commands::serve::serve(&database_url, &cli.user_url, port).await?;
         }
         Command::Rota { geo_database_url, motis_url, parent_id, availability } => {
             care_service::commands::rota::command::rota(&database_url, &geo_database_url, &motis_url, &parent_id, availability).await?;

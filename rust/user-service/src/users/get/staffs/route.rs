@@ -2,12 +2,14 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::Json;
 use axum::Router;
-use mysql_async::Pool;
+use axum_extra::headers::authorization::Bearer;
+use axum_extra::headers::Authorization;
+use axum_extra::TypedHeader;
 
-use crate::users::route::Me;
+use crate::commands::serve::AppState;
 use crate::users::User;
 
-pub(crate) fn route() -> Router<Pool> {
+pub(crate) fn route() -> Router<AppState> {
     Router::new().route("/users/staffs", axum::routing::get(staffs))
 }
 
@@ -25,10 +27,23 @@ pub(crate) fn route() -> Router<Pool> {
         message = tracing::field::Empty,
     ),
 )]
-pub(crate) async fn staffs(State(pool): State<Pool>, me: Me) -> Result<Json<Vec<User>>, (StatusCode, String)> {
+pub(crate) async fn staffs(
+    State(state): State<AppState>,
+    TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
+) -> Result<Json<Vec<User>>, (StatusCode, String)> {
     let span = tracing::Span::current();
-    span.record("user", tracing::field::display(&me.user.id));
-    super::handle::staffs(&pool, &me.user.id)
+    let user = crate::users::get::me::handle::me(&state.pool, bearer.token())
+        .await
+        .map_err(|error| {
+            span.record("status", 500).record("message", tracing::field::display(&error));
+            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        })?
+        .ok_or_else(|| {
+            span.record("status", 401).record("message", "no user with this password");
+            (StatusCode::UNAUTHORIZED, "no user with this password".to_string())
+        })?;
+    span.record("user", tracing::field::display(&user.id));
+    super::handle::staffs(&state.pool, &user.id)
         .await
         .map(|users| {
             span.record("status", 200);

@@ -2,7 +2,9 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::Json;
 use axum::Router;
-use user_service::users::route::Me;
+use axum_extra::headers::authorization::Bearer;
+use axum_extra::headers::Authorization;
+use axum_extra::TypedHeader;
 
 use super::ReplyPostReply;
 use crate::commands::serve::AppState;
@@ -27,10 +29,20 @@ pub(crate) fn route() -> Router<AppState> {
         message = tracing::field::Empty,
     ),
 )]
-pub(crate) async fn reply(State(state): State<AppState>, me: Me, Json(body): Json<ReplyPostReply>) -> Result<Json<Reply>, (StatusCode, String)> {
+pub(crate) async fn reply(
+    State(state): State<AppState>,
+    TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
+    Json(body): Json<ReplyPostReply>,
+) -> Result<Json<Reply>, (StatusCode, String)> {
     let span = tracing::Span::current();
-    span.record("user", tracing::field::display(&me.user.id));
-    let reply = super::handle::reply(&state.pool, me.user.id, body)
+    let user = user_service::users::get::me::handle::request(&state.user_url, bearer.token())
+        .await
+        .map_err(|error| {
+            span.record("status", 401).record("message", tracing::field::display(&error));
+            (StatusCode::UNAUTHORIZED, error.to_string())
+        })?;
+    span.record("user", tracing::field::display(&user.id));
+    let reply = super::handle::reply(&state.pool, user.id, body)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

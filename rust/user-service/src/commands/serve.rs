@@ -6,6 +6,11 @@ use mysql_async::Pool;
 use std::time::Instant;
 use tower_http::cors::{Any, CorsLayer};
 
+#[derive(Clone)]
+pub struct AppState {
+    pub pool: Pool,
+}
+
 async fn log_requests(request: Request, next: Next) -> Response {
     let method = request.method().clone();
     let uri = request.uri().clone();
@@ -117,7 +122,7 @@ pub async fn start_server(database_url: &str) -> Result<Router, Box<dyn std::err
                 .allow_headers(Any),
         )
         .layer(axum::middleware::from_fn(log_requests))
-        .with_state(pool))
+        .with_state(AppState { pool }))
 }
 
 pub async fn serve(database_url: &str, port: u16) -> Result<(), Box<dyn std::error::Error>> {

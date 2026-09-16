@@ -1,9 +1,10 @@
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::Router;
-use mysql_async::Pool;
 
-pub(crate) fn route() -> Router<Pool> {
+use crate::commands::serve::AppState;
+
+pub(crate) fn route() -> Router<AppState> {
     Router::new().route("/shifts/nearby/{postcode}/{min}/{max}", axum::routing::get(nearby))
 }
 
@@ -16,10 +17,10 @@ pub(crate) fn route() -> Router<Pool> {
 )]
 #[tracing::instrument(skip_all)]
 pub(crate) async fn nearby(
-    State(pool): State<Pool>,
+    State(state): State<AppState>,
     Path((postcode, min, max)): Path<(String, i32, i32)>,
 ) -> Result<String, (StatusCode, String)> {
     let travel_url = std::env::var("TRAVEL_URL")
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    super::handle::nearby(&pool, &travel_url, &postcode, min, max).await
+    super::handle::nearby(&state.pool, &travel_url, &postcode, min, max).await
 }

@@ -1,4 +1,4 @@
-use axum::extract::{DefaultBodyLimit, FromRef, Request};
+use axum::extract::{DefaultBodyLimit, Request};
 use axum::middleware::Next;
 use axum::response::Response;
 use axum::Router;
@@ -67,12 +67,7 @@ async fn log_requests(request: Request, next: Next) -> Response {
 #[derive(Clone)]
 pub struct AppState {
     pub pool: Pool,
-}
-
-impl FromRef<AppState> for Pool {
-    fn from_ref(state: &AppState) -> Pool {
-        state.pool.clone()
-    }
+    pub user_url: String,
 }
 
 pub struct SecurityAddon;
@@ -103,7 +98,7 @@ impl utoipa::Modify for SecurityAddon {
 )]
 pub struct ApiDoc;
 
-pub async fn start_server(database_url: &str) -> Result<Router, Box<dyn std::error::Error>> {
+pub async fn start_server(database_url: &str, user_url: &str) -> Result<Router, Box<dyn std::error::Error>> {
     tracing::info!("Starting server");
     let pool = Pool::new(
         mysql_async::OptsBuilder::from_opts(mysql_async::Opts::from_url(database_url)?)
@@ -120,11 +115,11 @@ pub async fn start_server(database_url: &str) -> Result<Router, Box<dyn std::err
                 .allow_headers(Any),
         )
         .layer(axum::middleware::from_fn(log_requests))
-        .with_state(AppState { pool }))
+        .with_state(AppState { pool, user_url: user_url.to_string() }))
 }
 
-pub async fn serve(database_url: &str, port: u16) -> Result<(), Box<dyn std::error::Error>> {
-    let app = start_server(database_url).await?;
+pub async fn serve(database_url: &str, user_url: &str, port: u16) -> Result<(), Box<dyn std::error::Error>> {
+    let app = start_server(database_url, user_url).await?;
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
     tracing::info!("serving on {}", listener.local_addr()?);
     axum::serve(listener, app).await?;

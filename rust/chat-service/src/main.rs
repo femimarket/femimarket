@@ -5,6 +5,8 @@ use clap::{Parser, Subcommand};
 struct Cli {
     #[arg(long, env = "DATABASE_URL")]
     database_url: String,
+    #[arg(long, env = "USER_URL")]
+    user_url: String,
     #[command(flatten)]
     verbosity: clap_verbosity_flag::Verbosity,
     #[command(subcommand)]
@@ -46,7 +48,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!("{}", chat_service::commands::serve::ApiDoc::openapi().to_pretty_json()?);
         }
         Command::Serve { port } => {
-            chat_service::commands::serve::serve(&cli.database_url, port).await?;
+            chat_service::commands::serve::serve(&cli.database_url, &cli.user_url, port).await?;
         }
     }
     Ok(())

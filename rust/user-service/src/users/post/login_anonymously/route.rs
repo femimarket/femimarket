@@ -2,11 +2,11 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::Json;
 use axum::Router;
-use mysql_async::Pool;
 
+use crate::commands::serve::AppState;
 use crate::users::User;
 
-pub(crate) fn route() -> Router<Pool> {
+pub(crate) fn route() -> Router<AppState> {
     Router::new().route("/users/login-anonymously", axum::routing::post(login_anonymously))
 }
 
@@ -24,9 +24,9 @@ pub(crate) fn route() -> Router<Pool> {
         message = tracing::field::Empty,
     ),
 )]
-pub(crate) async fn login_anonymously(State(pool): State<Pool>) -> Result<Json<User>, (StatusCode, String)> {
+pub(crate) async fn login_anonymously(State(state): State<AppState>) -> Result<Json<User>, (StatusCode, String)> {
     let span = tracing::Span::current();
-    super::handle::login_anonymously(&pool)
+    super::handle::login_anonymously(&state.pool)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

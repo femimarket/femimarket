@@ -6,6 +6,12 @@ use axum::Router;
 use std::time::Instant;
 use tower_http::cors::{Any, CorsLayer};
 
+#[derive(Clone)]
+pub struct AppState {
+    pub pool: mysql_async::Pool,
+    pub user_url: String,
+}
+
 async fn log_requests(request: Request, next: Next) -> Response {
     let method = request.method().clone();
     let uri = request.uri().clone();
@@ -70,12 +76,14 @@ async fn log_requests(request: Request, next: Next) -> Response {
     shifts::get::service_user::route::service_user,
     shifts::get::id::route::id,
     shifts::get::nearby::route::nearby,
+    shifts::get::rota::route::rota,
+    shifts::get::rota::my_rota::route::my_rota,
     shifts::put::status::route::status,
     shifts::put::rule::route::rule,
 ))]
 pub struct ApiDoc;
 
-pub async fn start_server(database_url: &str) -> Result<Router, Box<dyn std::error::Error>> {
+pub async fn start_server(database_url: &str, user_url: &str) -> Result<Router, Box<dyn std::error::Error>> {
     tracing::info!("Starting server");
     let pool = mysql_async::Pool::new(
         mysql_async::OptsBuilder::from_opts(mysql_async::Opts::from_url(database_url)?)
@@ -91,11 +99,11 @@ pub async fn start_server(database_url: &str) -> Result<Router, Box<dyn std::err
                 .allow_headers(Any),
         )
         .layer(axum::middleware::from_fn(log_requests))
-        .with_state(pool))
+        .with_state(AppState { pool, user_url: user_url.to_string() }))
 }
 
-pub async fn serve(database_url: &str, port: u16) -> Result<(), Box<dyn std::error::Error>> {
-    let app = start_server(database_url).await?;
+pub async fn serve(database_url: &str, user_url: &str, port: u16) -> Result<(), Box<dyn std::error::Error>> {
+    let app = start_server(database_url, user_url).await?;
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
     tracing::info!("serving on {}", listener.local_addr()?);
     axum::serve(listener, app).await?;

@@ -2,13 +2,15 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::Json;
 use axum::Router;
-use mysql_async::Pool;
+use axum_extra::headers::authorization::Bearer;
+use axum_extra::headers::Authorization;
+use axum_extra::TypedHeader;
 
+use crate::commands::serve::AppState;
 use crate::shifts::Shift;
-use crate::users::route::Me;
 use crate::users::UserType;
 
-pub(crate) fn route() -> Router<Pool> {
+pub(crate) fn route() -> Router<AppState> {
     Router::new().route("/shifts/service-user/{id}", axum::routing::get(service_user))
 }
 
@@ -28,13 +30,19 @@ pub(crate) fn route() -> Router<Pool> {
     ),
 )]
 pub(crate) async fn service_user(
-    State(pool): State<Pool>,
-    me: Me,
+    State(state): State<AppState>,
+    TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
     Path(id): Path<String>,
 ) -> Result<Json<Vec<Shift>>, (StatusCode, String)> {
     let span = tracing::Span::current();
-    span.record("user", tracing::field::display(&me.user.id));
-    let target = user_service::users::get::id::handle::id(&pool, &id)
+    let user = user_service::users::get::me::handle::request(&state.user_url, bearer.token())
+        .await
+        .map_err(|error| {
+            span.record("status", 401).record("message", tracing::field::display(&error));
+            (StatusCode::UNAUTHORIZED, error.to_string())
+        })?;
+    span.record("user", tracing::field::display(&user.id));
+    let target = user_service::users::get::id::handle::id(&state.pool, &id)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -44,12 +52,12 @@ pub(crate) async fn service_user(
             span.record("status", 404).record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, format!("no user {id}"))
         })?;
-    let management = me.user.user_type == UserType::Management && target.company_id.is_some() && me.user.company_id == target.company_id;
-    if !management && me.user.id != target.id {
+    let management = user.user_type == UserType::Management && target.company_id.is_some() && user.company_id == target.company_id;
+    if !management && user.id != target.id {
         span.record("status", 403).record("message", "only the owner or management may read a service user's shifts");
         return Err((StatusCode::FORBIDDEN, "only the owner or management may read a service user's shifts".to_string()));
     }
-    super::handle::service_user(&pool, &id)
+    super::handle::service_user(&state.pool, &id)
         .await
         .map(|shifts| {
             span.record("status", 200);
