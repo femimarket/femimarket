@@ -1,6 +1,6 @@
 use axum::http::{HeaderName, HeaderValue};
 use axum::Router;
-use tower_http::services::ServeDir;
+use tower_http::services::{ServeDir, ServeFile};
 use tower_http::set_header::SetResponseHeaderLayer;
 
 pub async fn web(web_dir: &std::path::Path, media_dir: &std::path::Path) -> Result<Router, Box<dyn std::error::Error>> {
@@ -13,7 +13,7 @@ pub async fn web(web_dir: &std::path::Path, media_dir: &std::path::Path) -> Resu
         return Err(format!("{}: not a directory", media_dir.display()).into());
     }
     Ok(Router::new()
-        .fallback_service(ServeDir::new(web_dir).fallback(ServeDir::new(media_dir)))
+        .fallback_service(ServeDir::new(web_dir).fallback(ServeDir::new(media_dir).fallback(ServeFile::new(web_dir.join("index.html")))))
         .layer(SetResponseHeaderLayer::overriding(
             HeaderName::from_static("document-isolation-policy"),
             HeaderValue::from_static("isolate-and-credentialless"),

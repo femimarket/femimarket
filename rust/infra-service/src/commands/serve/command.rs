@@ -45,7 +45,14 @@ pub async fn serve(
             let host = name["SERVICE_".len()..].to_ascii_lowercase().replace('_', ".");
             let service: Service =
                 serde_path_to_error::deserialize(&mut serde_json::Deserializer::from_str(&value)).map_err(|error| format!("{host}: {error}"))?;
-            Ok::<_, Box<dyn std::error::Error>>(Service { host: Some(host), ..service })
+            Ok::<_, Box<dyn std::error::Error>>(Service {
+                host: Some(host),
+                addr: service.addr.map(|addr| match addr.contains("://") {
+                    true => addr,
+                    false => format!("http://{addr}"),
+                }),
+                ..service
+            })
         })
         .collect::<Result<Vec<_>, _>>()?;
     let width = services.iter().filter_map(|service| service.host.as_deref()).map(str::len).max().ok_or("no SERVICE_ variable set")?;
@@ -145,7 +152,7 @@ pub async fn serve(
         let addr = addr.clone();
         let strip_prefix = service.strip_prefix;
         root.route(path, get(move || async move { Redirect::temporary(&target) }))
-            .nest(&slash, Router::new().fallback(move |request| forward(proxy.clone(), format!("http://{addr}"), strip_prefix, request)))
+            .nest(&slash, Router::new().fallback(move |request| forward(proxy.clone(), addr.clone(), strip_prefix, request)))
     });
 
     let services = std::sync::Arc::new(services);
@@ -165,7 +172,7 @@ pub async fn serve(
                     .to_string(),
             };
             match services.iter().find(|service| service.host.as_deref() == Some(host.as_str()) || service.host.as_deref() == host.strip_prefix("www.")) {
-                Some(Service { addr: Some(addr), path: None, .. }) => forward(client, format!("http://{addr}"), false, request).await,
+                Some(Service { addr: Some(addr), path: None, .. }) => forward(client, addr.clone(), false, request).await,
                 _ => {
                     let Ok(response) = root.oneshot(request).await;
                     Ok(response)

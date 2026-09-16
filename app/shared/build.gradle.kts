@@ -127,7 +127,7 @@ kotlin {
             implementation(libs.kermit)
             implementation("io.github.shivathapaa:logger:1.4.0")
             implementation(libs.kotlinx.datetime)
-            implementation(libs.jetbrains.navigation3.ui)
+            api(libs.jetbrains.navigation3.ui)
 //            implementation(libs.composemediaplayer.audio)
             implementation("io.github.kdroidfilter:composemediaplayer:0.11.3")
             implementation("io.github.kdroidfilter:composemediaplayer-audio:0.11.3")

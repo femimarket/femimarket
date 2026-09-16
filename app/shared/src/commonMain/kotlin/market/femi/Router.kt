@@ -19,6 +19,7 @@ import femi.app.shared.generated.resources.music_videos
 import femi.app.shared.generated.resources.splash_care
 import femi.app.shared.generated.resources.splash_match
 import femi.app.shared.generated.resources.splash_tech
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import market.femi.services.LogService
@@ -470,104 +471,99 @@ fun Router(state: State){
 }
 
 
-sealed interface Route : NavKey
+@Serializable sealed interface Route : NavKey
 
-sealed interface MusicRoute : Route
+@Serializable sealed interface MusicRoute : Route
 
-sealed interface CareRoute : Route
+@Serializable sealed interface CareRoute : Route
 
-sealed interface TechRoute : Route
+@Serializable sealed interface TechRoute : Route
 
-sealed interface MatchRoute : Route
+@Serializable sealed interface MatchRoute : Route
 
-sealed interface MoneyRoute : Route
+@Serializable sealed interface MoneyRoute : Route
 
-@Serializable
-data object SplashRoute : Route
-data object MusicAppRoute : MusicRoute
-data object MusicServersRoute : MusicRoute
-data object MusicLyricsRoute : MusicRoute
-data object LegalInfoRoute : Route
-data object MusicStudioRoute : MusicRoute
-data object MusicFaqsRoute : MusicRoute
-data object MusicBlueprintRoute : MusicRoute
-data object MusicScenesRoute : MusicRoute
-data object CareInfoRoute : CareRoute
-data object CarerJobsRoute : CareRoute
-data object LoginRoute : Route
-data object MusicLoginRoute : Route
-data class MatchQuestionnaireRoute(val questionnaire: JsonElement) : MatchRoute
-data object MatchCheckRoute : MatchRoute
-data object MatchQuestionnaireListRoute : MatchRoute
-data object SettingsRoute : Route
-data object TechJobsRoute : TechRoute
-data class TechComposableRoute(val composableId: Int) : TechRoute
+@Serializable @SerialName("splash") data object SplashRoute : Route
+@Serializable @SerialName("music") data object MusicAppRoute : MusicRoute
+@Serializable @SerialName("music/servers") data object MusicServersRoute : MusicRoute
+@Serializable @SerialName("music/lyrics") data object MusicLyricsRoute : MusicRoute
+@Serializable @SerialName("legal") data object LegalInfoRoute : Route
+@Serializable @SerialName("music/studio") data object MusicStudioRoute : MusicRoute
+@Serializable @SerialName("music/faqs") data object MusicFaqsRoute : MusicRoute
+@Serializable @SerialName("music/blueprint") data object MusicBlueprintRoute : MusicRoute
+@Serializable @SerialName("music/scenes") data object MusicScenesRoute : MusicRoute
+@Serializable @SerialName("care") data object CareInfoRoute : CareRoute
+@Serializable @SerialName("care/carer-jobs") data object CarerJobsRoute : CareRoute
+@Serializable @SerialName("login") data object LoginRoute : Route
+@Serializable @SerialName("music/login") data object MusicLoginRoute : Route
+@Serializable @SerialName("match/questionnaire") data class MatchQuestionnaireRoute(val questionnaire: JsonElement) : MatchRoute
+@Serializable @SerialName("match/check") data object MatchCheckRoute : MatchRoute
+@Serializable @SerialName("match/questionnaires") data object MatchQuestionnaireListRoute : MatchRoute
+@Serializable @SerialName("settings") data object SettingsRoute : Route
+@Serializable @SerialName("tech/jobs") data object TechJobsRoute : TechRoute
+@Serializable @SerialName("tech/composable") data class TechComposableRoute(val composableId: Int) : TechRoute
 
-data object MusicAboutRoute : MusicRoute
-data object MusicSongsRoute : MusicRoute
+@Serializable @SerialName("music/about") data object MusicAboutRoute : MusicRoute
+@Serializable @SerialName("music/songs") data object MusicSongsRoute : MusicRoute
 
-@Serializable
-data object SetupRoute : Route
+@Serializable @SerialName("setup") data object SetupRoute : Route
 
-data object CareLoginRoute : CareRoute
-@Serializable
-data object CareRulesRoute : CareRoute
-data object CareRotaRoute : CareRoute
-data object CareJobsRoute : CareRoute
-data object CareJobsExperienceRoute : CareRoute
-data object CareJobsSkillsRoute : CareRoute
-data object CareJobsHoursRoute : CareRoute
-data object CareJobsShiftsRoute : CareRoute
-data object CareUncoveredRoute : CareRoute
-data object CareAvailabilityRoute : CareRoute
-data object CareAvailabilityNewRoute : CareRoute
-data object CareServersRoute : CareRoute
-data object CareUserListRoute : CareRoute
-data class CareUserCreateUserNameRoute(val id: String?) : CareRoute
-data class CareUserIdRoute(val id: String) : CareRoute
-data class CareUserDateOfBirthRoute(val id: String) : CareRoute
-data class CareUserServiceUserAvailabilityRoute(val id: String) : CareRoute
-data class CareUserServiceUserShiftRoute(val id: String) : CareRoute
-data object CareTasksRoute : CareRoute
-data object CareChatListRoute : CareRoute
-data class CareChatThreadRoute(val id: String?) : CareRoute
-data object CareAccountRoute : CareRoute
-data object CareCandidateCheckRoute : CareRoute
-data object CareNamesRoute : CareRoute
-data object CareContactRoute : CareRoute
-data object CareRightToWorkRoute : CareRoute
-data object CareSponsorshipRoute : CareRoute
-data object CareShareCodeRoute : CareRoute
-data object CareOverseasRoute : CareRoute
-data object CareDbsRoute : CareRoute
-data object CareTradingRoute : CareRoute
-data object CareBankRoute : CareRoute
-data object CareDocumentsRoute : CareRoute
-data object CareHistoryRoute : CareRoute
-data object CareReferencesRoute : CareRoute
-data object CareHealthRoute : CareRoute
-data object CareEqualityRoute : CareRoute
-data object CareVideoRoute : CareRoute
-data object CareReviewRoute : CareRoute
-data object CarePasswordRoute : CareRoute
-data object CareAssessmentRoute : CareRoute
-data object CareChecklistRoute : CareRoute
-data object CareNoSlotsRoute : CareRoute
-data object CareDoneRoute : CareRoute
+@Serializable @SerialName("care/login") data object CareLoginRoute : CareRoute
+@Serializable @SerialName("care/rules") data object CareRulesRoute : CareRoute
+@Serializable @SerialName("care/rota") data object CareRotaRoute : CareRoute
+@Serializable @SerialName("care/jobs") data object CareJobsRoute : CareRoute
+@Serializable @SerialName("care/jobs/experience") data object CareJobsExperienceRoute : CareRoute
+@Serializable @SerialName("care/jobs/skills") data object CareJobsSkillsRoute : CareRoute
+@Serializable @SerialName("care/jobs/hours") data object CareJobsHoursRoute : CareRoute
+@Serializable @SerialName("care/jobs/shifts") data object CareJobsShiftsRoute : CareRoute
+@Serializable @SerialName("care/uncovered") data object CareUncoveredRoute : CareRoute
+@Serializable @SerialName("care/availability") data object CareAvailabilityRoute : CareRoute
+@Serializable @SerialName("care/availability/new") data object CareAvailabilityNewRoute : CareRoute
+@Serializable @SerialName("care/servers") data object CareServersRoute : CareRoute
+@Serializable @SerialName("care/users") data object CareUserListRoute : CareRoute
+@Serializable @SerialName("care/users/name") data class CareUserCreateUserNameRoute(val id: String?) : CareRoute
+@Serializable @SerialName("care/users/id") data class CareUserIdRoute(val id: String) : CareRoute
+@Serializable @SerialName("care/users/date-of-birth") data class CareUserDateOfBirthRoute(val id: String) : CareRoute
+@Serializable @SerialName("care/users/availability") data class CareUserServiceUserAvailabilityRoute(val id: String) : CareRoute
+@Serializable @SerialName("care/users/shift") data class CareUserServiceUserShiftRoute(val id: String) : CareRoute
+@Serializable @SerialName("care/tasks") data object CareTasksRoute : CareRoute
+@Serializable @SerialName("care/chat") data object CareChatListRoute : CareRoute
+@Serializable @SerialName("care/chat/thread") data class CareChatThreadRoute(val id: String?) : CareRoute
+@Serializable @SerialName("care/account") data object CareAccountRoute : CareRoute
+@Serializable @SerialName("care/candidate-check") data object CareCandidateCheckRoute : CareRoute
+@Serializable @SerialName("care/register/names") data object CareNamesRoute : CareRoute
+@Serializable @SerialName("care/register/contact") data object CareContactRoute : CareRoute
+@Serializable @SerialName("care/register/right-to-work") data object CareRightToWorkRoute : CareRoute
+@Serializable @SerialName("care/register/sponsorship") data object CareSponsorshipRoute : CareRoute
+@Serializable @SerialName("care/register/share-code") data object CareShareCodeRoute : CareRoute
+@Serializable @SerialName("care/register/overseas") data object CareOverseasRoute : CareRoute
+@Serializable @SerialName("care/register/dbs") data object CareDbsRoute : CareRoute
+@Serializable @SerialName("care/register/trading") data object CareTradingRoute : CareRoute
+@Serializable @SerialName("care/register/bank") data object CareBankRoute : CareRoute
+@Serializable @SerialName("care/register/documents") data object CareDocumentsRoute : CareRoute
+@Serializable @SerialName("care/register/history") data object CareHistoryRoute : CareRoute
+@Serializable @SerialName("care/register/references") data object CareReferencesRoute : CareRoute
+@Serializable @SerialName("care/register/health") data object CareHealthRoute : CareRoute
+@Serializable @SerialName("care/register/equality") data object CareEqualityRoute : CareRoute
+@Serializable @SerialName("care/register/video") data object CareVideoRoute : CareRoute
+@Serializable @SerialName("care/register/review") data object CareReviewRoute : CareRoute
+@Serializable @SerialName("care/register/password") data object CarePasswordRoute : CareRoute
+@Serializable @SerialName("care/register/assessment") data object CareAssessmentRoute : CareRoute
+@Serializable @SerialName("care/register/checklist") data object CareChecklistRoute : CareRoute
+@Serializable @SerialName("care/register/no-slots") data object CareNoSlotsRoute : CareRoute
+@Serializable @SerialName("care/register/done") data object CareDoneRoute : CareRoute
 
-data object MoneyHomeRoute : MoneyRoute
-data object MoneyAmountRoute : MoneyRoute
-data object MoneyRecipientRoute : MoneyRoute
-data object MoneyPhoneRoute : MoneyRoute
-data object MoneyIdentityRoute : MoneyRoute
-data object MoneyPayRoute : MoneyRoute
-data object MoneyReviewRoute : MoneyRoute
-data object MoneyReceiptRoute : MoneyRoute
-data object MoneyTransactionsRoute : MoneyRoute
-data object MoneySettingsRoute : MoneyRoute
+@Serializable @SerialName("money") data object MoneyHomeRoute : MoneyRoute
+@Serializable @SerialName("money/amount") data object MoneyAmountRoute : MoneyRoute
+@Serializable @SerialName("money/recipient") data object MoneyRecipientRoute : MoneyRoute
+@Serializable @SerialName("money/phone") data object MoneyPhoneRoute : MoneyRoute
+@Serializable @SerialName("money/identity") data object MoneyIdentityRoute : MoneyRoute
+@Serializable @SerialName("money/pay") data object MoneyPayRoute : MoneyRoute
+@Serializable @SerialName("money/review") data object MoneyReviewRoute : MoneyRoute
+@Serializable @SerialName("money/receipt") data object MoneyReceiptRoute : MoneyRoute
+@Serializable @SerialName("money/transactions") data object MoneyTransactionsRoute : MoneyRoute
+@Serializable @SerialName("money/settings") data object MoneySettingsRoute : MoneyRoute
 
-@Serializable
-data object EditorRoute : Route
+@Serializable @SerialName("editor") data object EditorRoute : Route
 
-@Serializable
-data class LineRoute(val id: Int) : Route
+@Serializable @SerialName("line") data class LineRoute(val id: Int) : Route

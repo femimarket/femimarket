@@ -1,45 +1,41 @@
 package market.femi.carer
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import kotlin.time.Duration.Companion.hours
+import femi.app.shared.generated.resources.Res
+import femi.app.shared.generated.resources.care_nav_rota
 import market.femi.State
+import market.femi.Timeline
+import market.femi.TimelineData
+import market.femi.TimelineLane
+import org.jetbrains.compose.resources.stringResource
 
 data class Assignment(
     val client: String,
@@ -154,239 +150,99 @@ private val wednesday = listOf(
     ),
 )
 
-private const val FIRST_HOUR = 7
-private const val LAST_HOUR = 21
-private const val PIXELS_PER_HOUR = 108
-private const val COLUMN_WIDTH = 132
-private const val CLOCK_WIDTH = 46
-private const val HEADER_HEIGHT = 52
-
-private val paper = Color(0xFFFAF9F5)
-private val card = Color(0xFFFFFFFF)
-private val ink = Color(0xFF24312D)
-private val muted = Color(0xFF5F6E67)
-private val line = Color(0xFFE3E1D8)
-private val accent = Color(0xFF0F6E56)
-private val singleFill = Color(0xFFDFF0E9)
-private val singleInk = Color(0xFF085041)
-private val singleEdge = Color(0xFF1D9E75)
-private val doubleFill = Color(0xFFE7E5F8)
-private val doubleInk = Color(0xFF3C3489)
-private val doubleEdge = Color(0xFF7F77DD)
-private val lateEdge = Color(0xFFE24B4A)
-private val taxiEdge = Color(0xFF8A5A00)
-
-private val mono = TextStyle(fontFamily = FontFamily.Monospace)
-
 fun minuteOf(time: String): Int =
     time.substring(0, 2).toInt() * 60 + time.substring(3, 5).toInt()
 
 fun clockOf(minute: Int): String =
     "${(minute / 60).toString().padStart(2, '0')}:${(minute % 60).toString().padStart(2, '0')}"
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CarerRota(state: State) {
-    val days = wednesday
-    var chosen by remember { mutableStateOf<Assignment?>(null) }
-    val across = rememberScrollState()
-    val down = rememberScrollState()
-    val text = rememberTextMeasurer()
-    val dayStart = FIRST_HOUR * 60
-    val boardHeight = ((LAST_HOUR - FIRST_HOUR) * PIXELS_PER_HOUR).dp
-    val boardWidth = (days.size * COLUMN_WIDTH).dp
+    var chosen by remember { mutableStateOf<TimelineData?>(null) }
+    val lanes = remember {
+        wednesday.mapIndexed { laneIndex, day ->
+            val blocks = mutableStateMapOf<Long, TimelineData>()
+            day.assignments.forEachIndexed { index, a ->
+                val startMs = minuteOf(a.startTime) * 60_000L
+                blocks[startMs] = TimelineData(
+                    id = "$laneIndex-$index",
+                    startMs = startMs,
+                    endMs = minuteOf(a.endTime) * 60_000L,
+                    label = a.client,
+                )
+            }
+            TimelineLane(day.carer.substringBefore(' '), blocks)
+        }
+    }
+    val byId = remember {
+        wednesday.flatMapIndexed { laneIndex, day ->
+            day.assignments.mapIndexed { index, a -> "$laneIndex-$index" to a }
+        }.toMap()
+    }
 
-    Column(modifier = Modifier.fillMaxSize().background(paper)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            Column {
-                Text("Femi care", style = MaterialTheme.typography.labelMedium, color = accent)
-                Text(
-                    text = "Wednesday 19 August",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = ink,
-                )
-            }
-            Text(
-                text = "${days.sumOf { it.assignments.size }} visits · ${days.size} carers",
-                style = MaterialTheme.typography.bodySmall,
-                color = muted,
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(Res.string.care_nav_rota), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = {
+                    if (state.nav.backStack.size > 1) {
+                        IconButton(onClick = { state.nav.goBack() }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
             )
-        }
-        Row(modifier = Modifier.fillMaxWidth()) {
-            Spacer(modifier = Modifier.width(CLOCK_WIDTH.dp))
-            Box(modifier = Modifier.horizontalScroll(across)) {
-                Row(modifier = Modifier.width(boardWidth).height(HEADER_HEIGHT.dp)) {
-                    days.forEach { day ->
-                        val worked = day.assignments.sumOf { minuteOf(it.endTime) - minuteOf(it.startTime) }
-                        Column(
-                            modifier = Modifier
-                                .width(COLUMN_WIDTH.dp)
-                                .fillMaxHeight()
-                                .background(paper)
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                        ) {
-                            Text(
-                                text = day.carer.substringBefore(' '),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = ink,
-                                maxLines = 1,
-                            )
-                            Text(
-                                text = "${worked / 60}h ${worked % 60}m",
-                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                                color = muted,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        Row(modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(down)) {
-            Canvas(modifier = Modifier.size(CLOCK_WIDTH.dp, boardHeight)) {
-                (FIRST_HOUR until LAST_HOUR).forEach { hour ->
-                    val y = (hour * 60 - dayStart) / 60f * PIXELS_PER_HOUR.dp.toPx()
-                    drawText(
-                        textMeasurer = text,
-                        text = clockOf(hour * 60),
-                        topLeft = Offset(6.dp.toPx(), y + 2.dp.toPx()),
-                        style = mono.copy(color = muted, fontSize = 11.sp),
-                    )
-                }
-            }
-            Box(modifier = Modifier.horizontalScroll(across)) {
-                Canvas(
+        },
+    ) { innerPadding ->
+        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            Timeline(
+                lanes = lanes,
+                length = 24.hours,
+                viewFrom = 7.hours,
+                onSelect = { chosen = it },
+                modifier = Modifier.fillMaxWidth().weight(1f),
+            )
+            chosen?.let { data ->
+                val a = byId[data.id]
+                val startMinute = (data.startMs / 60_000L).toInt()
+                Row(
                     modifier = Modifier
-                        .size(boardWidth, boardHeight)
-                        .background(card)
-                        .pointerInput(days) {
-                            detectTapGestures { at ->
-                                val columnWidth = COLUMN_WIDTH.dp.toPx()
-                                val minute = dayStart + (at.y / (PIXELS_PER_HOUR.dp.toPx() / 60f)).toInt()
-                                chosen = days.getOrNull((at.x / columnWidth).toInt())?.assignments
-                                    ?.firstOrNull {
-                                        minute >= minuteOf(it.startTime) && minute <= minuteOf(it.endTime)
-                                    }
-                            }
-                        },
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    val perMinute = PIXELS_PER_HOUR.dp.toPx() / 60f
-                    val columnWidth = COLUMN_WIDTH.dp.toPx()
-                    val pad = 8.dp.toPx()
-                    (FIRST_HOUR until LAST_HOUR).forEach { hour ->
-                        val y = (hour * 60 - dayStart) * perMinute
-                        drawLine(line, Offset(0f, y), Offset(size.width, y))
-                    }
-                    days.forEachIndexed { column, day ->
-                        val left = column * columnWidth
-                        drawLine(line, Offset(left, 0f), Offset(left, size.height))
-                        day.assignments.forEach { visit ->
-                            val top = (minuteOf(visit.startTime) - dayStart) * perMinute
-                            val height = (minuteOf(visit.endTime) - minuteOf(visit.startTime)) * perMinute
-                            drawRoundRect(
-                                color = if (visit.isDouble) doubleFill else singleFill,
-                                topLeft = Offset(left + 3.dp.toPx(), top + 1.dp.toPx()),
-                                size = Size(columnWidth - 6.dp.toPx(), height - 2.dp.toPx()),
-                                cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                    Column {
+                        Text(data.label, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = "${clockOf(startMinute)}–${clockOf((data.endMs / 60_000L).toInt())}" +
+                                if (a?.isDouble == true) " · double-up" else "",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                        )
+                        if (a != null && a.lateMins > 0) {
+                            Text(
+                                text = "arrives ${clockOf(startMinute + a.lateMins)} (+${a.lateMins}m)",
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                             )
-                            drawRect(
-                                color = if (visit.isDouble) doubleEdge else singleEdge,
-                                topLeft = Offset(left + 3.dp.toPx(), top + 1.dp.toPx()),
-                                size = Size(3.dp.toPx(), height - 2.dp.toPx()),
+                        }
+                        a?.taxiFrom?.let { from ->
+                            Text(
+                                text = "taxi from $from",
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                             )
-                            val blockInk = if (visit.isDouble) doubleInk else singleInk
-                            drawText(
-                                textMeasurer = text,
-                                text = visit.client,
-                                topLeft = Offset(left + pad + 3.dp.toPx(), top + 5.dp.toPx()),
-                                size = Size(columnWidth - pad * 2, (height - 8.dp.toPx()).coerceAtLeast(1f)),
-                                style = TextStyle(color = blockInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
-                                maxLines = 2,
-                            )
-                            if (height > 44.dp.toPx()) {
-                                drawText(
-                                    textMeasurer = text,
-                                    text = "${visit.startTime.substring(0, 5)}–${visit.endTime.substring(0, 5)}",
-                                    topLeft = Offset(left + pad + 3.dp.toPx(), top + height - 20.dp.toPx()),
-                                    size = Size(columnWidth - pad * 2, 16.dp.toPx()),
-                                    style = mono.copy(color = blockInk, fontSize = 10.sp),
-                                    maxLines = 1,
-                                )
-                            }
-                            if (visit.lateMins > 0) {
-                                drawRoundRect(
-                                    color = lateEdge,
-                                    topLeft = Offset(left + columnWidth - 37.dp.toPx(), top + 4.dp.toPx()),
-                                    size = Size(31.dp.toPx(), 15.dp.toPx()),
-                                    cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
-                                )
-                                drawText(
-                                    textMeasurer = text,
-                                    text = "+${visit.lateMins}m",
-                                    topLeft = Offset(left + columnWidth - 34.dp.toPx(), top + 4.5f.dp.toPx()),
-                                    style = mono.copy(color = Color.White, fontSize = 9.sp),
-                                    maxLines = 1,
-                                )
-                            }
-                            if (visit.taxiFrom != null) {
-                                drawRoundRect(
-                                    color = taxiEdge,
-                                    topLeft = Offset(left + columnWidth - 37.dp.toPx(), top + height - 21.dp.toPx()),
-                                    size = Size(31.dp.toPx(), 15.dp.toPx()),
-                                    cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
-                                )
-                                drawText(
-                                    textMeasurer = text,
-                                    text = "taxi",
-                                    topLeft = Offset(left + columnWidth - 32.dp.toPx(), top + height - 20.5f.dp.toPx()),
-                                    style = mono.copy(color = Color.White, fontSize = 9.sp),
-                                    maxLines = 1,
-                                )
-                            }
                         }
                     }
-                }
-            }
-        }
-        chosen?.let { visit ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(card)
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column {
-                    Text(visit.client, style = MaterialTheme.typography.titleMedium, color = ink)
                     Text(
-                        text = "${visit.startTime.substring(0, 5)}–${visit.endTime.substring(0, 5)}" +
-                            if (visit.isDouble) " · double-up" else "",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                        color = muted,
+                        text = "close",
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.pointerInput(Unit) { detectTapGestures { chosen = null } },
                     )
-                    if (visit.lateMins > 0) {
-                        Text(
-                            text = "arrives ${clockOf(minuteOf(visit.startTime) + visit.lateMins)} (+${visit.lateMins}m)",
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                            color = lateEdge,
-                        )
-                    }
-                    visit.taxiFrom?.let { from ->
-                        Text(
-                            text = "taxi from $from",
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                            color = taxiEdge,
-                        )
-                    }
                 }
-                Text(
-                    text = "close",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = accent,
-                    modifier = Modifier.pointerInput(Unit) { detectTapGestures { chosen = null } },
-                )
             }
         }
     }
