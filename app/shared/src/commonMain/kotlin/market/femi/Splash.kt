@@ -94,7 +94,7 @@ fun Splash(state: State) {
                                     .background(
                                         Brush.verticalGradient(listOf(Color(0xCC000000), Color(0x80000000), Color(0xE6000000))),
                                     )
-                                    .clickable { state.nav.openMusicApp() },
+                                    .clickable { state.nav.openMusicLogin() },
                             ) {
                                 Text(
                                     text = stringResource(Res.string.music_videos),

@@ -75,8 +75,8 @@ fun AppLogin(
     goalImage: DrawableResource,
     serviceTitle: StringResource,
     service: StringResource,
-    howTitle: StringResource,
-    how: StringResource,
+    howTitle: StringResource? = null,
+    how: StringResource? = null,
     onEnter: () -> Unit,
 ) {
     LaunchedEffect(Unit){
@@ -242,14 +242,18 @@ fun AppLogin(
                 style = MaterialTheme.typography.bodyLarge,
             )
 
-            Text(
-                text = stringResource(howTitle),
-                style = MaterialTheme.typography.headlineSmall,
-            )
-            Text(
-                text = stringResource(how),
-                style = MaterialTheme.typography.bodyLarge,
-            )
+            howTitle?.let {
+                Text(
+                    text = stringResource(it),
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+            }
+            how?.let {
+                Text(
+                    text = stringResource(it),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
             if (state.user.user != null) {
                 Button(onClick = onEnter) {
                     Text("Enter")

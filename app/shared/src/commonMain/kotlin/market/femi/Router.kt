@@ -86,7 +86,7 @@ import market.femi.money.MoneyTransactions
 import market.femi.money.MoneySettings
 import market.femi.music.MusicSelect
 import market.femi.music.MusicServers
-import market.femi.music.MusicAbout
+import market.femi.music.MusicLogin
 import market.femi.music.MusicStudio
 import market.femi.music.studio.MusicLines
 import market.femi.music.studio.MusicBlueprint
@@ -134,12 +134,6 @@ class RouterState(private val state: State): ActiveShowState() {
             else -> false
         }
     }
-    val isAbout by derivedStateOf {
-        when (backStack.last()) {
-            MusicAboutRoute -> true
-            else -> false
-        }
-    }
     val isCareRegisterRoute by derivedStateOf {
         when (route) {
             CareNamesRoute, CareContactRoute, CareRightToWorkRoute, CareSponsorshipRoute, CareShareCodeRoute, CareOverseasRoute, CareDbsRoute, CareTradingRoute, CareBankRoute, CareDocumentsRoute, CareHistoryRoute, CareReferencesRoute, CareHealthRoute, CareEqualityRoute, CareVideoRoute, CareReviewRoute, CarePasswordRoute, CareAssessmentRoute, CareChecklistRoute, CareNoSlotsRoute, CareDoneRoute -> true
@@ -163,7 +157,10 @@ class RouterState(private val state: State): ActiveShowState() {
     }
 
     fun openMusicApp() {
-        navigateTo(MusicAboutRoute)
+        navigateTo(MusicAppRoute)
+    }
+    fun openMusicLogin() {
+        navigateTo(MusicLoginRoute)
     }
     fun openLogin() {
         navigateTo(LoginRoute)
@@ -356,10 +353,7 @@ class RouterState(private val state: State): ActiveShowState() {
         if (isCareRoute) {
             navigateTo(CareInfoRoute)
         } else if (isMusicRoute) {
-            when (backStack.last()) {
-                MusicAboutRoute -> openLegal()
-                else -> openMusicStudio()
-            }
+            openMusicStudio()
         } else {
             openSettings()
         }
@@ -374,7 +368,6 @@ class RouterState(private val state: State): ActiveShowState() {
 val routes: Map<Route, @Composable (State) -> Unit> = mapOf(
     SplashRoute to { state -> Splash(state) },
     MusicAppRoute to { state -> MusicLines(state) },
-    MusicAboutRoute to { state -> MusicAbout(state) },
     MusicStudioRoute to { state -> MusicStudio(state) },
     MusicSongsRoute to { state -> MusicSelect(state) },
     MusicServersRoute to { state -> MusicServers(state) },
@@ -503,7 +496,6 @@ fun Router(state: State){
 @Serializable @SerialName("tech/jobs") data object TechJobsRoute : TechRoute
 @Serializable @SerialName("tech/composable") data class TechComposableRoute(val composableId: Int) : TechRoute
 
-@Serializable @SerialName("music/about") data object MusicAboutRoute : MusicRoute
 @Serializable @SerialName("music/songs") data object MusicSongsRoute : MusicRoute
 
 @Serializable @SerialName("setup") data object SetupRoute : Route

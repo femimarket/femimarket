@@ -67,7 +67,7 @@ class FooterState(private val state: State): ActiveShowState() {
 
 @Composable
 fun Footer(state: State) {
-    if (state.nav.isSuperApp or state.nav.isAbout) {
+    if (state.nav.isSuperApp) {
         Text(
             text = stringResource(Res.string.company_footer),
             style = MaterialTheme.typography.labelSmall,

@@ -14,7 +14,7 @@ use mysql_async::prelude::{FromRow, FromValue};
 use crate::users::{Availability, Gender};
 
 #[derive(Clone, Debug, PartialEq, Eq, FromValue, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
-#[mysql(crate_name = "mysql_async", is_string, rename_all = "snake_case")]
+#[mysql(crate_name = "mysql_async", is_string)]
 pub enum ShiftType {
     Breakfast30,
     Breakfast45,

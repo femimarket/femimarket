@@ -41,52 +41,45 @@ import kotlin.time.Duration.Companion.minutes
 
 data class TimelineData(
     val id: String,
-    val startMs: Long,
-    val endMs: Long,
+    val endMs: Int,
     val label: String,
-)
-
-data class TimelineLane(
-    val label: String,
-    val blocks: SnapshotStateMap<Long, TimelineData>,
 )
 
 private const val LANE_HEIGHT = 46
 private const val RULER_HEIGHT = 32
 private const val LANE_LABEL_WIDTH = 96
 private const val HANDLE_WIDTH = 14
-private const val MINUTE_MS = 60_000L
+private const val MINUTE_MS = 60_000
 private const val MIN_SPAN_MS = 5 * MINUTE_MS
 
-private fun clock(ms: Long): String {
+private fun clock(ms: Int): String {
     val minutes = ms / MINUTE_MS
     return "${(minutes / 60).toString().padStart(2, '0')}:${(minutes % 60).toString().padStart(2, '0')}"
 }
 
 @Composable
 fun Timeline(
-    lanes: List<TimelineLane>,
+    cells: SnapshotStateMap<Pair<Int, Int>, TimelineData>,
     length: Duration = 10.minutes,
+    rows: Int = 10,
     viewFrom: Duration = 0.minutes,
-    onSelect: (TimelineData) -> Unit,
+    onSelect: (Pair<Int, Int>, TimelineData) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewDensity = LocalDensity.current.density
     val across = rememberScrollState((viewFrom.inWholeMilliseconds * (2.5f / MINUTE_MS) * viewDensity).roundToInt())
-    val lengthMs = length.inWholeMilliseconds
+    val lengthMs = length.inWholeMilliseconds.toInt()
     var dpPerMs by remember { mutableStateOf(2.5f / MINUTE_MS) }
     val zoom = rememberTransformableState { _, zoomChange, _, _ ->
         dpPerMs = (dpPerMs * zoomChange).coerceIn(0.5f / MINUTE_MS, 120f / MINUTE_MS)
     }
     val steps = listOf(MINUTE_MS, 5 * MINUTE_MS, 15 * MINUTE_MS, 30 * MINUTE_MS, 60 * MINUTE_MS, 120 * MINUTE_MS)
     val stepMs = steps.firstOrNull { it * dpPerMs >= 90f } ?: (120 * MINUTE_MS)
-    val firstTick = 0L
-    val hasLabels = lanes.any { it.label.isNotBlank() }
+    val hasLabels = (0 until rows).any { (cells[it to 0]?.label).orEmpty().isNotBlank() }
     val labelWidth = if (hasLabels) LANE_LABEL_WIDTH else 0
     val contentWidth = (labelWidth + lengthMs * dpPerMs).dp
-    val lanesHeight = (lanes.size * LANE_HEIGHT).dp
-    val contentHeight = (RULER_HEIGHT + lanes.size * LANE_HEIGHT).dp
-    val surface = MaterialTheme.colorScheme.surface
+    val lanesHeight = (rows * LANE_HEIGHT).dp
+    val contentHeight = (RULER_HEIGHT + rows * LANE_HEIGHT).dp
     val startpointBg = MaterialTheme.colorScheme.surfaceVariant
     val line = MaterialTheme.colorScheme.outlineVariant
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -97,17 +90,16 @@ fun Timeline(
         Box(
             modifier = Modifier
                 .width(contentWidth)
-                .height(contentHeight)
-                .background(surface),
+                .height(contentHeight),
         ) {
-            generateSequence(firstTick) { it + stepMs }
+            generateSequence(0) { it + stepMs }
                 .takeWhile { it < lengthMs }
                 .forEach { at ->
                     val x = (labelWidth + at * dpPerMs).dp
                     Box(modifier = Modifier.offset(x = x, y = RULER_HEIGHT.dp).width(1.dp).height(lanesHeight).background(line))
                 }
             Box(modifier = Modifier.offset(y = RULER_HEIGHT.dp).fillMaxWidth().height(1.dp).background(line))
-            generateSequence(firstTick) { it + stepMs }
+            generateSequence(0) { it + stepMs }
                 .takeWhile { it < lengthMs }
                 .forEach { at ->
                     val x = (labelWidth + at * dpPerMs).dp
@@ -125,158 +117,163 @@ fun Timeline(
                             .background(muted.copy(alpha = 0.5f)),
                     )
                 }
-            lanes.forEachIndexed { laneIndex, lane ->
-                val laneY = (RULER_HEIGHT + laneIndex * LANE_HEIGHT).dp
+            for (row in 0 until rows) {
+                val laneY = (RULER_HEIGHT + row * LANE_HEIGHT).dp
                 Box(modifier = Modifier.offset(y = laneY).fillMaxWidth().height(1.dp).background(line))
-                lane.blocks.values.forEach { data ->
-                    key(data.id) {
-                        val x = (labelWidth + data.startMs * dpPerMs).dp
-                        val w = ((data.endMs - data.startMs) * dpPerMs).dp
-                        Box(
-                            modifier = Modifier
-                                .offset(x = x, y = laneY + 3.dp)
-                                .width(w)
-                                .height((LANE_HEIGHT - 6).dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(blockFill)
-                                .border(width = 1.dp, color = blockInk.copy(alpha = 0.3f), shape = RoundedCornerShape(6.dp)),
-                        ) {
+                cells.entries
+                    .filter { it.key.first == row && it.key.second > 0 }
+                    .forEach { (coord, data) ->
+                        key(data.id) {
+                            val start = coord.second
+                            val x = (labelWidth + start * dpPerMs).dp
+                            val w = ((data.endMs - start) * dpPerMs).dp
                             Box(
                                 modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = HANDLE_WIDTH.dp)
-                                    .clickable { onSelect(data) }
-                                    .pointerInput(data.id, dpPerMs) {
-                                        var acc = 0f
-                                        var s = 0L
-                                        var e = 0L
-                                        var curKey = 0L
-                                        detectHorizontalDragGestures(
-                                            onDragStart = {
-                                                val cur = lane.blocks.entries.firstOrNull { it.value.id == data.id }
-                                                if (cur != null) {
-                                                    curKey = cur.key
-                                                    s = cur.value.startMs
-                                                    e = cur.value.endMs
-                                                    acc = 0f
-                                                }
-                                            },
-                                            onHorizontalDrag = { change, dragAmount ->
-                                                change.consume()
-                                                acc += dragAmount
-                                                val deltaMs = (acc / (dpPerMs * density)).roundToInt().toLong()
-                                                val span = e - s
-                                                val ns = (s + deltaMs).coerceIn(0L, lengthMs - span)
-                                                val b = lane.blocks[curKey]
-                                                if (b != null) {
-                                                    lane.blocks.remove(curKey)
-                                                    lane.blocks[ns] = b.copy(startMs = ns, endMs = ns + span)
-                                                    curKey = ns
-                                                }
-                                            },
-                                        )
-                                    },
-                                contentAlignment = Alignment.CenterStart,
-                            ) {
-                                Text(
-                                    text = data.label,
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = blockInk,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.CenterStart)
-                                    .width(HANDLE_WIDTH.dp)
-                                    .fillMaxHeight()
-                                    .background(blockInk.copy(alpha = 0.2f))
-                                    .pointerInput(data.id, dpPerMs) {
-                                        var acc = 0f
-                                        var s = 0L
-                                        var e = 0L
-                                        var curKey = 0L
-                                        detectHorizontalDragGestures(
-                                            onDragStart = {
-                                                val cur = lane.blocks.entries.firstOrNull { it.value.id == data.id }
-                                                if (cur != null) {
-                                                    curKey = cur.key
-                                                    s = cur.value.startMs
-                                                    e = cur.value.endMs
-                                                    acc = 0f
-                                                }
-                                            },
-                                            onHorizontalDrag = { change, dragAmount ->
-                                                change.consume()
-                                                acc += dragAmount
-                                                val deltaMs = (acc / (dpPerMs * density)).roundToInt().toLong()
-                                                val ns = (s + deltaMs).coerceIn(0L, e - MIN_SPAN_MS)
-                                                val b = lane.blocks[curKey]
-                                                if (b != null) {
-                                                    lane.blocks.remove(curKey)
-                                                    lane.blocks[ns] = b.copy(startMs = ns)
-                                                    curKey = ns
-                                                }
-                                            },
-                                        )
-                                    },
-                                contentAlignment = Alignment.Center,
+                                    .offset(x = x, y = laneY + 3.dp)
+                                    .width(w)
+                                    .height((LANE_HEIGHT - 6).dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(blockFill)
+                                    .border(width = 1.dp, color = blockInk.copy(alpha = 0.3f), shape = RoundedCornerShape(6.dp)),
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .width(2.dp)
-                                        .height(14.dp)
-                                        .clip(RoundedCornerShape(1.dp))
-                                        .background(blockInk),
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.CenterEnd)
-                                    .width(HANDLE_WIDTH.dp)
-                                    .fillMaxHeight()
-                                    .background(blockInk.copy(alpha = 0.2f))
-                                    .pointerInput(data.id, dpPerMs) {
-                                        var acc = 0f
-                                        var s = 0L
-                                        var e = 0L
-                                        var curKey = 0L
-                                        detectHorizontalDragGestures(
-                                            onDragStart = {
-                                                val cur = lane.blocks.entries.firstOrNull { it.value.id == data.id }
-                                                if (cur != null) {
-                                                    curKey = cur.key
-                                                    s = cur.value.startMs
-                                                    e = cur.value.endMs
-                                                    acc = 0f
-                                                }
-                                            },
-                                            onHorizontalDrag = { change, dragAmount ->
-                                                change.consume()
-                                                acc += dragAmount
-                                                val deltaMs = (acc / (dpPerMs * density)).roundToInt().toLong()
-                                                val ne = (e + deltaMs).coerceIn(s + MIN_SPAN_MS, lengthMs)
-                                                val b = lane.blocks[curKey]
-                                                if (b != null) {
-                                                    lane.blocks[curKey] = b.copy(endMs = ne)
-                                                }
-                                            },
-                                        )
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
+                                        .fillMaxSize()
+                                        .padding(horizontal = HANDLE_WIDTH.dp)
+                                        .clickable { onSelect(coord, data) }
+                                        .pointerInput(data.id, dpPerMs) {
+                                            var acc = 0f
+                                            var s = 0
+                                            var e = 0
+                                            var curKey = 0 to 0
+                                            detectHorizontalDragGestures(
+                                                onDragStart = {
+                                                    val cur = cells.entries.firstOrNull { it.value.id == data.id }
+                                                    if (cur != null) {
+                                                        curKey = cur.key
+                                                        s = cur.key.second
+                                                        e = cur.value.endMs
+                                                        acc = 0f
+                                                    }
+                                                },
+                                                onHorizontalDrag = { change, dragAmount ->
+                                                    change.consume()
+                                                    acc += dragAmount
+                                                    val deltaMs = (acc / (dpPerMs * density)).roundToInt()
+                                                    val span = e - s
+                                                    val ns = (s + deltaMs).coerceIn(0, lengthMs - span)
+                                                    val b = cells[curKey]
+                                                    if (b != null) {
+                                                        cells.remove(curKey)
+                                                        val nk = curKey.first to ns
+                                                        cells[nk] = b.copy(endMs = ns + span)
+                                                        curKey = nk
+                                                    }
+                                                },
+                                            )
+                                        },
+                                    contentAlignment = Alignment.CenterStart,
+                                ) {
+                                    Text(
+                                        text = data.label,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = blockInk,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                                 Box(
                                     modifier = Modifier
-                                        .width(2.dp)
-                                        .height(14.dp)
-                                        .clip(RoundedCornerShape(1.dp))
-                                        .background(blockInk),
-                                )
+                                        .align(Alignment.CenterStart)
+                                        .width(HANDLE_WIDTH.dp)
+                                        .fillMaxHeight()
+                                        .background(blockInk.copy(alpha = 0.2f))
+                                        .pointerInput(data.id, dpPerMs) {
+                                            var acc = 0f
+                                            var s = 0
+                                            var e = 0
+                                            var curKey = 0 to 0
+                                            detectHorizontalDragGestures(
+                                                onDragStart = {
+                                                    val cur = cells.entries.firstOrNull { it.value.id == data.id }
+                                                    if (cur != null) {
+                                                        curKey = cur.key
+                                                        s = cur.key.second
+                                                        e = cur.value.endMs
+                                                        acc = 0f
+                                                    }
+                                                },
+                                                onHorizontalDrag = { change, dragAmount ->
+                                                    change.consume()
+                                                    acc += dragAmount
+                                                    val deltaMs = (acc / (dpPerMs * density)).roundToInt()
+                                                    val ns = (s + deltaMs).coerceIn(0, e - MIN_SPAN_MS)
+                                                    val b = cells[curKey]
+                                                    if (b != null) {
+                                                        cells.remove(curKey)
+                                                        val nk = curKey.first to ns
+                                                        cells[nk] = b
+                                                        curKey = nk
+                                                    }
+                                                },
+                                            )
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(2.dp)
+                                            .height(14.dp)
+                                            .clip(RoundedCornerShape(1.dp))
+                                            .background(blockInk),
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.CenterEnd)
+                                        .width(HANDLE_WIDTH.dp)
+                                        .fillMaxHeight()
+                                        .background(blockInk.copy(alpha = 0.2f))
+                                        .pointerInput(data.id, dpPerMs) {
+                                            var acc = 0f
+                                            var s = 0
+                                            var e = 0
+                                            var curKey = 0 to 0
+                                            detectHorizontalDragGestures(
+                                                onDragStart = {
+                                                    val cur = cells.entries.firstOrNull { it.value.id == data.id }
+                                                    if (cur != null) {
+                                                        curKey = cur.key
+                                                        s = cur.key.second
+                                                        e = cur.value.endMs
+                                                        acc = 0f
+                                                    }
+                                                },
+                                                onHorizontalDrag = { change, dragAmount ->
+                                                    change.consume()
+                                                    acc += dragAmount
+                                                    val deltaMs = (acc / (dpPerMs * density)).roundToInt()
+                                                    val ne = (e + deltaMs).coerceIn(s + MIN_SPAN_MS, lengthMs)
+                                                    val b = cells[curKey]
+                                                    if (b != null) {
+                                                        cells[curKey] = b.copy(endMs = ne)
+                                                    }
+                                                },
+                                            )
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(2.dp)
+                                            .height(14.dp)
+                                            .clip(RoundedCornerShape(1.dp))
+                                            .background(blockInk),
+                                    )
+                                }
                             }
                         }
                     }
-                }
             }
             if (hasLabels) {
                 Box(
@@ -286,8 +283,8 @@ fun Timeline(
                         .height(RULER_HEIGHT.dp)
                         .background(startpointBg),
                 )
-                lanes.forEachIndexed { laneIndex, lane ->
-                    val laneY = (RULER_HEIGHT + laneIndex * LANE_HEIGHT).dp
+                for (row in 0 until rows) {
+                    val laneY = (RULER_HEIGHT + row * LANE_HEIGHT).dp
                     Box(
                         modifier = Modifier
                             .offset(y = laneY)
@@ -301,7 +298,7 @@ fun Timeline(
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             Text(
-                                text = lane.label,
+                                text = (cells[row to 0]?.label).orEmpty(),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,

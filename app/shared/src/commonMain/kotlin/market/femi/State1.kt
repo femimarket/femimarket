@@ -159,7 +159,6 @@ class State(
     val header = HeaderState(this)
     val footer = FooterState(this)
     val theme = ActiveTheme(this)
-    val splash = SplashState(this)
 
     val timeline = ActiveTimeline(this)
 
@@ -898,17 +897,7 @@ class SelectAudioDialogState(
 }
 data class SplashPage(val title: StringResource, val route: Route)
 
-class SplashState(private val state: State) {
-    val pages = listOf(
-        SplashPage(Res.string.music_videos, MusicAboutRoute),
-        SplashPage(Res.string.splash_care, CareRulesRoute),
-        SplashPage(Res.string.splash_match, MatchCheckRoute),
-    )
-    val pageVideos: List<String> = listOf(
-        "splash.mp4",
-        "care.mp4",
-    )
-}
+
 
 
 class EditLyricsDialogState(val state: State) : ActiveShowState(onShow = { state.showMenu.hide() }) {

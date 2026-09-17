@@ -16,6 +16,7 @@ import market.femi.care.apis.ShiftsApi
 import market.femi.user.apis.UsersApi
 import kotlinx.datetime.LocalDate
 import market.femi.care.models.Shift
+import market.femi.care.models.ShiftGetRota
 import market.femi.care.models.ShiftPutRule
 import market.femi.user.models.User
 import market.femi.user.models.UserPutDateOfBirth
@@ -41,6 +42,7 @@ interface CareService {
     suspend fun updateDateOfBirth(id: String, dateOfBirth: LocalDate): User
     suspend fun listServiceUsers(): List<User>
     suspend fun listServiceUserShifts(id: String): List<Shift>
+    suspend fun rota(): List<ShiftGetRota>
     suspend fun getShift(id: String): Shift
     suspend fun updateShiftRule(id: String, shiftPutRule: ShiftPutRule): Shift
     suspend fun listStaffs(): List<User>
@@ -166,6 +168,15 @@ class RealOpenApiCareService(
         if (!response.success) {
             log.e { "[listServiceUserShifts] ${response.status}" }
             error("[listServiceUserShifts] ${response.status}")
+        }
+        return response.body()
+    }
+
+    override suspend fun rota(): List<ShiftGetRota> {
+        val response = ShiftsApi(url, http.client).rota()
+        if (!response.success) {
+            log.e { "[rota] ${response.status}" }
+            error("[rota] ${response.status}")
         }
         return response.body()
     }
