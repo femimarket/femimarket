@@ -1,13 +1,10 @@
 package market.femi
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
@@ -25,9 +22,6 @@ import femi.app.shared.generated.resources.music_settings_faq
 import femi.app.shared.generated.resources.music_settings_import
 import femi.app.shared.generated.resources.music_settings_setup
 import femi.app.shared.generated.resources.music_settings_song
-import femi.app.shared.generated.resources.music_videos
-import femi.app.shared.generated.resources.splash_care
-import femi.app.shared.generated.resources.splash_match
 import org.jetbrains.compose.resources.StringResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -78,6 +72,7 @@ import io.github.vinceglb.filekit.dialogs.openFilePicker
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
 import market.femi.money.MoneyApp
+import market.femi.music.MusicSongsState
 import market.femi.services.MoneyService
 import market.femi.services.MusicService
 import market.femi.services.UserService
@@ -174,7 +169,7 @@ class State(
     var showMenu = ActiveShowState()
     val setupDialog = SetupDialog(this)
     val importDialog = ImportDialog(this)
-    val audioDialog = SelectAudioDialogState(this)
+    val audioDialog = MusicSongsState(this)
     val musicLines = MusicLinesState(this)
     val lyricsDialog = EditLyricsDialogState(this)
     val faqsDialog = FaqsState(this)
@@ -833,68 +828,7 @@ class ImportDialog(val state: State) : ActiveShowState(onShow = { state.showMenu
         }
     }
 }
-class SelectAudioDialogState(
-    val state: State,
-    private val log: LogService=createRealLogService("SelectAudioDialogState")
-) : ActiveShowState(onShow = { state.showMenu.hide() }) {
-    val enabled by derivedStateOf {
-        state.data.audios.map.isNotEmpty()
-    }
-    val lyrics = ActiveFieldState()
-    val project = ActiveFieldState()
-    var audio = ActiveObjectState<Audio>()
 
-    fun searchLyrics(text: String="", group:String="") = state.scope.launch {
-        lyrics.type(text)
-        project.type(group)
-        try {
-            val audios = state.db.searchAudioLyrics(lyrics.value, project.value)
-            state.data.audios.map.clear()
-            state.data.audios.map.putAll(audios.associateBy { it.id })
-        } catch (e: Exception) {
-            Log.e("[audioDialogSearchLyrics] $e")
-        }
-    }
-
-    fun playAudio(audio: Audio){
-        state.audioDialog.audio.select(audio)
-        state.play(audio.name)
-    }
-
-    fun pauseAudio(){
-        state.audio.pause()
-        state.audioDialog.audio.clear()
-    }
-
-    fun confirm() = state.scope.launch {
-        require(audio.value != null) {
-            state.log.e {
-                "[selectAudio] audio not set"
-            }
-        }
-        state.data.action.isSelectingAudio = true
-        try {
-            state.data.audio = ActiveAudio(audio.value!!)
-
-            state.data.videos.map.clear()
-            state.data.videos.map.putAll(
-                state.db.videos(audio.value!!.project).associateBy { it.id }
-            )
-
-            state.data.images.map.clear()
-            state.data.images.map.putAll(
-                state.db.images(audio.value!!.project).associateBy { it.id }
-            )
-
-            require(state.data.audio !== null)
-        } catch (e: Exception) {
-            log.e(e) { "fn=confirm" }
-        } finally {
-            state.data.action.isSelectingAudio = false
-            hide()
-        }
-    }
-}
 data class SplashPage(val title: StringResource, val route: Route)
 
 

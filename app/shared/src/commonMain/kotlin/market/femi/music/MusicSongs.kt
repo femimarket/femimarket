@@ -23,8 +23,12 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -36,12 +40,31 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.DockedSearchBar
+import androidx.compose.material3.ExpandedDockedSearchBar
+import androidx.compose.material3.ExpandedDockedSearchBarWithGap
+import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.SearchBar
+import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +77,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import coil3.compose.AsyncImage
+import dev.shivathapaa.logger.api.Log
 import femi.app.shared.generated.resources.Res
 import femi.app.shared.generated.resources.menu_import_directory
 import femi.app.shared.generated.resources.music_select_import
@@ -65,12 +89,86 @@ import femi.app.shared.generated.resources.music_select_add_song
 import femi.app.shared.generated.resources.music_select_servers
 import femi.app.shared.generated.resources.music_select_title
 import femi.app.shared.generated.resources.music_settings_import
+import femi.app.shared.generated.resources.music_nav_songs
 import femi.app.shared.generated.resources.music_settings_song
+import market.femi.Footer
 import market.femi.State
 import market.femi.dialogs.HighlightText
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import kotlinx.coroutines.launch
+import market.femi.ActiveAudio
+import market.femi.ActiveFieldState
+import market.femi.ActiveObjectState
+import market.femi.ActiveShowState
+import market.femi.models.Audio
+import market.femi.services.LogService
+import market.femi.services.createRealLogService
 import kotlin.math.abs
+
+
+class MusicSongsState(
+    val state: State,
+    private val log: LogService=createRealLogService("SelectAudioDialogState")
+) : ActiveShowState(onShow = { state.showMenu.hide() }) {
+    val enabled by derivedStateOf {
+        state.data.audios.map.isNotEmpty()
+    }
+    val lyrics = ActiveFieldState()
+    val project = ActiveFieldState()
+    var audio = ActiveObjectState<Audio>()
+
+    fun searchLyrics(text: String="", group:String="") = state.scope.launch {
+        lyrics.type(text)
+        project.type(group)
+        try {
+            val audios = state.db.searchAudioLyrics(lyrics.value, project.value)
+            state.data.audios.map.clear()
+            state.data.audios.map.putAll(audios.associateBy { it.id })
+        } catch (e: Exception) {
+            Log.e("[audioDialogSearchLyrics] $e")
+        }
+    }
+
+    fun playAudio(audio: Audio){
+        state.audioDialog.audio.select(audio)
+        state.play(audio.name)
+    }
+
+    fun pauseAudio(){
+        state.audio.pause()
+        state.audioDialog.audio.clear()
+    }
+
+    fun confirm() = state.scope.launch {
+        require(audio.value != null) {
+            state.log.e {
+                "[selectAudio] audio not set"
+            }
+        }
+        state.data.action.isSelectingAudio = true
+        try {
+            state.data.audio = ActiveAudio(audio.value!!)
+
+            state.data.videos.map.clear()
+            state.data.videos.map.putAll(
+                state.db.videos(audio.value!!.project).associateBy { it.id }
+            )
+
+            state.data.images.map.clear()
+            state.data.images.map.putAll(
+                state.db.images(audio.value!!.project).associateBy { it.id }
+            )
+
+            require(state.data.audio !== null)
+        } catch (e: Exception) {
+            log.e(e) { "fn=confirm" }
+        } finally {
+            state.data.action.isSelectingAudio = false
+            hide()
+        }
+    }
+}
 
 private val GRADIENTS = listOf(
     Color(0xFFE57373) to Color(0xFFF06292), Color(0xFFBA68C8) to Color(0xFF9575CD),
@@ -82,16 +180,91 @@ private val GRADIENTS = listOf(
 // Artwork-first browse grouped by project (mirrors TabSection, specific to Audio). The selected
 // project lives in state (state.audioDialog.project); "See All" re-searches scoped to it, back
 // clears it. Each project = a full-span header + up to 12 preview cards; a card selects the audio.
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class
+)
 @Composable
 fun MusicSelect(state: State) {
+    val searchBarState = rememberSearchBarState()
+    val textFieldState = rememberTextFieldState(state.audioDialog.lyrics.value)
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        snapshotFlow { textFieldState.text.toString() }.collect { state.audioDialog.searchLyrics(it) }
+    }
+    val inputField = @Composable {
+        SearchBarDefaults.InputField(
+            modifier = Modifier.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND.dp).fillMaxWidth(),
+            textFieldState = textFieldState,
+            searchBarState = searchBarState,
+            onSearch = { scope.launch { searchBarState.animateToCollapsed() } },
+            placeholder = { Text("Search lyrics or keywords...") },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search Lyrics") },
+            trailingIcon = {
+                if (textFieldState.text.isNotEmpty()) {
+                    IconButton(onClick = { textFieldState.clearText() }) {
+                        Icon(Icons.Default.Clear, contentDescription = "Clear Search")
+                    }
+                }
+            },
+            shape = MaterialTheme.shapes.extraLarge,
+        )
+    }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Songs Songs.kt") },
+                subtitle = { Text("Search or add") },
+                navigationIcon = {
+                    if (state.nav.backStack.size > 1) {
+                        IconButton(onClick = { state.nav.goBack() }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+            )
+        },
+        bottomBar = { Footer(state) },
+    ) { padding ->
+
+
+
+
+
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 150.dp),
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().padding(padding),
         contentPadding = PaddingValues(24.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                SearchBar(
+                    state = searchBarState,
+                    modifier = Modifier.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND.dp).fillMaxWidth(),
+                    inputField = inputField,
+                )
+                ExpandedDockedSearchBarWithGap(state = searchBarState, inputField = inputField) {
+                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        items(state.data.audios.list, key = { it.id }) { audio ->
+                            ListItem(
+                                headlineContent = { Text(audio.project) },
+                                supportingContent = { audio.lyrics?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) } },
+                                modifier = Modifier.clickable {
+                                    state.audioDialog.playAudio(audio)
+                                    scope.launch { searchBarState.animateToCollapsed() }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Text(
                         text = stringResource(Res.string.music_select_import_title),
@@ -350,5 +523,6 @@ fun MusicSelect(state: State) {
                         ) { Text("Confirm") }
                     }
                 }
+    }
     }
 }

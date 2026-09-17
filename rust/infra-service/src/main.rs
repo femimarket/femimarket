@@ -11,12 +11,6 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    Caddy {
-        #[arg(long, env = "CADDYFILE")]
-        caddyfile: std::path::PathBuf,
-        #[arg(long)]
-        out: std::path::PathBuf,
-    },
     Init {
         #[arg(long, env = "DATABASE_URL")]
         database_url: String,
@@ -74,7 +68,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::registry().with(filter).with(f).init();
 
     match cli.command {
-        Command::Caddy { caddyfile, out } => infra_service::commands::caddy::command::caddy(&caddyfile, &out),
         Command::Init { database_url } => infra_service::commands::init::command::init(&database_url).await,
         Command::Migrate { service, name } => infra_service::commands::migrate::command::migrate(&service, &name),
         Command::Serve {
