@@ -1,0 +1,3 @@
+ALTER TABLE care.supervisions
+    ADD CONSTRAINT `1` FOREIGN KEY IF NOT EXISTS (staff_id) REFERENCES care.staffs (id),
+    ADD CONSTRAINT `fk-supervisions-user_id` FOREIGN KEY IF NOT EXISTS (user_id) REFERENCES user.users (id);

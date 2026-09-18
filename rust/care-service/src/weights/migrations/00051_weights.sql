@@ -1,0 +1,23 @@
+CREATE TABLE IF NOT EXISTS care.weights (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    weight_min_same_client_gap_mins INT NOT NULL,
+    weight_penalty_non_preferred_worker INT NOT NULL,
+    weight_penalty_partial_double_up INT NOT NULL,
+    weight_penalty_per_minute_early_leave INT NOT NULL,
+    weight_penalty_per_minute_late INT NOT NULL,
+    weight_penalty_per_minute_permissioned_stretch INT NOT NULL,
+    weight_penalty_per_minute_start_moved INT NOT NULL,
+    weight_penalty_per_minute_travel INT NOT NULL,
+    weight_penalty_per_taxi_journey INT NOT NULL,
+    weight_penalty_uncovered_high_priority_multiplier DOUBLE NOT NULL,
+    weight_penalty_uncovered_visit INT NOT NULL,
+    weight_solver_max_seconds INT NOT NULL,
+    weight_solver_workers INT NOT NULL,
+    reason VARCHAR(255) NOT NULL,
+    created_by INT NOT NULL,
+    updated_by INT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY `fk-weights-created_by` (created_by),
+    KEY `fk-weights-updated_by` (updated_by)
+) WITH SYSTEM VERSIONING;
