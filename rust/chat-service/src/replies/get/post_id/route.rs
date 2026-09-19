@@ -17,19 +17,19 @@ pub(crate) fn route() -> Router<AppState> {
     get,
     path = "/replies/{post_id}",
     tag = "replies",
-    params(("post_id" = String, Path)),
+    params(("post_id" = i64, Path)),
     responses((status = OK, body = Vec<Reply>), (status = UNAUTHORIZED, body = String)),
 )]
 #[tracing::instrument(skip_all)]
 pub(crate) async fn post_id(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
-    Path(post_id): Path<String>,
+    Path(post_id): Path<i64>,
 ) -> Result<Json<Vec<Reply>>, (StatusCode, String)> {
     user_service::users::get::me::handle::request(&state.user_url, bearer.token())
         .await
         .map_err(|e| (StatusCode::UNAUTHORIZED, e.to_string()))?;
-    super::handle::post_id(&state.pool, &post_id)
+    super::handle::post_id(&state.db_service, post_id)
         .await
         .map(Json)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))

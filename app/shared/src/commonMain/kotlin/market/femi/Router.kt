@@ -260,7 +260,7 @@ class RouterState(private val state: State): ActiveShowState() {
     fun openCareChatList() {
         navigateTo(CareChatListRoute)
     }
-    fun openCareChatThread(id: String?) {
+    fun openCareChatThread(id: Long?) {
         navigateTo(CareChatThreadRoute(id))
     }
     fun openCareResume() {
@@ -513,14 +513,14 @@ fun Router(state: State){
 @Serializable @SerialName("care/availability/new") data object CareAvailabilityNewRoute : CareRoute
 @Serializable @SerialName("care/servers") data object CareServersRoute : CareRoute
 @Serializable @SerialName("care/users") data object CareUserListRoute : CareRoute
-@Serializable @SerialName("care/users/name") data class CareUserCreateUserNameRoute(val id: String?) : CareRoute
-@Serializable @SerialName("care/users/id") data class CareUserIdRoute(val id: String) : CareRoute
-@Serializable @SerialName("care/users/date-of-birth") data class CareUserDateOfBirthRoute(val id: String) : CareRoute
-@Serializable @SerialName("care/users/availability") data class CareUserServiceUserAvailabilityRoute(val id: String) : CareRoute
-@Serializable @SerialName("care/users/shift") data class CareUserServiceUserShiftRoute(val id: String) : CareRoute
+@Serializable @SerialName("care/users/name") data class CareUserCreateUserNameRoute(val id: Long?) : CareRoute
+@Serializable @SerialName("care/users/id") data class CareUserIdRoute(val id: Long) : CareRoute
+@Serializable @SerialName("care/users/date-of-birth") data class CareUserDateOfBirthRoute(val id: Long) : CareRoute
+@Serializable @SerialName("care/users/availability") data class CareUserServiceUserAvailabilityRoute(val id: Long) : CareRoute
+@Serializable @SerialName("care/users/shift") data class CareUserServiceUserShiftRoute(val id: Long) : CareRoute
 @Serializable @SerialName("care/tasks") data object CareTasksRoute : CareRoute
 @Serializable @SerialName("care/chat") data object CareChatListRoute : CareRoute
-@Serializable @SerialName("care/chat/thread") data class CareChatThreadRoute(val id: String?) : CareRoute
+@Serializable @SerialName("care/chat/thread") data class CareChatThreadRoute(val id: Long?) : CareRoute
 @Serializable @SerialName("care/account") data object CareAccountRoute : CareRoute
 @Serializable @SerialName("care/candidate-check") data object CareCandidateCheckRoute : CareRoute
 @Serializable @SerialName("care/register/names") data object CareNamesRoute : CareRoute

@@ -33,7 +33,7 @@ pub(crate) async fn me(
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
 ) -> Result<Json<User>, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let user = super::handle::me(&state.pool, bearer.token())
+    let user = super::handle::me(&state.db_service, bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

@@ -17,20 +17,20 @@ pub(crate) fn route() -> Router<AppState> {
     get,
     path = "/users/{id}",
     tag = "users",
-    params(("id" = String, Path)),
+    params(("id" = i64, Path)),
     responses((status = OK, body = User), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
 )]
 #[tracing::instrument(skip_all)]
 pub(crate) async fn id(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
-    Path(id): Path<String>,
+    Path(id): Path<i64>,
 ) -> Result<Json<User>, (StatusCode, String)> {
-    let caller = crate::users::get::me::handle::me(&state.pool, bearer.token())
+    let caller = crate::users::get::me::handle::me(&state.db_service, bearer.token())
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
         .ok_or((StatusCode::UNAUTHORIZED, "no user with this password".to_string()))?;
-    let user = super::handle::id(&state.pool, &id)
+    let user = super::handle::id(&state.db_service, id)
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
         .ok_or_else(|| (StatusCode::NOT_FOUND, format!("no user {id}")))?;

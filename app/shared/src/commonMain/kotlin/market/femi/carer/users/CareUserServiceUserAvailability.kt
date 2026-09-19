@@ -64,7 +64,7 @@ import market.femi.user.models.User
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
-fun CareUserServiceUserAvailability(state: State, id: String) {
+fun CareUserServiceUserAvailability(state: State, id: Long) {
     var serviceUser by remember { mutableStateOf<User?>(null) }
     var shifts by remember { mutableStateOf(emptyList<Shift>()) }
     var draftShifts by remember { mutableStateOf(emptyList<Shift>()) }

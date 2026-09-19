@@ -18,7 +18,7 @@ pub(crate) fn route() -> Router<AppState> {
     put,
     path = "/users/{id}/date-of-birth",
     tag = "users",
-    params(("id" = String, Path)),
+    params(("id" = i64, Path)),
     request_body = UserPutDateOfBirth,
     responses((status = OK, body = User), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
 )]
@@ -33,11 +33,11 @@ pub(crate) fn route() -> Router<AppState> {
 pub(crate) async fn date_of_birth(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
-    Path(id): Path<String>,
+    Path(id): Path<i64>,
     Json(body): Json<UserPutDateOfBirth>,
 ) -> Result<Json<User>, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let caller = crate::users::get::me::handle::me(&state.pool, bearer.token())
+    let caller = crate::users::get::me::handle::me(&state.db_service, bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -52,7 +52,7 @@ pub(crate) async fn date_of_birth(
         span.record("status", 403).record("message", "only management may set a date of birth");
         return Err((StatusCode::FORBIDDEN, "only management may set a date of birth".to_string()));
     }
-    super::handle::date_of_birth(&state.pool, id.clone(), caller.id.clone(), body)
+    super::handle::date_of_birth(&state.db, &state.db_service, id, caller.id, body)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

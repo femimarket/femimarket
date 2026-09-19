@@ -32,7 +32,7 @@ pub(crate) async fn candidates(
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
 ) -> Result<Json<Vec<User>>, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let user = crate::users::get::me::handle::me(&state.pool, bearer.token())
+    let user = crate::users::get::me::handle::me(&state.db_service, bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -43,7 +43,7 @@ pub(crate) async fn candidates(
             (StatusCode::UNAUTHORIZED, "no user with this password".to_string())
         })?;
     span.record("user", tracing::field::display(&user.id));
-    super::handle::candidates(&state.pool, &user.id)
+    super::handle::candidates(&state.db_service, &user)
         .await
         .map(|users| {
             span.record("status", 200);

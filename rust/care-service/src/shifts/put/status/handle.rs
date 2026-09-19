@@ -1,20 +1,32 @@
-use mysql_async::prelude::*;
-use mysql_async::{params, Pool};
+use db_service::DbService;
+use db_service::surreal::SurrealDbService;
 
-use crate::shifts::put::status::ShiftPutStatus;
 use crate::shifts::Shift;
+use crate::shifts::put::status::ShiftPutStatus;
 
-pub(crate) async fn status(pool: &Pool, id: String, updated_by: String, body: ShiftPutStatus) -> Result<Option<Shift>, mysql_async::Error> {
-    let mut conn = pool.get_conn().await?;
-    conn.exec_drop(
-        include_str!("status.sql"),
-        params! {
-            "status" => body.status,
-            "reason" => body.reason,
-            "updated_by" => updated_by,
-            "id" => &id,
-        },
-    )
-    .await?;
-    crate::shifts::get::id::handle::id(pool, &id).await
+pub(crate) async fn status(
+    db: &surrealdb::Surreal<surrealdb::engine::any::Any>,
+    db_service: &SurrealDbService,
+    id: i64,
+    updated_by: i64,
+    body: ShiftPutStatus,
+) -> Result<Option<Shift>, Box<dyn std::error::Error + Send + Sync>> {
+    match db_service.id::<Shift>("shifts", id).await? {
+        Some(stored) => {
+            let shift = db_service
+                .update_with_id(
+                    "shifts",
+                    Shift {
+                        status: body.status,
+                        reason: body.reason,
+                        updated_by,
+                        updated_at: chrono::Utc::now(),
+                        ..stored
+                    },
+                )
+                .await?;
+            Ok(Some(shift))
+        }
+        None => Ok(None),
+    }
 }

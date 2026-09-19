@@ -18,7 +18,7 @@ pub(crate) fn route() -> Router<AppState> {
     get,
     path = "/shifts/{id}",
     tag = "shifts",
-    params(("id" = String, Path)),
+    params(("id" = i64, Path)),
     responses((status = OK, body = Shift), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
 )]
 #[tracing::instrument(
@@ -32,7 +32,7 @@ pub(crate) fn route() -> Router<AppState> {
 pub(crate) async fn id(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
-    Path(id): Path<String>,
+    Path(id): Path<i64>,
 ) -> Result<Json<Shift>, (StatusCode, String)> {
     let span = tracing::Span::current();
     let user = user_service::users::get::me::handle::request(&state.user_url, bearer.token())
@@ -42,7 +42,7 @@ pub(crate) async fn id(
             (StatusCode::UNAUTHORIZED, error.to_string())
         })?;
     span.record("user", tracing::field::display(&user.id));
-    let shift = super::handle::id(&state.pool, &id)
+    let shift = super::handle::id(&state.db_service, id)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -52,7 +52,7 @@ pub(crate) async fn id(
             span.record("status", 404).record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, format!("no shift {id}"))
         })?;
-    let management = user.user_type == UserType::Management && user.company_id.as_deref() == Some(shift.parent_id.as_str());
+    let management = user.user_type == UserType::Management && user.company_id == Some(shift.parent_id);
     if !management && user.id != shift.service_user_id {
         span.record("status", 403).record("message", "only the owner or management may read a shift");
         return Err((StatusCode::FORBIDDEN, "only the owner or management may read a shift".to_string()));

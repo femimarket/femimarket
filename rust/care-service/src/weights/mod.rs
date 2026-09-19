@@ -1,9 +1,6 @@
-use mysql_async::prelude::FromRow;
-
-#[derive(Clone, Debug, PartialEq, FromRow, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
-#[mysql(crate_name = "mysql_async", table_name = "weights")]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct Weight {
-    pub id: String,
+    pub id: i64,
     pub weight_min_same_client_gap_mins: i32,
     pub weight_penalty_non_preferred_worker: i32,
     pub weight_penalty_partial_double_up: i32,
@@ -18,8 +15,8 @@ pub struct Weight {
     pub weight_solver_max_seconds: i32,
     pub weight_solver_workers: i32,
     pub reason: String,
-    pub created_by: String,
-    pub updated_by: String,
-    pub created_at: chrono::NaiveDateTime,
-    pub updated_at: chrono::NaiveDateTime,
+    pub created_by: i64,
+    pub updated_by: i64,
+    pub created_at: chrono::DateTime<chrono::Utc>,
+    pub updated_at: chrono::DateTime<chrono::Utc>,
 }

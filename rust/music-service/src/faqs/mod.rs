@@ -1,7 +1,4 @@
-use mysql_async::prelude::FromRow;
-
-#[derive(Clone, Debug, PartialEq, Eq, FromRow, serde::Serialize, utoipa::ToSchema)]
-#[mysql(crate_name = "mysql_async", table_name = "faqs")]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
 pub struct Faq {
     pub id: i32,
     pub audio_id: i32,

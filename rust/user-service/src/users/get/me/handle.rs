@@ -1,11 +1,14 @@
-use mysql_async::prelude::*;
-use mysql_async::{params, Pool};
+use db_service::surreal::SurrealDbService;
+use db_service::DbService;
 
 use crate::users::User;
 
-pub(crate) async fn me(pool: &Pool, password: &str) -> Result<Option<User>, mysql_async::Error> {
-    let mut conn = pool.get_conn().await?;
-    conn.exec_first(include_str!("me.sql"), params! { "password" => password }).await
+pub(crate) async fn me(db_service: &SurrealDbService, password: &str) -> Result<Option<User>, Box<dyn std::error::Error + Send + Sync>> {
+    Ok(db_service
+        .filter1::<User, String>("users", "password", password.to_string())
+        .await?
+        .into_iter()
+        .next())
 }
 
 pub async fn request(user_url: &str, password: &str) -> Result<User, reqwest::Error> {

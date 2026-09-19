@@ -25,7 +25,7 @@ pub struct Service {
 }
 
 pub async fn serve(
-    database_url: &str,
+    db: surrealdb::Surreal<surrealdb::engine::any::Any>,
     motis_url: &str,
     ui_database_url: &str,
     localisation_database_url: &str,
@@ -133,13 +133,13 @@ pub async fn serve(
     let client = reqwest::Client::new();
 
     let root = Router::new()
-        .nest("/api/care", care_service::commands::serve::start_server(database_url, user_url).await?)
+        .nest("/api/care", care_service::commands::serve::start_server(db.clone(), user_url).await?)
         .nest("/api/travel", travel_service::commands::serve::start_server(motis_url).await?)
         .nest("/api/ui", ui_service::commands::serve::start_server(ui_database_url).await?)
         .nest("/api/localisation", localisation_service::commands::serve::start_server(localisation_database_url).await?)
         .nest("/api/geo", geo_service::commands::serve::start_server(geo_database_url, user_url).await?)
-        .nest("/api/user", user_service::commands::serve::start_server(database_url).await?)
-        .nest("/api/chat", chat_service::commands::serve::start_server(database_url, user_url).await?)
+        .nest("/api/user", user_service::commands::serve::start_server(db.clone()).await?)
+        .nest("/api/chat", chat_service::commands::serve::start_server(db, user_url).await?)
         .route("/blog", get(|| async { Redirect::temporary("/blog/") }))
         .nest("/blog/", wordpress_service::commands::serve::start_server(wp_dir, php_fpm).await?)
         .merge(super::web::web(web_dir, media_dir).await?);

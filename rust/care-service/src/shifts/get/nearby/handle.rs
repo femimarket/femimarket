@@ -1,14 +1,11 @@
 use axum::http::StatusCode;
 use futures::stream::{StreamExt, TryStreamExt};
-use mysql_async::prelude::*;
-use mysql_async::{params, Pool};
 use std::collections::HashSet;
 use travel_service::travel::Travel;
 
 const CONCURRENT_REQUESTS: usize = 10;
 
-#[derive(Clone, Debug, PartialEq, Eq, FromRow)]
-#[mysql(crate_name = "mysql_async")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ShiftNearby {
     pub id: i32,
     pub client_id: i32,
@@ -16,7 +13,7 @@ pub struct ShiftNearby {
 }
 
 pub(crate) async fn nearby(
-    pool: &Pool,
+    db: &surrealdb::Surreal<surrealdb::engine::any::Any>,
     travel_url: &str,
     postcode: &str,
     min: i32,

@@ -46,7 +46,7 @@ pub(crate) async fn rota(
         span.record("status", 403).record("message", "only management may read the rota");
         return Err((StatusCode::FORBIDDEN, "only management may read the rota".to_string()));
     }
-    super::handle::rota(&state.pool)
+    super::handle::rota(&state.db_service)
         .await
         .map(|shifts| {
             span.record("status", 200);

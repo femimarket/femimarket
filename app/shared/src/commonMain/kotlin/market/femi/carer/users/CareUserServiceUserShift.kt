@@ -72,7 +72,7 @@ import market.femi.care.models.ShiftType
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun CareUserServiceUserShift(state: State, id: String) {
+fun CareUserServiceUserShift(state: State, id: Long) {
     var shift by remember { mutableStateOf<Shift?>(null) }
     var draftShift by remember { mutableStateOf<Shift?>(null) }
     var reason by remember { mutableStateOf("") }

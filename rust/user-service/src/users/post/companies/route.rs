@@ -35,7 +35,7 @@ pub(crate) async fn companies(
     Json(body): Json<UserPostCompany>,
 ) -> Result<Json<User>, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let caller = crate::users::get::me::handle::me(&state.pool, bearer.token())
+    let caller = crate::users::get::me::handle::me(&state.db_service, bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -50,7 +50,7 @@ pub(crate) async fn companies(
         span.record("status", 403).record("message", "only management may create companies");
         return Err((StatusCode::FORBIDDEN, "only management may create companies".to_string()));
     }
-    super::handle::companies(&state.pool, caller.id.clone(), body)
+    super::handle::companies(&state.db, &state.db_service, state.lock.clone(), caller.id, body)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

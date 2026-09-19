@@ -7,7 +7,7 @@ use crate::users::{Availability, Gender, User};
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct ShiftGetRota {
-    pub id: String,
+    pub id: i64,
     pub service_user: User,
     pub parent: User,
     pub staffs: Vec<User>,
@@ -29,8 +29,8 @@ pub struct ShiftGetRota {
     pub staffs_required: i32,
     pub status: Status,
     pub reason: String,
-    pub created_by: String,
-    pub updated_by: String,
-    pub created_at: chrono::NaiveDateTime,
-    pub updated_at: chrono::NaiveDateTime,
+    pub created_by: i64,
+    pub updated_by: i64,
+    pub created_at: chrono::DateTime<chrono::Utc>,
+    pub updated_at: chrono::DateTime<chrono::Utc>,
 }

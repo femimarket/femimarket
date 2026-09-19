@@ -11,19 +11,14 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    Init {
-        #[arg(long, env = "DATABASE_URL")]
-        database_url: String,
-    },
-    Migrate {
-        #[arg(long)]
-        service: std::path::PathBuf,
-        #[arg(long)]
-        name: String,
-    },
+    Init,
     Serve {
-        #[arg(long, env = "DATABASE_URL")]
-        database_url: String,
+        #[arg(long, env = "SURREALDB_URL")]
+        surrealdb_url: String,
+        #[arg(long, env = "SURREALDB_NAMESPACE")]
+        surrealdb_namespace: String,
+        #[arg(long, env = "SURREALDB_DATABASE")]
+        surrealdb_database: String,
         #[arg(long, env = "MOTIS_URL")]
         motis_url: String,
         #[arg(long, env = "UI_DATABASE_URL")]
@@ -68,10 +63,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::registry().with(filter).with(f).init();
 
     match cli.command {
-        Command::Init { database_url } => infra_service::commands::init::command::init(&database_url).await,
-        Command::Migrate { service, name } => infra_service::commands::migrate::command::migrate(&service, &name),
+        Command::Init => infra_service::commands::init::command::init().await,
         Command::Serve {
-            database_url,
+            surrealdb_url,
+            surrealdb_namespace,
+            surrealdb_database,
             motis_url,
             ui_database_url,
             localisation_database_url,
@@ -85,8 +81,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             surreal_datadir,
             frpc_dir,
         } => {
+            let db = surrealdb::engine::any::connect(surrealdb_url.as_str()).await?;
+            db.use_ns(surrealdb_namespace.as_str()).use_db(surrealdb_database.as_str()).await?;
             infra_service::commands::serve::command::serve(
-                &database_url,
+                db,
                 &motis_url,
                 &ui_database_url,
                 &localisation_database_url,

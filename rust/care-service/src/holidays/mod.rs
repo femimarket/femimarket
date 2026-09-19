@@ -1,16 +1,14 @@
-use mysql_async::prelude::FromRow;
 use crate::users::Availability;
 
-#[derive(Clone, Debug, PartialEq, Eq, FromRow, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
-#[mysql(crate_name = "mysql_async", table_name = "holidays")]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct Holiday {
-    pub id: String,
-    pub staff_id: String,
+    pub id: i64,
+    pub staff_id: i64,
     pub availability: Availability,
     pub is_on: bool,
     pub reason: String,
-    pub created_by: String,
-    pub updated_by: String,
-    pub created_at: chrono::NaiveDateTime,
-    pub updated_at: chrono::NaiveDateTime,
+    pub created_by: i64,
+    pub updated_by: i64,
+    pub created_at: chrono::DateTime<chrono::Utc>,
+    pub updated_at: chrono::DateTime<chrono::Utc>,
 }

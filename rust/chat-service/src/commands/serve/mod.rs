@@ -2,7 +2,6 @@ use axum::extract::{DefaultBodyLimit, Request};
 use axum::middleware::Next;
 use axum::response::Response;
 use axum::Router;
-use mysql_async::Pool;
 use std::time::Instant;
 use tower_http::cors::{Any, CorsLayer};
 
@@ -66,7 +65,9 @@ async fn log_requests(request: Request, next: Next) -> Response {
 
 #[derive(Clone)]
 pub struct AppState {
-    pub pool: Pool,
+    pub db: surrealdb::Surreal<surrealdb::engine::any::Any>,
+    pub db_service: db_service::surreal::SurrealDbService,
+    pub lock: std::sync::Arc<tokio::sync::Mutex<()>>,
     pub user_url: String,
 }
 
@@ -98,12 +99,8 @@ impl utoipa::Modify for SecurityAddon {
 )]
 pub struct ApiDoc;
 
-pub async fn start_server(database_url: &str, user_url: &str) -> Result<Router, Box<dyn std::error::Error>> {
+pub async fn start_server(db: surrealdb::Surreal<surrealdb::engine::any::Any>, user_url: &str) -> Result<Router, Box<dyn std::error::Error>> {
     tracing::info!("Starting server");
-    let pool = Pool::new(
-        mysql_async::OptsBuilder::from_opts(mysql_async::Opts::from_url(database_url)?)
-            .setup(vec!["SET time_zone = '+00:00'"]),
-    );
     Ok(Router::new()
         .merge(crate::posts::route::route())
         .merge(crate::replies::route::route())
@@ -115,11 +112,11 @@ pub async fn start_server(database_url: &str, user_url: &str) -> Result<Router, 
                 .allow_headers(Any),
         )
         .layer(axum::middleware::from_fn(log_requests))
-        .with_state(AppState { pool, user_url: user_url.to_string() }))
+        .with_state(AppState { db_service: db_service::surreal::SurrealDbService::new(db.clone()), db, lock: std::sync::Arc::new(tokio::sync::Mutex::new(())), user_url: user_url.to_string() }))
 }
 
-pub async fn serve(database_url: &str, user_url: &str, port: u16) -> Result<(), Box<dyn std::error::Error>> {
-    let app = start_server(database_url, user_url).await?;
+pub async fn serve(db: surrealdb::Surreal<surrealdb::engine::any::Any>, user_url: &str, port: u16) -> Result<(), Box<dyn std::error::Error>> {
+    let app = start_server(db, user_url).await?;
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
     tracing::info!("serving on {}", listener.local_addr()?);
     axum::serve(listener, app).await?;

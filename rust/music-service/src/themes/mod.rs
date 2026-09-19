@@ -1,7 +1,4 @@
-use mysql_async::prelude::FromRow;
-
-#[derive(Clone, Debug, PartialEq, Eq, FromRow, serde::Serialize, utoipa::ToSchema)]
-#[mysql(crate_name = "mysql_async", table_name = "themes")]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
 pub struct Theme {
     pub id: i32,
     pub line_id: i32,

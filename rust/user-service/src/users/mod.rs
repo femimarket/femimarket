@@ -6,10 +6,7 @@ pub mod post;
 pub mod put;
 pub mod route;
 
-use mysql_async::prelude::{FromRow, FromValue};
-
-#[derive(Clone, Debug, PartialEq, Eq, FromValue, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
-#[mysql(crate_name = "mysql_async", is_string)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub enum UserType {
     ServiceUser,
     Staff,
@@ -18,8 +15,7 @@ pub enum UserType {
     Company,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, FromValue, serde::Serialize, serde::Deserialize, utoipa::ToSchema, clap::ValueEnum)]
-#[mysql(crate_name = "mysql_async", is_string)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema, clap::ValueEnum)]
 pub enum Availability {
     MondayMorning,
     MondayLunch,
@@ -58,15 +54,13 @@ pub enum Availability {
     SundayNight,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, FromValue, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
-#[mysql(crate_name = "mysql_async", is_string)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub enum Gender {
     Female,
     Male,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, FromValue, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
-#[mysql(crate_name = "mysql_async", is_string)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub enum Transport {
     Public,
     Car1,
@@ -74,10 +68,9 @@ pub enum Transport {
     Bike0,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, FromRow, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
-#[mysql(crate_name = "mysql_async", table_name = "users")]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct User {
-    pub id: String,
+    pub id: i64,
     pub user_type: UserType,
     pub first_name: Option<String>,
     pub last_name: Option<String>,
@@ -87,7 +80,7 @@ pub struct User {
     pub town: Option<String>,
     pub postcode: Option<String>,
     pub country: Option<String>,
-    pub company_id: Option<String>,
+    pub company_id: Option<i64>,
     pub monday_morning: bool,
     pub monday_lunch: bool,
     pub monday_tea: bool,
@@ -130,10 +123,10 @@ pub struct User {
     pub gender: Option<Gender>,
     pub transport: Option<Transport>,
     pub reason: String,
-    pub created_by: String,
-    pub updated_by: String,
-    pub created_at: chrono::NaiveDateTime,
-    pub updated_at: chrono::NaiveDateTime,
+    pub created_by: i64,
+    pub updated_by: i64,
+    pub created_at: chrono::DateTime<chrono::Utc>,
+    pub updated_at: chrono::DateTime<chrono::Utc>,
     pub username: Option<String>,
     pub password: Option<String>,
     pub matrix_id: Option<String>,

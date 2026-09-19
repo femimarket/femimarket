@@ -8,10 +8,10 @@ import market.femi.chat.models.Reply
 import market.femi.chat.models.ReplyPostReply
 
 interface ChatService {
-    suspend fun posts(userId: String): List<Post>
+    suspend fun posts(userId: Long): List<Post>
     suspend fun post(body: String): Post
-    suspend fun replies(postId: String): List<Reply>
-    suspend fun reply(postId: String, body: String): Reply
+    suspend fun replies(postId: Long): List<Reply>
+    suspend fun reply(postId: Long, body: String): Reply
 }
 
 fun createRealChatService(kv: KvService, http: HttpService): ChatService = RealOpenApiChatService(kv, http)
@@ -23,7 +23,7 @@ class RealOpenApiChatService(
     private val url: String = "${kv.apiUrl}/api/chat",
 ) : ChatService {
 
-    override suspend fun posts(userId: String): List<Post> {
+    override suspend fun posts(userId: Long): List<Post> {
         val response = PostsApi(url, http.client).userId(userId)
         if (!response.success) {
             log.e { "[posts] ${response.status}" }
@@ -41,7 +41,7 @@ class RealOpenApiChatService(
         return response.body()
     }
 
-    override suspend fun replies(postId: String): List<Reply> {
+    override suspend fun replies(postId: Long): List<Reply> {
         val response = RepliesApi(url, http.client).postId(postId)
         if (!response.success) {
             log.e { "[replies] ${response.status}" }
@@ -50,7 +50,7 @@ class RealOpenApiChatService(
         return response.body()
     }
 
-    override suspend fun reply(postId: String, body: String): Reply {
+    override suspend fun reply(postId: Long, body: String): Reply {
         val response = RepliesApi(url, http.client).reply(ReplyPostReply(body = body, postId = postId))
         if (!response.success) {
             log.e { "[reply] ${response.status}" }

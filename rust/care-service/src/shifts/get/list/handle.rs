@@ -1,6 +1,3 @@
-use mysql_async::prelude::*;
-use mysql_async::{params, Pool};
-
 // use crate::carer_rules::CarerRule;
 use crate::public_postcodes::PublicPostcode;
 use crate::shifts::ShiftTimeRuleClient;
@@ -17,7 +14,7 @@ pub struct PublicShift {
     public_postcode_id: String,
 }
 
-pub(crate) async fn list(pool: &Pool) -> Result<Vec<PublicShift>, Box<dyn std::error::Error + Send + Sync>> {
+pub(crate) async fn list(db: &surrealdb::Surreal<surrealdb::engine::any::Any>) -> Result<Vec<PublicShift>, Box<dyn std::error::Error + Send + Sync>> {
     unimplemented!()
     // let mut conn = pool.get_conn().await?;
     // let shifts: Vec<ShiftTimeRuleClient> = conn

@@ -9,5 +9,5 @@ pub mod staffs;
 
 #[derive(serde::Deserialize, utoipa::IntoParams)]
 pub struct UserGetQuery {
-    pub id: Option<String>,
+    pub id: Option<i64>,
 }

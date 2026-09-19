@@ -19,7 +19,7 @@ pub(crate) fn route() -> Router<AppState> {
     put,
     path = "/shifts/{id}/rule",
     tag = "shifts",
-    params(("id" = String, Path)),
+    params(("id" = i64, Path)),
     request_body = ShiftPutRule,
     responses((status = OK, body = Shift), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
 )]
@@ -34,7 +34,7 @@ pub(crate) fn route() -> Router<AppState> {
 pub(crate) async fn rule(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
-    Path(id): Path<String>,
+    Path(id): Path<i64>,
     Json(body): Json<ShiftPutRule>,
 ) -> Result<Json<Shift>, (StatusCode, String)> {
     let span = tracing::Span::current();
@@ -45,7 +45,7 @@ pub(crate) async fn rule(
             (StatusCode::UNAUTHORIZED, error.to_string())
         })?;
     span.record("user", tracing::field::display(&user.id));
-    let target = crate::shifts::get::id::handle::id(&state.pool, &id)
+    let target = crate::shifts::get::id::handle::id(&state.db_service, id)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -55,11 +55,11 @@ pub(crate) async fn rule(
             span.record("status", 404).record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, format!("no shift {id}"))
         })?;
-    if user.user_type != UserType::Management || user.company_id.as_deref() != Some(target.parent_id.as_str()) {
+    if user.user_type != UserType::Management || user.company_id != Some(target.parent_id) {
         span.record("status", 403).record("message", "only management may set shift rules");
         return Err((StatusCode::FORBIDDEN, "only management may set shift rules".to_string()));
     }
-    super::handle::rule(&state.pool, id.clone(), user.id.clone(), body)
+    super::handle::rule(&state.db, &state.db_service, id, user.id, body)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

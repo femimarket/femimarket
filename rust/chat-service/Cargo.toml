@@ -5,7 +5,9 @@ edition = "2024"
 
 [dependencies]
 user-service = { path = "../user-service" }
-mysql_async = { workspace = true }
+surrealdb = { workspace = true }
+id-service = { path = "../id-service" }
+db-service = { path = "../db-service" }
 serde = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
 tokio = { workspace = true }

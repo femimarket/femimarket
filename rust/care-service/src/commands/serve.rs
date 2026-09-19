@@ -8,7 +8,8 @@ use tower_http::cors::{Any, CorsLayer};
 
 #[derive(Clone)]
 pub struct AppState {
-    pub pool: mysql_async::Pool,
+    pub db: surrealdb::Surreal<surrealdb::engine::any::Any>,
+    pub db_service: db_service::surreal::SurrealDbService,
     pub user_url: String,
 }
 
@@ -83,12 +84,8 @@ async fn log_requests(request: Request, next: Next) -> Response {
 ))]
 pub struct ApiDoc;
 
-pub async fn start_server(database_url: &str, user_url: &str) -> Result<Router, Box<dyn std::error::Error>> {
+pub async fn start_server(db: surrealdb::Surreal<surrealdb::engine::any::Any>, user_url: &str) -> Result<Router, Box<dyn std::error::Error>> {
     tracing::info!("Starting server");
-    let pool = mysql_async::Pool::new(
-        mysql_async::OptsBuilder::from_opts(mysql_async::Opts::from_url(database_url)?)
-            .setup(vec!["SET time_zone = '+00:00'"]),
-    );
     Ok(Router::new()
         .merge(shifts::route::route())
         .layer(DefaultBodyLimit::max((1024 * 1024) * 30))
@@ -99,11 +96,11 @@ pub async fn start_server(database_url: &str, user_url: &str) -> Result<Router, 
                 .allow_headers(Any),
         )
         .layer(axum::middleware::from_fn(log_requests))
-        .with_state(AppState { pool, user_url: user_url.to_string() }))
+        .with_state(AppState { db_service: db_service::surreal::SurrealDbService::new(db.clone()), db, user_url: user_url.to_string() }))
 }
 
-pub async fn serve(database_url: &str, user_url: &str, port: u16) -> Result<(), Box<dyn std::error::Error>> {
-    let app = start_server(database_url, user_url).await?;
+pub async fn serve(db: surrealdb::Surreal<surrealdb::engine::any::Any>, user_url: &str, port: u16) -> Result<(), Box<dyn std::error::Error>> {
+    let app = start_server(db, user_url).await?;
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
     tracing::info!("serving on {}", listener.local_addr()?);
     axum::serve(listener, app).await?;

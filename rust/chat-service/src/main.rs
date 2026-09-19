@@ -3,8 +3,12 @@ use clap::{Parser, Subcommand};
 #[derive(Parser)]
 #[command(name = "chat-service", about = "Post and reply chat service")]
 struct Cli {
-    #[arg(long, env = "DATABASE_URL")]
-    database_url: String,
+    #[arg(long, env = "SURREALDB_URL")]
+    surrealdb_url: String,
+    #[arg(long, env = "SURREALDB_NAMESPACE")]
+    surrealdb_namespace: String,
+    #[arg(long, env = "SURREALDB_DATABASE")]
+    surrealdb_database: String,
     #[arg(long, env = "USER_URL")]
     user_url: String,
     #[command(flatten)]
@@ -15,7 +19,6 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    Init,
     Openapi,
     Serve {
         #[arg(long)]
@@ -40,15 +43,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::registry().with(filter).with(f).init();
 
     match cli.command {
-        Command::Init => {
-            chat_service::commands::init::command::init(&cli.database_url).await?;
-        }
         Command::Openapi => {
             use utoipa::OpenApi;
             println!("{}", chat_service::commands::serve::ApiDoc::openapi().to_pretty_json()?);
         }
         Command::Serve { port } => {
-            chat_service::commands::serve::serve(&cli.database_url, &cli.user_url, port).await?;
+            let db = surrealdb::engine::any::connect(cli.surrealdb_url.as_str()).await?;
+            db.use_ns(cli.surrealdb_namespace.as_str()).use_db(cli.surrealdb_database.as_str()).await?;
+            chat_service::commands::serve::serve(db, &cli.user_url, port).await?;
         }
     }
     Ok(())

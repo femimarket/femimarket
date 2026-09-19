@@ -9,6 +9,12 @@ use clap::{Parser, Subcommand};
 struct Cli {
     #[arg(long, env = "DATABASE_URL")]
     database_url: String,
+    #[arg(long, env = "SURREALDB_URL")]
+    surrealdb_url: String,
+    #[arg(long, env = "SURREALDB_NAMESPACE")]
+    surrealdb_namespace: String,
+    #[arg(long, env = "SURREALDB_DATABASE")]
+    surrealdb_database: String,
     #[arg(long, env = "USER_URL")]
     user_url: String,
     #[command(flatten)]
@@ -19,7 +25,6 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    Init,
     Openapi,
     GetStaffs {
         #[arg(long, env = "ROUNDSYS_REGION")]
@@ -76,7 +81,7 @@ enum Command {
         #[arg(long, env = "MOTIS_URL")]
         motis_url: String,
         #[arg(long)]
-        parent_id: String,
+        parent_id: i64,
         #[arg(long, value_enum, num_args = 1.., required = true)]
         availability: Vec<Availability>,
     },
@@ -100,9 +105,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let database_url = cli.database_url;
     match cli.command {
-        Command::Init => {
-            care_service::commands::init::command::init(&database_url).await?;
-        }
         Command::Openapi => {
             use utoipa::OpenApi;
             println!("{}", care_service::commands::serve::ApiDoc::openapi().to_pretty_json()?);
@@ -137,10 +139,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 &database_url, rota_id, &region, &rockstar_version, &cookie, go).await?;
         }
         Command::Serve { port } => {
-            care_service::commands::serve::serve(&database_url, &cli.user_url, port).await?;
+            let db = surrealdb::engine::any::connect(cli.surrealdb_url.as_str()).await?;
+            db.use_ns(cli.surrealdb_namespace.as_str()).use_db(cli.surrealdb_database.as_str()).await?;
+            care_service::commands::serve::serve(db, &cli.user_url, port).await?;
         }
         Command::Rota { geo_database_url, motis_url, parent_id, availability } => {
-            care_service::commands::rota::command::rota(&database_url, &geo_database_url, &motis_url, &parent_id, availability).await?;
+            let db = surrealdb::engine::any::connect(cli.surrealdb_url.as_str()).await?;
+            db.use_ns(cli.surrealdb_namespace.as_str()).use_db(cli.surrealdb_database.as_str()).await?;
+            care_service::commands::rota::command::rota(&db_service::surreal::SurrealDbService::new(db), &geo_database_url, &motis_url, parent_id, availability)
+                .await
+                .map_err(|error| error as Box<dyn std::error::Error>)?;
         }
     }
     Ok(())

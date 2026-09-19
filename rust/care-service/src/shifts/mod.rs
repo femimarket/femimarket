@@ -43,12 +43,11 @@ pub enum Status {
     Cancelled,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, FromRow, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
-#[mysql(crate_name = "mysql_async", table_name = "shifts")]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct Shift {
-    pub id: String,
-    pub service_user_id: String,
-    pub parent_id: String,
+    pub id: i64,
+    pub service_user_id: i64,
+    pub parent_id: i64,
     pub availability: Availability,
     pub shift_type: Option<ShiftType>,
     pub earliest_start: Option<chrono::NaiveTime>,
@@ -64,15 +63,15 @@ pub struct Shift {
     pub max_early_leave_min: i32,
     pub staffs_early_leave_count: i32,
     pub gender: Option<Gender>,
-    pub staff1_id: Option<String>,
-    pub staff2_id: Option<String>,
+    pub staff1_id: Option<i64>,
+    pub staff2_id: Option<i64>,
     pub staffs_required: i32,
     pub status: Status,
     pub reason: String,
-    pub created_by: String,
-    pub updated_by: String,
-    pub created_at: chrono::NaiveDateTime,
-    pub updated_at: chrono::NaiveDateTime,
+    pub created_by: i64,
+    pub updated_by: i64,
+    pub created_at: chrono::DateTime<chrono::Utc>,
+    pub updated_at: chrono::DateTime<chrono::Utc>,
 }
 
 /// A shift joined with the time rule it points at and the client it serves:

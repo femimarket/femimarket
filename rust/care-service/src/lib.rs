@@ -1,7 +1,5 @@
 //! care-service: the rota database and its solver, served and scripted.
 
-pub mod activities;
-pub mod activity_links;
 // pub mod assignment_types;
 // pub mod assignments;
 pub mod holidays;
@@ -12,7 +10,6 @@ pub mod holidays;
 pub mod bans;
 // pub mod back_to_back_rules;
 // pub mod carer_rules;
-pub mod cares;
 // pub mod clients;
 // pub mod critical_visit_rules;
 // pub mod daily_call_rules;

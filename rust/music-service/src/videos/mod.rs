@@ -1,14 +1,10 @@
-use mysql_async::prelude::{FromRow, FromValue};
-
-#[derive(Clone, Debug, PartialEq, Eq, FromValue, serde::Serialize, utoipa::ToSchema)]
-#[mysql(crate_name = "mysql_async", is_string, rename_all = "lowercase")]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
 pub enum VideoModel {
     Veo31,
     Unknown,
 }
 
-#[derive(Clone, Debug, PartialEq, FromRow, serde::Serialize, utoipa::ToSchema)]
-#[mysql(crate_name = "mysql_async", table_name = "videos")]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, utoipa::ToSchema)]
 pub struct Video {
     pub id: i32,
     pub line_id: i32,

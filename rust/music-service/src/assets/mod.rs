@@ -1,10 +1,7 @@
 pub mod post;
 pub mod route;
 
-use mysql_async::prelude::{FromRow, FromValue};
-
-#[derive(Clone, Debug, PartialEq, Eq, FromValue, serde::Serialize, utoipa::ToSchema)]
-#[mysql(crate_name = "mysql_async", is_string)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub enum AssetType {
     Song,
     Instrumental,
@@ -14,11 +11,10 @@ pub enum AssetType {
     Video,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, FromRow, serde::Serialize, utoipa::ToSchema)]
-#[mysql(crate_name = "mysql_async", table_name = "assets")]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct Asset {
-    pub id: i32,
-    pub user_id: String,
+    pub id: i64,
+    pub user_id: i64,
     // the filename in the file store — how every other service addresses the asset
     pub name: String,
     pub asset_type: AssetType,

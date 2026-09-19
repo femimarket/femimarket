@@ -1,7 +1,4 @@
-use mysql_async::prelude::FromRow;
-
-#[derive(Clone, Debug, PartialEq, FromRow, serde::Serialize, utoipa::ToSchema)]
-#[mysql(crate_name = "mysql_async", table_name = "lines")]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, utoipa::ToSchema)]
 pub struct Line {
     pub id: i32,
     pub composition_id: i32,

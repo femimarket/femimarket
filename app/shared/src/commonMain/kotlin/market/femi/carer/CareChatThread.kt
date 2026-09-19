@@ -60,13 +60,13 @@ import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun CareChatThread(state: State, id: String?) {
+fun CareChatThread(state: State, id: Long?) {
     var threadId by remember { mutableStateOf(id) }
     var error by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val loginRequestTitle = stringResource(Res.string.care_chat_login_request_title)
     var replies by remember { mutableStateOf(emptyList<Reply>()) }
-    var replyingTo by remember { mutableStateOf<String?>(null) }
+    var replyingTo by remember { mutableStateOf<Long?>(null) }
     var reply by remember { mutableStateOf("") }
     LaunchedEffect(threadId) {
         try {
@@ -150,7 +150,7 @@ fun CareChatThread(state: State, id: String?) {
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Text(
-                                                text = message.userId.take(1).uppercase(),
+                                                text = message.userId.toString().take(1).uppercase(),
                                                 style = MaterialTheme.typography.titleMedium,
                                                 color = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onTertiary,
                                             )

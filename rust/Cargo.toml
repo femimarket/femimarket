@@ -6,7 +6,7 @@
 #[dependencies]
 [workspace]
 resolver = "3"
-members = ["id3-write-protagonist", "id3-extract-image", "id3-extract-protagonist", "id3-write-sylt", "id3-read", "fal-z-image-turbo", "music-service", "meta-service", "care-service", "chat-service", "travel-service", "travel-service/client", "motis-service", "match-service", "ui-service", "user-service","localisation-service", "geo-service", "geo-service/client", "infra-service", "wordpress-service", "zinc-service"]
+members = ["id3-write-protagonist", "id3-extract-image", "id3-extract-protagonist", "id3-write-sylt", "id3-read", "fal-z-image-turbo", "music-service", "meta-service", "care-service", "chat-service", "travel-service", "travel-service/client", "motis-service", "match-service", "ui-service", "user-service","localisation-service", "geo-service", "geo-service/client", "infra-service", "wordpress-service", "zinc-service", "id-service", "db-service"]
 
 
 [workspace.dependencies]
@@ -32,7 +32,7 @@ utoipa = { version = "5", features = ["axum_extras", "chrono"] }
 utoipa-swagger-ui = { version = "9", features = ["axum"] }
 tower = { version = "0.5", features = ["limit"] }
 matrix-sdk = "0.18"
-surrealdb = { version = "2", features = ["kv-surrealkv"] }
+surrealdb = { version = "=3.2.4",default-features = false, features = ["kv-surrealkv"] }
 sea-orm = { version = "2", features = ["sqlx-mysql", "runtime-tokio-rustls", "macros", "with-chrono", "schema-sync", "entity-registry"] }
 chrono = "0.4"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }

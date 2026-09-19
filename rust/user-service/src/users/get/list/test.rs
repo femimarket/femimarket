@@ -1,8 +1,6 @@
-use mysql_async::Pool;
-
-
 #[tokio::test]
 async fn list() {
-    let pool = Pool::new(std::env::var("DATABASE_URL").unwrap().as_str());
-    super::handle::list(&pool).await.unwrap();
+    let db = surrealdb::engine::any::connect(std::env::var("SURREALDB_URL").unwrap()).await.unwrap();
+    db.use_ns(std::env::var("SURREALDB_NAMESPACE").unwrap()).use_db(std::env::var("SURREALDB_DATABASE").unwrap()).await.unwrap();
+    super::handle::list(&db_service::surreal::SurrealDbService::new(db), crate::users::get::UserGetQuery { id: None }).await.unwrap();
 }

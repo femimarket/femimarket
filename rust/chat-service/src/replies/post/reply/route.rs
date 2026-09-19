@@ -42,7 +42,7 @@ pub(crate) async fn reply(
             (StatusCode::UNAUTHORIZED, error.to_string())
         })?;
     span.record("user", tracing::field::display(&user.id));
-    let reply = super::handle::reply(&state.pool, user.id, body)
+    let reply = super::handle::reply(&state.db, &state.db_service, state.lock.clone(), user.id, body)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

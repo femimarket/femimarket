@@ -35,7 +35,7 @@ pub(crate) async fn service_users(
     Json(body): Json<UserPostServiceUser>,
 ) -> Result<Json<User>, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let caller = crate::users::get::me::handle::me(&state.pool, bearer.token())
+    let caller = crate::users::get::me::handle::me(&state.db_service, bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -50,7 +50,7 @@ pub(crate) async fn service_users(
         span.record("status", 403).record("message", "only management may create service users");
         return Err((StatusCode::FORBIDDEN, "only management may create service users".to_string()));
     }
-    super::handle::service_users(&state.pool, caller.id.clone(), caller.company_id.clone(), body)
+    super::handle::service_users(&state.db, &state.db_service, state.lock.clone(), caller.id, caller.company_id, body)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

@@ -39,7 +39,7 @@ pub(crate) async fn my_rota(
             (StatusCode::UNAUTHORIZED, error.to_string())
         })?;
     span.record("user", tracing::field::display(&user.id));
-    super::handle::my_rota(&state.pool, &user.id)
+    super::handle::my_rota(&state.db_service, user.id)
         .await
         .map(|shifts| {
             span.record("status", 200);

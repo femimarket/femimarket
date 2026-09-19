@@ -4,8 +4,12 @@ use user_service::commands;
 #[derive(Parser, Clone)]
 #[command(name = "user-service", about = "User service")]
 pub struct Cli {
-    #[arg(long, env = "DATABASE_URL")]
-    pub database_url: String,
+    #[arg(long, env = "SURREALDB_URL")]
+    pub surrealdb_url: String,
+    #[arg(long, env = "SURREALDB_NAMESPACE")]
+    pub surrealdb_namespace: String,
+    #[arg(long, env = "SURREALDB_DATABASE")]
+    pub surrealdb_database: String,
     #[command(flatten)]
     pub verbosity: clap_verbosity_flag::Verbosity,
     #[command(subcommand)]
@@ -14,7 +18,6 @@ pub struct Cli {
 
 #[derive(Subcommand, Clone)]
 pub enum Command {
-    Init,
     Openapi,
     Serve {
         #[arg(long)]
@@ -39,35 +42,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::registry().with(filter).with(f).init();
 
     match cli.command.clone() {
-        Command::Init => {
-            use mysql_async::prelude::*;
-            let pool = mysql_async::Pool::new(cli.database_url.as_str());
-            let mut conn = pool.get_conn().await?;
-            let src = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src"));
-            for migrations in std::iter::once(src.join("migrations"))
-                .chain(std::fs::read_dir(src)?.flatten().map(|module| module.path().join("migrations")))
-                .filter(|migrations| migrations.is_dir())
-            {
-                let mut files: Vec<_> = std::fs::read_dir(migrations)?
-                    .flatten()
-                    .map(|file| file.path())
-                    .filter(|file| file.extension().is_some_and(|extension| extension == "sql"))
-                    .collect();
-                files.sort();
-                for file in files {
-                    conn.query_drop(std::fs::read_to_string(file)?).await?;
-                }
-            }
-            drop(conn);
-            pool.disconnect().await?;
-            println!("schema ready");
-        }
         Command::Openapi => {
             use utoipa::OpenApi;
             println!("{}", user_service::commands::serve::ApiDoc::openapi().to_pretty_json()?);
         }
         Command::Serve { port } => {
-            commands::serve::serve(&cli.database_url, port).await?;
+            let db = surrealdb::engine::any::connect(cli.surrealdb_url.as_str()).await?;
+            db.use_ns(cli.surrealdb_namespace.as_str()).use_db(cli.surrealdb_database.as_str()).await?;
+            commands::serve::serve(db, port).await?;
         }
     }
     Ok(())

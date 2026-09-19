@@ -27,15 +27,15 @@ pub(crate) async fn list(
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
     Query(query): Query<UserGetQuery>,
 ) -> Result<Json<Vec<User>>, (StatusCode, String)> {
-    let caller = crate::users::get::me::handle::me(&state.pool, bearer.token())
+    let caller = crate::users::get::me::handle::me(&state.db_service, bearer.token())
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
         .ok_or((StatusCode::UNAUTHORIZED, "no user with this password".to_string()))?;
     let management = caller.user_type == UserType::Management;
-    if !management && query.id.as_deref() != Some(caller.id.as_str()) {
+    if !management && query.id != Some(caller.id) {
         return Err((StatusCode::FORBIDDEN, "only management may list other users".to_string()));
     }
-    super::handle::list(&state.pool, query)
+    super::handle::list(&state.db_service, query)
         .await
         .map(Json)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))

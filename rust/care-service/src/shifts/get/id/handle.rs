@@ -1,9 +1,8 @@
-use mysql_async::prelude::*;
-use mysql_async::{params, Pool};
+use db_service::surreal::SurrealDbService;
+use db_service::DbService;
 
 use crate::shifts::Shift;
 
-pub(crate) async fn id(pool: &Pool, id: &str) -> Result<Option<Shift>, mysql_async::Error> {
-    let mut conn = pool.get_conn().await?;
-    conn.exec_first(include_str!("id.sql"), params! { "id" => id }).await
+pub(crate) async fn id(db_service: &SurrealDbService, id: i64) -> Result<Option<Shift>, Box<dyn std::error::Error + Send + Sync>> {
+    db_service.id::<Shift>("shifts", id).await
 }

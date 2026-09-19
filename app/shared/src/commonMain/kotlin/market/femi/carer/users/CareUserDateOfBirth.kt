@@ -46,7 +46,7 @@ import market.femi.user.models.User
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun CareUserDateOfBirth(state: State, id: String) {
+fun CareUserDateOfBirth(state: State, id: Long) {
     var serviceUser by remember { mutableStateOf<User?>(null) }
     LaunchedEffect(id) {
         serviceUser = state.care.getUser(id)

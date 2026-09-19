@@ -1,3 +1,0 @@
-ALTER TABLE chat.replies
-    ADD CONSTRAINT `1` FOREIGN KEY IF NOT EXISTS (post_id) REFERENCES chat.posts (id),
-    ADD CONSTRAINT `2` FOREIGN KEY IF NOT EXISTS (user_id) REFERENCES user.users (id);

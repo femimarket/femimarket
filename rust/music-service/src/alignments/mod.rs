@@ -1,7 +1,4 @@
-use mysql_async::prelude::FromRow;
-
-#[derive(Clone, Debug, PartialEq, FromRow, serde::Serialize, utoipa::ToSchema)]
-#[mysql(crate_name = "mysql_async", table_name = "alignments")]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, utoipa::ToSchema)]
 pub struct Alignment {
     pub id: i32,
     pub audio_id: i32,

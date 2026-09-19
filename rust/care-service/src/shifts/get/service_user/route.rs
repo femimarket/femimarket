@@ -18,7 +18,7 @@ pub(crate) fn route() -> Router<AppState> {
     get,
     path = "/shifts/service-user/{id}",
     tag = "shifts",
-    params(("id" = String, Path)),
+    params(("id" = i64, Path)),
     responses((status = OK, body = Vec<Shift>), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
 )]
 #[tracing::instrument(
@@ -32,7 +32,7 @@ pub(crate) fn route() -> Router<AppState> {
 pub(crate) async fn service_user(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
-    Path(id): Path<String>,
+    Path(id): Path<i64>,
 ) -> Result<Json<Vec<Shift>>, (StatusCode, String)> {
     let span = tracing::Span::current();
     let user = user_service::users::get::me::handle::request(&state.user_url, bearer.token())
@@ -42,7 +42,7 @@ pub(crate) async fn service_user(
             (StatusCode::UNAUTHORIZED, error.to_string())
         })?;
     span.record("user", tracing::field::display(&user.id));
-    let target = user_service::users::get::id::handle::id(&state.pool, &id)
+    let target = user_service::users::get::id::handle::id(&state.db_service, id)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -57,7 +57,7 @@ pub(crate) async fn service_user(
         span.record("status", 403).record("message", "only the owner or management may read a service user's shifts");
         return Err((StatusCode::FORBIDDEN, "only the owner or management may read a service user's shifts".to_string()));
     }
-    super::handle::service_user(&state.pool, &id)
+    super::handle::service_user(&state.db_service, id)
         .await
         .map(|shifts| {
             span.record("status", 200);

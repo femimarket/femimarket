@@ -1,8 +1,0 @@
-BEGIN NOT ATOMIC
-    IF EXISTS (SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'chat' AND TABLE_NAME = 'posts' AND DATA_TYPE = 'uuid') THEN
-        ALTER TABLE chat.replies DROP FOREIGN KEY IF EXISTS `1`;
-    END IF;
-    IF EXISTS (SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'user' AND TABLE_NAME = 'users' AND DATA_TYPE = 'uuid') THEN
-        ALTER TABLE chat.replies DROP FOREIGN KEY IF EXISTS `2`;
-    END IF;
-END;
