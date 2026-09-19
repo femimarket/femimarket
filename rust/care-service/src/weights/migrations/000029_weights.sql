@@ -1,0 +1,23 @@
+CREATE TABLE IF NOT EXISTS weights (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    weight_min_same_client_gap_mins INTEGER NOT NULL,
+    weight_penalty_non_preferred_worker INTEGER NOT NULL,
+    weight_penalty_partial_double_up INTEGER NOT NULL,
+    weight_penalty_per_minute_early_leave INTEGER NOT NULL,
+    weight_penalty_per_minute_late INTEGER NOT NULL,
+    weight_penalty_per_minute_permissioned_stretch INTEGER NOT NULL,
+    weight_penalty_per_minute_start_moved INTEGER NOT NULL,
+    weight_penalty_per_minute_travel INTEGER NOT NULL,
+    weight_penalty_per_taxi_journey INTEGER NOT NULL,
+    weight_penalty_uncovered_high_priority_multiplier REAL NOT NULL,
+    weight_penalty_uncovered_visit INTEGER NOT NULL,
+    weight_solver_max_seconds INTEGER NOT NULL,
+    weight_solver_workers INTEGER NOT NULL,
+    reason TEXT NOT NULL,
+    created_by INTEGER NOT NULL,
+    updated_by INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (created_by) REFERENCES users (id),
+    FOREIGN KEY (updated_by) REFERENCES users (id)
+) STRICT;

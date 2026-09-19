@@ -19,7 +19,7 @@ TIMESHEET_DIR = "/Users/u/jsapps/timesheet"
 SPRING_DIR = "/Users/u/htmlapps/springcarerecruitment.com"
 WEB_DIR = { value = "../app/webApp/build/dist/wasmJs/productionExecutable", relative = true }
 MEDIA_DIR = "/Users/u/dbapps/femi/dufs"
-SURREALDB_URL = "surrealkv:///Users/u/dbapps/femi/surrealdb/femi"
+SURREALDB_URL = "surrealkv:///Users/u/dbapps/femi/surreal"
 
 SERVICE_SPRINGCARERECRUITMENT_COM = '{"run":"cd $HOME/htmlapps/springcarerecruitment.com && npm start","addr":"localhost:9001","ssldir":"/Users/u/sslapps/femi/","color":"bright magenta"}'
 SERVICE_FEMI_MARKET = '{"ssldir":"/Users/u/sslapps/femi/"}'

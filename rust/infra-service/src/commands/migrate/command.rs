@@ -25,7 +25,7 @@ pub fn migrate(service: &std::path::Path, name: &str) -> Result<(), Box<dyn std:
         .into_iter()
         .flatten()
         .flatten()
-        .filter_map(|file| file.file_name().to_string_lossy().get(..5)?.parse::<u32>().ok())
+        .filter_map(|file| file.file_name().to_string_lossy().get(..6)?.parse::<u32>().ok())
         .max()
         .map_or(1, |highest| highest + 1);
     let migrations = match table {
@@ -33,7 +33,7 @@ pub fn migrate(service: &std::path::Path, name: &str) -> Result<(), Box<dyn std:
         None => src.join("migrations"),
     };
     std::fs::create_dir_all(&migrations)?;
-    let path = migrations.join(format!("{next:05}_{name}.sql"));
+    let path = migrations.join(format!("{next:06}_{name}.sql"));
     std::fs::write(&path, "")?;
     println!("{}", path.display());
     Ok(())
