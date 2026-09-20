@@ -168,7 +168,6 @@ class State(
 
     var showMenu = ActiveShowState()
     val setupDialog = SetupDialog(this)
-    val importDialog = ImportDialog(this)
     val audioDialog = MusicSongsState(this)
     val musicLines = MusicLinesState(this)
     val lyricsDialog = EditLyricsDialogState(this)
@@ -714,120 +713,6 @@ class ActiveObjectState<T> {
 }
 
 class SetupDialog(state: State) : ActiveShowState(onShow = { state.showMenu.hide() })
-class ImportDialog(val state: State) : ActiveShowState(onShow = { state.showMenu.hide() }) {
-
-
-
-    fun addSong() = state.scope.launch {
-        if (state.kv.password.isEmpty()) {
-            state.nav.openLogin()
-            return@launch
-        }
-        state.isWorking = true
-        try {
-            val file = FileKit.openFilePicker(type = FileKitType.File("mp3")) ?: return@launch
-            state.musicService.uploadAsset(file.name, file.readBytes())
-        } catch (e: Exception) {
-            state.log.e(e) { "[addSong]" }
-            state.errorMessage = e.toString()
-        } finally {
-            state.isWorking = false
-        }
-    }
-
-    fun importDirectory() = state.scope.launch {
-        state.data.audio = null
-        state.isWorking = true
-//        isImporting = true
-        try {
-            runCatching {
-                val filenames =
-                    state.fs.importDirectory()            // host boundary: user picks a directory; returns its filenames
-
-                println("files $filenames")
-                // Read each file's bytes, then its id3 + xmp — in parallel across files AND across the two
-                // parsers (mirrors the real handler: files.map { async { … } }.awaitAll()). Each read is
-                // isolated so one file's (or one parser's) failure can't sink the others.
-                val parsed = coroutineScope {
-                    filenames.map { filename ->
-                        async {
-                            val id3 = async {
-                                runCatching { state.readAudioMeta(filename) }.getOrNull()
-                            }
-//                            val xmp = async {
-//                                    runCatching {
-//                                        state.meta.readXmp(
-//                                            filename
-//                                        )
-//                                    }.getOrNull()
-//                            }
-                            Pair(filename, id3.await())
-                        }
-                    }.awaitAll()
-                }
-
-                // One directory, MANY media types. The real handler (Studio.kt:1086-1147) branches by
-                // extension and builds the matching entity from the matching metadata: Audio from id3 (mp3),
-                // Video from xmp (mp4), Image from xmp (png). Only the mp3 path is wired in the real app
-                // today; the mp4/png branches are stubs carrying the intent, exactly as Studio.kt leaves them.
-                val newAudios = mutableListOf<Audio>()
-                val newVideos = mutableListOf<Video>()
-                val newImages = mutableListOf<Image>()
-
-                parsed.forEach { (filename, audio) ->
-
-                    when {
-                        // mp3 → Audio, from its id3 (+ the embedded cover written out as its own image file).
-                        filename.endsWith("mp3") -> {
-                            if (audio == null) {
-                                println("audio 4 u $audio")
-                                error("no id3")
-                            }
-                            if (audio.image.isBlank()) return@launch
-                            println("go1 $filename ${audio.socialMediaBlueprint}")
-                            newAudios += audio
-
-                        }
-                        // mp4 → Video, from its XMP (not id3). Studio.kt:1131 sketches the eventual mapping:
-                        //   Video(project = xmp.projectName, genre = xmp.dmGenre, lyrics = xmp.dmLyrics,
-                        //         orgId = xmp.mmOriginalDocumentID)
-                        // Not wired yet, same as the real handler: Video carries `project` but not genre/
-                        // lyrics/orgId, so it waits on those fields landing on Video.
-                        filename.endsWith("mp4") -> {
-                            // newVideos += Video(id = ids.uuidV7(), name = filename, project = xmp?.projectName ?: "Default")
-                        }
-                        // png → Image, from its XMP. Empty in the real handler too (Studio.kt:1144); mapping TBD.
-                        filename.endsWith("png") -> {
-                        }
-                    }
-                }
-
-                if (newAudios.isNotEmpty() || newVideos.isNotEmpty() || newImages.isNotEmpty()) {
-                    state.db.upsert(audios = newAudios, videos = newVideos, images = newImages)
-                    newAudios.forEach { state.data.audios.map[it.id] = it }
-                    newVideos.forEach { state.data.videos.map[it.id] = it }
-                    newImages.forEach { state.data.images.map[it.id] = it }
-                }
-
-                require(newAudios.isNotEmpty() || newVideos.isNotEmpty() || newImages.isNotEmpty())
-
-//                state._effects.tryEmit(UiEffect.TracksImported(newAudios.size))
-                println()
-                Unit
-            }.onFailure {
-                Log.e("[importDirectory]: sorry $it")
-                println("[importDirectory] $it")
-//                _effects.tryEmit(UiEffect.OperationFailed(OperationKind.IMPORT))
-                Unit
-            }
-        } finally {
-            state.isWorking = false
-//            isImporting = false
-            state.showMenu.hide()
-            println("boom ${ state.data.audios.map.isNotEmpty()}")
-        }
-    }
-}
 
 data class SplashPage(val title: StringResource, val route: Route)
 

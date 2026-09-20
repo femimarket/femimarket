@@ -11,3 +11,4 @@ pub mod themes;
 pub mod faqs;
 pub mod alignments;
 pub mod videos;
+pub mod lyrics;

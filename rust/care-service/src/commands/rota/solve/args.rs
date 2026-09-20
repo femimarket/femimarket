@@ -1,7 +1,8 @@
 use chrono::Timelike;
-use db_service::surreal::SurrealDbService;
 use db_service::DbService;
+use geo_service::postcodes::Postcode;
 use travel_service::travel::post::travel::TravelPostTravel;
+use travel_service::travel::Travel;
 
 use crate::bans::Ban;
 use crate::holidays::Holiday;
@@ -11,13 +12,27 @@ use crate::users::{Availability, User};
 use crate::weights::Weight;
 use crate::whitelists::Whitelist;
 
-pub async fn rota(
-    db_service: &SurrealDbService,
+pub async fn args(
+    db_service: &impl DbService,
     geo_database_url: &str,
     motis_url: &str,
     parent_id: i64,
     availability: Vec<Availability>,
-) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+) -> Result<
+    (
+        Vec<Shift>,
+        Vec<User>,
+        Vec<User>,
+        Vec<Whitelist>,
+        Vec<Prefer>,
+        Vec<Ban>,
+        Vec<Holiday>,
+        Vec<Travel>,
+        Vec<Postcode>,
+        Vec<Weight>,
+    ),
+    Box<dyn std::error::Error + Send + Sync>,
+> {
     let shifts = db_service
         .filter1::<Shift, i64>("shifts", "parent_id", parent_id)
         .await?
@@ -107,10 +122,12 @@ pub async fn rota(
     let staffs = users
         .iter()
         .filter(|user| whitelists.iter().any(|whitelist| user.id == whitelist.staff_id))
+        .cloned()
         .collect::<Vec<_>>();
     let service_users = users
         .iter()
         .filter(|user| shifts.iter().any(|shift| user.id == shift.service_user_id))
+        .cloned()
         .collect::<Vec<_>>();
     let (client, connection) =
         tokio_postgres::connect(geo_database_url, tokio_postgres::NoTls).await?;
@@ -132,27 +149,29 @@ pub async fn rota(
             }),
     )
     .await?;
-    let coords = &coords;
-    let travels = futures::future::try_join_all(postcodes.iter().map(|(from, to)| async move {
-        let from = coords
-            .iter()
-            .find(|postcode| postcode.id == *from)
-            .ok_or_else(|| format!("no coords for postcode {from}"))?;
-        let to = coords
-            .iter()
-            .find(|postcode| postcode.id == *to)
-            .ok_or_else(|| format!("no coords for postcode {to}"))?;
-        travel_service::travel::post::travel::handle::travel(
-            motis_url,
-            TravelPostTravel { from: from.geom, to: to.geom, date: None },
-        )
-        .await
-        .map_err(Box::<dyn std::error::Error + Send + Sync>::from)
-    }))
-    .await?
-    .into_iter()
-    .flatten()
-    .collect::<Vec<_>>();
+    let travels = {
+        let coords = &coords;
+        futures::future::try_join_all(postcodes.iter().map(|(from, to)| async move {
+            let from = coords
+                .iter()
+                .find(|postcode| postcode.id == *from)
+                .ok_or_else(|| format!("no coords for postcode {from}"))?;
+            let to = coords
+                .iter()
+                .find(|postcode| postcode.id == *to)
+                .ok_or_else(|| format!("no coords for postcode {to}"))?;
+            travel_service::travel::post::travel::handle::travel(
+                motis_url,
+                TravelPostTravel { from: from.geom, to: to.geom, date: None },
+            )
+            .await
+            .map_err(Box::<dyn std::error::Error + Send + Sync>::from)
+        }))
+        .await?
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+    };
     tracing::info!(
         shifts = shifts.len(),
         users = users.len(),
@@ -167,5 +186,5 @@ pub async fn rota(
         coords = coords.len(),
         travels = travels.len()
     );
-    Ok(())
+    Ok((shifts, staffs, service_users, whitelists, prefers, bans, holidays, travels, coords, weights))
 }

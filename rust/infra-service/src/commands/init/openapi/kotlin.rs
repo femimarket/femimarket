@@ -9,7 +9,7 @@ struct Kotlin {
 }
 
 pub async fn kotlin() -> Result<(), Box<dyn std::error::Error>> {
-    for Kotlin { service, package_name, openapi, type_mappings, import_mappings } in [
+    futures::future::try_join_all([
         Kotlin {
             service: "care-service",
             package_name: "market.femi.care",
@@ -52,7 +52,8 @@ pub async fn kotlin() -> Result<(), Box<dyn std::error::Error>> {
             type_mappings: &["DateTime=Instant"],
             import_mappings: &["Instant=kotlin.time.Instant"],
         },
-    ] {
+    ]
+    .map(|Kotlin { service, package_name, openapi, type_mappings, import_mappings }| async move {
         let spec = format!("{}/../target/{service}-openapi.json", env!("CARGO_MANIFEST_DIR"));
         std::fs::write(&spec, openapi.to_pretty_json()?)?;
         let status = tokio::process::Command::new("openapi-generator")
@@ -80,6 +81,8 @@ pub async fn kotlin() -> Result<(), Box<dyn std::error::Error>> {
             .status()
             .await?;
         status.success().then_some(()).ok_or_else(|| format!("openapi-generator {service}: {status}"))?;
-    }
+        Ok::<(), Box<dyn std::error::Error>>(())
+    }))
+    .await?;
     Ok(())
 }

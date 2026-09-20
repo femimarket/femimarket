@@ -267,7 +267,7 @@ fun Header(state: State){
                         DropdownMenuItem(
                             text = { Text(stringResource(Res.string.menu_import_directory)) },
                             enabled = !state.isWorking,
-                            onClick = { state.importDialog.importDirectory() }
+                            onClick = { state.audioDialog.importDirectory() }
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(Res.string.menu_select_audio)) },

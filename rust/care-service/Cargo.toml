@@ -15,6 +15,7 @@ travel-client = { path = "../travel-service/client" }
 mysql_async = { workspace = true }
 surrealdb = { workspace = true }
 db-service = { path = "../db-service" }
+id-service = { path = "../id-service" }
 tokio = { workspace = true }
 clap = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }

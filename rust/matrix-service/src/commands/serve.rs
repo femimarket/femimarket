@@ -160,9 +160,9 @@ pub async fn serve(
                 };
                 let user = user_client::apis::users_api::matrix_id(&user_configuration, event.sender.as_str()).await?;
                 tracing::info!("reply from {} on post {}", user.id, found.post_id);
-                chat_client::apis::replies_api::reply(
+                chat_client::apis::replies_api::post(
                     &chat_configuration,
-                    chat_client::models::ReplyPostReply { post_id: found.post_id, body: event.content.body().to_string() },
+                    chat_client::models::ReplyPost { post_id: found.post_id, body: event.content.body().to_string() },
                 )
                 .await?;
                 Ok::<_, Box<dyn std::error::Error + Send + Sync>>(())

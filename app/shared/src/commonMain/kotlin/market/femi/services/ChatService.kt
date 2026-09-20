@@ -3,9 +3,9 @@ package market.femi.services
 import market.femi.chat.apis.PostsApi
 import market.femi.chat.apis.RepliesApi
 import market.femi.chat.models.Post
-import market.femi.chat.models.PostPostPost
+import market.femi.chat.models.PostPost
 import market.femi.chat.models.Reply
-import market.femi.chat.models.ReplyPostReply
+import market.femi.chat.models.ReplyPost
 
 interface ChatService {
     suspend fun posts(userId: Long): List<Post>
@@ -33,7 +33,7 @@ class RealOpenApiChatService(
     }
 
     override suspend fun post(body: String): Post {
-        val response = PostsApi(url, http.client).post(PostPostPost(body = body))
+        val response = PostsApi(url, http.client).post(PostPost(body = body))
         if (!response.success) {
             log.e { "[post] ${response.status}" }
             error("[post] ${response.status}")
@@ -51,7 +51,7 @@ class RealOpenApiChatService(
     }
 
     override suspend fun reply(postId: Long, body: String): Reply {
-        val response = RepliesApi(url, http.client).reply(ReplyPostReply(body = body, postId = postId))
+        val response = RepliesApi(url, http.client).post(ReplyPost(body = body, postId = postId))
         if (!response.success) {
             log.e { "[reply] ${response.status}" }
             error("[reply] ${response.status}")

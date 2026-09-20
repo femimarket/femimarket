@@ -5,6 +5,7 @@ pub mod publish_rota;
 pub mod serve;
 pub mod solve;
 pub mod rota;
+mod a;
 
 use mysql_async::prelude::*;
 use mysql_async::{params, Conn};

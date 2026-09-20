@@ -181,8 +181,8 @@ abstract class SharedCommonTest(private val state: State) {
 
     suspend fun importDirectory(){
         clickMenu()
-        state.importDialog.click()
-        state.importDialog.importDirectory().join()
+        state.audioDialog.click()
+        state.audioDialog.importDirectory().join()
         state.showMenu.value.assertFalse()
         with(state.data.audios.map.values.first()){
             assertNotNull(genre,"genre")

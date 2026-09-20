@@ -132,6 +132,10 @@ pub async fn serve(
     let mut frpc = super::frpc::frpc(frpc_dir)?;
     let client = reqwest::Client::new();
 
+    music_service::commands::serve::WEB_DIR_LOCK
+        .set(web_dir.to_string_lossy().into_owned())
+        .map_err(|web_dir| format!("{web_dir}: music-service web dir already set"))?;
+
     let root = Router::new()
         .nest("/api/care", care_service::commands::serve::start_server(db.clone(), user_url).await?)
         .nest("/api/travel", travel_service::commands::serve::start_server(motis_url).await?)
@@ -139,7 +143,8 @@ pub async fn serve(
         .nest("/api/localisation", localisation_service::commands::serve::start_server(localisation_database_url).await?)
         .nest("/api/geo", geo_service::commands::serve::start_server(geo_database_url, user_url).await?)
         .nest("/api/user", user_service::commands::serve::start_server(db.clone()).await?)
-        .nest("/api/chat", chat_service::commands::serve::start_server(db, user_url).await?)
+        .nest("/api/chat", chat_service::commands::serve::start_server(db.clone(), user_url).await?)
+        .nest("/api/music", music_service::commands::serve::start_server(db, &media_dir.to_string_lossy(), user_url).await?)
         .route("/blog", get(|| async { Redirect::temporary("/blog/") }))
         .nest("/blog/", wordpress_service::commands::serve::start_server(wp_dir, php_fpm).await?)
         .merge(super::web::web(web_dir, media_dir).await?);

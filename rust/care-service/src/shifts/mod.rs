@@ -74,42 +74,6 @@ pub struct Shift {
     pub updated_at: chrono::DateTime<chrono::Utc>,
 }
 
-/// A shift joined with the time rule it points at and the client it serves:
-/// one row from any query that JOINs care.shifts, care.time_rules and
-/// care.clients on their ids.
-#[derive(Clone, Debug, PartialEq, Eq, FromRow, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
-#[mysql(crate_name = "mysql_async")]
-pub struct ShiftTimeRuleClient {
-    pub id: i32,
-    pub client_id: i32,
-    pub on_date: chrono::NaiveDate,
-    pub time_rule_id: i32,
-    pub whitelist_id: Option<i32>,
-    pub blacklist_id: Option<i32>,
-    pub preference_id: Option<i32>,
-    pub double_up_id: Option<i32>,
-    pub roundsys_pk: Option<String>,
-    pub note: String,
-    pub user_id: String,
-    pub created_at: chrono::NaiveDateTime,
-    pub cancelled_note: Option<String>,
-    pub cancelled_at: Option<chrono::NaiveDateTime>,
-    pub earliest_start: chrono::NaiveTime,
-    pub latest_start: chrono::NaiveTime,
-    pub ideal_start: Option<chrono::NaiveTime>,
-    pub permissioned_from: Option<chrono::NaiveTime>,
-    pub permissioned_to: Option<chrono::NaiveTime>,
-    pub duration_mins: i32,
-    pub max_late_mins: i32,
-    pub call_type: ShiftType,
-    pub client_name: String,
-    pub client_postcode_id: String,
-}
-
-fn minutes(t: chrono::NaiveTime) -> i64 {
-    t.hour() as i64 * 60 + t.minute() as i64
-}
-
 // impl ShiftTimeRuleClient {
 //     pub fn earliest_start(&self) -> i64 {
 //         minutes(self.earliest_start)

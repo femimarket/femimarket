@@ -110,7 +110,18 @@ async fn log_requests(request: Request, next: Next) -> Response {
 }
 
 #[derive(utoipa::OpenApi)]
-#[openapi(paths(crate::assets::post::create::route::create), modifiers(&SecurityAddon))]
+#[openapi(
+    paths(
+        crate::assets::post::create::route::create,
+        crate::assets::post::song::upload::route::upload,
+        crate::assets::post::song::extract_image::route::extract_image,
+        crate::assets::post::song::extract_lyrics::route::extract_lyrics,
+        crate::assets::post::song::extract_genre::route::extract_genre,
+        crate::assets::post::image::route::image,
+        crate::lyrics::post::route::post,
+    ),
+    modifiers(&SecurityAddon)
+)]
 pub struct ApiDoc;
 
 pub async fn start_server(db: surrealdb::Surreal<surrealdb::engine::any::Any>, fs_url: &str, user_url: &str) -> Result<Router, Box<dyn std::error::Error>> {
@@ -147,6 +158,7 @@ pub async fn start_server(db: surrealdb::Surreal<surrealdb::engine::any::Any>, f
     tracing::info!(dir = %femi_market_dir, files = femi_market.len(), "loaded femi.market assets");
     Ok(Router::new()
         .merge(crate::assets::route::route())
+        .merge(crate::lyrics::route::route())
         .route("/", post(api::handler::api).fallback(move |uri: Uri| {
             let dir = femi_market.clone();
             handle_fallback(uri.clone(), dir)

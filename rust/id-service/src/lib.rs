@@ -5,5 +5,5 @@ pub trait IdService {
     async fn next_id(&mut self, entity_key: &str) -> Result<i64, Box<dyn std::error::Error + Send + Sync>>;
 
     /// Writes updated sequence ID back only after operation success
-    async fn commit_id(self) -> Result<(), Box<dyn std::error::Error + Send + Sync>>;
+    async fn commit_id(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>>;
 }

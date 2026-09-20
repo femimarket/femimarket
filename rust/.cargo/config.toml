@@ -18,7 +18,7 @@ FRPC_DIR = "/Users/u/frpapps/femi"
 TIMESHEET_DIR = "/Users/u/jsapps/timesheet"
 SPRING_DIR = "/Users/u/htmlapps/springcarerecruitment.com"
 WEB_DIR = { value = "../app/webApp/build/dist/wasmJs/productionExecutable", relative = true }
-MEDIA_DIR = "/Users/u/dbapps/femi/dufs"
+MEDIA_DIR = "/Users/u/dbapps/femi/rust"
 SURREALDB_URL = "surrealkv:///Users/u/dbapps/femi/surreal"
 SURREALDB_NAMESPACE = "femi"
 SURREALDB_DATABASE = "femi"

@@ -1,2 +1,2 @@
-pub mod command;
-mod solver;
+pub mod solve;
+pub mod publish;

@@ -3,10 +3,10 @@ use db_service::DbService;
 use id_service::surreal::SurrealIdService;
 use id_service::IdService;
 
-use super::PostPostPost;
+use super::PostPost;
 use crate::posts::Post;
 
-pub(crate) async fn post(db: &surrealdb::Surreal<surrealdb::engine::any::Any>, db_service: &SurrealDbService, lock: std::sync::Arc<tokio::sync::Mutex<()>>, user_id: i64, body: PostPostPost) -> Result<Option<Post>, Box<dyn std::error::Error + Send + Sync>> {
+pub(crate) async fn post(db: &surrealdb::Surreal<surrealdb::engine::any::Any>, db_service: &SurrealDbService, lock: std::sync::Arc<tokio::sync::Mutex<()>>, user_id: i64, body: PostPost) -> Result<Option<Post>, Box<dyn std::error::Error + Send + Sync>> {
     let mut id_service = SurrealIdService::new(db.clone(), lock);
     let id = id_service.next_id("posts").await?;
     let now = chrono::Utc::now();

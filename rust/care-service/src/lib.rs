@@ -1,5 +1,6 @@
 //! care-service: the rota database and its solver, served and scripted.
 
+pub mod assigned_to;
 // pub mod assignment_types;
 // pub mod assignments;
 pub mod holidays;
@@ -23,7 +24,7 @@ pub mod weekly_hours;
 // pub mod preferred_workers;
 pub mod public_postcodes;
 // pub mod packages;
-// pub mod rota;
+pub mod rota;
 pub mod shifts;
 // pub mod staffs;
 // pub mod supervisions;

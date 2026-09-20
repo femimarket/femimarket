@@ -91,9 +91,9 @@ impl utoipa::Modify for SecurityAddon {
     servers((url = "https://femi.market/api/chat")),
     paths(
         crate::posts::get::user_id::route::user_id,
-        crate::posts::post::post::route::post,
+        crate::posts::post::route::post,
         crate::replies::get::post_id::route::post_id,
-        crate::replies::post::reply::route::reply,
+        crate::replies::post::route::post,
     ),
     modifiers(&SecurityAddon),
 )]

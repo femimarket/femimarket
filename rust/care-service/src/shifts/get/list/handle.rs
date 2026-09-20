@@ -1,6 +1,5 @@
 // use crate::carer_rules::CarerRule;
 use crate::public_postcodes::PublicPostcode;
-use crate::shifts::ShiftTimeRuleClient;
 
 #[derive(serde::Serialize, utoipa::ToSchema)]
 pub struct PublicShift {

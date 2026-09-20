@@ -1,4 +1,5 @@
 pub mod surreal;
+mod graph;
 
 pub trait DbService {
     async fn create_with_id<T>(&self, table: &str, content: T) -> Result<T, Box<dyn std::error::Error + Send + Sync>>
@@ -27,4 +28,8 @@ pub trait DbService {
         T: serde::de::DeserializeOwned,
         V1: serde::Serialize + serde::de::DeserializeOwned + 'static,
         V2: serde::Serialize + serde::de::DeserializeOwned + 'static;
+
+    async fn link<T>(&self, from_table: &str, from_id: i64, link: &str, to_table: &str, to_id: i64, content: T) -> Result<T, Box<dyn std::error::Error + Send + Sync>>
+    where
+        T: serde::Serialize + serde::de::DeserializeOwned + Clone + 'static;
 }
