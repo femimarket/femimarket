@@ -47,7 +47,7 @@ pub(crate) async fn post(
         })?;
     span.record("user", tracing::field::display(&user.id));
 
-    super::handle::post(&state, body)
+    super::handle::post(&state, &mut state.id_service.clone(), body)
         .await
         .map(|lyrics| {
             span.record("status", 200);

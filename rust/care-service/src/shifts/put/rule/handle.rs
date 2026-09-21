@@ -1,14 +1,13 @@
-use db_service::surreal::SurrealDbService;
 use db_service::DbService;
 
 use crate::shifts::put::rule::ShiftPutRule;
 use crate::shifts::Shift;
 
-pub(crate) async fn rule(db: &surrealdb::Surreal<surrealdb::engine::any::Any>, db_service: &SurrealDbService, id: i64, updated_by: i64, body: ShiftPutRule) -> Result<Option<Shift>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<Shift>("shifts", id).await? {
+pub(crate) async fn rule(db_service: &impl DbService, id: i64, updated_by: i64, body: ShiftPutRule) -> Result<Option<Shift>, Box<dyn std::error::Error + Send + Sync>> {
+    match db_service.id::<Shift>(id).await? {
         Some(stored) => {
             let shift = db_service
-                .update_with_id("shifts", Shift {
+                .update_with_id(Shift {
                     status: body.status,
                     shift_type: body.shift_type,
                     earliest_start: body.earliest_start,

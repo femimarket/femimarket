@@ -7,9 +7,8 @@ use tower_http::cors::{Any, CorsLayer};
 
 #[derive(Clone)]
 pub struct AppState {
-    pub db: surrealdb::Surreal<surrealdb::engine::any::Any>,
-    pub db_service: db_service::surreal::SurrealDbService,
-    pub lock: std::sync::Arc<tokio::sync::Mutex<()>>,
+    pub db_service: db_service::graph::GraphDbService,
+    pub id_service: id_service::graph::GraphIdService,
 }
 
 async fn log_requests(request: Request, next: Next) -> Response {
@@ -107,7 +106,7 @@ impl utoipa::Modify for SecurityAddon {
 )]
 pub struct ApiDoc;
 
-pub async fn start_server(db: surrealdb::Surreal<surrealdb::engine::any::Any>) -> Result<Router, Box<dyn std::error::Error>> {
+pub async fn start_server(db_service: db_service::graph::GraphDbService, id_service: id_service::graph::GraphIdService) -> Result<Router, Box<dyn std::error::Error>> {
     tracing::info!("Starting server");
     Ok(Router::new()
         .merge(crate::users::route::route())
@@ -119,11 +118,11 @@ pub async fn start_server(db: surrealdb::Surreal<surrealdb::engine::any::Any>) -
                 .allow_headers(Any),
         )
         .layer(axum::middleware::from_fn(log_requests))
-        .with_state(AppState { db_service: db_service::surreal::SurrealDbService::new(db.clone()), db, lock: std::sync::Arc::new(tokio::sync::Mutex::new(())) }))
+        .with_state(AppState { db_service, id_service }))
 }
 
-pub async fn serve(db: surrealdb::Surreal<surrealdb::engine::any::Any>, port: u16) -> Result<(), Box<dyn std::error::Error>> {
-    let app = start_server(db).await?;
+pub async fn serve(db_service: db_service::graph::GraphDbService, id_service: id_service::graph::GraphIdService, port: u16) -> Result<(), Box<dyn std::error::Error>> {
+    let app = start_server(db_service, id_service).await?;
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
     tracing::info!("serving on {}", listener.local_addr()?);
     axum::serve(listener, app).await?;

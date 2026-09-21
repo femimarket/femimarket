@@ -1,8 +1,7 @@
 use db_service::DbService;
+use id_service::IdService;
 use id3::frame::PictureType;
 use id3::Tag;
-use id_service::surreal::SurrealIdService;
-use id_service::IdService;
 use tokio::io::AsyncRead;
 
 use crate::asset_links::AssetLink;
@@ -17,11 +16,12 @@ use crate::commands::serve::AppState;
 // means is already said by each side's asset_type — the link itself stays dumb.
 pub(crate) async fn create(
     state: &AppState,
+    id_service: &mut impl IdService,
     user_id: i64,
     name: String,
     mut reader: impl AsyncRead + Unpin,
 ) -> Result<Option<Asset>, Box<dyn std::error::Error + Send + Sync>> {
-    if !state.db_service.filter1::<Asset, String>("assets", "name", name.clone()).await?.is_empty() {
+    if !state.db_service.filter1::<Asset, String>("name", name.clone()).await?.is_empty() {
         return Ok(None);
     }
 
@@ -29,11 +29,10 @@ pub(crate) async fn create(
     let mut file = tokio::fs::File::create(&path).await?;
     tokio::io::copy(&mut reader, &mut file).await?;
 
-    let mut id_service = SurrealIdService::new(state.db.clone(), state.lock.clone());
-    let id = id_service.next_id("assets").await?;
+    let id = id_service.next_id().await?;
     let asset = state
         .db_service
-        .create_with_id("assets", Asset { id, user_id, name: name.clone(), asset_type: AssetType::Song })
+        .create_with_id::<Asset>(serde_json::json!({ "id": id, "user_id": user_id, "name": name, "asset_type": AssetType::Song }))
         .await?;
     id_service.commit_id().await?;
 
@@ -41,22 +40,20 @@ pub(crate) async fn create(
         if let Some(picture) = tag.pictures().find(|p| p.picture_type == PictureType::CoverFront) {
             if let Some(kind) = infer::get(&picture.data) {
                 let cover_name = format!("{name}-front_cover.{}", kind.extension());
-                if state.db_service.filter1::<Asset, String>("assets", "name", cover_name.clone()).await?.is_empty() {
+                if state.db_service.filter1::<Asset, String>("name", cover_name.clone()).await?.is_empty() {
                     tokio::fs::write(std::path::Path::new(&state.fs_url).join(&cover_name), &picture.data).await?;
-                    let mut cover_id_service = SurrealIdService::new(state.db.clone(), state.lock.clone());
-                    let cover_id = cover_id_service.next_id("assets").await?;
+                    let cover_id = id_service.next_id().await?;
+                    let cover = state
+                        .db_service
+                        .create_with_id::<Asset>(serde_json::json!({ "id": cover_id, "user_id": user_id, "name": cover_name, "asset_type": AssetType::FrontCover }))
+                        .await?;
+                    id_service.commit_id().await?;
+                    let link_id = id_service.next_id().await?;
                     state
                         .db_service
-                        .create_with_id("assets", Asset { id: cover_id, user_id, name: cover_name, asset_type: AssetType::FrontCover })
+                        .create_with_id::<AssetLink>(serde_json::json!({ "id": link_id, "a_id": asset.id, "b_id": cover.id }))
                         .await?;
-                    cover_id_service.commit_id().await?;
-                    let mut link_id_service = SurrealIdService::new(state.db.clone(), state.lock.clone());
-                    let link_id = link_id_service.next_id("asset_links").await?;
-                    state
-                        .db_service
-                        .create_with_id("asset_links", AssetLink { id: link_id, a_id: id, b_id: cover_id })
-                        .await?;
-                    link_id_service.commit_id().await?;
+                    id_service.commit_id().await?;
                 }
             }
         }

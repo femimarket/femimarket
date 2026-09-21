@@ -15,7 +15,8 @@ tokio = { workspace = true }
 futures = { workspace = true }
 tokio-postgres = { workspace = true }
 mysql_async = { workspace = true }
-surrealdb = { workspace = true }
+db-service = { path = "../db-service" }
+id-service = { path = "../id-service" }
 libc = "0.2"
 owo-colors = "4"
 axum = { workspace = true }

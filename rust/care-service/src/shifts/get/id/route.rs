@@ -52,7 +52,7 @@ pub(crate) async fn id(
             span.record("status", 404).record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, format!("no shift {id}"))
         })?;
-    let management = user.user_type == UserType::Management && user.company_id == Some(shift.parent_id);
+    let management = user.user_type == UserType::Management && user.company_id == Some(shift.company_id);
     if !management && user.id != shift.service_user_id {
         span.record("status", 403).record("message", "only the owner or management may read a shift");
         return Err((StatusCode::FORBIDDEN, "only the owner or management may read a shift".to_string()));

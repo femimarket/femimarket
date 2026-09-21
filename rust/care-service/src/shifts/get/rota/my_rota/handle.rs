@@ -1,20 +1,19 @@
-use db_service::surreal::SurrealDbService;
 use db_service::DbService;
 
 use crate::shifts::get::rota::ShiftGetRota;
 use crate::shifts::{Shift, Status};
 use crate::users::User;
 
-pub(crate) async fn my_rota(db_service: &SurrealDbService, user_id: i64) -> Result<Vec<ShiftGetRota>, Box<dyn std::error::Error + Send + Sync>> {
+pub(crate) async fn my_rota(db_service: &impl DbService, user_id: i64) -> Result<Vec<ShiftGetRota>, Box<dyn std::error::Error + Send + Sync>> {
     let company_id = db_service
-        .id::<User>("users", user_id)
+        .id::<User>(user_id)
         .await?
         .and_then(|user| user.company_id)
         .ok_or_else(|| format!("user {user_id} has no company_id"))?;
-    let users = db_service.filter1::<User, i64>("users", "company_id", company_id).await?;
-    let company = db_service.id::<User>("users", company_id).await?;
+    let users = db_service.filter1::<User, i64>("company_id", company_id).await?;
+    let company = db_service.id::<User>(company_id).await?;
     Ok(db_service
-        .filter1::<Shift, i64>("shifts", "parent_id", company_id)
+        .filter1::<Shift, i64>("company_id", company_id)
         .await?
         .into_iter()
         .filter(|shift| shift.status == Status::Proposed && (shift.staff1_id == Some(user_id) || shift.staff2_id == Some(user_id)))

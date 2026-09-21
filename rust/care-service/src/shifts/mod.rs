@@ -47,7 +47,7 @@ pub enum Status {
 pub struct Shift {
     pub id: i64,
     pub service_user_id: i64,
-    pub parent_id: i64,
+    pub company_id: i64,
     pub availability: Availability,
     pub shift_type: Option<ShiftType>,
     pub earliest_start: Option<chrono::NaiveTime>,

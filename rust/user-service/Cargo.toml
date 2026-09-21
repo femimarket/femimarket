@@ -4,9 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-surrealdb = { workspace = true }
-id-service = { path = "../id-service" }
 db-service = { path = "../db-service" }
+id-service = { path = "../id-service" }
 tokio = { workspace = true }
 clap = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }

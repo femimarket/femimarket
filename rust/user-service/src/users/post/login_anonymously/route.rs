@@ -26,7 +26,7 @@ pub(crate) fn route() -> Router<AppState> {
 )]
 pub(crate) async fn login_anonymously(State(state): State<AppState>) -> Result<Json<User>, (StatusCode, String)> {
     let span = tracing::Span::current();
-    super::handle::login_anonymously(&state.db, &state.db_service, state.lock.clone())
+    super::handle::login_anonymously(&state.db_service, &mut state.id_service.clone())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

@@ -4,12 +4,8 @@ use music_service::commands;
 #[derive(Parser, Clone)]
 #[command(name = "music-service", about = "Music service")]
 pub struct Cli {
-    #[arg(long, env = "SURREALDB_URL")]
-    pub surrealdb_url: String,
-    #[arg(long, env = "SURREALDB_NAMESPACE")]
-    pub surrealdb_namespace: String,
-    #[arg(long, env = "SURREALDB_DATABASE")]
-    pub surrealdb_database: String,
+    #[arg(long, env = "DATABASE_PATH")]
+    pub database_path: String,
     #[arg(long, env = "MATRIX_URL")]
     pub matrix_url: String,
     #[arg(long, env = "FS_URL")]
@@ -85,10 +81,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             sslpub,
             sslpriv,
         } => {
-            let db = surrealdb::engine::any::connect(cli.surrealdb_url.as_str()).await?;
-            db.use_ns(cli.surrealdb_namespace.as_str()).use_db(cli.surrealdb_database.as_str()).await?;
             commands::serve::serve(
-                db,
+                db_service::graph::GraphDbService::new(cli.database_path.as_str())?,
+                id_service::graph::GraphIdService::new(cli.database_path.as_str(), std::sync::Arc::new(tokio::sync::Mutex::new(())))?,
                 &cli.fs_url,
                 &cli.user_url,
                 web_dir,

@@ -67,7 +67,7 @@ pub(crate) async fn upload(
                 span.record("status", 400).record("message", tracing::field::display(format!("'{name}' is not an mp3")));
                 return Err((StatusCode::BAD_REQUEST, format!("'{name}' is not an mp3")));
             }
-            return super::handle::upload(&state, user.id, name.clone(), head.as_slice().chain(reader))
+            return super::handle::upload(&state, &mut state.id_service.clone(), user.id, name.clone(), head.as_slice().chain(reader))
                 .await
                 .map_err(|error| {
                     span.record("status", 500).record("message", tracing::field::display(&error));

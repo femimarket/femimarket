@@ -13,7 +13,7 @@ pub struct ShiftNearby {
 }
 
 pub(crate) async fn nearby(
-    db: &surrealdb::Surreal<surrealdb::engine::any::Any>,
+    db_service: &impl db_service::DbService,
     travel_url: &str,
     postcode: &str,
     min: i32,

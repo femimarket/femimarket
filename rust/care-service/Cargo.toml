@@ -13,7 +13,6 @@ tokio-postgres = { workspace = true }
 geo-client = { path = "../geo-service/client" }
 travel-client = { path = "../travel-service/client" }
 mysql_async = { workspace = true }
-surrealdb = { workspace = true }
 db-service = { path = "../db-service" }
 id-service = { path = "../id-service" }
 tokio = { workspace = true }

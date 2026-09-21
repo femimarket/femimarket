@@ -6,7 +6,6 @@ use travel_service::travel::Travel;
 
 use crate::bans::Ban;
 use crate::holidays::Holiday;
-use crate::prefers::Prefer;
 use crate::shifts::{Shift, Status};
 use crate::users::{Availability, User};
 use crate::weights::Weight;
@@ -16,7 +15,7 @@ pub async fn args(
     db_service: &impl DbService,
     geo_database_url: &str,
     motis_url: &str,
-    parent_id: i64,
+    company_id: i64,
     availability: Vec<Availability>,
 ) -> Result<
     (
@@ -24,7 +23,6 @@ pub async fn args(
         Vec<User>,
         Vec<User>,
         Vec<Whitelist>,
-        Vec<Prefer>,
         Vec<Ban>,
         Vec<Holiday>,
         Vec<Travel>,
@@ -34,7 +32,7 @@ pub async fn args(
     Box<dyn std::error::Error + Send + Sync>,
 > {
     let shifts = db_service
-        .filter1::<Shift, i64>("shifts", "parent_id", parent_id)
+        .filter1::<Shift, i64>("company_id", company_id)
         .await?
         .into_iter()
         .filter(|shift| {
@@ -43,19 +41,13 @@ pub async fn args(
         })
         .collect::<Vec<_>>();
     let whitelists = db_service
-        .limit1000::<Whitelist>("whitelists")
+        .limit1000::<Whitelist>()
         .await?
         .into_iter()
         .filter(|whitelist| shifts.iter().any(|shift| shift.id == whitelist.shift_id))
         .collect::<Vec<_>>();
-    let prefers = db_service
-        .limit1000::<Prefer>("prefers")
-        .await?
-        .into_iter()
-        .filter(|prefer| shifts.iter().any(|shift| shift.id == prefer.shift_id))
-        .collect::<Vec<_>>();
     let holidays: Vec<Holiday> = db_service
-        .limit1000::<Holiday>("holidays")
+        .limit1000::<Holiday>()
         .await?
         .into_iter()
         .filter(|holiday| {
@@ -64,7 +56,7 @@ pub async fn args(
         })
         .collect();
     let bans: Vec<Ban> = db_service
-        .limit1000::<Ban>("bans")
+        .limit1000::<Ban>()
         .await?
         .into_iter()
         .filter(|ban| {
@@ -73,7 +65,7 @@ pub async fn args(
         })
         .collect();
     let users: Vec<User> = db_service
-        .filter1::<User, i64>("users", "company_id", parent_id)
+        .filter1::<User, i64>("company_id", company_id)
         .await?
         .into_iter()
         .map(|user| User { password: None, ..user })
@@ -111,13 +103,13 @@ pub async fn args(
                 }),
         )
         .collect();
-    let weights = db_service.limit1000::<Weight>("weights").await?;
+    let weights = db_service.limit1000::<Weight>().await?;
     let country: geo_service::country::Country = serde_json::from_value(serde_json::Value::String(
         db_service
-            .id::<User>("users", parent_id)
+            .id::<User>(company_id)
             .await?
             .and_then(|user| user.country)
-            .ok_or_else(|| format!("user {parent_id} has no country"))?,
+            .ok_or_else(|| format!("user {company_id} has no country"))?,
     ))?;
     let staffs = users
         .iter()
@@ -178,7 +170,6 @@ pub async fn args(
         staffs = staffs.len(),
         service_users = service_users.len(),
         whitelists = whitelists.len(),
-        prefers = prefers.len(),
         holidays = holidays.len(),
         bans = bans.len(),
         weights = weights.len(),
@@ -186,5 +177,5 @@ pub async fn args(
         coords = coords.len(),
         travels = travels.len()
     );
-    Ok((shifts, staffs, service_users, whitelists, prefers, bans, holidays, travels, coords, weights))
+    Ok((shifts, staffs, service_users, whitelists, bans, holidays, travels, coords, weights))
 }

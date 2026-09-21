@@ -55,11 +55,11 @@ pub(crate) async fn status(
             span.record("status", 404).record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, format!("no shift {id}"))
         })?;
-    if user.user_type != UserType::Management || user.company_id != Some(target.parent_id) {
+    if user.user_type != UserType::Management || user.company_id != Some(target.company_id) {
         span.record("status", 403).record("message", "only management may set a shift status");
         return Err((StatusCode::FORBIDDEN, "only management may set a shift status".to_string()));
     }
-    super::handle::status(&state.db, &state.db_service, id, user.id, body)
+    super::handle::status(&state.db_service, id, user.id, body)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

@@ -13,12 +13,8 @@ struct Cli {
 enum Command {
     Init,
     Serve {
-        #[arg(long, env = "SURREALDB_URL")]
-        surrealdb_url: String,
-        #[arg(long, env = "SURREALDB_NAMESPACE")]
-        surrealdb_namespace: String,
-        #[arg(long, env = "SURREALDB_DATABASE")]
-        surrealdb_database: String,
+        #[arg(long, env = "DATABASE_PATH")]
+        database_path: String,
         #[arg(long, env = "MOTIS_URL")]
         motis_url: String,
         #[arg(long, env = "UI_DATABASE_URL")]
@@ -39,8 +35,6 @@ enum Command {
         php_fpm: String,
         #[arg(long, env = "POSTGRES_DATADIR")]
         postgres_datadir: std::path::PathBuf,
-        #[arg(long, env = "SURREAL_DATADIR")]
-        surreal_datadir: std::path::PathBuf,
         #[arg(long, env = "FRPC_DIR")]
         frpc_dir: std::path::PathBuf,
     },
@@ -65,9 +59,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     match cli.command {
         Command::Init => infra_service::commands::init::command::init().await,
         Command::Serve {
-            surrealdb_url,
-            surrealdb_namespace,
-            surrealdb_database,
+            database_path,
             motis_url,
             ui_database_url,
             localisation_database_url,
@@ -78,13 +70,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             wordpress,
             php_fpm,
             postgres_datadir,
-            surreal_datadir,
             frpc_dir,
         } => {
-            let db = surrealdb::engine::any::connect(surrealdb_url.as_str()).await?;
-            db.use_ns(surrealdb_namespace.as_str()).use_db(surrealdb_database.as_str()).await?;
             infra_service::commands::serve::command::serve(
-                db,
+                db_service::graph::GraphDbService::new(database_path.as_str())?,
+                id_service::graph::GraphIdService::new(database_path.as_str(), std::sync::Arc::new(tokio::sync::Mutex::new(())))?,
                 &motis_url,
                 &ui_database_url,
                 &localisation_database_url,
@@ -95,7 +85,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 &wordpress,
                 &php_fpm,
                 &postgres_datadir,
-                &surreal_datadir,
                 &frpc_dir,
             )
             .await

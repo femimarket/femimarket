@@ -13,7 +13,7 @@ pub struct PublicShift {
     public_postcode_id: String,
 }
 
-pub(crate) async fn list(db: &surrealdb::Surreal<surrealdb::engine::any::Any>) -> Result<Vec<PublicShift>, Box<dyn std::error::Error + Send + Sync>> {
+pub(crate) async fn list(db_service: &impl db_service::DbService) -> Result<Vec<PublicShift>, Box<dyn std::error::Error + Send + Sync>> {
     unimplemented!()
     // let mut conn = pool.get_conn().await?;
     // let shifts: Vec<ShiftTimeRuleClient> = conn

@@ -67,8 +67,6 @@ array[int] of opt int: service_users_staff_call_per_day;
 
 array[int] of int: whitelists_staff_id;
 array[int] of int: whitelists_shift_id;
-array[int] of int: prefers_staff_id;
-array[int] of int: prefers_shift_id;
 array[int] of int: bans_staff1_id;
 array[int] of int: bans_staff2_id;
 array[int] of int: holidays_staff_id;
@@ -82,7 +80,6 @@ array[int] of int: travels_travel_mins;
 array[int] of opt int: travels_departure_time;
 
 int: weight_min_same_client_gap_mins;
-int: weight_penalty_non_preferred_worker;
 int: weight_penalty_partial_double_up;
 int: weight_penalty_per_minute_early_leave;
 int: weight_penalty_per_minute_late;
@@ -113,8 +110,6 @@ function int: window_from(int: s) = if occurs(shifts_permissioned_from[s]) then 
 function int: window_to(int: s) = if occurs(shifts_permissioned_to[s]) then deopt(shifts_permissioned_to[s]) else shifts_latest_start[s] endif;
 function int: seats(Transport: tr) = if tr = Car1 then 1 else 0 endif;
 function bool: whitelisted(int: s, int: t) = exists(w in index_set(whitelists_staff_id))(whitelists_shift_id[w] = s /\ whitelists_staff_id[w] = t);
-function bool: preferred(int: s, int: t) = exists(p in index_set(prefers_staff_id))(prefers_shift_id[p] = s /\ prefers_staff_id[p] = t);
-function bool: has_prefers(int: s) = exists(p in index_set(prefers_staff_id))(prefers_shift_id[p] = s);
 function bool: on_holiday(int: s, int: t) = exists(h in index_set(holidays_staff_id))(holidays_staff_id[h] = t /\ holidays_is_on[h] = 1 /\ holidays_availability[h] = shifts_availability[s]);
 function bool: gender_ok(int: s, int: t) =
     if absent(shifts_gender[s]) then true elseif absent(staffs_gender[t]) then true else deopt(staffs_gender[t]) = deopt(shifts_gender[s]) endif;
@@ -256,7 +251,6 @@ constraint penalty =
         weight_penalty_per_minute_late * late_mins[s, t] +
         weight_penalty_per_minute_early_leave * early_leave_min[s, t] +
         weight_penalty_per_taxi_journey * bool2int(taxi_journey[s, t])) +
-    sum(s in SHIFT, t in STAFF where has_prefers(s) /\ not preferred(s, t))(weight_penalty_non_preferred_worker * bool2int(covered[s, t])) +
     weight_penalty_per_minute_travel * (sum(a, b in SHIFT, t in STAFF)(leg_mins[a, b, t]) + sum(s in SHIFT, t in STAFF)(home_mins[s, t]));
 
 solve minimize penalty;

@@ -50,7 +50,7 @@ pub(crate) async fn companies(
         span.record("status", 403).record("message", "only management may create companies");
         return Err((StatusCode::FORBIDDEN, "only management may create companies".to_string()));
     }
-    super::handle::companies(&state.db, &state.db_service, state.lock.clone(), caller.id, body)
+    super::handle::companies(&state.db_service, &mut state.id_service.clone(), caller.id, body)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

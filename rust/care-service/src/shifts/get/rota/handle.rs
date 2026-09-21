@@ -1,14 +1,13 @@
-use db_service::surreal::SurrealDbService;
 use db_service::DbService;
 
 use super::ShiftGetRota;
 use crate::shifts::{Shift, Status};
 use crate::users::User;
 
-pub(crate) async fn rota(db_service: &SurrealDbService) -> Result<Vec<ShiftGetRota>, Box<dyn std::error::Error + Send + Sync>> {
-    let users = db_service.limit1000::<User>("users").await?;
+pub(crate) async fn rota(db_service: &impl DbService) -> Result<Vec<ShiftGetRota>, Box<dyn std::error::Error + Send + Sync>> {
+    let users = db_service.limit1000::<User>().await?;
     Ok(db_service
-        .limit1000::<Shift>("shifts")
+        .limit1000::<Shift>()
         .await?
         .into_iter()
         .filter(|shift| shift.status != Status::Draft)
@@ -20,7 +19,7 @@ pub(crate) async fn rota(db_service: &SurrealDbService) -> Result<Vec<ShiftGetRo
                     .map(|user| User { password: None, ..user.clone() })?,
                 parent: users
                     .iter()
-                    .find(|user| user.id == shift.parent_id)
+                    .find(|user| user.id == shift.company_id)
                     .map(|user| User { password: None, ..user.clone() })?,
                 staffs: users
                     .iter()

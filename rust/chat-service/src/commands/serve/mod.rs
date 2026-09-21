@@ -65,9 +65,8 @@ async fn log_requests(request: Request, next: Next) -> Response {
 
 #[derive(Clone)]
 pub struct AppState {
-    pub db: surrealdb::Surreal<surrealdb::engine::any::Any>,
-    pub db_service: db_service::surreal::SurrealDbService,
-    pub lock: std::sync::Arc<tokio::sync::Mutex<()>>,
+    pub db_service: db_service::graph::GraphDbService,
+    pub id_service: id_service::graph::GraphIdService,
     pub user_url: String,
 }
 
@@ -99,7 +98,7 @@ impl utoipa::Modify for SecurityAddon {
 )]
 pub struct ApiDoc;
 
-pub async fn start_server(db: surrealdb::Surreal<surrealdb::engine::any::Any>, user_url: &str) -> Result<Router, Box<dyn std::error::Error>> {
+pub async fn start_server(db_service: db_service::graph::GraphDbService, id_service: id_service::graph::GraphIdService, user_url: &str) -> Result<Router, Box<dyn std::error::Error>> {
     tracing::info!("Starting server");
     Ok(Router::new()
         .merge(crate::posts::route::route())
@@ -112,11 +111,11 @@ pub async fn start_server(db: surrealdb::Surreal<surrealdb::engine::any::Any>, u
                 .allow_headers(Any),
         )
         .layer(axum::middleware::from_fn(log_requests))
-        .with_state(AppState { db_service: db_service::surreal::SurrealDbService::new(db.clone()), db, lock: std::sync::Arc::new(tokio::sync::Mutex::new(())), user_url: user_url.to_string() }))
+        .with_state(AppState { db_service, id_service, user_url: user_url.to_string() }))
 }
 
-pub async fn serve(db: surrealdb::Surreal<surrealdb::engine::any::Any>, user_url: &str, port: u16) -> Result<(), Box<dyn std::error::Error>> {
-    let app = start_server(db, user_url).await?;
+pub async fn serve(db_service: db_service::graph::GraphDbService, id_service: id_service::graph::GraphIdService, user_url: &str, port: u16) -> Result<(), Box<dyn std::error::Error>> {
+    let app = start_server(db_service, id_service, user_url).await?;
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
     tracing::info!("serving on {}", listener.local_addr()?);
     axum::serve(listener, app).await?;

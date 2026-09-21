@@ -3,12 +3,8 @@ use clap::{Parser, Subcommand};
 #[derive(Parser)]
 #[command(name = "chat-service", about = "Post and reply chat service")]
 struct Cli {
-    #[arg(long, env = "SURREALDB_URL")]
-    surrealdb_url: String,
-    #[arg(long, env = "SURREALDB_NAMESPACE")]
-    surrealdb_namespace: String,
-    #[arg(long, env = "SURREALDB_DATABASE")]
-    surrealdb_database: String,
+    #[arg(long, env = "DATABASE_PATH")]
+    database_path: String,
     #[arg(long, env = "USER_URL")]
     user_url: String,
     #[command(flatten)]
@@ -48,9 +44,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!("{}", chat_service::commands::serve::ApiDoc::openapi().to_pretty_json()?);
         }
         Command::Serve { port } => {
-            let db = surrealdb::engine::any::connect(cli.surrealdb_url.as_str()).await?;
-            db.use_ns(cli.surrealdb_namespace.as_str()).use_db(cli.surrealdb_database.as_str()).await?;
-            chat_service::commands::serve::serve(db, &cli.user_url, port).await?;
+            chat_service::commands::serve::serve(
+                db_service::graph::GraphDbService::new(cli.database_path.as_str())?,
+                id_service::graph::GraphIdService::new(cli.database_path.as_str(), std::sync::Arc::new(tokio::sync::Mutex::new(())))?,
+                &cli.user_url,
+                port,
+            )
+            .await?;
         }
     }
     Ok(())

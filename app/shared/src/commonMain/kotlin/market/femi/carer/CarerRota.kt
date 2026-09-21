@@ -9,12 +9,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -48,6 +55,8 @@ fun clockOf(minute: Int): String =
 @Composable
 fun CarerRota(state: State) {
     var chosen by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var name by remember { mutableStateOf("") }
+    var nameDialog by remember { mutableStateOf(false) }
     var shifts by remember { mutableStateOf<List<ShiftGetRota>>(emptyList()) }
     LaunchedEffect(Unit) { shifts = state.care.rota() }
     val carers = remember(shifts) { shifts.flatMap { it.staffs }.distinctBy { it.id } }
@@ -82,11 +91,24 @@ fun CarerRota(state: State) {
                         }
                     }
                 },
+                actions = {
+                    IconButton(onClick = {}) {
+                        Icon(Icons.Filled.CalendarMonth, contentDescription = null)
+                    }
+                    IconButton(onClick = {}) {
+                        Icon(Icons.Filled.AutoAwesome, contentDescription = null)
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 ),
             )
+        },
+        floatingActionButton = {
+            FloatingActionButton(onClick = { nameDialog = true }) {
+                Icon(Icons.Filled.Add, contentDescription = null)
+            }
         },
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
@@ -125,5 +147,28 @@ fun CarerRota(state: State) {
                 }
             }
         }
+    }
+    if (nameDialog) {
+        AlertDialog(
+            onDismissRequest = { nameDialog = false },
+            title = { Text("Name") },
+            text = {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Name") },
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = name.isNotBlank(), onClick = { nameDialog = false }) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { nameDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
     }
 }

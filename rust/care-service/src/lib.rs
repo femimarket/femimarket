@@ -19,7 +19,6 @@ pub mod bans;
 // pub mod max_daily_hours_rules;
 // pub mod passenger_rules;
 // pub mod preferences;
-pub mod prefers;
 pub mod weekly_hours;
 // pub mod preferred_workers;
 pub mod public_postcodes;

@@ -20,9 +20,8 @@ use tower_http::cors::{Any, CorsLayer};
 #[derive(Clone)]
 pub struct AppState {
     pub fs_url: String,
-    pub db: surrealdb::Surreal<surrealdb::engine::any::Any>,
-    pub db_service: db_service::surreal::SurrealDbService,
-    pub lock: std::sync::Arc<tokio::sync::Mutex<()>>,
+    pub db_service: db_service::graph::GraphDbService,
+    pub id_service: id_service::graph::GraphIdService,
     pub user_url: String,
 }
 
@@ -124,7 +123,7 @@ async fn log_requests(request: Request, next: Next) -> Response {
 )]
 pub struct ApiDoc;
 
-pub async fn start_server(db: surrealdb::Surreal<surrealdb::engine::any::Any>, fs_url: &str, user_url: &str) -> Result<Router, Box<dyn std::error::Error>> {
+pub async fn start_server(db_service: db_service::graph::GraphDbService, id_service: id_service::graph::GraphIdService, fs_url: &str, user_url: &str) -> Result<Router, Box<dyn std::error::Error>> {
     tracing::info!("Starting server");
 
     let femi_market_dir = WEB_DIR_LOCK.get().unwrap().clone();
@@ -175,7 +174,7 @@ pub async fn start_server(db: surrealdb::Surreal<surrealdb::engine::any::Any>, f
             handle_fallback(uri, dir)
         })
         .layer(axum::middleware::from_fn(log_requests))
-        .with_state(AppState { fs_url: fs_url.to_string(), db_service: db_service::surreal::SurrealDbService::new(db.clone()), db, lock: std::sync::Arc::new(tokio::sync::Mutex::new(())), user_url: user_url.to_string() }))
+        .with_state(AppState { fs_url: fs_url.to_string(), db_service, id_service, user_url: user_url.to_string() }))
 }
 
 fn handle_fallback(uri: Uri, dir: Arc<HashMap<String, Vec<u8>>>) -> impl Future<Output=Response> {
@@ -215,7 +214,8 @@ pub static SSLPUB_LOCK: OnceLock<String> = OnceLock::new();
 pub static SSLPRIV_LOCK: OnceLock<String> = OnceLock::new();
 
 pub async fn serve(
-    db: surrealdb::Surreal<surrealdb::engine::any::Any>,
+    db_service: db_service::graph::GraphDbService,
+    id_service: id_service::graph::GraphIdService,
     fs_url: &str,
     user_url: &str,
     web_dir: String,
@@ -266,7 +266,7 @@ pub async fn serve(
     SSLPUB_LOCK.set(sslpub).expect("sslpub already set");
     SSLPRIV_LOCK.set(sslpriv).expect("sslpriv already set");
 
-    let app = start_server(db, fs_url, user_url).await?;
+    let app = start_server(db_service, id_service, fs_url, user_url).await?;
     let addr = SocketAddr::from(([0, 0, 0, 0], std::env::var("PORT").unwrap_or_else(|_| "9000".to_string()).parse().expect("parse PORT")));
     let tls = axum_server::tls_rustls::RustlsConfig::from_pem_file(
         SSLPUB_LOCK.get().unwrap(),

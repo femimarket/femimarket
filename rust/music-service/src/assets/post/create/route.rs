@@ -80,7 +80,7 @@ pub(crate) async fn create(
                 span.record("status", 400).record("message", tracing::field::display(format!("'{name}' is {:?}, not a supported medium", kind.matcher_type())));
                 return Err((StatusCode::BAD_REQUEST, format!("'{name}' is {:?}, not a supported medium", kind.matcher_type())));
             }
-            return super::handle::create(&state, user.id, name.clone(), head.as_slice().chain(reader))
+            return super::handle::create(&state, &mut state.id_service.clone(), user.id, name.clone(), head.as_slice().chain(reader))
                 .await
                 .map_err(|error| {
                     span.record("status", 500).record("message", tracing::field::display(&error));

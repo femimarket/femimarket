@@ -1,4 +1,3 @@
-use db_service::surreal::SurrealDbService;
 use db_service::DbService;
 
 use crate::shifts::Shift;
@@ -8,17 +7,16 @@ pub async fn rota(
     db_service: &impl DbService,
     geo_database_url: &str,
     motis_url: &str,
-    parent_id: i64,
+    company_id: i64,
     availability: Vec<Availability>,
 ) -> Result<Vec<Shift>, Box<dyn std::error::Error + Send + Sync>> {
-    let (shifts, staffs, service_users, whitelists, prefers, bans, holidays, travels, coords, weights) =
-        super::args::args(db_service, geo_database_url, motis_url, parent_id, availability).await?;
+    let (shifts, staffs, service_users, whitelists, bans, holidays, travels, coords, weights) =
+        super::args::args(db_service, geo_database_url, motis_url, company_id, availability).await?;
     let solved = super::solver::solver(
         &shifts,
         &staffs,
         &service_users,
         &whitelists,
-        &prefers,
         &bans,
         &holidays,
         &travels,

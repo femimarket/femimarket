@@ -1,9 +1,7 @@
 pub mod command;
 pub mod couch;
 pub mod frpc;
-pub mod mariadb;
 pub mod phpfm;
 pub mod postgres;
 pub mod spring;
-pub mod surrealdb;
 pub mod web;

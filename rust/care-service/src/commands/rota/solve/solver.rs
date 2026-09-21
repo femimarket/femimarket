@@ -4,7 +4,6 @@ use travel_service::travel::Travel;
 
 use crate::bans::Ban;
 use crate::holidays::Holiday;
-use crate::prefers::Prefer;
 use crate::shifts::{Shift, Status};
 use crate::users::User;
 use crate::weights::Weight;
@@ -15,7 +14,6 @@ pub async fn solver(
     staffs: &[User],
     service_users: &[User],
     whitelists: &[Whitelist],
-    prefers: &[Prefer],
     bans: &[Ban],
     holidays: &[Holiday],
     travels: &[Travel],
@@ -43,10 +41,6 @@ pub async fn solver(
     let whitelisted = whitelists
         .iter()
         .filter_map(|whitelist| Some((staff_position(whitelist.staff_id)?, shift_position(whitelist.shift_id)?)))
-        .collect::<Vec<_>>();
-    let preferred = prefers
-        .iter()
-        .filter_map(|prefer| Some((staff_position(prefer.staff_id)?, shift_position(prefer.shift_id)?)))
         .collect::<Vec<_>>();
     let banned = bans
         .iter()
@@ -201,8 +195,6 @@ pub async fn solver(
         ("service_users_staff_call_per_day", service_users.iter().map(|service_user| service_user.staff_call_per_day.map(i64::from)).collect()),
         ("whitelists_staff_id", whitelisted.iter().map(|(staff, _)| Some(*staff)).collect()),
         ("whitelists_shift_id", whitelisted.iter().map(|(_, shift)| Some(*shift)).collect()),
-        ("prefers_staff_id", preferred.iter().map(|(staff, _)| Some(*staff)).collect()),
-        ("prefers_shift_id", preferred.iter().map(|(_, shift)| Some(*shift)).collect()),
         ("bans_staff1_id", banned.iter().map(|(staff1, _)| Some(*staff1)).collect()),
         ("bans_staff2_id", banned.iter().map(|(_, staff2)| Some(*staff2)).collect()),
         ("holidays_staff_id", away.iter().map(|(staff, _, _)| Some(*staff)).collect()),
@@ -216,7 +208,6 @@ pub async fn solver(
     ]);
     let scalars = std::collections::BTreeMap::from([
         ("weight_min_same_client_gap_mins", weight.weight_min_same_client_gap_mins),
-        ("weight_penalty_non_preferred_worker", weight.weight_penalty_non_preferred_worker),
         ("weight_penalty_partial_double_up", weight.weight_penalty_partial_double_up),
         ("weight_penalty_per_minute_early_leave", weight.weight_penalty_per_minute_early_leave),
         ("weight_penalty_per_minute_late", weight.weight_penalty_per_minute_late),

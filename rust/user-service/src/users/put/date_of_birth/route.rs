@@ -52,7 +52,7 @@ pub(crate) async fn date_of_birth(
         span.record("status", 403).record("message", "only management may set a date of birth");
         return Err((StatusCode::FORBIDDEN, "only management may set a date of birth".to_string()));
     }
-    super::handle::date_of_birth(&state.db, &state.db_service, id, caller.id, body)
+    super::handle::date_of_birth(&state.db_service, id, caller.id, body)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

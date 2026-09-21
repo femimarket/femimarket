@@ -9,12 +9,8 @@ use clap::{Parser, Subcommand};
 struct Cli {
     #[arg(long, env = "DATABASE_URL")]
     database_url: String,
-    #[arg(long, env = "SURREALDB_URL")]
-    surrealdb_url: String,
-    #[arg(long, env = "SURREALDB_NAMESPACE")]
-    surrealdb_namespace: String,
-    #[arg(long, env = "SURREALDB_DATABASE")]
-    surrealdb_database: String,
+    #[arg(long, env = "DATABASE_PATH")]
+    database_path: String,
     #[arg(long, env = "USER_URL")]
     user_url: String,
     #[command(flatten)]
@@ -72,6 +68,10 @@ enum Command {
         go: bool,
     },
     Serve {
+        #[arg(long, env = "GEO_DATABASE_URL")]
+        geo_database_url: String,
+        #[arg(long, env = "MOTIS_URL")]
+        motis_url: String,
         #[arg(long)]
         port: u16,
     },
@@ -89,23 +89,9 @@ enum RotaCommand {
         #[arg(long, env = "MOTIS_URL")]
         motis_url: String,
         #[arg(long)]
-        parent_id: i64,
+        company_id: i64,
         #[arg(long, value_enum, num_args = 1.., required = true)]
         availability: Vec<Availability>,
-    },
-    Publish {
-        #[arg(long, env = "GEO_DATABASE_URL")]
-        geo_database_url: String,
-        #[arg(long, env = "MOTIS_URL")]
-        motis_url: String,
-        #[arg(long)]
-        parent_id: i64,
-        #[arg(long, value_enum, num_args = 1.., required = true)]
-        availability: Vec<Availability>,
-        #[arg(long)]
-        user_id: i64,
-        #[arg(long)]
-        note: String,
     },
 }
 
@@ -160,40 +146,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             care_service::commands::publish_rota::publish_rota(
                 &database_url, rota_id, &region, &rockstar_version, &cookie, go).await?;
         }
-        Command::Serve { port } => {
-            let db = surrealdb::engine::any::connect(cli.surrealdb_url.as_str()).await?;
-            db.use_ns(cli.surrealdb_namespace.as_str()).use_db(cli.surrealdb_database.as_str()).await?;
-            care_service::commands::serve::serve(db, &cli.user_url, port).await?;
+        Command::Serve { geo_database_url, motis_url, port } => {
+            care_service::commands::serve::serve(
+                db_service::graph::GraphDbService::new(cli.database_path.as_str())?,
+                id_service::graph::GraphIdService::new(cli.database_path.as_str(), std::sync::Arc::new(tokio::sync::Mutex::new(())))?,
+                &cli.user_url,
+                &geo_database_url,
+                &motis_url,
+                port,
+            )
+            .await?;
         }
         Command::Rota { command } => {
-            let db = surrealdb::engine::any::connect(cli.surrealdb_url.as_str()).await?;
-            db.use_ns(cli.surrealdb_namespace.as_str()).use_db(cli.surrealdb_database.as_str()).await?;
+            let db_service = db_service::graph::GraphDbService::new(cli.database_path.as_str())?;
             match command {
-                RotaCommand::Solve { geo_database_url, motis_url, parent_id, availability } => {
-                    care_service::commands::rota::solve::command::rota(&db_service::surreal::SurrealDbService::new(db), &geo_database_url, &motis_url, parent_id, availability)
+                RotaCommand::Solve { geo_database_url, motis_url, company_id, availability } => {
+                    care_service::commands::rota::solve::command::rota(&db_service, &geo_database_url, &motis_url, company_id, availability)
                         .await
                         .map_err(|error| error as Box<dyn std::error::Error>)?;
-                }
-                RotaCommand::Publish { geo_database_url, motis_url, parent_id, availability, user_id, note } => {
-                    let started = std::time::Instant::now();
-                    let solved = care_service::commands::rota::solve::command::rota(&db_service::surreal::SurrealDbService::new(db.clone()), &geo_database_url, &motis_url, parent_id, availability)
-                        .await
-                        .map_err(|error| error as Box<dyn std::error::Error>)?;
-                    println!(
-                        "{}",
-                        serde_json::to_string(
-                            &care_service::commands::rota::publish::command::publish(
-                                &db_service::surreal::SurrealDbService::new(db.clone()),
-                                &mut id_service::surreal::SurrealIdService::new(db, std::sync::Arc::new(tokio::sync::Mutex::new(()))),
-                                user_id,
-                                Some(started.elapsed().as_secs_f64()),
-                                note,
-                                &solved,
-                            )
-                            .await
-                            .map_err(|error| error as Box<dyn std::error::Error>)?
-                        )?
-                    );
                 }
             }
         }

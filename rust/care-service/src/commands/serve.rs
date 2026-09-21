@@ -1,16 +1,19 @@
+use crate::rota;
 use crate::shifts;
+use axum::Router;
 use axum::extract::{DefaultBodyLimit, Request};
 use axum::middleware::Next;
 use axum::response::Response;
-use axum::Router;
 use std::time::Instant;
 use tower_http::cors::{Any, CorsLayer};
 
 #[derive(Clone)]
 pub struct AppState {
-    pub db: surrealdb::Surreal<surrealdb::engine::any::Any>,
-    pub db_service: db_service::surreal::SurrealDbService,
+    pub db_service: db_service::graph::GraphDbService,
+    pub id_service: id_service::graph::GraphIdService,
     pub user_url: String,
+    pub geo_database_url: String,
+    pub motis_url: String,
 }
 
 async fn log_requests(request: Request, next: Next) -> Response {
@@ -42,7 +45,9 @@ async fn log_requests(request: Request, next: Next) -> Response {
     match status.is_client_error() || status.is_server_error() {
         true => {
             let (parts, body) = response.into_parts();
-            let bytes = axum::body::to_bytes(body, usize::MAX).await.unwrap_or_default();
+            let bytes = axum::body::to_bytes(body, usize::MAX)
+                .await
+                .unwrap_or_default();
             let error = String::from_utf8_lossy(&bytes);
             match status.is_server_error() {
                 true => tracing::event!(
@@ -81,13 +86,23 @@ async fn log_requests(request: Request, next: Next) -> Response {
     shifts::get::rota::my_rota::route::my_rota,
     shifts::put::status::route::status,
     shifts::put::rule::route::rule,
+    rota::post::route::post,
+    rota::put::solve::route::solve,
+    rota::put::publish::route::publish,
 ))]
 pub struct ApiDoc;
 
-pub async fn start_server(db: surrealdb::Surreal<surrealdb::engine::any::Any>, user_url: &str) -> Result<Router, Box<dyn std::error::Error>> {
+pub async fn start_server(
+    db_service: db_service::graph::GraphDbService,
+    id_service: id_service::graph::GraphIdService,
+    user_url: &str,
+    geo_database_url: &str,
+    motis_url: &str,
+) -> Result<Router, Box<dyn std::error::Error>> {
     tracing::info!("Starting server");
     Ok(Router::new()
         .merge(shifts::route::route())
+        .merge(rota::route::route())
         .layer(DefaultBodyLimit::max((1024 * 1024) * 30))
         .layer(
             CorsLayer::new()
@@ -96,11 +111,31 @@ pub async fn start_server(db: surrealdb::Surreal<surrealdb::engine::any::Any>, u
                 .allow_headers(Any),
         )
         .layer(axum::middleware::from_fn(log_requests))
-        .with_state(AppState { db_service: db_service::surreal::SurrealDbService::new(db.clone()), db, user_url: user_url.to_string() }))
+        .with_state(AppState {
+            db_service,
+            id_service,
+            user_url: user_url.to_string(),
+            geo_database_url: geo_database_url.to_string(),
+            motis_url: motis_url.to_string(),
+        }))
 }
 
-pub async fn serve(db: surrealdb::Surreal<surrealdb::engine::any::Any>, user_url: &str, port: u16) -> Result<(), Box<dyn std::error::Error>> {
-    let app = start_server(db, user_url).await?;
+pub async fn serve(
+    db_service: db_service::graph::GraphDbService,
+    id_service: id_service::graph::GraphIdService,
+    user_url: &str,
+    geo_database_url: &str,
+    motis_url: &str,
+    port: u16,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let app = start_server(
+        db_service,
+        id_service,
+        user_url,
+        geo_database_url,
+        motis_url,
+    )
+    .await?;
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
     tracing::info!("serving on {}", listener.local_addr()?);
     axum::serve(listener, app).await?;

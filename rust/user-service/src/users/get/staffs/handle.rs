@@ -1,12 +1,11 @@
-use db_service::surreal::SurrealDbService;
 use db_service::DbService;
 
 use crate::users::{User, UserType};
 
-pub(crate) async fn staffs(db_service: &SurrealDbService, caller: &User) -> Result<Vec<User>, Box<dyn std::error::Error + Send + Sync>> {
+pub(crate) async fn staffs(db_service: &impl DbService, caller: &User) -> Result<Vec<User>, Box<dyn std::error::Error + Send + Sync>> {
     let management = caller.user_type == UserType::Management;
     Ok(db_service
-        .filter2::<User, UserType, Option<i64>>("users", "user_type", UserType::Staff, "company_id", caller.company_id)
+        .filter2::<User, UserType, Option<i64>>("user_type", UserType::Staff, "company_id", caller.company_id)
         .await?
         .into_iter()
         .map(|user| match management {

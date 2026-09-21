@@ -4,12 +4,8 @@ use user_service::commands;
 #[derive(Parser, Clone)]
 #[command(name = "user-service", about = "User service")]
 pub struct Cli {
-    #[arg(long, env = "SURREALDB_URL")]
-    pub surrealdb_url: String,
-    #[arg(long, env = "SURREALDB_NAMESPACE")]
-    pub surrealdb_namespace: String,
-    #[arg(long, env = "SURREALDB_DATABASE")]
-    pub surrealdb_database: String,
+    #[arg(long, env = "DATABASE_PATH")]
+    pub database_path: String,
     #[command(flatten)]
     pub verbosity: clap_verbosity_flag::Verbosity,
     #[command(subcommand)]
@@ -47,9 +43,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!("{}", user_service::commands::serve::ApiDoc::openapi().to_pretty_json()?);
         }
         Command::Serve { port } => {
-            let db = surrealdb::engine::any::connect(cli.surrealdb_url.as_str()).await?;
-            db.use_ns(cli.surrealdb_namespace.as_str()).use_db(cli.surrealdb_database.as_str()).await?;
-            commands::serve::serve(db, port).await?;
+            commands::serve::serve(
+                db_service::graph::GraphDbService::new(cli.database_path.as_str())?,
+                id_service::graph::GraphIdService::new(cli.database_path.as_str(), std::sync::Arc::new(tokio::sync::Mutex::new(())))?,
+                port,
+            )
+            .await?;
         }
     }
     Ok(())

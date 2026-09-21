@@ -54,7 +54,7 @@ pub(crate) async fn id(
     } else {
         return Err((StatusCode::FORBIDDEN, "only the owner or management may update a user".to_string()));
     };
-    super::handle::id(&state.db, &state.db_service, user)
+    super::handle::id(&state.db_service, user)
         .await
         .map(Json)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))

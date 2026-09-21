@@ -4,7 +4,7 @@ use crate::users::User;
 
 pub(crate) async fn me(db_service: &impl DbService, password: &str) -> Result<Option<User>, Box<dyn std::error::Error + Send + Sync>> {
     Ok(db_service
-        .filter1::<User, String>("users", "password", password.to_string())
+        .filter1::<User, String>("password", password.to_string())
         .await?
         .into_iter()
         .next())

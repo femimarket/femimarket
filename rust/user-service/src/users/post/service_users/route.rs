@@ -50,7 +50,7 @@ pub(crate) async fn service_users(
         span.record("status", 403).record("message", "only management may create service users");
         return Err((StatusCode::FORBIDDEN, "only management may create service users".to_string()));
     }
-    super::handle::service_users(&state.db, &state.db_service, state.lock.clone(), caller.id, caller.company_id, body)
+    super::handle::service_users(&state.db_service, &mut state.id_service.clone(), caller.id, caller.company_id, body)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

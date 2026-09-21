@@ -52,7 +52,7 @@ pub(crate) async fn address(
         span.record("status", 403).record("message", "management may set any address, everyone else only their own");
         return Err((StatusCode::FORBIDDEN, "management may set any address, everyone else only their own".to_string()));
     }
-    super::handle::address(&state.db, &state.db_service, id, caller.id, body)
+    super::handle::address(&state.db_service, id, caller.id, body)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

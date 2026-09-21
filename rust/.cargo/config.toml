@@ -12,16 +12,10 @@ SSLPRIV = "/Users/u/sslapps/femi/key.pem"
 WORDPRESS = "/Users/u/wordpress"
 PHP_FPM = "127.0.0.1:9000"
 POSTGRES_DATADIR = "/Users/u/dbapps/femi/postgres"
-MARIADB_DATADIR = "/Users/u/dbapps/femi/mariadb"
-SURREAL_DATADIR = "/Users/u/dbapps/femi/surrealdb"
 FRPC_DIR = "/Users/u/frpapps/femi"
-TIMESHEET_DIR = "/Users/u/jsapps/timesheet"
-SPRING_DIR = "/Users/u/htmlapps/springcarerecruitment.com"
 WEB_DIR = { value = "../app/webApp/build/dist/wasmJs/productionExecutable", relative = true }
-MEDIA_DIR = "/Users/u/dbapps/femi/rust"
-SURREALDB_URL = "surrealkv:///Users/u/dbapps/femi/surreal"
-SURREALDB_NAMESPACE = "femi"
-SURREALDB_DATABASE = "femi"
+MEDIA_DIR = "/Users/u/dbapps/femi/dufs"
+DATABASE_PATH = "/Users/u/dbapps/femi/rust/graph.json"
 
 SERVICE_SPRINGCARERECRUITMENT_COM = '{"run":"cd $HOME/htmlapps/springcarerecruitment.com && npm start","addr":"localhost:9001","ssldir":"/Users/u/sslapps/femi/","color":"bright magenta"}'
 SERVICE_FEMI_MARKET = '{"ssldir":"/Users/u/sslapps/femi/"}'

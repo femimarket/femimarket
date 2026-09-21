@@ -25,7 +25,8 @@ pub struct Service {
 }
 
 pub async fn serve(
-    db: surrealdb::Surreal<surrealdb::engine::any::Any>,
+    db_service: db_service::graph::GraphDbService,
+    id_service: id_service::graph::GraphIdService,
     motis_url: &str,
     ui_database_url: &str,
     localisation_database_url: &str,
@@ -36,7 +37,6 @@ pub async fn serve(
     wp_dir: &std::path::Path,
     php_fpm: &str,
     pg_dir: &std::path::Path,
-    surreal_dir: &std::path::Path,
     frpc_dir: &std::path::Path,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let services = std::env::vars()
@@ -126,7 +126,6 @@ pub async fn serve(
     let tls = axum_server::tls_rustls::RustlsConfig::from_config(std::sync::Arc::new(config));
 
     let mut postgres = super::postgres::postgres(pg_dir, geo_database_url).await?;
-    let mut surreal = super::surrealdb::surrealdb(surreal_dir).await?;
     let mut couchdb = super::couch::couch().await?;
     let mut phpfm = super::phpfm::phpfm(wp_dir)?;
     let mut frpc = super::frpc::frpc(frpc_dir)?;
@@ -137,14 +136,14 @@ pub async fn serve(
         .map_err(|web_dir| format!("{web_dir}: music-service web dir already set"))?;
 
     let root = Router::new()
-        .nest("/api/care", care_service::commands::serve::start_server(db.clone(), user_url).await?)
+        .nest("/api/care", care_service::commands::serve::start_server(db_service.clone(), id_service.clone(), user_url, geo_database_url, motis_url).await?)
         .nest("/api/travel", travel_service::commands::serve::start_server(motis_url).await?)
         .nest("/api/ui", ui_service::commands::serve::start_server(ui_database_url).await?)
         .nest("/api/localisation", localisation_service::commands::serve::start_server(localisation_database_url).await?)
         .nest("/api/geo", geo_service::commands::serve::start_server(geo_database_url, user_url).await?)
-        .nest("/api/user", user_service::commands::serve::start_server(db.clone()).await?)
-        .nest("/api/chat", chat_service::commands::serve::start_server(db.clone(), user_url).await?)
-        .nest("/api/music", music_service::commands::serve::start_server(db, &media_dir.to_string_lossy(), user_url).await?)
+        .nest("/api/user", user_service::commands::serve::start_server(db_service.clone(), id_service.clone()).await?)
+        .nest("/api/chat", chat_service::commands::serve::start_server(db_service.clone(), id_service.clone(), user_url).await?)
+        .nest("/api/music", music_service::commands::serve::start_server(db_service, id_service, &media_dir.to_string_lossy(), user_url).await?)
         .route("/blog", get(|| async { Redirect::temporary("/blog/") }))
         .nest("/blog/", wordpress_service::commands::serve::start_server(wp_dir, php_fpm).await?)
         .merge(super::web::web(web_dir, media_dir).await?);
@@ -204,8 +203,8 @@ pub async fn serve(
         _ = terminate.recv() => {}
     }
 
-    tracing::info!("interrupting postgres, surreal, couchdb, php-fpm, frpc and every service");
-    for pid in [postgres.id(), surreal.id(), couchdb.id(), phpfm.id(), frpc.id()].into_iter().flatten() {
+    tracing::info!("interrupting postgres, couchdb, php-fpm, frpc and every service");
+    for pid in [postgres.id(), couchdb.id(), phpfm.id(), frpc.id()].into_iter().flatten() {
         unsafe { libc::kill(pid as libc::pid_t, libc::SIGINT) };
     }
     for pid in childs.iter().filter_map(|child| child.id()) {
@@ -213,7 +212,6 @@ pub async fn serve(
     }
     let stopped = async {
         postgres.wait().await?;
-        surreal.wait().await?;
         couchdb.wait().await?;
         phpfm.wait().await?;
         frpc.wait().await?;

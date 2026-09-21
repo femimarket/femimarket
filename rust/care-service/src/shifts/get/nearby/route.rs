@@ -22,5 +22,5 @@ pub(crate) async fn nearby(
 ) -> Result<String, (StatusCode, String)> {
     let travel_url = std::env::var("TRAVEL_URL")
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    super::handle::nearby(&state.db, &travel_url, &postcode, min, max).await
+    super::handle::nearby(&state.db_service, &travel_url, &postcode, min, max).await
 }
