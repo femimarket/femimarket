@@ -111,13 +111,13 @@ async fn log_requests(request: Request, next: Next) -> Response {
 #[derive(utoipa::OpenApi)]
 #[openapi(
     paths(
-        crate::assets::post::create::route::create,
-        crate::assets::post::song::upload::route::upload,
-        crate::assets::post::song::extract_image::route::extract_image,
-        crate::assets::post::song::extract_lyrics::route::extract_lyrics,
-        crate::assets::post::song::extract_genre::route::extract_genre,
-        crate::assets::post::image::route::image,
-        crate::lyrics::post::route::post,
+        crate::assets::create::route::create,
+        crate::assets::song::upload::route::upload,
+        crate::assets::song::extract_image::route::extract_image,
+        crate::assets::song::extract_lyrics::route::extract_lyrics,
+        crate::assets::song::extract_genre::route::extract_genre,
+        crate::assets::upload_image::route::upload_image,
+        crate::lyrics::create::route::create,
     ),
     modifiers(&SecurityAddon)
 )]

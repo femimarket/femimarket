@@ -1,0 +1,24 @@
+pub mod handle;
+pub mod route;
+
+use crate::care::shifts::ShiftType;
+use crate::user::Gender;
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub struct ShiftUpdateRule {
+    pub status: bool,
+    pub shift_type: Option<ShiftType>,
+    pub earliest_start: Option<chrono::NaiveTime>,
+    pub latest_start: Option<chrono::NaiveTime>,
+    pub ideal_start: Option<chrono::NaiveTime>,
+    pub permissioned_from: Option<chrono::NaiveTime>,
+    pub permissioned_to: Option<chrono::NaiveTime>,
+    pub duration_mins: Option<i32>,
+    pub max_late_mins: Option<i32>,
+    pub weight: i32,
+    pub max_early_leave_min: i32,
+    pub staffs_early_leave_count: i32,
+    pub gender: Option<Gender>,
+    pub staffs_required: i32,
+    pub reason: String,
+}

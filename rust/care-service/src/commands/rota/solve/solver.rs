@@ -4,8 +4,8 @@ use travel_service::travel::Travel;
 
 use crate::bans::Ban;
 use crate::holidays::Holiday;
-use crate::shifts::{Shift, Status};
-use crate::users::User;
+use crate::shifts::Shift;
+use user_service::users::User;
 use crate::weights::Weight;
 use crate::whitelists::Whitelist;
 
@@ -109,7 +109,7 @@ pub async fn solver(
             "shifts_start_time",
             shifts
                 .iter()
-                .map(|shift| shift.start_time.filter(|_| shift.status == Status::Proposed).map(minutes))
+                .map(|shift| shift.start_time.filter(|_| shift.status).map(minutes))
                 .collect(),
         ),
         ("shifts_weight", shifts.iter().map(|shift| Some(i64::from(shift.weight))).collect()),
@@ -123,7 +123,7 @@ pub async fn solver(
                 .map(|shift| {
                     shift
                         .staff1_id
-                        .filter(|_| shift.status == Status::Proposed)
+                        .filter(|_| shift.status)
                         .map(|staff1_id| staff_position(staff1_id).ok_or_else(|| format!("shift {} pins staff {staff1_id} who is not whitelisted", shift.id)))
                         .transpose()
                 })
@@ -136,14 +136,14 @@ pub async fn solver(
                 .map(|shift| {
                     shift
                         .staff2_id
-                        .filter(|_| shift.status == Status::Proposed)
+                        .filter(|_| shift.status)
                         .map(|staff2_id| staff_position(staff2_id).ok_or_else(|| format!("shift {} pins staff {staff2_id} who is not whitelisted", shift.id)))
                         .transpose()
                 })
                 .collect::<Result<Vec<_>, String>>()?,
         ),
         ("shifts_staffs_required", shifts.iter().map(|shift| Some(i64::from(shift.staffs_required))).collect()),
-        ("shifts_status", shifts.iter().map(|shift| Some(shift.status as i64 + 1)).collect()),
+        ("shifts_status", shifts.iter().map(|shift| Some(i64::from(shift.status))).collect()),
         ("staffs_postcode", staffs.iter().map(|staff| home(staff)).collect::<Result<Vec<_>, String>>()?),
         ("staffs_gender", staffs.iter().map(|staff| staff.gender.map(|gender| gender as i64 + 1)).collect()),
         (
@@ -263,8 +263,8 @@ pub async fn solver(
             match placements.iter().find(|(placed, _, _)| *placed == index + 1) {
                 None => Ok(shift.clone()),
                 Some((_, _, minute)) => {
-                    let pinned1 = shift.staff1_id.filter(|_| shift.status == Status::Proposed);
-                    let pinned2 = shift.staff2_id.filter(|_| shift.status == Status::Proposed);
+                    let pinned1 = shift.staff1_id.filter(|_| shift.status);
+                    let pinned2 = shift.staff2_id.filter(|_| shift.status);
                     let staff1_id = pinned1.or_else(|| crew.iter().copied().find(|id| Some(*id) != pinned2));
                     let staff2_id = pinned2.or_else(|| crew.iter().copied().find(|id| Some(*id) != staff1_id));
                     let start_time = chrono::NaiveTime::from_num_seconds_from_midnight_opt(minute * 60, 0)

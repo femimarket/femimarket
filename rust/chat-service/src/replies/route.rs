@@ -4,6 +4,6 @@ use crate::commands::serve::AppState;
 
 pub fn route() -> Router<AppState> {
     Router::new()
-        .merge(super::post::route::route())
-        .merge(super::get::route::route())
+        .merge(super::create::route::route())
+        .merge(super::list_post_replies::route::route())
 }

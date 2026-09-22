@@ -1,3 +1,3 @@
 pub mod command;
-mod args;
+pub mod args;
 mod solver;

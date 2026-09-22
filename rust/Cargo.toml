@@ -1,9 +1,58 @@
-#[package]
-#name = "rust"
-#version = "0.1.0"
-#edition = "2024"
-#
-#[dependencies]
+[package]
+name = "rust"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+travel-service = { path = "travel-service" }
+motis-service = { path = "motis-service" }
+geo-service = { path = "geo-service" }
+geo-client = { path = "geo-service/client" }
+travel-client = { path = "travel-service/client" }
+ui-service = { path = "ui-service" }
+localisation-service = { path = "localisation-service" }
+wordpress-service = { path = "wordpress-service" }
+match-service = { path = "match-service" }
+futures = { workspace = true }
+utoipa = { workspace = true }
+tokio-postgres = { workspace = true }
+mysql_async = { workspace = true }
+tokio = { workspace = true }
+clap = { workspace = true }
+clap-verbosity-flag = { workspace = true }
+chrono = { workspace = true, features = ["serde"] }
+reqwest = { workspace = true, features = ["stream", "multipart"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_urlencoded = { workspace = true }
+serde_path_to_error = { workspace = true }
+zip = { workspace = true }
+csv = { workspace = true }
+cp_sat = { workspace = true }
+axum = { workspace = true, features = ["multipart"] }
+axum-core = { version = "0.5.5" }
+axum-extra = { workspace = true }
+axum-server = { workspace = true }
+uuid = { workspace = true, features = ["serde", "v7"] }
+tower = { workspace = true }
+tower-http = { workspace = true, features = ["fs", "set-header"] }
+tracing = { version = "0.1.41" }
+tracing-subscriber = { version = "0.3.20", features = ["env-filter", "json"] }
+petgraph = { workspace = true }
+libc = "0.2"
+owo-colors = "4"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+base64 = "0.22.1"
+mime_guess = "2"
+infer = "0.19.0"
+id3 = { workspace = true }
+qwen-asr = { git = "https://github.com/huanglizhuo/QwenASR" }
+serde_qs = { version = "0.15.0" }
+url = { version = "2.5.8" }
+strum = { version = "0.28", features = ["derive"] }
+matrix-sdk = { workspace = true }
+tokio-util = { version = "0.7", features = ["io"] }
+
 [workspace]
 resolver = "3"
 members = ["id3-write-protagonist", "id3-extract-image", "id3-extract-protagonist", "id3-write-sylt", "id3-read", "fal-z-image-turbo", "music-service", "meta-service", "care-service", "chat-service", "travel-service", "travel-service/client", "motis-service", "match-service", "ui-service", "user-service","localisation-service", "geo-service", "geo-service/client", "infra-service", "wordpress-service", "zinc-service", "id-service", "db-service"]

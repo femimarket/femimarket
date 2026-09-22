@@ -1,7 +1,7 @@
 use care_service::commands::get_clients::get_clients;
 use care_service::commands::get_staffs::get_staffs;
 use care_service::sync_travel_times;
-use care_service::users::Availability;
+use user_service::users::Availability;
 use clap::{Parser, Subcommand};
 
 #[derive(Parser)]
@@ -161,7 +161,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let db_service = db_service::graph::GraphDbService::new(cli.database_path.as_str())?;
             match command {
                 RotaCommand::Solve { geo_database_url, motis_url, company_id, availability } => {
-                    care_service::commands::rota::solve::command::rota(&db_service, &geo_database_url, &motis_url, company_id, availability)
+                    let (shifts, users, whitelists, bans, holidays, travels, coords, weights) =
+                        care_service::commands::rota::solve::args::args(&db_service, &geo_database_url, &motis_url, company_id, availability)
+                            .await
+                            .map_err(|error| error as Box<dyn std::error::Error>)?;
+                    care_service::commands::rota::solve::command::rota(shifts, users, whitelists, bans, holidays, travels, coords, weights)
                         .await
                         .map_err(|error| error as Box<dyn std::error::Error>)?;
                 }

@@ -40,7 +40,7 @@ pub(crate) async fn postcode(
         span.record("status", 401).record("message", "no bearer token on the request");
         (StatusCode::UNAUTHORIZED, "no bearer token on the request".to_string())
     })?;
-    let user = user_service::users::get::me::handle::request(&state.user_url, bearer.token()).await.map_err(|error| {
+    let user = user_service::users::get_me::handle::request(&state.user_url, bearer.token()).await.map_err(|error| {
         span.record("status", 401).record("message", tracing::field::display(&error));
         (StatusCode::UNAUTHORIZED, error.to_string())
     })?;

@@ -5,13 +5,19 @@
 //! is a dated instantiation that points at the rules governing it. Changing
 //! anything means appending a new rule (note mandatory) and repointing.
 
-pub mod get;
-pub mod put;
+pub mod get_my_rota;
+pub mod get_rota;
+pub mod get_shift;
+pub mod list_nearby_shifts;
+pub mod list_service_user_shifts;
+pub mod list_shifts;
 pub mod route;
+pub mod update_rule;
+pub mod update_status;
 
 use chrono::Timelike;
 use mysql_async::prelude::{FromRow, FromValue};
-use crate::users::{Availability, Gender};
+use user_service::users::{Availability, Gender};
 
 #[derive(Clone, Debug, PartialEq, Eq, FromValue, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 #[mysql(crate_name = "mysql_async", is_string)]
@@ -31,16 +37,6 @@ pub enum ShiftType {
     LongHours,
     WakingNight,
     LiveIn,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, FromValue, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
-#[mysql(crate_name = "mysql_async", is_string)]
-pub enum Status {
-    Draft,
-    Blueprint,
-    Proposed,
-    Active,
-    Cancelled,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
@@ -66,7 +62,7 @@ pub struct Shift {
     pub staff1_id: Option<i64>,
     pub staff2_id: Option<i64>,
     pub staffs_required: i32,
-    pub status: Status,
+    pub status: bool,
     pub reason: String,
     pub created_by: i64,
     pub updated_by: i64,

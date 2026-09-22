@@ -32,7 +32,7 @@ class RealOpenApiUserService(
             user = null
             return
         }
-        val response = UsersApi(url, http.client).me()
+        val response = UsersApi(url, http.client).getMe()
         if (!response.success) {
             user = null
             log.e { "[checkLogin] ${response.status}" }

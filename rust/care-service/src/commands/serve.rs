@@ -78,17 +78,17 @@ async fn log_requests(request: Request, next: Next) -> Response {
 
 #[derive(utoipa::OpenApi)]
 #[openapi(paths(
-    shifts::get::list::route::list,
-    shifts::get::service_user::route::service_user,
-    shifts::get::id::route::id,
-    shifts::get::nearby::route::nearby,
-    shifts::get::rota::route::rota,
-    shifts::get::rota::my_rota::route::my_rota,
-    shifts::put::status::route::status,
-    shifts::put::rule::route::rule,
-    rota::post::route::post,
-    rota::put::solve::route::solve,
-    rota::put::publish::route::publish,
+    shifts::list_shifts::route::list_shifts,
+    shifts::list_service_user_shifts::route::list_service_user_shifts,
+    shifts::get_shift::route::get_shift,
+    shifts::list_nearby_shifts::route::list_nearby_shifts,
+    shifts::get_rota::route::get_rota,
+    shifts::get_my_rota::route::get_my_rota,
+    shifts::update_status::route::update_status,
+    shifts::update_rule::route::update_rule,
+    rota::create::route::create,
+    rota::solve::route::solve,
+    rota::assign_shifts::route::assign_shifts,
 ))]
 pub struct ApiDoc;
 

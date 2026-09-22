@@ -67,7 +67,7 @@ import kotlinx.datetime.LocalTime
 import market.femi.State
 import market.femi.care.models.Gender
 import market.femi.care.models.Shift
-import market.femi.care.models.ShiftPutRule
+import market.femi.care.models.ShiftUpdateRule
 import market.femi.care.models.ShiftType
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -821,7 +821,7 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                             draftShift?.let { draft ->
                                 state.care.updateShiftRule(
                                     draft.id,
-                                    ShiftPutRule(
+                                    ShiftUpdateRule(
                                         maxEarlyLeaveMin = draft.maxEarlyLeaveMin,
                                         reason = reason,
                                         staffsEarlyLeaveCount = draft.staffsEarlyLeaveCount,

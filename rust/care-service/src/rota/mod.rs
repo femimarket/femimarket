@@ -3,9 +3,10 @@
 //! infeasible) and anything else worth saying about it - the frame around
 //! a set of assignments.
 
-pub mod post;
-pub mod put;
+pub mod assign_shifts;
+pub mod create;
 pub mod route;
+pub mod solve;
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct Rota {

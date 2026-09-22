@@ -89,10 +89,10 @@ impl utoipa::Modify for SecurityAddon {
 #[openapi(
     servers((url = "https://femi.market/api/chat")),
     paths(
-        crate::posts::get::user_id::route::user_id,
-        crate::posts::post::route::post,
-        crate::replies::get::post_id::route::post_id,
-        crate::replies::post::route::post,
+        crate::posts::list_user_posts::route::list_user_posts,
+        crate::posts::create::route::create,
+        crate::replies::list_post_replies::route::list_post_replies,
+        crate::replies::create::route::create,
     ),
     modifiers(&SecurityAddon),
 )]

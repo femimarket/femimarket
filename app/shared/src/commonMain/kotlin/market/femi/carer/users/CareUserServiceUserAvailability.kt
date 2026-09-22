@@ -58,8 +58,7 @@ import market.femi.CareUserServiceUserShiftRoute
 import market.femi.State
 import market.femi.care.models.Availability
 import market.femi.care.models.Shift
-import market.femi.care.models.ShiftPutRule
-import market.femi.care.models.Status
+import market.femi.care.models.ShiftUpdateRule
 import market.femi.user.models.User
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
@@ -152,20 +151,14 @@ fun CareUserServiceUserAvailability(state: State, id: Long) {
                                         .height(32.dp)
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(
-                                            when (shift.status) {
-                                                Status.Blueprint -> MaterialTheme.colorScheme.primary
-                                                else -> MaterialTheme.colorScheme.surfaceContainerHighest
-                                            }
+                                            if (shift.status) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest
                                         )
                                         .combinedClickable(
                                             onClick = {
                                                 draftShifts = draftShifts.map { draft ->
                                                     when (draft.availability) {
                                                         shift.availability -> draft.copy(
-                                                            status = when (draft.status) {
-                                                                Status.Blueprint -> Status.Draft
-                                                                else -> Status.Blueprint
-                                                            },
+                                                            status = !draft.status,
                                                         )
                                                         else -> draft
                                                     }
@@ -263,7 +256,7 @@ fun CareUserServiceUserAvailability(state: State, id: Long) {
                             changed.forEach {
                                 state.care.updateShiftRule(
                                     it.id,
-                                    ShiftPutRule(
+                                    ShiftUpdateRule(
                                         maxEarlyLeaveMin = it.maxEarlyLeaveMin,
                                         reason = reason,
                                         staffsEarlyLeaveCount = it.staffsEarlyLeaveCount,

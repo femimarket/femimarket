@@ -14,6 +14,7 @@ PHP_FPM = "127.0.0.1:9000"
 POSTGRES_DATADIR = "/Users/u/dbapps/femi/postgres"
 FRPC_DIR = "/Users/u/frpapps/femi"
 WEB_DIR = { value = "../app/webApp/build/dist/wasmJs/productionExecutable", relative = true }
+ROOT_DIR = { value = "..", relative = true }
 MEDIA_DIR = "/Users/u/dbapps/femi/dufs"
 DATABASE_PATH = "/Users/u/dbapps/femi/rust/graph.json"
 
@@ -26,3 +27,5 @@ SERVICE_TIMESHEET = '{"run":"cd $HOME/jsapps/timesheet && (grep -q trailingSlash
 PASSWORD="/Users/u/envapps/femi/password"
 MATRIX_ORG = "femi.market"
 MATRIX_ACCESS_TOKEN = "/Users/u/envapps/femi/matrix_access_token"
+
+DATABASE_DIR="/Users/u/dbapps/femi/rust"

@@ -10,7 +10,7 @@ import market.femi.music.apis.AssetsApi
 import market.femi.music.apis.LyricsApi
 import market.femi.music.models.Asset
 import market.femi.music.models.Lyrics
-import market.femi.music.models.LyricsPost
+import market.femi.music.models.LyricsCreate
 
 interface MusicService {
     suspend fun songUpload(name: String, bytes: ByteArray): Asset
@@ -79,7 +79,7 @@ class RealOpenApiMusicService(
     }
 
     override suspend fun image(name: String, bytes: ByteArray): Asset {
-        val response = api.image(
+        val response = api.uploadImage(
             FormPart(
                 "file",
                 InputProvider(bytes.size.toLong()) { ByteReadPacket(bytes) },
@@ -96,7 +96,7 @@ class RealOpenApiMusicService(
     }
 
     override suspend fun lyrics(lyrics: String): Lyrics {
-        val response = LyricsApi(url, http.client).post(LyricsPost(lyrics = lyrics))
+        val response = LyricsApi(url, http.client).create(LyricsCreate(lyrics = lyrics))
         if (!response.success) {
             log.e { "[lyrics] ${response.status}" }
             error("[lyrics] ${response.status}")

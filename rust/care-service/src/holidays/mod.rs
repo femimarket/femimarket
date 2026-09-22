@@ -1,4 +1,4 @@
-use crate::users::Availability;
+use user_service::users::Availability;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct Holiday {

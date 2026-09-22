@@ -1,17 +1,33 @@
-use db_service::DbService;
+use geo_service::postcodes::Postcode;
+use travel_service::travel::Travel;
+use user_service::users::User;
 
+use crate::bans::Ban;
+use crate::holidays::Holiday;
 use crate::shifts::Shift;
-use crate::users::Availability;
+use crate::weights::Weight;
+use crate::whitelists::Whitelist;
 
 pub async fn rota(
-    db_service: &impl DbService,
-    geo_database_url: &str,
-    motis_url: &str,
-    company_id: i64,
-    availability: Vec<Availability>,
+    shifts: Vec<Shift>,
+    users: Vec<User>,
+    whitelists: Vec<Whitelist>,
+    bans: Vec<Ban>,
+    holidays: Vec<Holiday>,
+    travels: Vec<Travel>,
+    coords: Vec<Postcode>,
+    weights: Vec<Weight>,
 ) -> Result<Vec<Shift>, Box<dyn std::error::Error + Send + Sync>> {
-    let (shifts, staffs, service_users, whitelists, bans, holidays, travels, coords, weights) =
-        super::args::args(db_service, geo_database_url, motis_url, company_id, availability).await?;
+    let staffs = users
+        .iter()
+        .filter(|user| whitelists.iter().any(|whitelist| user.id == whitelist.staff_id))
+        .cloned()
+        .collect::<Vec<_>>();
+    let service_users = users
+        .iter()
+        .filter(|user| shifts.iter().any(|shift| user.id == shift.service_user_id))
+        .cloned()
+        .collect::<Vec<_>>();
     let solved = super::solver::solver(
         &shifts,
         &staffs,

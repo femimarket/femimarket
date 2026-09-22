@@ -1,5 +1,7 @@
-pub mod post;
+pub mod create;
 pub mod route;
+pub mod song;
+pub mod upload_image;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub enum AssetType {

@@ -6,8 +6,8 @@ use travel_service::travel::Travel;
 
 use crate::bans::Ban;
 use crate::holidays::Holiday;
-use crate::shifts::{Shift, Status};
-use crate::users::{Availability, User};
+use crate::shifts::Shift;
+use user_service::users::{Availability, User};
 use crate::weights::Weight;
 use crate::whitelists::Whitelist;
 
@@ -20,7 +20,6 @@ pub async fn args(
 ) -> Result<
     (
         Vec<Shift>,
-        Vec<User>,
         Vec<User>,
         Vec<Whitelist>,
         Vec<Ban>,
@@ -35,10 +34,7 @@ pub async fn args(
         .filter1::<Shift, i64>("company_id", company_id)
         .await?
         .into_iter()
-        .filter(|shift| {
-            (shift.status == Status::Blueprint || shift.status == Status::Proposed)
-                && availability.contains(&shift.availability)
-        })
+        .filter(|shift| shift.status && availability.contains(&shift.availability))
         .collect::<Vec<_>>();
     let whitelists = db_service
         .limit1000::<Whitelist>()
@@ -114,12 +110,10 @@ pub async fn args(
     let staffs = users
         .iter()
         .filter(|user| whitelists.iter().any(|whitelist| user.id == whitelist.staff_id))
-        .cloned()
         .collect::<Vec<_>>();
     let service_users = users
         .iter()
         .filter(|user| shifts.iter().any(|shift| user.id == shift.service_user_id))
-        .cloned()
         .collect::<Vec<_>>();
     let (client, connection) =
         tokio_postgres::connect(geo_database_url, tokio_postgres::NoTls).await?;
@@ -177,5 +171,5 @@ pub async fn args(
         coords = coords.len(),
         travels = travels.len()
     );
-    Ok((shifts, staffs, service_users, whitelists, bans, holidays, travels, coords, weights))
+    Ok((shifts, users, whitelists, bans, holidays, travels, coords, weights))
 }

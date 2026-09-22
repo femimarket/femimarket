@@ -48,6 +48,7 @@ import market.femi.services.ApiService
 import market.femi.services.AudioService
 import market.femi.carer.CarerCandidateCheckState
 import market.femi.carer.CareJobsState
+import market.femi.carer.CareRotaState
 import market.femi.music.studio.MusicScenesState
 import market.femi.services.CareService
 import market.femi.services.CodecService
@@ -545,6 +546,8 @@ class CareApp(private val state: State){
     val login = CareLoginState(state)
 
     val jobs = CareJobsState(state)
+
+    val careRotaState = CareRotaState(state)
 
     val names = CareNamesState(state)
 

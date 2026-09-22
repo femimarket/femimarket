@@ -1,10 +1,25 @@
 //! Every person the system knows - usertype says which kind:
 //! ServiceUser or CareWorker.
 
-pub mod get;
-pub mod post;
-pub mod put;
+pub mod create_company;
+pub mod create_service_user;
+pub mod get_me;
+pub mod get_user;
+pub mod list_candidates;
+pub mod list_companies;
+pub mod list_service_users;
+pub mod list_staffs;
+pub mod list_users;
+pub mod login_anonymously;
 pub mod route;
+pub mod update_address;
+pub mod update_date_of_birth;
+pub mod update_user;
+
+#[derive(serde::Deserialize, utoipa::IntoParams)]
+pub struct UserQuery {
+    pub id: Option<i64>,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub enum UserType {

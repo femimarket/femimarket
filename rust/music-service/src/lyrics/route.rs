@@ -3,5 +3,5 @@ use axum::Router;
 use crate::commands::serve::AppState;
 
 pub fn route() -> Router<AppState> {
-    Router::new().merge(super::post::route::route())
+    Router::new().merge(super::create::route::route())
 }

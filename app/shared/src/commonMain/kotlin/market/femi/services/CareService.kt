@@ -12,15 +12,20 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import market.femi.care.apis.CareApi
+import market.femi.care.apis.RotaApi
 import market.femi.care.apis.ShiftsApi
 import market.femi.user.apis.UsersApi
 import kotlinx.datetime.LocalDate
+import market.femi.care.models.CareGetRota
+import market.femi.care.models.Rota
+import market.femi.care.models.RotaCreate
 import market.femi.care.models.Shift
-import market.femi.care.models.ShiftGetRota
-import market.femi.care.models.ShiftPutRule
+import market.femi.care.models.ShiftRota
+import market.femi.care.models.ShiftUpdateRule
 import market.femi.user.models.User
-import market.femi.user.models.UserPutDateOfBirth
-import market.femi.user.models.UserPostServiceUser
+import market.femi.user.models.UserCreateServiceUser
+import market.femi.user.models.UserUpdateDateOfBirth
 
 @Serializable
 data class CandidateName(
@@ -42,9 +47,11 @@ interface CareService {
     suspend fun updateDateOfBirth(id: Long, dateOfBirth: LocalDate): User
     suspend fun listServiceUsers(): List<User>
     suspend fun listServiceUserShifts(id: Long): List<Shift>
-    suspend fun rota(): List<ShiftGetRota>
+    suspend fun rota(): List<ShiftRota>
+    suspend fun getRota(): List<CareGetRota>
+    suspend fun createRota(rotaCreate: RotaCreate): Rota
     suspend fun getShift(id: Long): Shift
-    suspend fun updateShiftRule(id: Long, shiftPutRule: ShiftPutRule): Shift
+    suspend fun updateShiftRule(id: Long, shiftUpdateRule: ShiftUpdateRule): Shift
     suspend fun listStaffs(): List<User>
     suspend fun listCandidates(): List<User>
     suspend fun listCompanies(): List<User>
@@ -61,7 +68,7 @@ class RealOpenApiCareService(
 ) : CareService {
 
     override suspend fun updateDateOfBirth(id: Long, dateOfBirth: LocalDate): User {
-        val response = UsersApi(userUrl, http.client).dateOfBirth(id, UserPutDateOfBirth(dateOfBirth, "!REPLACE_ME!"))
+        val response = UsersApi(userUrl, http.client).updateDateOfBirth(id, UserUpdateDateOfBirth(dateOfBirth, "!REPLACE_ME!"))
         if (!response.success) {
             log.e { "[updateDateOfBirth] ${response.status}" }
             error("[updateDateOfBirth] ${response.status}")
@@ -70,7 +77,7 @@ class RealOpenApiCareService(
     }
 
     override suspend fun listServiceUsers(): List<User> {
-        val response = UsersApi(userUrl, http.client).serviceUsers()
+        val response = UsersApi(userUrl, http.client).listServiceUsers()
         if (!response.success) {
             log.e { "[listServiceUsers] ${response.status}" }
             error("[listServiceUsers] ${response.status}")
@@ -79,7 +86,7 @@ class RealOpenApiCareService(
     }
 
     override suspend fun listStaffs(): List<User> {
-        val response = UsersApi(userUrl, http.client).staffs()
+        val response = UsersApi(userUrl, http.client).listStaffs()
         if (!response.success) {
             log.e { "[listStaffs] ${response.status}" }
             error("[listStaffs] ${response.status}")
@@ -88,7 +95,7 @@ class RealOpenApiCareService(
     }
 
     override suspend fun listCandidates(): List<User> {
-        val response = UsersApi(userUrl, http.client).candidates()
+        val response = UsersApi(userUrl, http.client).listCandidates()
         if (!response.success) {
             log.e { "[listCandidates] ${response.status}" }
             error("[listCandidates] ${response.status}")
@@ -97,7 +104,7 @@ class RealOpenApiCareService(
     }
 
     override suspend fun listCompanies(): List<User> {
-        val response = UsersApi(userUrl, http.client).companies()
+        val response = UsersApi(userUrl, http.client).listCompanies()
         if (!response.success) {
             log.e { "[listCompanies] ${response.status}" }
             error("[listCompanies] ${response.status}")
@@ -137,7 +144,7 @@ class RealOpenApiCareService(
     }
 
     override suspend fun getShiftsNearby(postcode: String, min: Int, max: Int): String {
-        val response = ShiftsApi(url, http.client).nearby(postcode, min, max)
+        val response = ShiftsApi(url, http.client).listNearbyShifts(postcode, min, max)
         if (!response.success) {
             log.e { "[getShiftsNearby] ${response.status}" }
             error("[getShiftsNearby] ${response.status}")
@@ -146,7 +153,7 @@ class RealOpenApiCareService(
     }
 
     override suspend fun createServiceUser(firstName: String, lastName: String): User {
-        val response = UsersApi(userUrl, http.client).serviceUsers_0(UserPostServiceUser(firstName, lastName))
+        val response = UsersApi(userUrl, http.client).createServiceUser(UserCreateServiceUser(firstName, lastName))
         if (!response.success) {
             log.e { "[createServiceUser] ${response.status}" }
             error("[createServiceUser] ${response.status}")
@@ -155,7 +162,7 @@ class RealOpenApiCareService(
     }
 
     override suspend fun getUser(id: Long): User {
-        val response = UsersApi(userUrl, http.client).id(id)
+        val response = UsersApi(userUrl, http.client).getUser(id)
         if (!response.success) {
             log.e { "[getUser] ${response.status}" }
             error("[getUser] ${response.status}")
@@ -164,7 +171,7 @@ class RealOpenApiCareService(
     }
 
     override suspend fun listServiceUserShifts(id: Long): List<Shift> {
-        val response = ShiftsApi(url, http.client).serviceUser(id)
+        val response = ShiftsApi(url, http.client).listServiceUserShifts(id)
         if (!response.success) {
             log.e { "[listServiceUserShifts] ${response.status}" }
             error("[listServiceUserShifts] ${response.status}")
@@ -172,8 +179,8 @@ class RealOpenApiCareService(
         return response.body()
     }
 
-    override suspend fun rota(): List<ShiftGetRota> {
-        val response = ShiftsApi(url, http.client).rota()
+    override suspend fun rota(): List<ShiftRota> {
+        val response = ShiftsApi(url, http.client).getRota()
         if (!response.success) {
             log.e { "[rota] ${response.status}" }
             error("[rota] ${response.status}")
@@ -181,8 +188,26 @@ class RealOpenApiCareService(
         return response.body()
     }
 
+    override suspend fun getRota(): List<CareGetRota> {
+        val response = CareApi(url, http.client).getRota()
+        if (!response.success) {
+            log.e { "[getRota] ${response.status}" }
+            error("[getRota] ${response.status}")
+        }
+        return response.body()
+    }
+
+    override suspend fun createRota(rotaCreate: RotaCreate): Rota {
+        val response = RotaApi(url, http.client).create(rotaCreate)
+        if (!response.success) {
+            log.e { "[createRota] ${response.status}" }
+            error("[createRota] ${response.status}")
+        }
+        return response.body()
+    }
+
     override suspend fun getShift(id: Long): Shift {
-        val response = ShiftsApi(url, http.client).id(id)
+        val response = ShiftsApi(url, http.client).getShift(id)
         if (!response.success) {
             log.e { "[getShift] ${response.status}" }
             error("[getShift] ${response.status}")
@@ -190,8 +215,8 @@ class RealOpenApiCareService(
         return response.body()
     }
 
-    override suspend fun updateShiftRule(id: Long, shiftPutRule: ShiftPutRule): Shift {
-        val response = ShiftsApi(url, http.client).rule(id, shiftPutRule)
+    override suspend fun updateShiftRule(id: Long, shiftUpdateRule: ShiftUpdateRule): Shift {
+        val response = ShiftsApi(url, http.client).updateRule(id, shiftUpdateRule)
         if (!response.success) {
             log.e { "[updateShiftRule] ${response.status}" }
             error("[updateShiftRule] ${response.status}")

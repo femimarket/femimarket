@@ -1,5 +1,5 @@
-pub mod get;
-pub mod post;
+pub mod create;
+pub mod list_user_posts;
 pub mod route;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]

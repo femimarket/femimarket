@@ -1,4 +1,3 @@
-enum Status = {Draft, Blueprint, Proposed, Active, Cancelled};
 enum Transport = {Public, Car1, Scooter0, Bike0};
 
 array[int] of int: shifts_service_user_id;
@@ -123,7 +122,7 @@ function bool: available(int: t, int: av) = [
     staffs_sunday_morning[t], staffs_sunday_lunch[t], staffs_sunday_tea[t], staffs_sunday_evening[t], staffs_sunday_night[t]][av] = 1;
 function bool: allowed(int: s, int: t) = whitelisted(s, t) /\ available(t, shifts_availability[s]) /\ not on_holiday(s, t) /\ gender_ok(s, t);
 function bool: pinned_to(opt int: staff_id, int: t) = if occurs(staff_id) then deopt(staff_id) = t else false endif;
-function bool: pinned(int: s, int: t) = to_enum(Status, shifts_status[s]) = Proposed /\ (pinned_to(shifts_staff1_id[s], t) \/ pinned_to(shifts_staff2_id[s], t));
+function bool: pinned(int: s, int: t) = shifts_status[s] = 1 /\ (pinned_to(shifts_staff1_id[s], t) \/ pinned_to(shifts_staff2_id[s], t));
 function bool: can_follow(int: a, int: b) =
     a != b /\ window_from(a) + shifts_duration_mins[a] - shifts_max_early_leave_min[a] <= window_to(b) + shifts_max_late_mins[b];
 function bool: leg_possible(int: a, int: b, int: t) = can_follow(a, b) /\ allowed(a, t) /\ allowed(b, t);

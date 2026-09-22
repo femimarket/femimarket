@@ -129,8 +129,8 @@ kotlin {
             implementation(libs.kotlinx.datetime)
             api(libs.jetbrains.navigation3.ui)
 //            implementation(libs.composemediaplayer.audio)
-            implementation("io.github.kdroidfilter:composemediaplayer:0.11.3")
-            implementation("io.github.kdroidfilter:composemediaplayer-audio:0.11.3")
+            implementation(libs.composemediaplayer)
+            implementation(libs.composemediaplayer.audio)
 
             implementation(libs.filekit.core)
             implementation(libs.filekit.dialogs)
