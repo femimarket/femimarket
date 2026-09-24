@@ -1,6 +1,5 @@
 use axum::extract::State;
 use axum::http::StatusCode;
-use axum::Json;
 use axum::Router;
 use axum_extra::headers::authorization::Bearer;
 use axum_extra::headers::Authorization;
@@ -8,7 +7,7 @@ use axum_extra::TypedHeader;
 
 use super::CareGetRota;
 use crate::commands::serve::AppState;
-use crate::user::UserType;
+use crate::user::list_user::UserListUser;
 
 pub(crate) fn route() -> Router<AppState> {
     Router::new().route("/get-rota", axum::routing::get(get_rota))
@@ -18,7 +17,7 @@ pub(crate) fn route() -> Router<AppState> {
     get,
     path = "/get-rota",
     tag = "care",
-    responses((status = OK, body = Vec<CareGetRota>), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String)),
+    responses((status = OK, body = Vec<u8>, content_type = "application/octet-stream"), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String)),
 )]
 #[tracing::instrument(
     skip_all,
@@ -31,9 +30,9 @@ pub(crate) fn route() -> Router<AppState> {
 pub(crate) async fn get_rota(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
-) -> Result<Json<Vec<CareGetRota>>, (StatusCode, String)> {
+) -> Result<axum::response::Response, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let user = crate::user::get_me::handle::get_me(&state.db_service, bearer.token())
+    let user = crate::user::get_me::handle::get_me(&state.database.list_user, bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -44,18 +43,17 @@ pub(crate) async fn get_rota(
             (StatusCode::UNAUTHORIZED, "no user with this password".to_string())
         })?;
     span.record("user", tracing::field::display(&user.id));
-    let company_id = user.company_id.filter(|_| user.user_type == UserType::Management).ok_or_else(|| {
+    let company_id = user.company_id().filter(|_| user.user_type == UserListUser::USER_TYPE_MANAGEMENT).ok_or_else(|| {
         span.record("status", 403).record("message", "only management may read the rota");
         (StatusCode::FORBIDDEN, "only management may read the rota".to_string())
     })?;
-    super::handle::get_rota(&state.db_service, company_id)
+    let care_get_rotas = super::handle::get_rota(&state.database.list_user, &state.database.list_assigned_to, &state.database.list_shift, company_id)
         .await
-        .map(|rota| {
-            span.record("status", 200);
-            Json(rota)
-        })
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
             (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
-        })
+        })?;
+    span.record("status", 200);
+    let bytes = unsafe { std::slice::from_raw_parts(care_get_rotas.as_ptr() as *const u8, care_get_rotas.len() * std::mem::size_of::<CareGetRota>()) };
+    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
 }

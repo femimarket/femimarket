@@ -4,89 +4,72 @@ use crate::care::shifts::get_rota::ShiftRota;
 use crate::care::shifts::Shift;
 use crate::user::User;
 
-pub(crate) async fn get_my_rota(db_service: &impl DbService, user_id: i64) -> Result<Vec<ShiftRota>, Box<dyn std::error::Error + Send + Sync>> {
-    let company_id = db_service
+pub(crate) async fn get_my_rota(user_db_service: &impl DbService, shift_db_service: &impl DbService, user_id: u64) -> Result<Vec<ShiftRota>, Box<dyn std::error::Error + Send + Sync>> {
+    let company_id = user_db_service
         .id::<User>(user_id)
-        .await?
-        .and_then(|user| user.company_id)
+        .await
+        .map_err(|error| format!("{error:?}"))?
+        .and_then(|user| user.company_id())
         .ok_or_else(|| format!("user {user_id} has no company_id"))?;
-    let users = db_service.filter1::<User, i64>("company_id", company_id).await?;
-    let company = db_service.id::<User>(company_id).await?;
-    Ok(db_service
-        .filter1::<Shift, i64>("company_id", company_id)
-        .await?
-        .into_iter()
-        .filter(|shift| shift.status && (shift.staff1_id == Some(user_id) || shift.staff2_id == Some(user_id)))
+    let mut found_users = unsafe { Box::<[std::mem::MaybeUninit<User>; 1000]>::new_uninit().assume_init() };
+    let user_count = user_db_service
+        .filter1000(|user: &User| user.company_id() == Some(company_id), &mut found_users)
+        .await
+        .map_err(|error| format!("{error:?}"))?;
+    let users = found_users[..user_count]
+        .iter()
+        .map(|user| unsafe { user.assume_init_read() })
+        .map(|mut user| {
+            user.set_date_of_birth(None);
+            user.set_address_line1(None);
+            user.set_address_line2(None);
+            user.set_town(None);
+            user.set_postcode(None);
+            user.set_country(None);
+            user.set_username(None);
+            user.set_password(None);
+            user
+        })
+        .collect::<Vec<_>>();
+    let company = user_db_service
+        .id::<User>(company_id)
+        .await
+        .map_err(|error| format!("{error:?}"))?
+        .map(|mut user| {
+            user.set_date_of_birth(None);
+            user.set_address_line1(None);
+            user.set_address_line2(None);
+            user.set_town(None);
+            user.set_postcode(None);
+            user.set_country(None);
+            user.set_username(None);
+            user.set_password(None);
+            user
+        });
+    let mut found_shifts = unsafe { Box::<[std::mem::MaybeUninit<Shift>; 1000]>::new_uninit().assume_init() };
+    let shift_count = shift_db_service
+        .filter1000(|shift: &Shift| shift.company_id == company_id, &mut found_shifts)
+        .await
+        .map_err(|error| format!("{error:?}"))?;
+    Ok(found_shifts[..shift_count]
+        .iter()
+        .map(|shift| unsafe { shift.assume_init_read() })
+        .filter(|shift| shift.status == Shift::STATUS_TRUE && (shift.staff1_id() == Some(user_id) || shift.staff2_id() == Some(user_id)))
         .filter_map(|shift| {
             Some(ShiftRota {
-                service_user: users
-                    .iter()
-                    .find(|user| user.id == shift.service_user_id)
-                    .map(|user| User {
-                        date_of_birth: None,
-                        address_line1: None,
-                        address_line2: None,
-                        town: None,
-                        postcode: None,
-                        country: None,
-                        username: None,
-                        password: None,
-                        matrix_id: None,
-                        ..user.clone()
-                    })?,
-                parent: company
-                    .as_ref()
-                    .map(|user| User {
-                        date_of_birth: None,
-                        address_line1: None,
-                        address_line2: None,
-                        town: None,
-                        postcode: None,
-                        country: None,
-                        username: None,
-                        password: None,
-                        matrix_id: None,
-                        ..user.clone()
-                    })?,
-                staffs: users
-                    .iter()
-                    .filter(|user| shift.staff1_id == Some(user.id) || shift.staff2_id == Some(user.id))
-                    .map(|user| User {
-                        date_of_birth: None,
-                        address_line1: None,
-                        address_line2: None,
-                        town: None,
-                        postcode: None,
-                        country: None,
-                        username: None,
-                        password: None,
-                        matrix_id: None,
-                        ..user.clone()
-                    })
-                    .collect(),
-                id: shift.id,
-                availability: shift.availability,
-                shift_type: shift.shift_type,
-                earliest_start: shift.earliest_start,
-                latest_start: shift.latest_start,
-                ideal_start: shift.ideal_start,
-                permissioned_from: shift.permissioned_from,
-                permissioned_to: shift.permissioned_to,
-                duration_mins: shift.duration_mins,
-                max_late_mins: shift.max_late_mins,
-                start_time: shift.start_time,
-                end_time: shift.end_time,
-                weight: shift.weight,
-                max_early_leave_min: shift.max_early_leave_min,
-                staffs_early_leave_count: shift.staffs_early_leave_count,
-                gender: shift.gender,
-                staffs_required: shift.staffs_required,
-                status: shift.status,
-                reason: shift.reason,
-                created_by: shift.created_by,
-                updated_by: shift.updated_by,
-                created_at: shift.created_at,
-                updated_at: shift.updated_at,
+                service_user: *users.iter().find(|user| user.id == shift.service_user_id)?,
+                parent: company?,
+                staffs: [
+                    shift
+                        .staff1_id()
+                        .and_then(|staff_id| users.iter().find(|user| user.id == staff_id).copied())
+                        .unwrap_or(unsafe { std::mem::zeroed::<User>() }),
+                    shift
+                        .staff2_id()
+                        .and_then(|staff_id| users.iter().find(|user| user.id == staff_id).copied())
+                        .unwrap_or(unsafe { std::mem::zeroed::<User>() }),
+                ],
+                shift,
             })
         })
         .collect())

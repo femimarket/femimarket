@@ -41,6 +41,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -56,29 +57,33 @@ import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
 import market.femi.CareUserServiceUserShiftRoute
 import market.femi.State
-import market.femi.care.models.Availability
-import market.femi.care.models.Shift
-import market.femi.care.models.ShiftUpdateRule
-import market.femi.user.models.User
+import market.femi.models.CARE_LIST_SHIFT_RECORD_STRIDE
+import market.femi.models.CARE_LIST_SHIFT_STATUS_FALSE
+import market.femi.models.CARE_LIST_SHIFT_STATUS_TRUE
+import market.femi.models.CareListShiftRef
+import market.femi.models.UserListUserRef
+import market.femi.models.availabilityLabel
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun CareUserServiceUserAvailability(state: State, id: Long) {
-    var serviceUser by remember { mutableStateOf<User?>(null) }
-    var shifts by remember { mutableStateOf(emptyList<Shift>()) }
-    var draftShifts by remember { mutableStateOf(emptyList<Shift>()) }
+    var serviceUser by remember { mutableStateOf(UserListUserRef(ByteArray(0))) }
+    var shifts by remember { mutableStateOf(CareListShiftRef(ByteArray(0))) }
+    var draftShifts by remember { mutableStateOf(CareListShiftRef(ByteArray(0))) }
     var reason by remember { mutableStateOf("") }
     var reasonDialog by remember { mutableStateOf(false) }
-    var slotMenu by remember { mutableStateOf<Availability?>(null) }
+    var slotMenu by remember { mutableStateOf<UByte?>(null) }
+    var rev by remember { mutableIntStateOf(0) }
     LaunchedEffect(id) {
-        serviceUser = state.care.getUser(id)
-        shifts = state.care.listServiceUserShifts(id)
-        draftShifts = shifts
+        serviceUser = state.user.getUser(id)
+        val shiftRef = state.care.listServiceUserShifts(id)
+        shifts = shiftRef
+        draftShifts = CareListShiftRef(shiftRef.bytes.copyOf())
     }
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { serviceUser?.let { Text("${listOfNotNull(it.firstName, it.lastName).joinToString(" ")}'s Availability - CareUserServiceUserAvailability.kt", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+                title = { if (serviceUser.size > 0) Text("${listOfNotNull(serviceUser.firstName(), serviceUser.lastName()).joinToString(" ")}'s Availability - CareUserServiceUserAvailability.kt", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = { state.nav.goBack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -128,10 +133,11 @@ fun CareUserServiceUserAvailability(state: State, id: Long) {
                         itemVerticalAlignment = Alignment.Bottom,
                         maxItemsInEachRow = 8,
                     ) {
-                        draftShifts.forEachIndexed { index, shift ->
+                        for (index in 0 until draftShifts.size) {
+                            rev.let {
                             if (index % 7 == 0) {
                                 Text(
-                                    text = timeOfDay(shift.availability.value),
+                                    text = timeOfDay(draftShifts.availabilityLabel(index)),
                                     style = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.width(74.dp).height(36.dp).wrapContentHeight(Alignment.CenterVertically),
                                 )
@@ -142,7 +148,7 @@ fun CareUserServiceUserAvailability(state: State, id: Long) {
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 if (index < 7) {
-                                    Text(dayOfWeek(shift.availability.value), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(dayOfWeek(draftShifts.availabilityLabel(index)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Box(
                                     modifier = Modifier
@@ -151,74 +157,72 @@ fun CareUserServiceUserAvailability(state: State, id: Long) {
                                         .height(32.dp)
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(
-                                            if (shift.status) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest
+                                            if (draftShifts.status(index) == CARE_LIST_SHIFT_STATUS_TRUE) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest
                                         )
                                         .combinedClickable(
                                             onClick = {
-                                                draftShifts = draftShifts.map { draft ->
-                                                    when (draft.availability) {
-                                                        shift.availability -> draft.copy(
-                                                            status = !draft.status,
-                                                        )
-                                                        else -> draft
-                                                    }
-                                                }
+                                                draftShifts.write(
+                                                    index,
+                                                    status = if (draftShifts.status(index) == CARE_LIST_SHIFT_STATUS_TRUE) CARE_LIST_SHIFT_STATUS_FALSE else CARE_LIST_SHIFT_STATUS_TRUE,
+                                                )
+                                                rev++
                                             },
-                                            onLongClick = { slotMenu = shift.availability },
+                                            onLongClick = { slotMenu = draftShifts.availability(index) },
                                         )
-                                        .pointerInput(shift.availability) {
+                                        .pointerInput(draftShifts.availability(index)) {
                                             awaitPointerEventScope {
                                                 while (true) {
                                                     val event = awaitPointerEvent()
                                                     if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
-                                                        slotMenu = shift.availability
+                                                        slotMenu = draftShifts.availability(index)
                                                     }
                                                 }
                                             }
                                         },
                                 ) {
                                     DropdownMenu(
-                                        expanded = slotMenu == shift.availability,
+                                        expanded = slotMenu == draftShifts.availability(index),
                                         onDismissRequest = { slotMenu = null },
                                     ) {
                                         DropdownMenuItem(
                                             text = { Text("Rules") },
                                             onClick = {
                                                 slotMenu = null
-                                                state.nav.backStack.add(CareUserServiceUserShiftRoute(shift.id))
+                                                state.nav.backStack.add(CareUserServiceUserShiftRoute(draftShifts.id(index).toLong()))
                                             },
                                         )
                                         DropdownMenuItem(
-                                            text = { Text("Apply every other ${timeOfDay(shift.availability.value).lowercase()}") },
+                                            text = { Text("Apply every other ${timeOfDay(draftShifts.availabilityLabel(index)).lowercase()}") },
                                             onClick = {
                                                 slotMenu = null
-                                                val sameTimeShifts = draftShifts.filter { timeOfDay(it.availability.value) == timeOfDay(shift.availability.value) } - shift
-                                                draftShifts = draftShifts.map { draft ->
-                                                    when (draft) {
-                                                        in sameTimeShifts -> draft.copy(
-                                                            durationMins = shift.durationMins,
-                                                            earliestStart = shift.earliestStart,
-                                                            endTime = shift.endTime,
-                                                            gender = shift.gender,
-                                                            idealStart = shift.idealStart,
-                                                            latestStart = shift.latestStart,
-                                                            maxEarlyLeaveMin = shift.maxEarlyLeaveMin,
-                                                            maxLateMins = shift.maxLateMins,
-                                                            permissionedFrom = shift.permissionedFrom,
-                                                            permissionedTo = shift.permissionedTo,
-                                                            shiftType = shift.shiftType,
-                                                            staffsEarlyLeaveCount = shift.staffsEarlyLeaveCount,
-                                                            staffsRequired = shift.staffsRequired,
-                                                            startTime = shift.startTime,
-                                                            weight = shift.weight,
-                                                        )
-                                                        else -> draft
-                                                    }
+                                                for (other in 0 until draftShifts.size) {
+                                                    if (other == index) continue
+                                                    if (timeOfDay(draftShifts.availabilityLabel(other)) != timeOfDay(draftShifts.availabilityLabel(index))) continue
+                                                    draftShifts.write(
+                                                        other,
+                                                        durationMins = draftShifts.durationMins(index),
+                                                        earliestStart = draftShifts.earliestStart(index),
+                                                        endTime = draftShifts.endTime(index),
+                                                        gender = draftShifts.gender(index),
+                                                        idealStart = draftShifts.idealStart(index),
+                                                        latestStart = draftShifts.latestStart(index),
+                                                        maxEarlyLeaveMin = draftShifts.maxEarlyLeaveMin(index),
+                                                        maxLateMins = draftShifts.maxLateMins(index),
+                                                        permissionedFrom = draftShifts.permissionedFrom(index),
+                                                        permissionedTo = draftShifts.permissionedTo(index),
+                                                        shiftType = draftShifts.shiftType(index),
+                                                        staffsEarlyLeaveCount = draftShifts.staffsEarlyLeaveCount(index),
+                                                        staffsRequired = draftShifts.staffsRequired(index),
+                                                        startTime = draftShifts.startTime(index),
+                                                        weight = draftShifts.weight(index),
+                                                    )
                                                 }
+                                                rev++
                                             },
                                         )
                                     }
                                 }
+                            }
                             }
                         }
                     }
@@ -227,7 +231,7 @@ fun CareUserServiceUserAvailability(state: State, id: Long) {
             }
             Button(
                 onClick = { reasonDialog = true },
-                enabled = draftShifts != shifts,
+                enabled = rev > 0 && !draftShifts.bytes.contentEquals(shifts.bytes),
             ) {
                 Text("Save")
             }
@@ -250,33 +254,39 @@ fun CareUserServiceUserAvailability(state: State, id: Long) {
                     onClick = {
                         reasonDialog = false
                         state.scope.launch {
-                            val changed = shifts.zip(draftShifts).filter { (a,b) ->
-                                a !== b
-                            }.map { it.second }
-                            changed.forEach {
+                            for (index in 0 until draftShifts.size) {
+                                val start = index * CARE_LIST_SHIFT_RECORD_STRIDE
+                                var changed = false
+                                for (offset in start until start + CARE_LIST_SHIFT_RECORD_STRIDE) {
+                                    if (draftShifts.bytes[offset] != shifts.bytes[offset]) {
+                                        changed = true
+                                        break
+                                    }
+                                }
+                                if (!changed) continue
                                 state.care.updateShiftRule(
-                                    it.id,
-                                    ShiftUpdateRule(
-                                        maxEarlyLeaveMin = it.maxEarlyLeaveMin,
-                                        reason = reason,
-                                        staffsEarlyLeaveCount = it.staffsEarlyLeaveCount,
-                                        staffsRequired = it.staffsRequired,
-                                        status = it.status,
-                                        weight = it.weight,
-                                        durationMins = it.durationMins,
-                                        earliestStart = it.earliestStart,
-                                        gender = it.gender,
-                                        idealStart = it.idealStart,
-                                        latestStart = it.latestStart,
-                                        maxLateMins = it.maxLateMins,
-                                        permissionedFrom = it.permissionedFrom,
-                                        permissionedTo = it.permissionedTo,
-                                        shiftType = it.shiftType,
-                                    ),
+                                    id = draftShifts.id(index).toLong(),
+                                    status = draftShifts.status(index),
+                                    shiftType = draftShifts.shiftType(index),
+                                    earliestStart = draftShifts.earliestStart(index),
+                                    latestStart = draftShifts.latestStart(index),
+                                    idealStart = draftShifts.idealStart(index),
+                                    permissionedFrom = draftShifts.permissionedFrom(index),
+                                    permissionedTo = draftShifts.permissionedTo(index),
+                                    durationMins = draftShifts.durationMins(index),
+                                    maxLateMins = draftShifts.maxLateMins(index),
+                                    weight = draftShifts.weight(index),
+                                    maxEarlyLeaveMin = draftShifts.maxEarlyLeaveMin(index),
+                                    staffsEarlyLeaveCount = draftShifts.staffsEarlyLeaveCount(index),
+                                    gender = draftShifts.gender(index),
+                                    staffsRequired = draftShifts.staffsRequired(index),
+                                    reason = reason,
                                 )
                             }
-                            shifts = state.care.listServiceUserShifts(id)
-                            draftShifts = shifts
+                            val shiftRef = state.care.listServiceUserShifts(id)
+                            shifts = shiftRef
+                            draftShifts = CareListShiftRef(shiftRef.bytes.copyOf())
+                            rev = 0
                             reason = ""
                         }
                     },

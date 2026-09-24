@@ -1,75 +1,24 @@
 use crate::db_service::DbService;
 use crate::id_service::IdService;
 
-use crate::user::{User, UserType};
+use crate::user::list_user::UserListUser as User;
 
-pub(crate) async fn login_anonymously(db_service: &impl DbService, id_service: &mut impl IdService) -> Result<Option<User>, Box<dyn std::error::Error + Send + Sync>> {
-    let id = id_service.next_id().await?;
-    let now = chrono::Utc::now();
-    let user = db_service
-        .create_with_id::<User>(serde_json::json!({
-            "id": id,
-            "user_type": UserType::Candidate,
-            "first_name": null,
-            "last_name": null,
-            "date_of_birth": null,
-            "address_line1": null,
-            "address_line2": null,
-            "town": null,
-            "postcode": null,
-            "country": null,
-            "company_id": null,
-            "monday_morning": false,
-            "monday_lunch": false,
-            "monday_tea": false,
-            "monday_evening": false,
-            "monday_night": false,
-            "tuesday_morning": false,
-            "tuesday_lunch": false,
-            "tuesday_tea": false,
-            "tuesday_evening": false,
-            "tuesday_night": false,
-            "wednesday_morning": false,
-            "wednesday_lunch": false,
-            "wednesday_tea": false,
-            "wednesday_evening": false,
-            "wednesday_night": false,
-            "thursday_morning": false,
-            "thursday_lunch": false,
-            "thursday_tea": false,
-            "thursday_evening": false,
-            "thursday_night": false,
-            "friday_morning": false,
-            "friday_lunch": false,
-            "friday_tea": false,
-            "friday_evening": false,
-            "friday_night": false,
-            "saturday_morning": false,
-            "saturday_lunch": false,
-            "saturday_tea": false,
-            "saturday_evening": false,
-            "saturday_night": false,
-            "sunday_morning": false,
-            "sunday_lunch": false,
-            "sunday_tea": false,
-            "sunday_evening": false,
-            "sunday_night": false,
-            "distinct_staff_per_day": null,
-            "staff_call_per_day": null,
-            "break_mins": null,
-            "break_required_after_mins": null,
-            "gender": null,
-            "transport": null,
-            "reason": "logged in anonymously",
-            "created_by": id,
-            "updated_by": id,
-            "created_at": now,
-            "updated_at": now,
-            "username": uuid::Uuid::new_v4().to_string(),
-            "password": uuid::Uuid::new_v4().to_string(),
-            "matrix_id": null,
-        }))
-        .await?;
-    id_service.commit_id().await?;
+pub(crate) async fn login_anonymously(db_service: &(impl DbService + IdService)) -> Result<Option<User>, Box<dyn std::error::Error + Send + Sync>> {
+    let next_id = db_service.next_id().await;
+    let now = chrono::Utc::now().timestamp();
+    let mut reason = [0u8; 32];
+    reason[..b"logged in anonymously".len()].copy_from_slice(b"logged in anonymously");
+    let mut user: User = unsafe { std::mem::zeroed() };
+    user.id = next_id.id();
+    user.user_type = User::USER_TYPE_CANDIDATE;
+    user.reason = reason;
+    user.created_by = next_id.id();
+    user.updated_by = next_id.id();
+    user.created_at = now;
+    user.updated_at = now;
+    user.set_username(Some(uuid::Uuid::new_v4().simple().to_string().as_bytes()[..16].try_into()?));
+    user.set_password(Some(uuid::Uuid::new_v4().simple().to_string().as_bytes().try_into()?));
+    db_service.create_with_id(&user).await.map_err(|error| format!("{error:?}"))?;
+    next_id.commit();
     Ok(Some(user))
 }

@@ -2,10 +2,9 @@ pub mod command;
 pub mod couch;
 pub mod frpc;
 pub mod phpfm;
-pub mod postgres;
 pub mod spring;
 pub mod web;
-mod database;
+pub mod database;
 
 use axum::extract::Request;
 use axum::middleware::Next;
@@ -15,8 +14,7 @@ use std::time::Instant;
 
 #[derive(Clone)]
 pub struct AppState {
-    pub db_service: crate::db_service::graph::GraphDbService,
-    pub id_service: crate::id_service::graph::GraphIdService,
+    pub database: std::sync::Arc<database::Database>,
     pub geo_database_url: String,
     pub motis_url: String,
     pub fs_url: String,

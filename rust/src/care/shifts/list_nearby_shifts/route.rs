@@ -22,5 +22,5 @@ pub(crate) async fn list_nearby_shifts(
 ) -> Result<String, (StatusCode, String)> {
     let travel_url = std::env::var("TRAVEL_URL")
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    super::handle::list_nearby_shifts(&state.db_service, &travel_url, &postcode, min, max).await
+    super::handle::list_nearby_shifts(&state.database.list_shift, &travel_url, &postcode, min, max).await
 }

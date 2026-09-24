@@ -1,21 +1,18 @@
 use crate::db_service::DbService;
 
 use crate::user::update_date_of_birth::UserUpdateDateOfBirth;
-use crate::user::User;
+use crate::user::list_user::UserListUser;
 
-pub(crate) async fn update_date_of_birth(db_service: &impl DbService, id: i64, updated_by: i64, body: UserUpdateDateOfBirth) -> Result<Option<User>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<User>(id).await? {
-        Some(stored) => {
-            let user = db_service
-                .update_with_id(User {
-                    date_of_birth: Some(body.date_of_birth),
-                    reason: body.reason,
-                    updated_by,
-                    updated_at: chrono::Utc::now(),
-                    ..stored
-                })
-                .await?;
-            Ok(Some(User { password: None, ..user }))
+pub(crate) async fn update_date_of_birth(db_service: &impl DbService, id: u64, updated_by: u64, body: UserUpdateDateOfBirth) -> Result<Option<UserListUser>, Box<dyn std::error::Error + Send + Sync>> {
+    match db_service.id::<UserListUser>(id).await.map_err(|error| format!("{error:?}"))? {
+        Some(mut user) => {
+            user.set_date_of_birth(Some(body.date_of_birth));
+            user.reason = body.reason;
+            user.updated_by = updated_by;
+            user.updated_at = chrono::Utc::now().timestamp();
+            db_service.update_with_id(id, &user).await.map_err(|error| format!("{error:?}"))?;
+            user.set_password(None);
+            Ok(Some(user))
         }
         None => Ok(None),
     }

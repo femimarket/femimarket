@@ -1,29 +1,48 @@
 use crate::db_service::DbService;
+use crate::id_service::IdService;
 
 use crate::care::assigned_to::AssignedTo;
 use crate::care::rota::Rota;
-use crate::care::shifts::Shift;
-use crate::edges::Edge;
+use crate::care::list_shift::CareListShift;
 
 pub(crate) async fn assign_shifts(
-    db_service: &impl DbService,
-    id: i64,
-    shifts: Vec<Shift>,
+    rota_db_service: &impl DbService,
+    assigned_to_db_service: &(impl DbService + IdService),
+    id: u64,
+    shifts: Vec<CareListShift>,
 ) -> Result<Option<Rota>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<Rota>(id).await? {
+    match rota_db_service.id::<Rota>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(rota) => {
             for (shift, staff_id) in shifts
                 .iter()
-                .flat_map(|shift| [shift.staff1_id, shift.staff2_id].into_iter().flatten().map(move |staff_id| (shift, staff_id)))
+                .flat_map(|shift| [shift.staff1_id(), shift.staff2_id()].into_iter().flatten().map(move |staff_id| (shift, staff_id)))
             {
-                db_service
-                    .link_once(staff_id, "assigned_to", shift.id, AssignedTo {
-                        id: 0,
-                        start_time: shift.start_time.ok_or_else(|| format!("shift {} has staff but no start_time", shift.id))?,
-                        end_time: shift.end_time.ok_or_else(|| format!("shift {} has staff but no end_time", shift.id))?,
-                        status: false,
-                    })
-                    .await?;
+                let start_time = shift.start_time().ok_or_else(|| format!("shift {} has staff but no start_time", shift.id))?;
+                let end_time = shift.end_time().ok_or_else(|| format!("shift {} has staff but no end_time", shift.id))?;
+                let mut found = unsafe { Box::<[std::mem::MaybeUninit<AssignedTo>; 1000]>::new_uninit().assume_init() };
+                let count = assigned_to_db_service
+                    .filter1000(
+                        |assigned_to: &AssignedTo| assigned_to.rota_id == id && assigned_to.staff_id == staff_id && assigned_to.shift_id == shift.id,
+                        &mut found,
+                    )
+                    .await
+                    .map_err(|error| format!("{error:?}"))?;
+                match found[..count].first().map(|assigned_to| unsafe { assigned_to.assume_init_read() }) {
+                    Some(stored) => {
+                        assigned_to_db_service
+                            .update_with_id(stored.id, &AssignedTo { start_time, end_time, status: AssignedTo::STATUS_FALSE, ..stored })
+                            .await
+                            .map_err(|error| format!("{error:?}"))?;
+                    }
+                    None => {
+                        let next_id = assigned_to_db_service.next_id().await;
+                        assigned_to_db_service
+                            .create_with_id(&AssignedTo { id: next_id.id(), rota_id: id, staff_id, shift_id: shift.id, start_time, end_time, status: AssignedTo::STATUS_FALSE })
+                            .await
+                            .map_err(|error| format!("{error:?}"))?;
+                        next_id.commit();
+                    }
+                }
             }
             Ok(Some(rota))
         }

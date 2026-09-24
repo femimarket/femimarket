@@ -1,6 +1,6 @@
+use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::StatusCode;
-use axum::Json;
 use axum::Router;
 use axum_extra::headers::authorization::Bearer;
 use axum_extra::headers::Authorization;
@@ -9,7 +9,7 @@ use axum_extra::TypedHeader;
 use crate::commands::serve::AppState;
 use crate::care::create_rota::CareCreateRota;
 use crate::care::rota::Rota;
-use crate::user::UserType;
+use crate::user::list_user::UserListUser;
 
 pub(crate) fn route() -> Router<AppState> {
     Router::new().route("/create-rota", axum::routing::post(create_rota))
@@ -19,8 +19,8 @@ pub(crate) fn route() -> Router<AppState> {
     post,
     path = "/create-rota",
     tag = "care",
-    request_body = CareCreateRota,
-    responses((status = OK, body = Rota), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String)),
+    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
+    responses((status = OK, body = Vec<u8>, content_type = "application/octet-stream"), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String)),
 )]
 #[tracing::instrument(
     skip_all,
@@ -33,10 +33,17 @@ pub(crate) fn route() -> Router<AppState> {
 pub(crate) async fn create_rota(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
-    Json(body): Json<CareCreateRota>,
-) -> Result<Json<Rota>, (StatusCode, String)> {
+    body: Bytes,
+) -> Result<axum::response::Response, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let user = crate::user::get_me::handle::get_me(&state.db_service, bearer.token())
+    let expected_stride = std::mem::size_of::<CareCreateRota>();
+    if body.len() != expected_stride {
+        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
+        span.record("status", 400).record("message", tracing::field::display(&message));
+        return Err((StatusCode::BAD_REQUEST, message));
+    }
+    let care_create_rota: CareCreateRota = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const CareCreateRota) };
+    let user = crate::user::get_me::handle::get_me(&state.database.list_user, bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -47,11 +54,11 @@ pub(crate) async fn create_rota(
             (StatusCode::UNAUTHORIZED, "no user with this password".to_string())
         })?;
     span.record("user", tracing::field::display(&user.id));
-    if user.user_type != UserType::Management {
+    if user.user_type != UserListUser::USER_TYPE_MANAGEMENT {
         span.record("status", 403).record("message", "only management may create a rota");
         return Err((StatusCode::FORBIDDEN, "only management may create a rota".to_string()));
     }
-    let rota = super::handle::create_rota(&state.db_service, &mut state.id_service.clone(), user.id, body)
+    let rota = super::handle::create_rota(&state.database.list_rota, user.id, care_create_rota)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -62,5 +69,6 @@ pub(crate) async fn create_rota(
             (StatusCode::INTERNAL_SERVER_ERROR, "insert returned no row".to_string())
         })?;
     span.record("status", 200);
-    Ok(Json(rota))
+    let bytes = unsafe { std::slice::from_raw_parts(&rota as *const Rota as *const u8, std::mem::size_of::<Rota>()) };
+    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
 }

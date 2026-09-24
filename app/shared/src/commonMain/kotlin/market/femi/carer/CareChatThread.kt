@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
@@ -55,7 +54,7 @@ import femi.app.shared.generated.resources.care_chat_reply
 import femi.app.shared.generated.resources.care_chat_send
 import kotlinx.coroutines.launch
 import market.femi.State
-import market.femi.chat.models.Reply
+import market.femi.models.ReplyRef
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -65,12 +64,13 @@ fun CareChatThread(state: State, id: Long?) {
     var error by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val loginRequestTitle = stringResource(Res.string.care_chat_login_request_title)
-    var replies by remember { mutableStateOf(emptyList<Reply>()) }
+    var replies by remember { mutableStateOf(ReplyRef(ByteArray(0))) }
     var replyingTo by remember { mutableStateOf<Long?>(null) }
     var reply by remember { mutableStateOf("") }
     LaunchedEffect(threadId) {
         try {
-            replies = threadId?.let { state.chat.replies(it) }.orEmpty()
+            val thread = threadId
+            replies = if (thread == null) ReplyRef(ByteArray(0)) else state.chat.listPostReplies(thread)
         } catch (e: Exception) {
             state.log.e(e) { "[CareChatThread] ${e.message}" }
             error = e.toString()
@@ -122,7 +122,7 @@ fun CareChatThread(state: State, id: Long?) {
                         onClick = {
                             scope.launch {
                                 try {
-                                    threadId = state.chat.post(loginRequestTitle).id
+                                    threadId = state.chat.createPost(loginRequestTitle).id().toLong()
                                 } catch (e: Exception) {
                                     state.log.e(e) { "[CareChatThread] ${e.message}" }
                                     error = e.toString()
@@ -134,11 +134,11 @@ fun CareChatThread(state: State, id: Long?) {
                         Text(stringResource(Res.string.care_chat_send))
                     }
                 }
-                itemsIndexed(replies) { index, message ->
-                    val mine = message.userId == state.user.user?.id
+                items(replies.size) { index ->
+                    val mine = state.user.user.size > 0 && replies.userId(index).toLong() == state.user.user.id().toLong()
                     val color = if (mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
-                    val firstOfRun = index == 0 || replies[index - 1].userId != message.userId
-                    val lastOfRun = index == replies.lastIndex || replies[index + 1].userId != message.userId
+                    val firstOfRun = index == 0 || replies.userId(index - 1) != replies.userId(index)
+                    val lastOfRun = index == replies.size - 1 || replies.userId(index + 1) != replies.userId(index)
                     Column(modifier = if (firstOfRun) Modifier.padding(top = 16.dp) else Modifier) {
                         Row(modifier = Modifier.height(IntrinsicSize.Min)) {
                             Column {
@@ -150,7 +150,7 @@ fun CareChatThread(state: State, id: Long?) {
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Text(
-                                                text = message.userId.toString().take(1).uppercase(),
+                                                text = replies.userId(index).toString().take(1).uppercase(),
                                                 style = MaterialTheme.typography.titleMedium,
                                                 color = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onTertiary,
                                             )
@@ -169,13 +169,13 @@ fun CareChatThread(state: State, id: Long?) {
                             }
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 ListItem(
-                                    headlineContent = { Text(message.body) },
-                                    supportingContent = { Text(message.createdAt.toString()) },
+                                    headlineContent = { Text(replies.body(index)) },
+                                    supportingContent = { Text(replies.createdAt(index).toString()) },
                                 )
                             }
                         }
-                        if (index == replies.lastIndex) {
-                            if (replyingTo == message.id) {
+                        if (index == replies.size - 1) {
+                            if (replyingTo == replies.id(index).toLong()) {
                                 val requester = remember { BringIntoViewRequester() }
                                 LaunchedEffect(Unit) { requester.bringIntoView() }
                                 OutlinedTextField(
@@ -191,10 +191,10 @@ fun CareChatThread(state: State, id: Long?) {
                                         scope.launch {
                                             try {
                                                 threadId?.let { sent ->
-                                                    state.chat.reply(sent, reply)
+                                                    state.chat.createReplies(sent, reply)
                                                     reply = ""
                                                     replyingTo = null
-                                                    replies = state.chat.replies(sent)
+                                                    replies = state.chat.listPostReplies(sent)
                                                 }
                                             } catch (e: Exception) {
                                                 state.log.e(e) { "[CareChatThread] ${e.message}" }
@@ -206,7 +206,7 @@ fun CareChatThread(state: State, id: Long?) {
                                     Text(stringResource(Res.string.care_chat_send))
                                 }
                             } else {
-                                OutlinedButton(modifier = Modifier.padding(start = 56.dp), onClick = { replyingTo = message.id }) {
+                                OutlinedButton(modifier = Modifier.padding(start = 56.dp), onClick = { replyingTo = replies.id(index).toLong() }) {
                                     Text(stringResource(Res.string.care_chat_reply))
                                 }
                             }

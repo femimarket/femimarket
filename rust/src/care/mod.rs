@@ -3,16 +3,27 @@
 pub mod assign_shifts;
 pub mod assigned_to;
 pub mod create_rota;
+pub mod get_my_rota;
 pub mod get_rota;
+pub mod get_shift;
+pub mod get_whitelists;
+pub mod list_assigned_to;
+pub mod list_holiday;
+pub mod list_nearby_shift;
+pub mod list_rota;
+pub mod list_service_user_shift;
+pub mod list_shift;
+pub mod list_weight;
+pub mod list_whitelist;
 pub mod solve_rota;
+pub mod update_shift_rule;
+pub mod update_shift_status;
 // pub mod assignment_types;
 // pub mod assignments;
-pub mod holidays;
 // pub mod blacklisted_workers;
 // pub mod blacklists;
 // pub mod break_rules;
 // pub mod bands;
-pub mod bans;
 // pub mod back_to_back_rules;
 // pub mod carer_rules;
 // pub mod clients;
@@ -28,7 +39,6 @@ pub mod weekly_hours;
 pub mod public_postcodes;
 // pub mod packages;
 pub mod rota;
-pub mod shifts;
 // pub mod staffs;
 // pub mod supervisions;
 // pub mod supervisors;
@@ -46,9 +56,7 @@ pub mod shifts;
 // pub mod weight_penalty_uncovered_visit;
 // pub mod weight_solver_max_seconds;
 // pub mod weight_solver_workers;
-pub mod weights;
 // pub mod whitelisted_workers;
-pub mod whitelists;
 // pub mod time_rules;
 
 pub async fn sync_travel_times(
@@ -257,17 +265,23 @@ pub async fn retime_shift(
 
 #[derive(utoipa::OpenApi)]
 #[openapi(info(title = "care-service"), paths(
-    shifts::list_shifts::route::list_shifts,
-    shifts::list_service_user_shifts::route::list_service_user_shifts,
-    shifts::get_shift::route::get_shift,
-    shifts::list_nearby_shifts::route::list_nearby_shifts,
-    shifts::get_rota::route::get_rota,
-    shifts::get_my_rota::route::get_my_rota,
-    shifts::update_status::route::update_status,
-    shifts::update_rule::route::update_rule,
-    create_rota::route::create_rota,
-    solve_rota::route::solve_rota,
     assign_shifts::route::assign_shifts,
+    assigned_to::route::assigned_to,
+    create_rota::route::create_rota,
+    get_my_rota::route::get_my_rota,
     get_rota::route::get_rota,
+    get_shift::route::get_shift,
+    get_whitelists::route::get_whitelists,
+    list_assigned_to::route::list_assigned_to,
+    list_holiday::route::list_holiday,
+    list_nearby_shift::route::list_nearby_shift,
+    list_rota::route::list_rota,
+    list_service_user_shift::route::list_service_user_shift,
+    list_shift::route::list_shift,
+    list_weight::route::list_weight,
+    list_whitelist::route::list_whitelist,
+    solve_rota::route::solve_rota,
+    update_shift_rule::route::update_shift_rule,
+    update_shift_status::route::update_shift_status,
 ))]
 pub struct ApiDoc;

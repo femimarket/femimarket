@@ -190,7 +190,7 @@ class MusicSongsState(
         state.isWorking = true
         try {
             val file = FileKit.openFilePicker(type = FileKitType.File("mp3")) ?: return@launch
-            state.musicService.songUpload(file.name, file.readBytes())
+            state.musicService.uploadSong(file.name, file.readBytes())
         } catch (e: Exception) {
             state.log.e(e) { "[addSong]" }
             state.errorMessage = e.toString()

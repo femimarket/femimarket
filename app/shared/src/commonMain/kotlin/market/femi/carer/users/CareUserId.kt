@@ -44,19 +44,19 @@ import market.femi.CareUserServiceUserAvailabilityRoute
 import market.femi.CareUserCreateUserNameRoute
 import market.femi.CareUserDateOfBirthRoute
 import market.femi.State
-import market.femi.user.models.User
+import market.femi.models.UserListUserRef
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CareUserId(state: State, id: Long) {
-    var serviceUser by remember { mutableStateOf<User?>(null) }
+    var serviceUser by remember { mutableStateOf(UserListUserRef(ByteArray(0))) }
     LaunchedEffect(id) {
-        serviceUser = state.care.getUser(id)
+        serviceUser = state.user.getUser(id)
     }
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { serviceUser?.let { Text(listOfNotNull(it.firstName, it.lastName).joinToString(" ") + " - CareUserId.kt", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+                title = { if (serviceUser.size > 0) Text(listOfNotNull(serviceUser.firstName(), serviceUser.lastName()).joinToString(" ") + " - CareUserId.kt", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 subtitle = { Text("Their profile, section by section") },
                 navigationIcon = {
                     IconButton(onClick = { state.nav.goBack() }) {
@@ -81,28 +81,29 @@ fun CareUserId(state: State, id: Long) {
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            serviceUser?.let {
+            if (serviceUser.size > 0) {
+                val it = serviceUser
                 ListItem(
                     overlineContent = { Text("Name") },
-                    headlineContent = { Text(listOfNotNull(it.firstName, it.lastName).joinToString(" ")) },
+                    headlineContent = { Text(listOfNotNull(it.firstName(), it.lastName()).joinToString(" ")) },
                     leadingContent = { Icon(Icons.Filled.Person, contentDescription = null) },
                     trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     tonalElevation = 1.dp,
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable { state.nav.backStack.add(CareUserCreateUserNameRoute(it.id)) },
+                        .clickable { state.nav.backStack.add(CareUserCreateUserNameRoute(it.id().toLong())) },
                 )
                 ListItem(
                     overlineContent = { Text("Date of birth") },
-                    headlineContent = { Text(it.dateOfBirth?.toString() ?: "Not set") },
+                    headlineContent = { Text(it.dateOfBirth()?.toString() ?: "Not set") },
                     leadingContent = { Icon(Icons.Filled.Cake, contentDescription = null) },
                     trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     tonalElevation = 1.dp,
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable { state.nav.backStack.add(CareUserDateOfBirthRoute(it.id)) },
+                        .clickable { state.nav.backStack.add(CareUserDateOfBirthRoute(it.id().toLong())) },
                 )
                 ListItem(
                     overlineContent = { Text("Availability") },
@@ -113,7 +114,7 @@ fun CareUserId(state: State, id: Long) {
                     tonalElevation = 1.dp,
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable { state.nav.backStack.add(CareUserServiceUserAvailabilityRoute(it.id)) },
+                        .clickable { state.nav.backStack.add(CareUserServiceUserAvailabilityRoute(it.id().toLong())) },
                 )
             }
         }

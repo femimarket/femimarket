@@ -16,8 +16,8 @@ enum Command {
         root_dir: std::path::PathBuf,
     },
     Serve {
-        #[arg(long, env = "DATABASE_PATH")]
-        database_path: String,
+        #[arg(long, env = "DATABASE_DIR")]
+        database_dir: String,
         #[arg(long, env = "MOTIS_URL")]
         motis_url: String,
         #[arg(long, env = "UI_DATABASE_URL")]
@@ -41,6 +41,20 @@ enum Command {
         #[arg(long, env = "FRPC_DIR")]
         frpc_dir: std::path::PathBuf,
     },
+    InitGeo {
+        #[arg(long, env = "DATABASE_DIR")]
+        database_dir: String,
+        #[arg(long, env = "INIT_GEO_FILES", required = true, num_args = 1.., value_delimiter = ',')]
+        files: Vec<std::path::PathBuf>,
+        #[arg(long, env = "INIT_GEO_POSTCODE")]
+        postcode: String,
+        #[arg(long, env = "INIT_GEO_LAT")]
+        lat: String,
+        #[arg(long, env = "INIT_GEO_LON")]
+        long: String,
+        #[arg(long, env = "INIT_GEO_COUNTRY", value_parser = |country: &str| <[u8; 2]>::try_from(country.as_bytes()).map_err(|_| format!("country {country:?} is not 2 bytes")))]
+        country: [u8; 2],
+    },
 }
 
 #[tokio::main]
@@ -62,7 +76,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     match cli.command {
         Command::Init { root_dir } => rust::commands::init::command::init(&root_dir).await,
         Command::Serve {
-            database_path,
+            database_dir,
             motis_url,
             ui_database_url,
             localisation_database_url,
@@ -76,8 +90,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             frpc_dir,
         } => {
             rust::commands::serve::command::serve(
-                rust::db_service::graph::GraphDbService::new(database_path.as_str())?,
-                rust::id_service::graph::GraphIdService::new(database_path.as_str(), std::sync::Arc::new(tokio::sync::Mutex::new(())))?,
+                rust::commands::serve::database::Database::init(&database_dir).await?,
                 &motis_url,
                 &ui_database_url,
                 &localisation_database_url,
@@ -89,6 +102,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 &php_fpm,
                 &postgres_datadir,
                 &frpc_dir,
+            )
+            .await
+        }
+        Command::InitGeo { database_dir, files, postcode, lat, long, country } => {
+            rust::commands::init_geo::command::init_geo(
+                &rust::commands::serve::database::Database::init(&database_dir).await?.list_geo,
+                &files,
+                &postcode,
+                &lat,
+                &long,
+                country,
             )
             .await
         }

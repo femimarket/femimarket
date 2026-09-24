@@ -20,7 +20,11 @@ import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import market.femi.Server
 import market.femi.State
-import market.femi.user.models.UserType
+import market.femi.models.USER_LIST_USER_TYPE_CANDIDATE
+import market.femi.models.USER_LIST_USER_TYPE_COMPANY
+import market.femi.models.USER_LIST_USER_TYPE_MANAGEMENT
+import market.femi.models.USER_LIST_USER_TYPE_SERVICE_USER
+import market.femi.models.USER_LIST_USER_TYPE_STAFF
 
 @Composable
 fun CareServers(state: State) {
@@ -50,16 +54,18 @@ fun CareServers(state: State) {
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 Column(Modifier.selectableGroup()) {
-                    state.user.user?.let { user ->
+                    val user = state.user.user
+                    if (user.size > 0) {
                         ListItem(
                             headlineContent = {
                                 Text(
-                                    when (user.userType) {
-                                        UserType.ServiceUser -> "Service user"
-                                        UserType.Staff -> "Staff"
-                                        UserType.Candidate -> "Candidate"
-                                        UserType.Management -> "Management"
-                                        UserType.Company -> "Company"
+                                    when (user.userType()) {
+                                        USER_LIST_USER_TYPE_SERVICE_USER -> "Service user"
+                                        USER_LIST_USER_TYPE_STAFF -> "Staff"
+                                        USER_LIST_USER_TYPE_CANDIDATE -> "Candidate"
+                                        USER_LIST_USER_TYPE_MANAGEMENT -> "Management"
+                                        USER_LIST_USER_TYPE_COMPANY -> "Company"
+                                        else -> error("user type ${user.userType()}")
                                     },
                                 )
                             },

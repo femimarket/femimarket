@@ -1,8 +1,10 @@
 pub mod handle;
 pub mod route;
 
-#[derive(serde::Deserialize, utoipa::ToSchema)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
 pub struct UserUpdateDateOfBirth {
-    pub date_of_birth: chrono::NaiveDate,
-    pub reason: String,
+    pub id: u64,
+    pub date_of_birth: i32,
+    pub reason: [u8; 32],
 }

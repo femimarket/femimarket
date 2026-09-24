@@ -51,6 +51,7 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -65,16 +66,34 @@ import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalTime
 import market.femi.State
-import market.femi.care.models.Gender
-import market.femi.care.models.Shift
-import market.femi.care.models.ShiftUpdateRule
-import market.femi.care.models.ShiftType
+import market.femi.models.CARE_LIST_SHIFT_GENDER_FEMALE
+import market.femi.models.CARE_LIST_SHIFT_GENDER_MALE
+import market.femi.models.CARE_LIST_SHIFT_TYPE_BEDTIME30
+import market.femi.models.CARE_LIST_SHIFT_TYPE_BEDTIME45
+import market.femi.models.CARE_LIST_SHIFT_TYPE_BEDTIME60
+import market.femi.models.CARE_LIST_SHIFT_TYPE_BREAKFAST30
+import market.femi.models.CARE_LIST_SHIFT_TYPE_BREAKFAST45
+import market.femi.models.CARE_LIST_SHIFT_TYPE_BREAKFAST60
+import market.femi.models.CARE_LIST_SHIFT_TYPE_LIVE_IN
+import market.femi.models.CARE_LIST_SHIFT_TYPE_LONG_HOURS
+import market.femi.models.CARE_LIST_SHIFT_TYPE_LUNCH30
+import market.femi.models.CARE_LIST_SHIFT_TYPE_LUNCH45
+import market.femi.models.CARE_LIST_SHIFT_TYPE_LUNCH60
+import market.femi.models.CARE_LIST_SHIFT_TYPE_TEA30
+import market.femi.models.CARE_LIST_SHIFT_TYPE_TEA45
+import market.femi.models.CARE_LIST_SHIFT_TYPE_TEA60
+import market.femi.models.CARE_LIST_SHIFT_TYPE_WAKING_NIGHT
+import market.femi.models.CareListShiftRef
+import market.femi.models.availabilityLabel
+import market.femi.models.genderLabel
+import market.femi.models.shiftTypeLabel
+
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CareUserServiceUserShift(state: State, id: Long) {
-    var shift by remember { mutableStateOf<Shift?>(null) }
-    var draftShift by remember { mutableStateOf<Shift?>(null) }
+    var shift by remember { mutableStateOf(CareListShiftRef(ByteArray(0))) }
+    var draftShift by remember { mutableStateOf(CareListShiftRef(ByteArray(0))) }
     var reason by remember { mutableStateOf("") }
     var reasonDialog by remember { mutableStateOf(false) }
     var shiftTypeExpanded by remember { mutableStateOf(false) }
@@ -84,14 +103,16 @@ fun CareUserServiceUserShift(state: State, id: Long) {
     var idealStartDialog by remember { mutableStateOf(false) }
     var permissionedFromDialog by remember { mutableStateOf(false) }
     var permissionedToDialog by remember { mutableStateOf(false) }
+    var rev by remember { mutableIntStateOf(0) }
     LaunchedEffect(id) {
-        shift = state.care.getShift(id)
-        draftShift = shift
+        val shiftRef = state.care.getShift(id)
+        shift = shiftRef
+        draftShift = CareListShiftRef(shiftRef.bytes.copyOf())
     }
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { draftShift?.let { Text("${it.availability.value} Rules - CareUserServiceUserShift.kt", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+                title = { if (draftShift.size > 0) Text("${draftShift.availabilityLabel()} Rules - CareUserServiceUserShift.kt", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 subtitle = { Text("Each week's rota is built from these rules.") },
                 navigationIcon = {
                     IconButton(onClick = { state.nav.goBack() }) {
@@ -101,7 +122,7 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                 actions = {
                     IconButton(
                         onClick = { reasonDialog = true },
-                        enabled = draftShift != shift,
+                        enabled = rev > 0 && !draftShift.bytes.contentEquals(shift.bytes),
                     ) {
                         Icon(Icons.Filled.Check, contentDescription = "Save")
                     }
@@ -137,7 +158,9 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }
-            draftShift?.let { draft ->
+            if (draftShift.size > 0) {
+                val draft = draftShift
+                rev.let {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -155,7 +178,7 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                         onExpandedChange = { shiftTypeExpanded = it },
                     ) {
                         OutlinedTextField(
-                            value = draft.shiftType?.value ?: "",
+                            value = draft.shiftType()?.let { shiftTypeLabel(it) } ?: "",
                             onValueChange = {},
                             readOnly = true,
                             label = { Text("Shift type") },
@@ -173,15 +196,17 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                             DropdownMenuItem(
                                 text = { Text("Not set") },
                                 onClick = {
-                                    draftShift = draft.copy(shiftType = null)
+                                    draft.write(shiftType = null)
+                                    rev++
                                     shiftTypeExpanded = false
                                 },
                             )
-                            ShiftType.entries.forEach { shiftType ->
+                            shiftTypes.forEach { shiftType ->
                                 DropdownMenuItem(
-                                    text = { Text(shiftType.value) },
+                                    text = { Text(shiftTypeLabel(shiftType)) },
                                     onClick = {
-                                        draftShift = draft.copy(shiftType = shiftType)
+                                        draft.write(shiftType = shiftType)
+                                        rev++
                                         shiftTypeExpanded = false
                                     },
                                 )
@@ -203,7 +228,7 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     OutlinedTextField(
-                        value = draft.earliestStart ?: "",
+                        value = draft.earliestStart()?.let { LocalTime.fromSecondOfDay(it.toInt()).toString() } ?: "",
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Time") },
@@ -217,7 +242,7 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                         },
                         singleLine = true,                    )
                     if (earliestStartDialog) {
-                        val time = draft.earliestStart?.let { LocalTime.parse(it) }
+                        val time = draft.earliestStart()?.let { LocalTime.fromSecondOfDay(it.toInt()) }
                         val timePickerState = rememberTimePickerState(
                             initialHour = time?.hour ?: 9,
                             initialMinute = time?.minute ?: 0,
@@ -261,10 +286,10 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                                         Spacer(modifier = Modifier.weight(1f))
                                         TextButton(onClick = { earliestStartDialog = false }) { Text("Cancel") }
                                         TextButton(onClick = {
-                                            draftShift = draft.copy(
-                                                earliestStart = timePickerState.hour.toString().padStart(2, '0') + ":" +
-                                                    timePickerState.minute.toString().padStart(2, '0') + ":00",
+                                            draft.write(
+                                                earliestStart = (timePickerState.hour * 3600 + timePickerState.minute * 60).toUInt(),
                                             )
+                                            rev++
                                             earliestStartDialog = false
                                         }) { Text("OK") }
                                     }
@@ -287,7 +312,7 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     OutlinedTextField(
-                        value = draft.latestStart ?: "",
+                        value = draft.latestStart()?.let { LocalTime.fromSecondOfDay(it.toInt()).toString() } ?: "",
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Time") },
@@ -301,7 +326,7 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                         },
                         singleLine = true,                    )
                     if (latestStartDialog) {
-                        val time = draft.latestStart?.let { LocalTime.parse(it) }
+                        val time = draft.latestStart()?.let { LocalTime.fromSecondOfDay(it.toInt()) }
                         val timePickerState = rememberTimePickerState(
                             initialHour = time?.hour ?: 9,
                             initialMinute = time?.minute ?: 0,
@@ -345,10 +370,10 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                                         Spacer(modifier = Modifier.weight(1f))
                                         TextButton(onClick = { latestStartDialog = false }) { Text("Cancel") }
                                         TextButton(onClick = {
-                                            draftShift = draft.copy(
-                                                latestStart = timePickerState.hour.toString().padStart(2, '0') + ":" +
-                                                    timePickerState.minute.toString().padStart(2, '0') + ":00",
+                                            draft.write(
+                                                latestStart = (timePickerState.hour * 3600 + timePickerState.minute * 60).toUInt(),
                                             )
+                                            rev++
                                             latestStartDialog = false
                                         }) { Text("OK") }
                                     }
@@ -371,7 +396,7 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     OutlinedTextField(
-                        value = draft.idealStart ?: "",
+                        value = draft.idealStart()?.let { LocalTime.fromSecondOfDay(it.toInt()).toString() } ?: "",
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Time") },
@@ -385,7 +410,7 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                         },
                         singleLine = true,                    )
                     if (idealStartDialog) {
-                        val time = draft.idealStart?.let { LocalTime.parse(it) }
+                        val time = draft.idealStart()?.let { LocalTime.fromSecondOfDay(it.toInt()) }
                         val timePickerState = rememberTimePickerState(
                             initialHour = time?.hour ?: 9,
                             initialMinute = time?.minute ?: 0,
@@ -429,10 +454,10 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                                         Spacer(modifier = Modifier.weight(1f))
                                         TextButton(onClick = { idealStartDialog = false }) { Text("Cancel") }
                                         TextButton(onClick = {
-                                            draftShift = draft.copy(
-                                                idealStart = timePickerState.hour.toString().padStart(2, '0') + ":" +
-                                                    timePickerState.minute.toString().padStart(2, '0') + ":00",
+                                            draft.write(
+                                                idealStart = (timePickerState.hour * 3600 + timePickerState.minute * 60).toUInt(),
                                             )
+                                            rev++
                                             idealStartDialog = false
                                         }) { Text("OK") }
                                     }
@@ -455,7 +480,7 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     OutlinedTextField(
-                        value = draft.permissionedFrom ?: "",
+                        value = draft.permissionedFrom()?.let { LocalTime.fromSecondOfDay(it.toInt()).toString() } ?: "",
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Time") },
@@ -469,7 +494,7 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                         },
                         singleLine = true,                    )
                     if (permissionedFromDialog) {
-                        val time = draft.permissionedFrom?.let { LocalTime.parse(it) }
+                        val time = draft.permissionedFrom()?.let { LocalTime.fromSecondOfDay(it.toInt()) }
                         val timePickerState = rememberTimePickerState(
                             initialHour = time?.hour ?: 9,
                             initialMinute = time?.minute ?: 0,
@@ -513,10 +538,10 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                                         Spacer(modifier = Modifier.weight(1f))
                                         TextButton(onClick = { permissionedFromDialog = false }) { Text("Cancel") }
                                         TextButton(onClick = {
-                                            draftShift = draft.copy(
-                                                permissionedFrom = timePickerState.hour.toString().padStart(2, '0') + ":" +
-                                                    timePickerState.minute.toString().padStart(2, '0') + ":00",
+                                            draft.write(
+                                                permissionedFrom = (timePickerState.hour * 3600 + timePickerState.minute * 60).toUInt(),
                                             )
+                                            rev++
                                             permissionedFromDialog = false
                                         }) { Text("OK") }
                                     }
@@ -539,7 +564,7 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     OutlinedTextField(
-                        value = draft.permissionedTo ?: "",
+                        value = draft.permissionedTo()?.let { LocalTime.fromSecondOfDay(it.toInt()).toString() } ?: "",
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Time") },
@@ -553,7 +578,7 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                         },
                         singleLine = true,                    )
                     if (permissionedToDialog) {
-                        val time = draft.permissionedTo?.let { LocalTime.parse(it) }
+                        val time = draft.permissionedTo()?.let { LocalTime.fromSecondOfDay(it.toInt()) }
                         val timePickerState = rememberTimePickerState(
                             initialHour = time?.hour ?: 9,
                             initialMinute = time?.minute ?: 0,
@@ -597,10 +622,10 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                                         Spacer(modifier = Modifier.weight(1f))
                                         TextButton(onClick = { permissionedToDialog = false }) { Text("Cancel") }
                                         TextButton(onClick = {
-                                            draftShift = draft.copy(
-                                                permissionedTo = timePickerState.hour.toString().padStart(2, '0') + ":" +
-                                                    timePickerState.minute.toString().padStart(2, '0') + ":00",
+                                            draft.write(
+                                                permissionedTo = (timePickerState.hour * 3600 + timePickerState.minute * 60).toUInt(),
                                             )
+                                            rev++
                                             permissionedToDialog = false
                                         }) { Text("OK") }
                                     }
@@ -623,8 +648,8 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     OutlinedTextField(
-                        value = draft.durationMins?.toString() ?: "",
-                        onValueChange = { draftShift = draft.copy(durationMins = it.toIntOrNull()) },
+                        value = draft.durationMins()?.toString() ?: "",
+                        onValueChange = { draft.write(durationMins = it.toIntOrNull()); rev++ },
                         label = { Text("Minutes") },
                         supportingText = { Text("Whole minutes.") },
                         placeholder = { Text("Not set") },
@@ -647,8 +672,8 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     OutlinedTextField(
-                        value = draft.maxLateMins?.toString() ?: "",
-                        onValueChange = { draftShift = draft.copy(maxLateMins = it.toIntOrNull()) },
+                        value = draft.maxLateMins()?.toString() ?: "",
+                        onValueChange = { draft.write(maxLateMins = it.toIntOrNull()); rev++ },
                         label = { Text("Minutes") },
                         supportingText = { Text("Whole minutes.") },
                         placeholder = { Text("Not set") },
@@ -671,8 +696,8 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     OutlinedTextField(
-                        value = draft.weight.toString(),
-                        onValueChange = { value -> value.toIntOrNull()?.let { draftShift = draft.copy(weight = it) } },
+                        value = draft.weight().toString(),
+                        onValueChange = { value -> value.toIntOrNull()?.let { draft.write(weight = it); rev++ } },
                         label = { Text("Weight") },
                         supportingText = { Text("A whole number.") },
                         leadingIcon = { Icon(Icons.Filled.Scale, contentDescription = null) },
@@ -693,8 +718,8 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     OutlinedTextField(
-                        value = draft.maxEarlyLeaveMin.toString(),
-                        onValueChange = { value -> value.toIntOrNull()?.let { draftShift = draft.copy(maxEarlyLeaveMin = it) } },
+                        value = draft.maxEarlyLeaveMin().toString(),
+                        onValueChange = { value -> value.toIntOrNull()?.let { draft.write(maxEarlyLeaveMin = it); rev++ } },
                         label = { Text("Minutes") },
                         supportingText = { Text("Whole minutes.") },
                         leadingIcon = { Icon(Icons.Filled.Schedule, contentDescription = null) },
@@ -716,8 +741,8 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     OutlinedTextField(
-                        value = draft.staffsEarlyLeaveCount.toString(),
-                        onValueChange = { value -> value.toIntOrNull()?.let { draftShift = draft.copy(staffsEarlyLeaveCount = it) } },
+                        value = draft.staffsEarlyLeaveCount().toString(),
+                        onValueChange = { value -> value.toIntOrNull()?.let { draft.write(staffsEarlyLeaveCount = it); rev++ } },
                         label = { Text("Staff") },
                         supportingText = { Text("A number of staff.") },
                         leadingIcon = { Icon(Icons.Filled.Groups, contentDescription = null) },
@@ -738,8 +763,8 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     OutlinedTextField(
-                        value = draft.staffsRequired.toString(),
-                        onValueChange = { value -> value.toIntOrNull()?.let { draftShift = draft.copy(staffsRequired = it) } },
+                        value = draft.staffsRequired().toString(),
+                        onValueChange = { value -> value.toIntOrNull()?.let { draft.write(staffsRequired = it); rev++ } },
                         label = { Text("Staff") },
                         supportingText = { Text("A number of staff.") },
                         leadingIcon = { Icon(Icons.Filled.Groups, contentDescription = null) },
@@ -764,7 +789,7 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                         onExpandedChange = { genderExpanded = it },
                     ) {
                         OutlinedTextField(
-                            value = draft.gender?.value ?: "",
+                            value = draft.gender()?.let { genderLabel(it) } ?: "",
                             onValueChange = {},
                             readOnly = true,
                             label = { Text("Gender") },
@@ -782,21 +807,24 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                             DropdownMenuItem(
                                 text = { Text("Not set") },
                                 onClick = {
-                                    draftShift = draft.copy(gender = null)
+                                    draft.write(gender = null)
+                                    rev++
                                     genderExpanded = false
                                 },
                             )
-                            Gender.entries.forEach { gender ->
+                            genders.forEach { gender ->
                                 DropdownMenuItem(
-                                    text = { Text(gender.value) },
+                                    text = { Text(genderLabel(gender)) },
                                     onClick = {
-                                        draftShift = draft.copy(gender = gender)
+                                        draft.write(gender = gender)
+                                        rev++
                                         genderExpanded = false
                                     },
                                 )
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -818,30 +846,31 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                     onClick = {
                         reasonDialog = false
                         state.scope.launch {
-                            draftShift?.let { draft ->
+                            if (draftShift.size > 0) {
+                                val draft = draftShift
                                 state.care.updateShiftRule(
-                                    draft.id,
-                                    ShiftUpdateRule(
-                                        maxEarlyLeaveMin = draft.maxEarlyLeaveMin,
-                                        reason = reason,
-                                        staffsEarlyLeaveCount = draft.staffsEarlyLeaveCount,
-                                        staffsRequired = draft.staffsRequired,
-                                        status = draft.status,
-                                        weight = draft.weight,
-                                        durationMins = draft.durationMins,
-                                        earliestStart = draft.earliestStart,
-                                        gender = draft.gender,
-                                        idealStart = draft.idealStart,
-                                        latestStart = draft.latestStart,
-                                        maxLateMins = draft.maxLateMins,
-                                        permissionedFrom = draft.permissionedFrom,
-                                        permissionedTo = draft.permissionedTo,
-                                        shiftType = draft.shiftType,
-                                    ),
+                                    id = draft.id().toLong(),
+                                    status = draft.status(),
+                                    shiftType = draft.shiftType(),
+                                    earliestStart = draft.earliestStart(),
+                                    latestStart = draft.latestStart(),
+                                    idealStart = draft.idealStart(),
+                                    permissionedFrom = draft.permissionedFrom(),
+                                    permissionedTo = draft.permissionedTo(),
+                                    durationMins = draft.durationMins(),
+                                    maxLateMins = draft.maxLateMins(),
+                                    weight = draft.weight(),
+                                    maxEarlyLeaveMin = draft.maxEarlyLeaveMin(),
+                                    staffsEarlyLeaveCount = draft.staffsEarlyLeaveCount(),
+                                    gender = draft.gender(),
+                                    staffsRequired = draft.staffsRequired(),
+                                    reason = reason,
                                 )
                             }
-                            shift = state.care.getShift(id)
-                            draftShift = shift
+                            val shiftRef = state.care.getShift(id)
+                            shift = shiftRef
+                            draftShift = CareListShiftRef(shiftRef.bytes.copyOf())
+                            rev = 0
                             reason = ""
                         }
                     },
@@ -857,3 +886,13 @@ fun CareUserServiceUserShift(state: State, id: Long) {
         )
     }
 }
+
+private val shiftTypes = listOf(
+    CARE_LIST_SHIFT_TYPE_BREAKFAST30, CARE_LIST_SHIFT_TYPE_BREAKFAST45, CARE_LIST_SHIFT_TYPE_BREAKFAST60,
+    CARE_LIST_SHIFT_TYPE_LUNCH30, CARE_LIST_SHIFT_TYPE_LUNCH45, CARE_LIST_SHIFT_TYPE_LUNCH60,
+    CARE_LIST_SHIFT_TYPE_TEA30, CARE_LIST_SHIFT_TYPE_TEA45, CARE_LIST_SHIFT_TYPE_TEA60,
+    CARE_LIST_SHIFT_TYPE_BEDTIME30, CARE_LIST_SHIFT_TYPE_BEDTIME45, CARE_LIST_SHIFT_TYPE_BEDTIME60,
+    CARE_LIST_SHIFT_TYPE_LONG_HOURS, CARE_LIST_SHIFT_TYPE_WAKING_NIGHT, CARE_LIST_SHIFT_TYPE_LIVE_IN,
+)
+
+private val genders = listOf(CARE_LIST_SHIFT_GENDER_FEMALE, CARE_LIST_SHIFT_GENDER_MALE)

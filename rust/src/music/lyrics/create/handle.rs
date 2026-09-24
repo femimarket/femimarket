@@ -2,14 +2,12 @@ use crate::db_service::DbService;
 use crate::id_service::IdService;
 
 use crate::commands::serve::AppState;
-use crate::music::lyrics::Lyrics;
+use crate::music::lyrics::MusicLyrics;
 
-pub(crate) async fn create(state: &AppState, id_service: &mut impl IdService, body: super::LyricsCreate) -> Result<Lyrics, Box<dyn std::error::Error + Send + Sync>> {
-    let id = id_service.next_id().await?;
-    let lyrics = state
-        .db_service
-        .create_with_id::<Lyrics>(serde_json::json!({ "id": id, "lyrics": body.lyrics }))
-        .await?;
-    id_service.commit_id().await?;
+pub(crate) async fn create(state: &AppState, body: super::LyricsCreate) -> Result<MusicLyrics, Box<dyn std::error::Error + Send + Sync>> {
+    let next_id = state.database.list_lyrics.next_id().await;
+    let lyrics = MusicLyrics { id: next_id.id(), lyrics: body.lyrics };
+    state.database.list_lyrics.create_with_id(&lyrics).await.map_err(|error| format!("{error:?}"))?;
+    next_id.commit();
     Ok(lyrics)
 }

@@ -38,18 +38,19 @@ import androidx.window.core.layout.WindowSizeClass
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import market.femi.State
-import market.femi.user.models.User
+import market.femi.models.UserListUserRef
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CareUserDateOfBirth(state: State, id: Long) {
-    var serviceUser by remember { mutableStateOf<User?>(null) }
+    var serviceUser by remember { mutableStateOf(UserListUserRef(ByteArray(0))) }
     LaunchedEffect(id) {
-        serviceUser = state.care.getUser(id)
+        serviceUser = state.user.getUser(id)
     }
     var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -60,7 +61,7 @@ fun CareUserDateOfBirth(state: State, id: Long) {
                 working = true
                 error = null
                 try {
-                    state.care.updateDateOfBirth(id, Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.UTC).date)
+                    state.user.updateDateOfBirth(id, Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.UTC).date, "date of birth set")
                     state.nav.goBack()
                 } catch (e: Exception) {
                     error = e.toString()
@@ -106,9 +107,10 @@ fun CareUserDateOfBirth(state: State, id: Long) {
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            serviceUser?.let { loaded ->
+            if (serviceUser.size > 0) {
+                val loaded = serviceUser
                 val picker = rememberDatePickerState(
-                    initialSelectedDateMillis = loaded.dateOfBirth?.atStartOfDayIn(TimeZone.UTC)?.toEpochMilliseconds(),
+                    initialSelectedDateMillis = loaded.dateOfBirth()?.let { LocalDate.fromEpochDays(it).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds() },
                     selectableDates = object : SelectableDates {
                         override fun isSelectableDate(utcTimeMillis: Long): Boolean =
                             utcTimeMillis <= Clock.System.now().toEpochMilliseconds()

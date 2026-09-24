@@ -1,0 +1,84 @@
+care:
+  assign_shifts: assigns staff to the shifts of a rota
+  create_rota: new rota from a note
+  get_rota: "every rota row: the staff user, the assignment and the shift"
+  get_whitelists: the whitelists, staff paired with the shift they may cover
+  solve_rota: runs the solver over a rota
+  shifts:
+    get_my_rota: the signed-in staff member's own shifts
+    get_rota: "the rota by shift: service user, parent, staffs and the shift"
+    get_shift: one shift by id
+    list_service_user_shifts: the 35 shifts of one service user
+    list_shifts: every shift
+    update_status: ticks or unticks a shift, allocating the slot
+    list_nearby_shifts:
+      desc: shifts within a travel range of a postcode
+      path: /shifts/list-nearby-shifts/{postcode}/{min}/{max}
+    update_rule:
+      desc: changes the rules the rota must honour for one shift
+      fields:
+        id: u64
+        status: u8
+        shift_type: { type: u8, optional: true }
+        earliest_start: { type: u32, optional: true }
+        latest_start: { type: u32, optional: true }
+        ideal_start: { type: u32, optional: true }
+        permissioned_from: { type: u32, optional: true }
+        permissioned_to: { type: u32, optional: true }
+        duration_mins: { type: i32, optional: true }
+        max_late_mins: { type: i32, optional: true }
+        weight: i32
+        max_early_leave_min: i32
+        staffs_early_leave_count: i32
+        gender: { type: u8, optional: true }
+        staffs_required: i32
+        reason: { type: text, len: 32 }
+
+chat:
+  create_post: starts a thread
+  create_replies: replies to a thread
+  list_post_replies: every reply on a thread
+  list_user_posts: every thread a user started
+
+geo:
+  get_geo: the lat and long of a postcode
+
+music:
+  lyrics:
+    create: stores a set of lyrics
+  assets:
+    create: uploads a file as an asset
+    upload_image: uploads an image as an asset
+    song:
+      upload: uploads a song and reads its tags
+      extract_genre: the genre of an uploaded song
+      extract_image: the cover image of an uploaded song
+      extract_lyrics: the lyrics of an uploaded song
+
+travel:
+  compute_journey: the travel time between two points
+
+user:
+  users:
+    create_company: new company user
+    create_service_user: new service user from a first and last name
+    get_me: the signed-in user, found by the bearer token
+    get_user: one user by id
+    list_candidates: every candidate
+    list_companies: every company
+    list_service_users: every service user
+    list_staffs: every staff member
+    list_users: users matching a query
+    login_anonymously: new candidate with a generated username and password
+    update_date_of_birth: sets a user's date of birth
+    update_user: changes a user's own details
+    update_address:
+      desc: changes a user's address
+      fields:
+        id: u64
+        address_line1: { type: text, len: 32, optional: true }
+        address_line2: { type: text, len: 32, optional: true }
+        town: { type: text, len: 8, optional: true }
+        postcode: { type: text, len: 8, optional: true }
+        country: { type: text, len: 2, optional: true }
+        reason: { type: text, len: 32 }

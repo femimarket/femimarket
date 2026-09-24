@@ -1,26 +1,24 @@
-use geo_service::postcodes::Postcode;
-use travel_service::travel::Travel;
-use crate::user::User;
+use crate::geo::list_geo::GeoListGeo;
+use crate::travel::Travel;
+use crate::user::list_user::UserListUser;
 
-use crate::care::bans::Ban;
-use crate::care::holidays::Holiday;
-use crate::care::shifts::Shift;
-use crate::care::weights::Weight;
-use crate::care::whitelists::Whitelist;
+use crate::care::list_holiday::CareListHoliday;
+use crate::care::list_shift::CareListShift;
+use crate::care::list_weight::CareListWeight;
+use crate::care::list_whitelist::CareListWhitelist;
 
 pub async fn rota(
-    shifts: Vec<Shift>,
-    users: Vec<User>,
-    whitelists: Vec<Whitelist>,
-    bans: Vec<Ban>,
-    holidays: Vec<Holiday>,
+    shifts: Vec<CareListShift>,
+    users: Vec<UserListUser>,
+    whitelists: Vec<CareListWhitelist>,
+    holidays: Vec<CareListHoliday>,
     travels: Vec<Travel>,
-    coords: Vec<Postcode>,
-    weights: Vec<Weight>,
-) -> Result<Vec<Shift>, Box<dyn std::error::Error + Send + Sync>> {
+    coords: Vec<GeoListGeo>,
+    weights: Vec<CareListWeight>,
+) -> Result<Vec<CareListShift>, Box<dyn std::error::Error + Send + Sync>> {
     let staffs = users
         .iter()
-        .filter(|user| whitelists.iter().any(|whitelist| user.id == whitelist.staff_id))
+        .filter(|user| whitelists.iter().any(|whitelist| whitelist.b_kind == CareListWhitelist::B_KIND_SHIFT && user.id == whitelist.staff_id))
         .cloned()
         .collect::<Vec<_>>();
     let service_users = users
@@ -33,7 +31,6 @@ pub async fn rota(
         &staffs,
         &service_users,
         &whitelists,
-        &bans,
         &holidays,
         &travels,
         &coords,
@@ -43,10 +40,10 @@ pub async fn rota(
     solved.iter().for_each(|shift| {
         tracing::info!(
             shift = shift.id,
-            staff1_id = ?shift.staff1_id,
-            staff2_id = ?shift.staff2_id,
-            start_time = ?shift.start_time,
-            end_time = ?shift.end_time
+            staff1_id = ?shift.staff1_id(),
+            staff2_id = ?shift.staff2_id(),
+            start_time = ?shift.start_time(),
+            end_time = ?shift.end_time()
         )
     });
     Ok(solved)

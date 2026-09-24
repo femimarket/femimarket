@@ -1,3 +1,3 @@
 pub mod command;
-pub mod openapi;
+// pub mod openapi;
 mod kotlin;

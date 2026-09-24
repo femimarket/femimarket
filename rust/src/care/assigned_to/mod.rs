@@ -1,7 +1,19 @@
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+pub mod handle;
+pub mod route;
+
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
 pub struct AssignedTo {
-    pub id: i64,
-    pub start_time: chrono::NaiveTime,
-    pub end_time: chrono::NaiveTime,
-    pub status: bool,
+    pub id: u64,
+    pub rota_id: u64,
+    pub staff_id: u64,
+    pub shift_id: u64,
+    pub start_time: u32,
+    pub end_time: u32,
+    pub status: u8,
+}
+
+impl AssignedTo {
+    pub const STATUS_FALSE: u8 = 0;
+    pub const STATUS_TRUE: u8 = 1;
 }

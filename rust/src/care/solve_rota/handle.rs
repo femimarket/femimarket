@@ -1,16 +1,29 @@
-use crate::care::shifts::Shift;
-use crate::care::solve_rota::CareSolveRota;
+use crate::db_service::DbService;
 
-pub(crate) async fn solve_rota(body: CareSolveRota) -> Result<Vec<Shift>, Box<dyn std::error::Error + Send + Sync>> {
-    crate::commands::rota::solve::command::rota(
-        body.shifts,
-        body.users,
-        body.whitelists,
-        body.bans,
-        body.holidays,
-        body.travels,
-        body.coords,
-        body.weights,
+use crate::care::list_shift::CareListShift;
+
+pub(crate) async fn solve_rota(
+    shift_db_service: &impl DbService,
+    whitelist_db_service: &impl DbService,
+    holiday_db_service: &impl DbService,
+    user_db_service: &impl DbService,
+    weight_db_service: &impl DbService,
+    geo_db_service: &impl DbService,
+    motis_url: &str,
+    company_id: u64,
+    availability: Vec<u8>,
+) -> Result<Vec<CareListShift>, Box<dyn std::error::Error + Send + Sync>> {
+    let (shifts, users, whitelists, holidays, travels, coords, weights) = crate::commands::rota::solve::args::args(
+        shift_db_service,
+        whitelist_db_service,
+        holiday_db_service,
+        user_db_service,
+        weight_db_service,
+        geo_db_service,
+        motis_url,
+        company_id,
+        availability,
     )
-    .await
+    .await?;
+    crate::commands::rota::solve::command::rota(shifts, users, whitelists, holidays, travels, coords, weights).await
 }

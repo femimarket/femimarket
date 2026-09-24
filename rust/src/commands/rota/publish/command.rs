@@ -2,7 +2,7 @@ use crate::db_service::DbService;
 
 use crate::care::assigned_to::AssignedTo;
 use crate::care::rota::Rota;
-use crate::care::shifts::Shift;
+use crate::care::list_shifts::Shift;
 use crate::edges::Edge;
 
 pub async fn publish(

@@ -44,17 +44,17 @@ import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
 import market.femi.CareUserIdRoute
 import market.femi.State
-import market.femi.user.models.User
+import market.femi.models.UserListUserRef
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CareUserCreateUserName(state: State, id: Long?) {
-    var serviceUser by remember { mutableStateOf<User?>(null) }
+    var serviceUser by remember { mutableStateOf(UserListUserRef(ByteArray(0))) }
     LaunchedEffect(id) {
-        id?.let { serviceUser = state.care.getUser(it) }
+        id?.let { serviceUser = state.user.getUser(it) }
     }
-    var firstName by remember(serviceUser) { mutableStateOf(serviceUser?.firstName.orEmpty()) }
-    var lastName by remember(serviceUser) { mutableStateOf(serviceUser?.lastName.orEmpty()) }
+    var firstName by remember(serviceUser) { mutableStateOf(if (serviceUser.size > 0) serviceUser.firstName().orEmpty() else "") }
+    var lastName by remember(serviceUser) { mutableStateOf(if (serviceUser.size > 0) serviceUser.lastName().orEmpty() else "") }
     var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val create = {
@@ -62,8 +62,8 @@ fun CareUserCreateUserName(state: State, id: Long?) {
             working = true
             error = null
             try {
-                val user = state.care.createServiceUser(firstName, lastName)
-                state.nav.backStack.add(CareUserIdRoute(user.id))
+                val user = state.user.createServiceUser(firstName, lastName)
+                state.nav.backStack.add(CareUserIdRoute(user.id().toLong()))
             } catch (e: Exception) {
                 error = e.toString()
             } finally {

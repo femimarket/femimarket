@@ -1,23 +1,22 @@
 use axum::extract::State;
 use axum::http::StatusCode;
-use axum::Json;
 use axum::Router;
 use axum_extra::headers::authorization::Bearer;
 use axum_extra::headers::Authorization;
 use axum_extra::TypedHeader;
 
 use crate::commands::serve::AppState;
-use crate::user::User;
+use crate::user::list_user::UserListUser;
 
 pub(crate) fn route() -> Router<AppState> {
-    Router::new().route("/users/list-candidates", axum::routing::get(list_candidates))
+    Router::new().route("/list-candidates", axum::routing::get(list_candidates))
 }
 
 #[utoipa::path(
     get,
-    path = "/users/list-candidates",
+    path = "/list-candidates",
     tag = "users",
-    responses((status = OK, body = Vec<User>), (status = UNAUTHORIZED, body = String)),
+    responses((status = OK, body = Vec<u8>, content_type = "application/octet-stream"), (status = UNAUTHORIZED, body = String)),
 )]
 #[tracing::instrument(
     skip_all,
@@ -30,9 +29,9 @@ pub(crate) fn route() -> Router<AppState> {
 pub(crate) async fn list_candidates(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
-) -> Result<Json<Vec<User>>, (StatusCode, String)> {
+) -> Result<axum::response::Response, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let user = crate::user::get_me::handle::get_me(&state.db_service, bearer.token())
+    let user = crate::user::get_me::handle::get_me(&state.database.list_user, bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -43,14 +42,13 @@ pub(crate) async fn list_candidates(
             (StatusCode::UNAUTHORIZED, "no user with this password".to_string())
         })?;
     span.record("user", tracing::field::display(&user.id));
-    super::handle::list_candidates(&state.db_service, &user)
+    let users = super::handle::list_candidates(&state.database.list_user, &user)
         .await
-        .map(|users| {
-            span.record("status", 200);
-            Json(users)
-        })
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
             (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
-        })
+        })?;
+    span.record("status", 200);
+    let bytes = unsafe { std::slice::from_raw_parts(users.as_ptr() as *const u8, users.len() * std::mem::size_of::<UserListUser>()) };
+    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
 }

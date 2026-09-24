@@ -1,7 +1,8 @@
 pub mod handle;
 pub mod route;
 
-#[derive(serde::Deserialize, utoipa::ToSchema)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
 pub struct LyricsCreate {
-    pub lyrics: String,
+    pub lyrics: [u8; 2048],
 }

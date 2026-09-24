@@ -254,7 +254,7 @@ fun AppLogin(
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }
-            if (state.user.user != null) {
+            if (state.user.user.size > 0) {
                 Button(onClick = onEnter) {
                     Text("Enter")
                 }

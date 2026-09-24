@@ -26,8 +26,7 @@ pub struct Service {
 }
 
 pub async fn serve(
-    db_service: crate::db_service::graph::GraphDbService,
-    id_service: crate::id_service::graph::GraphIdService,
+    database: super::database::Database,
     motis_url: &str,
     ui_database_url: &str,
     localisation_database_url: &str,
@@ -126,22 +125,51 @@ pub async fn serve(
     config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
     let tls = axum_server::tls_rustls::RustlsConfig::from_config(std::sync::Arc::new(config));
 
-    let mut postgres = super::postgres::postgres(pg_dir, geo_database_url).await?;
     let mut couchdb = super::couch::couch().await?;
     let mut phpfm = super::phpfm::phpfm(wp_dir)?;
     let mut frpc = super::frpc::frpc(frpc_dir)?;
     let client = reqwest::Client::new();
 
     let apps = Router::new()
-        .nest("/api/care", Router::new().merge(crate::care::shifts::route::route()).merge(crate::care::create_rota::route::route()).merge(crate::care::solve_rota::route::route()).merge(crate::care::assign_shifts::route::route()).merge(crate::care::get_rota::route::route()))
+        .nest(
+            "/api/care",
+            Router::new()
+                .merge(crate::care::assign_shifts::route::route())
+                .merge(crate::care::assigned_to::route::route())
+                .merge(crate::care::create_rota::route::route())
+                .merge(crate::care::get_my_rota::route::route())
+                .merge(crate::care::get_rota::route::route())
+                .merge(crate::care::get_shift::route::route())
+                .merge(crate::care::get_whitelists::route::route())
+                .merge(crate::care::list_assigned_to::route::route())
+                .merge(crate::care::list_holiday::route::route())
+                .merge(crate::care::list_nearby_shift::route::route())
+                .merge(crate::care::list_rota::route::route())
+                .merge(crate::care::list_service_user_shift::route::route())
+                .merge(crate::care::list_shift::route::route())
+                .merge(crate::care::list_weight::route::route())
+                .merge(crate::care::list_whitelist::route::route())
+                .merge(crate::care::solve_rota::route::route())
+                .merge(crate::care::update_shift_rule::route::route())
+                .merge(crate::care::update_shift_status::route::route()),
+        )
         .nest("/api/user", Router::new().merge(crate::user::route::route()))
-        .nest("/api/chat", Router::new().merge(crate::chat::posts::route::route()).merge(crate::chat::replies::route::route()))
+        .nest("/api/chat", Router::new().merge(crate::chat::route::route()))
         .nest("/api/travel", Router::new().merge(crate::travel::compute_journey::route::route()))
+        .nest("/api/geo", Router::new().merge(crate::geo::route::route()))
         .nest(
             "/api/music",
             Router::new()
-                .merge(crate::music::assets::route::route())
-                .merge(crate::music::lyrics::route::route())
+                .merge(crate::music::upload_song::route::route())
+                .merge(crate::music::upload_image::route::route())
+                .merge(crate::music::create_asset_link::route::route())
+                .merge(crate::music::create_lyrics::route::route())
+                .merge(crate::music::extract_genre::route::route())
+                .merge(crate::music::extract_image::route::route())
+                .merge(crate::music::extract_lyrics::route::route())
+                .merge(crate::music::list_asset::route::route())
+                .merge(crate::music::list_asset_link::route::route())
+                .merge(crate::music::list_lyrics::route::route())
                 .route("/", post(crate::music::api::handler::api)),
         )
         .layer(DefaultBodyLimit::max((1024 * 1024) * 30))
@@ -153,8 +181,7 @@ pub async fn serve(
         )
         .layer(axum::middleware::from_fn(super::log_requests))
         .with_state(super::AppState {
-            db_service,
-            id_service,
+            database: std::sync::Arc::new(database),
             geo_database_url: geo_database_url.to_string(),
             motis_url: motis_url.to_string(),
             fs_url: media_dir.to_string_lossy().into_owned(),
@@ -164,7 +191,6 @@ pub async fn serve(
         .merge(apps)
         .nest("/api/ui", ui_service::commands::serve::start_server(ui_database_url).await?)
         .nest("/api/localisation", localisation_service::commands::serve::start_server(localisation_database_url).await?)
-        .nest("/api/geo", geo_service::commands::serve::start_server(geo_database_url, user_url).await?)
         .route("/blog", get(|| async { Redirect::temporary("/blog/") }))
         .nest("/blog/", wordpress_service::commands::serve::start_server(wp_dir, php_fpm).await?)
         .merge(super::web::web(web_dir, media_dir).await?);
@@ -224,15 +250,14 @@ pub async fn serve(
         _ = terminate.recv() => {}
     }
 
-    tracing::info!("interrupting postgres, couchdb, php-fpm, frpc and every service");
-    for pid in [postgres.id(), couchdb.id(), phpfm.id(), frpc.id()].into_iter().flatten() {
+    tracing::info!("interrupting couchdb, php-fpm, frpc and every service");
+    for pid in [couchdb.id(), phpfm.id(), frpc.id()].into_iter().flatten() {
         unsafe { libc::kill(pid as libc::pid_t, libc::SIGINT) };
     }
     for pid in childs.iter().filter_map(|child| child.id()) {
         unsafe { libc::kill(-(pid as libc::pid_t), libc::SIGINT) };
     }
     let stopped = async {
-        postgres.wait().await?;
         couchdb.wait().await?;
         phpfm.wait().await?;
         frpc.wait().await?;

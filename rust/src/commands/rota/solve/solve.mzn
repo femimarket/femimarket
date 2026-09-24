@@ -1,4 +1,5 @@
 enum Transport = {Public, Car1, Scooter0, Bike0};
+enum BKind = {Shift, Staff};
 
 array[int] of int: shifts_service_user_id;
 array[int] of int: shifts_availability;
@@ -65,9 +66,8 @@ array[int] of opt int: service_users_distinct_staff_per_day;
 array[int] of opt int: service_users_staff_call_per_day;
 
 array[int] of int: whitelists_staff_id;
-array[int] of int: whitelists_shift_id;
-array[int] of int: bans_staff1_id;
-array[int] of int: bans_staff2_id;
+array[int] of int: whitelists_b_id;
+array[int] of int: whitelists_b_kind;
 array[int] of int: holidays_staff_id;
 array[int] of int: holidays_availability;
 array[int] of int: holidays_is_on;
@@ -108,7 +108,8 @@ function int: client_postcode(int: s) = service_users_postcode[shifts_service_us
 function int: window_from(int: s) = if occurs(shifts_permissioned_from[s]) then deopt(shifts_permissioned_from[s]) else shifts_earliest_start[s] endif;
 function int: window_to(int: s) = if occurs(shifts_permissioned_to[s]) then deopt(shifts_permissioned_to[s]) else shifts_latest_start[s] endif;
 function int: seats(Transport: tr) = if tr = Car1 then 1 else 0 endif;
-function bool: whitelisted(int: s, int: t) = exists(w in index_set(whitelists_staff_id))(whitelists_shift_id[w] = s /\ whitelists_staff_id[w] = t);
+function bool: whitelisted(int: s, int: t) = exists(w in index_set(whitelists_staff_id))(to_enum(BKind, whitelists_b_kind[w]) = Shift /\ whitelists_b_id[w] = s /\ whitelists_staff_id[w] = t);
+function bool: whitelisted_with(int: t1, int: t2) = exists(w in index_set(whitelists_staff_id))(to_enum(BKind, whitelists_b_kind[w]) = Staff /\ ((whitelists_staff_id[w] = t1 /\ whitelists_b_id[w] = t2) \/ (whitelists_staff_id[w] = t2 /\ whitelists_b_id[w] = t1)));
 function bool: on_holiday(int: s, int: t) = exists(h in index_set(holidays_staff_id))(holidays_staff_id[h] = t /\ holidays_is_on[h] = 1 /\ holidays_availability[h] = shifts_availability[s]);
 function bool: gender_ok(int: s, int: t) =
     if absent(shifts_gender[s]) then true elseif absent(staffs_gender[t]) then true else deopt(staffs_gender[t]) = deopt(shifts_gender[s]) endif;
@@ -188,7 +189,7 @@ constraint forall(s in SHIFT where occurs(shifts_start_time[s]))(start_time[s] =
 constraint forall(s in SHIFT)(sum(t in STAFF)(covered[s, t]) + uncovered[s] = shifts_staffs_required[s]);
 constraint forall(s in SHIFT, t in STAFF where not allowed(s, t))(not covered[s, t]);
 constraint forall(s in SHIFT, t in STAFF where pinned(s, t))(covered[s, t]);
-constraint forall(b in index_set(bans_staff1_id), s in SHIFT)(bool2int(covered[s, bans_staff1_id[b]]) + bool2int(covered[s, bans_staff2_id[b]]) <= 1);
+constraint forall(s in SHIFT, t1, t2 in STAFF where shifts_staffs_required[s] >= 2 /\ t1 < t2 /\ not whitelisted_with(t1, t2))(bool2int(covered[s, t1]) + bool2int(covered[s, t2]) <= 1);
 
 constraint forall(s in SHIFT, t in STAFF)(
     late_mins[s, t] <= shifts_max_late_mins[s] /\
@@ -254,4 +255,4 @@ constraint penalty =
 
 solve minimize penalty;
 
-output ["[\(fix(penalty)),[" ++ join(",", ["[\(s),\(t),\(fix(start_time[s]))]" | s in SHIFT, t in STAFF where fix(covered[s, t])]) ++ "]]"];
+output ["\(fix(penalty))" ++ concat([" \(s) \(t) \(fix(start_time[s]))" | s in SHIFT, t in STAFF where fix(covered[s, t])])];

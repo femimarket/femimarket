@@ -47,22 +47,22 @@ import androidx.window.core.layout.WindowSizeClass
 import market.femi.CareUserCreateUserNameRoute
 import market.femi.CareUserIdRoute
 import market.femi.State
-import market.femi.user.models.User
+import market.femi.models.UserListUserRef
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CareUserList(state: State) {
     val tabs = listOf("Service users", "Staff", "Candidates", "Companies")
     var tab by remember { mutableIntStateOf(0) }
-    var users by remember { mutableStateOf<List<User>?>(null) }
+    var users by remember { mutableStateOf(UserListUserRef(ByteArray(0))) }
     LaunchedEffect(tab) {
-        users = null
+        users = UserListUserRef(ByteArray(0))
         try {
             users = when (tab) {
-                0 -> state.care.listServiceUsers()
-                1 -> state.care.listStaffs()
-                2 -> state.care.listCandidates()
-                else -> state.care.listCompanies()
+                0 -> state.user.listServiceUsers()
+                1 -> state.user.listStaffs()
+                2 -> state.user.listCandidates()
+                else -> state.user.listCompanies()
             }
         } catch (e: Exception) {
             state.log.e(e) { "[CareUserList] ${tabs[tab].lowercase()} load failed: ${e.message}" }
@@ -113,7 +113,7 @@ fun CareUserList(state: State) {
                         .padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    users?.forEach { user ->
+                    for (index in 0 until users.size) {
                         ListItem(
                             overlineContent = {
                                 Text(
@@ -125,18 +125,18 @@ fun CareUserList(state: State) {
                                     },
                                 )
                             },
-                            headlineContent = { Text(listOfNotNull(user.firstName, user.lastName).joinToString(" ")) },
+                            headlineContent = { Text(listOfNotNull(users.firstName(index), users.lastName(index)).joinToString(" ")) },
                             leadingContent = { Icon(Icons.Filled.Person, contentDescription = null) },
                             trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                             tonalElevation = 1.dp,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
-                                .clickable { state.nav.backStack.add(CareUserIdRoute(user.id)) },
+                                .clickable { state.nav.backStack.add(CareUserIdRoute(users.id(index).toLong())) },
                         )
                     }
                 }
-                if (users?.isEmpty() == true) {
+                if (users.size == 0) {
                     Text("No ${tabs[tab].lowercase()} yet", modifier = Modifier.align(Alignment.Center))
                 }
             }

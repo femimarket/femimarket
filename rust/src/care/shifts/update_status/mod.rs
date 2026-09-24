@@ -1,8 +1,10 @@
 pub mod handle;
 pub mod route;
 
-#[derive(serde::Deserialize, utoipa::ToSchema)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
 pub struct ShiftUpdateStatus {
-    pub status: bool,
-    pub reason: String,
+    pub id: u64,
+    pub status: u8,
+    pub reason: [u8; 32],
 }

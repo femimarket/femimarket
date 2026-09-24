@@ -1,24 +1,23 @@
 use axum::extract::State;
 use axum::http::StatusCode;
-use axum::Json;
 use axum::Router;
 use axum_extra::headers::authorization::Bearer;
 use axum_extra::headers::Authorization;
 use axum_extra::TypedHeader;
 
 use crate::commands::serve::AppState;
-use crate::user::User;
+use crate::user::list_user::UserListUser as User;
 
 pub(crate) fn route() -> Router<AppState> {
-    Router::new().route("/users/get-me", axum::routing::get(get_me))
+    Router::new().route("/get-me", axum::routing::get(get_me))
 }
 
 #[utoipa::path(
     get,
-    path = "/users/get-me",
+    path = "/get-me",
     tag = "users",
     security(("bearer" = [])),
-    responses((status = OK, body = User), (status = UNAUTHORIZED, body = String)),
+    responses((status = OK, body = Vec<u8>, content_type = "application/octet-stream"), (status = UNAUTHORIZED, body = String)),
 )]
 #[tracing::instrument(
     skip_all,
@@ -31,9 +30,9 @@ pub(crate) fn route() -> Router<AppState> {
 pub(crate) async fn get_me(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
-) -> Result<Json<User>, (StatusCode, String)> {
+) -> Result<axum::response::Response, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let user = super::handle::get_me(&state.db_service, bearer.token())
+    let user = super::handle::get_me(&state.database.list_user, bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -45,5 +44,6 @@ pub(crate) async fn get_me(
         })?;
     span.record("user", tracing::field::display(&user.id));
     span.record("status", 200);
-    Ok(Json(user))
+    let bytes = unsafe { std::slice::from_raw_parts(&user as *const User as *const u8, std::mem::size_of::<User>()) };
+    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
 }

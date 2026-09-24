@@ -1,6 +1,5 @@
 use axum::extract::State;
 use axum::http::StatusCode;
-use axum::Json;
 use axum::Router;
 use axum_extra::headers::authorization::Bearer;
 use axum_extra::headers::Authorization;
@@ -17,7 +16,7 @@ pub(crate) fn route() -> Router<AppState> {
     get,
     path = "/shifts/get-my-rota",
     tag = "shifts",
-    responses((status = OK, body = Vec<ShiftRota>), (status = UNAUTHORIZED, body = String)),
+    responses((status = OK, body = Vec<u8>, content_type = "application/octet-stream"), (status = UNAUTHORIZED, body = String)),
 )]
 #[tracing::instrument(
     skip_all,
@@ -30,9 +29,9 @@ pub(crate) fn route() -> Router<AppState> {
 pub(crate) async fn get_my_rota(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
-) -> Result<Json<Vec<ShiftRota>>, (StatusCode, String)> {
+) -> Result<axum::response::Response, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let user = crate::user::get_me::handle::get_me(&state.db_service, bearer.token())
+    let user = crate::user::get_me::handle::get_me(&state.database.list_user, bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -43,14 +42,13 @@ pub(crate) async fn get_my_rota(
             (StatusCode::UNAUTHORIZED, "no user with this password".to_string())
         })?;
     span.record("user", tracing::field::display(&user.id));
-    super::handle::get_my_rota(&state.db_service, user.id)
+    let shift_rotas = super::handle::get_my_rota(&state.database.list_user, &state.database.list_shift, user.id)
         .await
-        .map(|shifts| {
-            span.record("status", 200);
-            Json(shifts)
-        })
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
             (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
-        })
+        })?;
+    span.record("status", 200);
+    let bytes = unsafe { std::slice::from_raw_parts(shift_rotas.as_ptr() as *const u8, shift_rotas.len() * std::mem::size_of::<ShiftRota>()) };
+    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
 }

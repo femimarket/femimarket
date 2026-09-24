@@ -1,6 +1,6 @@
-use axum::extract::{Path, State};
+use axum::body::Bytes;
+use axum::extract::State;
 use axum::http::StatusCode;
-use axum::Json;
 use axum::Router;
 use axum_extra::headers::authorization::Bearer;
 use axum_extra::headers::Authorization;
@@ -8,19 +8,18 @@ use axum_extra::TypedHeader;
 
 use crate::commands::serve::AppState;
 use crate::user::update_date_of_birth::UserUpdateDateOfBirth;
-use crate::user::{User, UserType};
+use crate::user::list_user::UserListUser;
 
 pub(crate) fn route() -> Router<AppState> {
-    Router::new().route("/users/{id}/update-date-of-birth", axum::routing::post(update_date_of_birth))
+    Router::new().route("/update-date-of-birth", axum::routing::post(update_date_of_birth))
 }
 
 #[utoipa::path(
     post,
-    path = "/users/{id}/update-date-of-birth",
+    path = "/update-date-of-birth",
     tag = "users",
-    params(("id" = i64, Path)),
-    request_body = UserUpdateDateOfBirth,
-    responses((status = OK, body = User), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
+    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
+    responses((status = OK, body = Vec<u8>, content_type = "application/octet-stream"), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
 )]
 #[tracing::instrument(
     skip_all,
@@ -33,11 +32,17 @@ pub(crate) fn route() -> Router<AppState> {
 pub(crate) async fn update_date_of_birth(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
-    Path(id): Path<i64>,
-    Json(body): Json<UserUpdateDateOfBirth>,
-) -> Result<Json<User>, (StatusCode, String)> {
+    body: Bytes,
+) -> Result<axum::response::Response, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let caller = crate::user::get_me::handle::get_me(&state.db_service, bearer.token())
+    let expected_stride = std::mem::size_of::<UserUpdateDateOfBirth>();
+    if body.len() != expected_stride {
+        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
+        span.record("status", 400).record("message", tracing::field::display(&message));
+        return Err((StatusCode::BAD_REQUEST, message));
+    }
+    let user_update_date_of_birth: UserUpdateDateOfBirth = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const UserUpdateDateOfBirth) };
+    let caller = crate::user::get_me::handle::get_me(&state.database.list_user, bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -48,22 +53,21 @@ pub(crate) async fn update_date_of_birth(
             (StatusCode::UNAUTHORIZED, "no user with this password".to_string())
         })?;
     span.record("user", tracing::field::display(&caller.id));
-    if caller.user_type != UserType::Management {
+    if caller.user_type != UserListUser::USER_TYPE_MANAGEMENT {
         span.record("status", 403).record("message", "only management may set a date of birth");
         return Err((StatusCode::FORBIDDEN, "only management may set a date of birth".to_string()));
     }
-    super::handle::update_date_of_birth(&state.db_service, id, caller.id, body)
+    let user = super::handle::update_date_of_birth(&state.database.list_user, user_update_date_of_birth.id, caller.id, user_update_date_of_birth)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
             (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
         })?
-        .map(|user| {
-            span.record("status", 200);
-            Json(user)
-        })
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, format!("no user {id}"))
-        })
+            span.record("status", 404).record("message", tracing::field::display(&user_update_date_of_birth.id));
+            (StatusCode::NOT_FOUND, format!("no user {}", user_update_date_of_birth.id))
+        })?;
+    span.record("status", 200);
+    let bytes = unsafe { std::slice::from_raw_parts(&user as *const UserListUser as *const u8, std::mem::size_of::<UserListUser>()) };
+    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
 }

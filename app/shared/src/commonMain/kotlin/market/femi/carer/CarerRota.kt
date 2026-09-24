@@ -55,22 +55,20 @@ import market.femi.ActiveShowState
 import market.femi.State
 import market.femi.Timeline
 import market.femi.TimelineData
-import market.femi.care.models.CareGetRota
-import market.femi.care.models.RotaCreate
+import market.femi.models.CareGetRotaRef
 import market.femi.services.LogService
 import market.femi.services.createRealLogService
 import org.jetbrains.compose.resources.stringResource
 
-fun minuteOf(time: String): Int =
-    time.substring(0, 2).toInt() * 60 + time.substring(3, 5).toInt()
+fun minuteOf(time: UInt): Int = (time / 60u).toInt()
 
 fun clockOf(minute: Int): String =
     "${(minute / 60).toString().padStart(2, '0')}:${(minute % 60).toString().padStart(2, '0')}"
 
 class CareRotaState(private val state: State) : ActiveShowState(load = { state.isWorking = it }) {
     private val log: LogService = createRealLogService("CareRotaState")
-    var careGetRotas by mutableStateOf<List<CareGetRota>>(emptyList())
-    val users by derivedStateOf { careGetRotas.map { it.user }.distinctBy { it.id } }
+    var careGetRotas by mutableStateOf(CareGetRotaRef(ByteArray(0)))
+    var rows by mutableStateOf(0)
     val timelineDatas = mutableStateMapOf<Pair<Int, Int>, TimelineData>()
     var chosen by mutableStateOf<Pair<Int, Int>?>(null)
     var note by mutableStateOf("")
@@ -80,25 +78,39 @@ class CareRotaState(private val state: State) : ActiveShowState(load = { state.i
         working(state.scope, log, ::getRota.name, requireShown = false, setWorking = { state.isWorking = it }) {
             careGetRotas = state.care.getRota()
             timelineDatas.clear()
-            timelineDatas.putAll(users.flatMapIndexed { row, user ->
-                listOf((row to 0) to TimelineData(id = "carer-${user.id}", endMs = 0, label = user.firstName.orEmpty())) +
-                    careGetRotas.filter { it.user.id == user.id }.map { careGetRota ->
-                        (row to minuteOf(careGetRota.assignedTo.startTime) * 60_000) to TimelineData(
-                            id = "${user.id}-${careGetRota.shift.id}",
-                            endMs = minuteOf(careGetRota.assignedTo.endTime) * 60_000,
-                            label = "${careGetRota.shift.serviceUserId}",
-                        )
+            val rowUserIds = LongArray(careGetRotas.size)
+            var rowCount = 0
+            for (index in 0 until careGetRotas.size) {
+                val userId = careGetRotas.userId(index)
+                var row = -1
+                for (candidate in 0 until rowCount) {
+                    if (rowUserIds[candidate] == userId.toLong()) {
+                        row = candidate
+                        break
                     }
-            })
+                }
+                if (row == -1) {
+                    row = rowCount
+                    rowUserIds[row] = userId.toLong()
+                    rowCount++
+                    timelineDatas[row to 0] = TimelineData(id = "carer-$userId", endMs = 0, label = careGetRotas.userFirstName(index).orEmpty())
+                }
+                timelineDatas[row to minuteOf(careGetRotas.assignedToStartTime(index)) * 60_000] = TimelineData(
+                    id = "$userId-${careGetRotas.shiftId(index)}",
+                    endMs = minuteOf(careGetRotas.assignedToEndTime(index)) * 60_000,
+                    label = "${careGetRotas.shiftServiceUserId(index)}",
+                )
+            }
+            rows = rowCount
         }
     }
 
     fun createRota() {
         working(state.scope, log, ::createRota.name) {
-            val rota = state.care.createRota(RotaCreate(note = note.trim()))
+            val rota = state.care.createRota(note.trim())
             hide()
             note = ""
-            state.scope.launch { snackbarHostState.showSnackbar("Rota ${rota.id} created") }
+            state.scope.launch { snackbarHostState.showSnackbar("Rota ${rota.id()} created") }
         }
     }
 }
@@ -145,14 +157,21 @@ fun CarerRota(state: State) {
             Timeline(
                 cells = state.careApp.careRotaState.timelineDatas,
                 length = 24.hours,
-                rows = state.careApp.careRotaState.users.size,
+                rows = state.careApp.careRotaState.rows,
                 viewFrom = 7.hours,
                 onSelect = { coord, _ -> state.careApp.careRotaState.chosen = coord },
                 modifier = Modifier.fillMaxWidth().weight(1f),
             )
             state.careApp.careRotaState.chosen?.let { coord ->
                 state.careApp.careRotaState.timelineDatas[coord]?.let { data ->
-                    val shift = state.careApp.careRotaState.careGetRotas.firstOrNull { "${it.user.id}-${it.shift.id}" == data.id }?.shift
+                    val careGetRotas = state.careApp.careRotaState.careGetRotas
+                    var staffsRequired = 0
+                    for (index in 0 until careGetRotas.size) {
+                        if ("${careGetRotas.userId(index)}-${careGetRotas.shiftId(index)}" == data.id) {
+                            staffsRequired = careGetRotas.shiftStaffsRequired(index)
+                            break
+                        }
+                    }
                     val startMinute = coord.second / 60_000
                     Row(
                         modifier = Modifier
@@ -164,7 +183,7 @@ fun CarerRota(state: State) {
                             Text(data.label, style = MaterialTheme.typography.titleMedium)
                             Text(
                                 text = "${clockOf(startMinute)}–${clockOf(data.endMs / 60_000)}" +
-                                    if ((shift?.staffsRequired ?: 0) > 1) " · double-up" else "",
+                                    if (staffsRequired > 1) " · double-up" else "",
                                 style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                             )
                         }

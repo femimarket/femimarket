@@ -1,5 +1,10 @@
-pub mod posts;
-pub mod replies;
+pub mod create_post;
+pub mod create_reply;
+pub mod list_post;
+pub mod list_post_reply;
+pub mod list_reply;
+pub mod list_user_post;
+pub mod route;
 
 use crate::commands::serve::SecurityAddon;
 
@@ -8,10 +13,12 @@ use crate::commands::serve::SecurityAddon;
     info(title = "chat-service"),
     servers((url = "https://femi.market/api/chat")),
     paths(
-        crate::chat::posts::list_user_posts::route::list_user_posts,
-        crate::chat::posts::create::route::create,
-        crate::chat::replies::list_post_replies::route::list_post_replies,
-        crate::chat::replies::create::route::create,
+        crate::chat::create_post::route::create_post,
+        crate::chat::create_reply::route::create_reply,
+        crate::chat::list_post::route::list_post,
+        crate::chat::list_post_reply::route::list_post_reply,
+        crate::chat::list_reply::route::list_reply,
+        crate::chat::list_user_post::route::list_user_post,
     ),
     modifiers(&SecurityAddon),
 )]

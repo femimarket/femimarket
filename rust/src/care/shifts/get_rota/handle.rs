@@ -4,51 +4,49 @@ use super::ShiftRota;
 use crate::care::shifts::Shift;
 use crate::user::User;
 
-pub(crate) async fn get_rota(db_service: &impl DbService) -> Result<Vec<ShiftRota>, Box<dyn std::error::Error + Send + Sync>> {
-    let users = db_service.limit1000::<User>().await?;
-    Ok(db_service
-        .limit1000::<Shift>()
-        .await?
-        .into_iter()
-        .filter(|shift| shift.status)
+pub(crate) async fn get_rota(
+    user_db_service: &impl DbService,
+    shift_db_service: &impl DbService,
+) -> Result<Vec<ShiftRota>, Box<dyn std::error::Error + Send + Sync>> {
+    let mut found_users =
+        unsafe { Box::<[std::mem::MaybeUninit<User>; 1000]>::new_uninit().assume_init() };
+    let user_count = user_db_service
+        .limit1000(&mut found_users)
+        .await
+        .map_err(|error| format!("{error:?}"))?;
+    let users = found_users[..user_count]
+        .iter()
+        .map(|user| unsafe { user.assume_init_read() })
+        .map(|mut user| {
+            user.set_password(None);
+            user
+        })
+        .collect::<Vec<_>>();
+    let mut found_shifts =
+        unsafe { Box::<[std::mem::MaybeUninit<Shift>; 1000]>::new_uninit().assume_init() };
+    let shift_count = shift_db_service
+        .limit1000(&mut found_shifts)
+        .await
+        .map_err(|error| format!("{error:?}"))?;
+    Ok(found_shifts[..shift_count]
+        .iter()
+        .map(|shift| unsafe { shift.assume_init_read() })
+        .filter(|shift| shift.status == Shift::STATUS_TRUE)
         .filter_map(|shift| {
             Some(ShiftRota {
-                service_user: users
-                    .iter()
-                    .find(|user| user.id == shift.service_user_id)
-                    .map(|user| User { password: None, ..user.clone() })?,
-                parent: users
-                    .iter()
-                    .find(|user| user.id == shift.company_id)
-                    .map(|user| User { password: None, ..user.clone() })?,
-                staffs: users
-                    .iter()
-                    .filter(|user| shift.staff1_id == Some(user.id) || shift.staff2_id == Some(user.id))
-                    .map(|user| User { password: None, ..user.clone() })
-                    .collect(),
-                id: shift.id,
-                availability: shift.availability,
-                shift_type: shift.shift_type,
-                earliest_start: shift.earliest_start,
-                latest_start: shift.latest_start,
-                ideal_start: shift.ideal_start,
-                permissioned_from: shift.permissioned_from,
-                permissioned_to: shift.permissioned_to,
-                duration_mins: shift.duration_mins,
-                max_late_mins: shift.max_late_mins,
-                start_time: shift.start_time,
-                end_time: shift.end_time,
-                weight: shift.weight,
-                max_early_leave_min: shift.max_early_leave_min,
-                staffs_early_leave_count: shift.staffs_early_leave_count,
-                gender: shift.gender,
-                staffs_required: shift.staffs_required,
-                status: shift.status,
-                reason: shift.reason,
-                created_by: shift.created_by,
-                updated_by: shift.updated_by,
-                created_at: shift.created_at,
-                updated_at: shift.updated_at,
+                service_user: *users.iter().find(|user| user.id == shift.service_user_id)?,
+                parent: *users.iter().find(|user| user.id == shift.company_id)?,
+                staffs: [
+                    shift
+                        .staff1_id()
+                        .and_then(|staff_id| users.iter().find(|user| user.id == staff_id).copied())
+                        .unwrap_or(unsafe { std::mem::zeroed::<User>() }),
+                    shift
+                        .staff2_id()
+                        .and_then(|staff_id| users.iter().find(|user| user.id == staff_id).copied())
+                        .unwrap_or(unsafe { std::mem::zeroed::<User>() }),
+                ],
+                shift,
             })
         })
         .collect())

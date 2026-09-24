@@ -1,7 +1,6 @@
 use axum::http::StatusCode;
 use futures::stream::{StreamExt, TryStreamExt};
 use std::collections::HashSet;
-use travel_service::travel::Travel;
 
 const CONCURRENT_REQUESTS: usize = 10;
 

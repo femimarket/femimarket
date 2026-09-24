@@ -4,7 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Chat
@@ -40,18 +39,18 @@ import femi.app.shared.generated.resources.care_chat_start_chat
 import femi.app.shared.generated.resources.care_nav_chat
 import market.femi.Footer
 import market.femi.State
-import market.femi.chat.models.Post
+import market.femi.models.PostRef
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CareChatList(state: State) {
-    var posts by remember { mutableStateOf(emptyList<Post>()) }
+    var posts by remember { mutableStateOf(PostRef(ByteArray(0))) }
     var error by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         try {
-            posts = state.chat.posts(state.user.user!!.id)
+            posts = state.chat.listUserPosts(state.user.user.id().toLong())
         } catch (e: Exception) {
             state.log.e(e) { "[CareChatList] ${e.message}" }
             error = e.toString()
@@ -106,10 +105,10 @@ fun CareChatList(state: State) {
         when {
             error.isNotEmpty() -> Text(error, modifier = Modifier.padding(padding).padding(24.dp))
             else -> LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
-                items(posts) { post ->
+                items(posts.size) { index ->
                     ListItem(
-                        headlineContent = { Text(post.body) },
-                        modifier = Modifier.clickable { state.nav.openCareChatThread(post.id) },
+                        headlineContent = { Text(posts.body(index)) },
+                        modifier = Modifier.clickable { state.nav.openCareChatThread(posts.id(index).toLong()) },
                     )
                 }
             }

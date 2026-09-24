@@ -1,6 +1,6 @@
-use axum::extract::{Path, State};
+use axum::body::Bytes;
+use axum::extract::State;
 use axum::http::StatusCode;
-use axum::Json;
 use axum::Router;
 use axum_extra::headers::authorization::Bearer;
 use axum_extra::headers::Authorization;
@@ -9,19 +9,18 @@ use axum_extra::TypedHeader;
 use crate::commands::serve::AppState;
 use crate::care::shifts::update_rule::ShiftUpdateRule;
 use crate::care::shifts::Shift;
-use crate::user::UserType;
+use crate::user::User;
 
 pub(crate) fn route() -> Router<AppState> {
-    Router::new().route("/shifts/{id}/update-rule", axum::routing::post(update_rule))
+    Router::new().route("/shifts/update-rule", axum::routing::post(update_rule))
 }
 
 #[utoipa::path(
     post,
-    path = "/shifts/{id}/update-rule",
+    path = "/shifts/update-rule",
     tag = "shifts",
-    params(("id" = i64, Path)),
-    request_body = ShiftUpdateRule,
-    responses((status = OK, body = Shift), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
+    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
+    responses((status = OK, body = Vec<u8>, content_type = "application/octet-stream"), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
 )]
 #[tracing::instrument(
     skip_all,
@@ -34,11 +33,17 @@ pub(crate) fn route() -> Router<AppState> {
 pub(crate) async fn update_rule(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
-    Path(id): Path<i64>,
-    Json(body): Json<ShiftUpdateRule>,
-) -> Result<Json<Shift>, (StatusCode, String)> {
+    body: Bytes,
+) -> Result<axum::response::Response, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let user = crate::user::get_me::handle::get_me(&state.db_service, bearer.token())
+    let expected_stride = std::mem::size_of::<ShiftUpdateRule>();
+    if body.len() != expected_stride {
+        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
+        span.record("status", 400).record("message", tracing::field::display(&message));
+        return Err((StatusCode::BAD_REQUEST, message));
+    }
+    let shift_update_rule: ShiftUpdateRule = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const ShiftUpdateRule) };
+    let user = crate::user::get_me::handle::get_me(&state.database.list_user, bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -49,32 +54,31 @@ pub(crate) async fn update_rule(
             (StatusCode::UNAUTHORIZED, "no user with this password".to_string())
         })?;
     span.record("user", tracing::field::display(&user.id));
-    let target = crate::care::shifts::get_shift::handle::get_shift(&state.db_service, id)
+    let target = crate::care::shifts::get_shift::handle::get_shift(&state.database.list_shift, shift_update_rule.id)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
             (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, format!("no shift {id}"))
+            span.record("status", 404).record("message", tracing::field::display(&shift_update_rule.id));
+            (StatusCode::NOT_FOUND, format!("no shift {}", shift_update_rule.id))
         })?;
-    if user.user_type != UserType::Management || user.company_id != Some(target.company_id) {
+    if user.user_type != User::USER_TYPE_MANAGEMENT || user.company_id() != Some(target.company_id) {
         span.record("status", 403).record("message", "only management may set shift rules");
         return Err((StatusCode::FORBIDDEN, "only management may set shift rules".to_string()));
     }
-    super::handle::update_rule(&state.db_service, id, user.id, body)
+    let shift = super::handle::update_rule(&state.database.list_shift, shift_update_rule.id, user.id, shift_update_rule)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
             (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
         })?
-        .map(|shift| {
-            span.record("status", 200);
-            Json(shift)
-        })
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, format!("no shift {id}"))
-        })
+            span.record("status", 404).record("message", tracing::field::display(&shift_update_rule.id));
+            (StatusCode::NOT_FOUND, format!("no shift {}", shift_update_rule.id))
+        })?;
+    span.record("status", 200);
+    let bytes = unsafe { std::slice::from_raw_parts(&shift as *const Shift as *const u8, std::mem::size_of::<Shift>()) };
+    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
 }

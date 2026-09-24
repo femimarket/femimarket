@@ -1,6 +1,5 @@
 use axum::extract::{Multipart, State};
 use axum::http::StatusCode;
-use axum::Json;
 use axum::Router;
 use axum_extra::headers::authorization::Bearer;
 use axum_extra::headers::Authorization;
@@ -29,7 +28,7 @@ pub struct UploadAsset {
     tag = "assets",
     security(("bearer" = [])),
     request_body(content = UploadAsset, content_type = "multipart/form-data"),
-    responses((status = OK, body = Asset), (status = UNAUTHORIZED, body = String), (status = BAD_REQUEST, body = String)),
+    responses((status = OK, body = Vec<u8>, content_type = "application/octet-stream"), (status = UNAUTHORIZED, body = String), (status = BAD_REQUEST, body = String)),
 )]
 #[tracing::instrument(
     skip_all,
@@ -45,13 +44,13 @@ pub(crate) async fn create(
     State(state): State<AppState>,
     bearer: Option<TypedHeader<Authorization<Bearer>>>,
     mut multipart: Multipart,
-) -> Result<Json<Asset>, (StatusCode, String)> {
+) -> Result<axum::response::Response, (StatusCode, String)> {
     let span = tracing::Span::current();
     let TypedHeader(Authorization(bearer)) = bearer.ok_or_else(|| {
         span.record("status", 401).record("message", "no bearer token on the request");
         (StatusCode::UNAUTHORIZED, "no bearer token on the request".to_string())
     })?;
-    let user = crate::user::get_me::handle::get_me(&state.db_service, bearer.token())
+    let user = crate::user::get_me::handle::get_me(&state.database.list_user, bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -84,20 +83,19 @@ pub(crate) async fn create(
                 span.record("status", 400).record("message", tracing::field::display(format!("'{name}' is {:?}, not a supported medium", kind.matcher_type())));
                 return Err((StatusCode::BAD_REQUEST, format!("'{name}' is {:?}, not a supported medium", kind.matcher_type())));
             }
-            return super::handle::create(&state, &mut state.id_service.clone(), user.id, name.clone(), head.as_slice().chain(reader))
+            let asset = super::handle::create(&state, user.id, name.clone(), head.as_slice().chain(reader))
                 .await
                 .map_err(|error| {
                     span.record("status", 500).record("message", tracing::field::display(&error));
                     (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
                 })?
-                .map(|asset| {
-                    span.record("status", 200);
-                    Json(asset)
-                })
                 .ok_or_else(|| {
                     span.record("status", 400).record("message", tracing::field::display(format!("asset '{name}' already exists")));
                     (StatusCode::BAD_REQUEST, format!("asset '{name}' already exists"))
-                });
+                })?;
+            span.record("status", 200);
+            let bytes = unsafe { std::slice::from_raw_parts(&asset as *const Asset as *const u8, std::mem::size_of::<Asset>()) };
+            return Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())));
         }
     }
     span.record("status", 400).record("message", "no 'file' field in the form");

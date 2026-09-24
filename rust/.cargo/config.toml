@@ -29,3 +29,9 @@ MATRIX_ORG = "femi.market"
 MATRIX_ACCESS_TOKEN = "/Users/u/envapps/femi/matrix_access_token"
 
 DATABASE_DIR="/Users/u/dbapps/femi/rust"
+
+INIT_GEO_FILES="/Users/u/dbapps/femi/ukpostcodes/ONSPD_FEB_2026_UK_KT.csv,/Users/u/dbapps/femi/ukpostcodes/ONSPD_FEB_2026_UK_TW.csv"
+INIT_GEO_COUNTRY="GB"
+INIT_GEO_LAT="lat"
+INIT_GEO_LON="long"
+INIT_GEO_POSTCODE="pcds"
