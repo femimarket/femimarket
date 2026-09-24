@@ -42,7 +42,7 @@ pub(crate) async fn get_shift(
         return Err((StatusCode::BAD_REQUEST, message));
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
-    let user = crate::user::get_me::handle::get_me(&state.database.list_user, bearer.token())
+    let user = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -53,7 +53,7 @@ pub(crate) async fn get_shift(
             (StatusCode::UNAUTHORIZED, "no user with this password".to_string())
         })?;
     span.record("user", tracing::field::display(&user.id));
-    let shift = super::handle::get_shift(&state.database.list_shift, id)
+    let shift = super::handle::get_shift(state.database.care_list_shift(), id)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

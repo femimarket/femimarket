@@ -1,2 +1,0 @@
-ALTER TABLE IF EXISTS care.gender_rules DROP FOREIGN KEY IF EXISTS `1`;
-ALTER TABLE IF EXISTS care.gender_rules DROP FOREIGN KEY IF EXISTS `gender_rules_ibfk_1`;

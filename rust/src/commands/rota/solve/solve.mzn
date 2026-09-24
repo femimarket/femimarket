@@ -25,41 +25,7 @@ array[int] of opt int: staffs_gender;
 array[int] of int: staffs_transport;
 array[int] of opt int: staffs_break_mins;
 array[int] of opt int: staffs_break_required_after_mins;
-array[int] of int: staffs_monday_morning;
-array[int] of int: staffs_monday_lunch;
-array[int] of int: staffs_monday_tea;
-array[int] of int: staffs_monday_evening;
-array[int] of int: staffs_monday_night;
-array[int] of int: staffs_tuesday_morning;
-array[int] of int: staffs_tuesday_lunch;
-array[int] of int: staffs_tuesday_tea;
-array[int] of int: staffs_tuesday_evening;
-array[int] of int: staffs_tuesday_night;
-array[int] of int: staffs_wednesday_morning;
-array[int] of int: staffs_wednesday_lunch;
-array[int] of int: staffs_wednesday_tea;
-array[int] of int: staffs_wednesday_evening;
-array[int] of int: staffs_wednesday_night;
-array[int] of int: staffs_thursday_morning;
-array[int] of int: staffs_thursday_lunch;
-array[int] of int: staffs_thursday_tea;
-array[int] of int: staffs_thursday_evening;
-array[int] of int: staffs_thursday_night;
-array[int] of int: staffs_friday_morning;
-array[int] of int: staffs_friday_lunch;
-array[int] of int: staffs_friday_tea;
-array[int] of int: staffs_friday_evening;
-array[int] of int: staffs_friday_night;
-array[int] of int: staffs_saturday_morning;
-array[int] of int: staffs_saturday_lunch;
-array[int] of int: staffs_saturday_tea;
-array[int] of int: staffs_saturday_evening;
-array[int] of int: staffs_saturday_night;
-array[int] of int: staffs_sunday_morning;
-array[int] of int: staffs_sunday_lunch;
-array[int] of int: staffs_sunday_tea;
-array[int] of int: staffs_sunday_evening;
-array[int] of int: staffs_sunday_night;
+array[int] of int: staffs_availability;
 
 array[int] of int: service_users_postcode;
 array[int] of opt int: service_users_distinct_staff_per_day;
@@ -113,14 +79,7 @@ function bool: whitelisted_with(int: t1, int: t2) = exists(w in index_set(whitel
 function bool: on_holiday(int: s, int: t) = exists(h in index_set(holidays_staff_id))(holidays_staff_id[h] = t /\ holidays_is_on[h] = 1 /\ holidays_availability[h] = shifts_availability[s]);
 function bool: gender_ok(int: s, int: t) =
     if absent(shifts_gender[s]) then true elseif absent(staffs_gender[t]) then true else deopt(staffs_gender[t]) = deopt(shifts_gender[s]) endif;
-function bool: available(int: t, int: av) = [
-    staffs_monday_morning[t], staffs_monday_lunch[t], staffs_monday_tea[t], staffs_monday_evening[t], staffs_monday_night[t],
-    staffs_tuesday_morning[t], staffs_tuesday_lunch[t], staffs_tuesday_tea[t], staffs_tuesday_evening[t], staffs_tuesday_night[t],
-    staffs_wednesday_morning[t], staffs_wednesday_lunch[t], staffs_wednesday_tea[t], staffs_wednesday_evening[t], staffs_wednesday_night[t],
-    staffs_thursday_morning[t], staffs_thursday_lunch[t], staffs_thursday_tea[t], staffs_thursday_evening[t], staffs_thursday_night[t],
-    staffs_friday_morning[t], staffs_friday_lunch[t], staffs_friday_tea[t], staffs_friday_evening[t], staffs_friday_night[t],
-    staffs_saturday_morning[t], staffs_saturday_lunch[t], staffs_saturday_tea[t], staffs_saturday_evening[t], staffs_saturday_night[t],
-    staffs_sunday_morning[t], staffs_sunday_lunch[t], staffs_sunday_tea[t], staffs_sunday_evening[t], staffs_sunday_night[t]][av] = 1;
+function bool: available(int: t, int: av) = (staffs_availability[t] div pow(2, av - 1)) mod 2 = 1;
 function bool: allowed(int: s, int: t) = whitelisted(s, t) /\ available(t, shifts_availability[s]) /\ not on_holiday(s, t) /\ gender_ok(s, t);
 function bool: pinned_to(opt int: staff_id, int: t) = if occurs(staff_id) then deopt(staff_id) = t else false endif;
 function bool: pinned(int: s, int: t) = shifts_status[s] = 1 /\ (pinned_to(shifts_staff1_id[s], t) \/ pinned_to(shifts_staff2_id[s], t));

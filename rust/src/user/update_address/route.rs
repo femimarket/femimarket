@@ -42,7 +42,7 @@ pub(crate) async fn update_address(
         return Err((StatusCode::BAD_REQUEST, message));
     }
     let user_update_address: UserUpdateAddress = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const UserUpdateAddress) };
-    let caller = crate::user::get_me::handle::get_me(&state.database.list_user, bearer.token())
+    let caller = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -57,7 +57,7 @@ pub(crate) async fn update_address(
         span.record("status", 403).record("message", "management may set any address, everyone else only their own");
         return Err((StatusCode::FORBIDDEN, "management may set any address, everyone else only their own".to_string()));
     }
-    let user = super::handle::update_address(&state.database.list_user, user_update_address.id, caller.id, user_update_address)
+    let user = super::handle::update_address(state.database.user_list_user(), user_update_address.id, caller.id, user_update_address)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

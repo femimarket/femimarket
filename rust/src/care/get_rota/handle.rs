@@ -2,6 +2,7 @@ use crate::db_service::DbService;
 
 use super::CareGetRota;
 use crate::care::assigned_to::AssignedTo;
+use crate::care::list_assigned_to::KIND_CARE_LIST_ASSIGNED_TO;
 use crate::care::list_shift::CareListShift;
 use crate::user::list_user::UserListUser;
 
@@ -12,7 +13,7 @@ pub(crate) async fn get_rota(
     company_id: u64,
 ) -> Result<Vec<CareGetRota>, Box<dyn std::error::Error + Send + Sync>> {
     let mut found = unsafe { Box::<[std::mem::MaybeUninit<AssignedTo>; 1000]>::new_uninit().assume_init() };
-    let count = assigned_to_db_service.limit1000(&mut found).await.map_err(|error| format!("{error:?}"))?;
+    let count = assigned_to_db_service.limit1000(KIND_CARE_LIST_ASSIGNED_TO, &mut found).await.map_err(|error| format!("{error:?}"))?;
     let mut care_get_rotas = Vec::new();
     for assigned_to in found[..count].iter().map(|assigned_to| unsafe { assigned_to.assume_init_read() }) {
         let shift = shift_db_service

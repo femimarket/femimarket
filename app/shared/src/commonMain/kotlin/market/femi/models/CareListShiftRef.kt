@@ -3,33 +3,34 @@ package market.femi.models
 import kotlin.jvm.JvmInline
 
 private const val OFF_ID = 0
-private const val OFF_PRESENCE_MASK = 8
-private const val OFF_SERVICE_USER_ID = 16
-private const val OFF_COMPANY_ID = 24
-private const val OFF_AVAILABILITY = 32
-private const val OFF_SHIFT_TYPE = 33
-private const val OFF_EARLIEST_START = 36
-private const val OFF_LATEST_START = 40
-private const val OFF_IDEAL_START = 44
-private const val OFF_PERMISSIONED_FROM = 48
-private const val OFF_PERMISSIONED_TO = 52
-private const val OFF_DURATION_MINS = 56
-private const val OFF_MAX_LATE_MINS = 60
-private const val OFF_START_TIME = 64
-private const val OFF_END_TIME = 68
-private const val OFF_WEIGHT = 72
-private const val OFF_MAX_EARLY_LEAVE_MIN = 76
-private const val OFF_STAFFS_EARLY_LEAVE_COUNT = 80
-private const val OFF_GENDER = 84
-private const val OFF_STAFF1_ID = 88
-private const val OFF_STAFF2_ID = 96
-private const val OFF_STAFFS_REQUIRED = 104
-private const val OFF_STATUS = 108
-private const val OFF_REASON = 109
-private const val OFF_CREATED_BY = 144
-private const val OFF_UPDATED_BY = 152
-private const val OFF_CREATED_AT = 160
-private const val OFF_UPDATED_AT = 168
+private const val OFF_KIND = 8
+private const val OFF_PRESENCE_MASK = 16
+private const val OFF_SERVICE_USER_ID = 24
+private const val OFF_COMPANY_ID = 32
+private const val OFF_AVAILABILITY = 40
+private const val OFF_SHIFT_TYPE = 41
+private const val OFF_EARLIEST_START = 44
+private const val OFF_LATEST_START = 48
+private const val OFF_IDEAL_START = 52
+private const val OFF_PERMISSIONED_FROM = 56
+private const val OFF_PERMISSIONED_TO = 60
+private const val OFF_DURATION_MINS = 64
+private const val OFF_MAX_LATE_MINS = 68
+private const val OFF_START_TIME = 72
+private const val OFF_END_TIME = 76
+private const val OFF_WEIGHT = 80
+private const val OFF_MAX_EARLY_LEAVE_MIN = 84
+private const val OFF_STAFFS_EARLY_LEAVE_COUNT = 88
+private const val OFF_GENDER = 92
+private const val OFF_STAFF1_ID = 96
+private const val OFF_STAFF2_ID = 104
+private const val OFF_STAFFS_REQUIRED = 112
+private const val OFF_STATUS = 116
+private const val OFF_REASON = 117
+private const val OFF_CREATED_BY = 152
+private const val OFF_UPDATED_BY = 160
+private const val OFF_CREATED_AT = 168
+private const val OFF_UPDATED_AT = 176
 
 private const val LEN_REASON = 32
 
@@ -47,7 +48,7 @@ private const val MASK_GENDER: ULong = 0x400u
 private const val MASK_STAFF1_ID: ULong = 0x800u
 private const val MASK_STAFF2_ID: ULong = 0x1000u
 
-const val CARE_LIST_SHIFT_RECORD_STRIDE = 176
+const val CARE_LIST_SHIFT_RECORD_STRIDE = 184
 
 const val CARE_LIST_SHIFT_TYPE_BREAKFAST30: UByte = 0u
 const val CARE_LIST_SHIFT_TYPE_BREAKFAST45: UByte = 1u
@@ -84,6 +85,8 @@ value class CareListShiftRef(val bytes: ByteArray) {
     private fun presenceMask(index: Int, baseOffset: Int): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_PRESENCE_MASK).toULong()
 
     fun id(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_ID).toULong()
+
+    fun kind(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_KIND].toUByte()
 
     fun serviceUserId(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_SERVICE_USER_ID).toULong()
 

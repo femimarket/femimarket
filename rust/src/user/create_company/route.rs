@@ -42,7 +42,7 @@ pub(crate) async fn create_company(
         return Err((StatusCode::BAD_REQUEST, message));
     }
     let user_create_company: UserCreateCompany = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const UserCreateCompany) };
-    let caller = crate::user::get_me::handle::get_me(&state.database.list_user, bearer.token())
+    let caller = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -57,7 +57,7 @@ pub(crate) async fn create_company(
         span.record("status", 403).record("message", "only management may create companies");
         return Err((StatusCode::FORBIDDEN, "only management may create companies".to_string()));
     }
-    let user = super::handle::create_company(&state.database.list_user, caller.id, user_create_company)
+    let user = super::handle::create_company(state.database.user_list_user(), caller.id, user_create_company)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

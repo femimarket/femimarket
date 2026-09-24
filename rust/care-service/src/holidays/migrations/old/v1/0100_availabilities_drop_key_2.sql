@@ -1,1 +1,0 @@
-ALTER TABLE IF EXISTS care.availabilities DROP FOREIGN KEY IF EXISTS `2`;

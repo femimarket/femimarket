@@ -42,7 +42,7 @@ pub(crate) async fn create_post(
         return Err((StatusCode::BAD_REQUEST, message));
     }
     let chat_create_post: ChatCreatePost = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const ChatCreatePost) };
-    let user = crate::user::get_me::handle::get_me(&state.database.list_user, bearer.token())
+    let user = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -53,7 +53,7 @@ pub(crate) async fn create_post(
             (StatusCode::UNAUTHORIZED, "no user with this password".to_string())
         })?;
     span.record("user", tracing::field::display(&user.id));
-    let post = super::handle::create_post(&state.database.list_post, user.id, chat_create_post)
+    let post = super::handle::create_post(state.database.chat_list_post(), user.id, chat_create_post)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

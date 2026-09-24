@@ -52,7 +52,7 @@ tokio-util = { version = "0.7", features = ["io"] }
 
 [workspace]
 resolver = "3"
-members = ["id3-write-protagonist", "id3-extract-image", "id3-extract-protagonist", "id3-write-sylt", "id3-read", "fal-z-image-turbo", "music-service", "meta-service", "care-service", "chat-service", "travel-service", "travel-service/client", "motis-service", "match-service", "ui-service", "user-service","localisation-service", "geo-service", "geo-service/client", "infra-service", "wordpress-service", "zinc-service", "id-service", "db-service"]
+members = ["id3-write-protagonist", "id3-extract-image", "id3-extract-protagonist", "id3-write-sylt", "id3-read", "fal-z-image-turbo", "music-service", "meta-service", "travel-service", "travel-service/client", "motis-service", "match-service", "ui-service", "user-service","localisation-service", "geo-service", "geo-service/client", "wordpress-service", "zinc-service", "id-service", "db-service"]
 
 
 [workspace.dependencies]

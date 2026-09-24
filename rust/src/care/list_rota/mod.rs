@@ -5,6 +5,7 @@ pub mod route;
 #[derive(Debug, Clone, Copy)]
 pub struct CareListRota {
     pub id: u64,
+    pub kind: u8,
     presence_mask: u64,
     wall_seconds: f64,
     pub note: [u8; 32],
@@ -38,3 +39,5 @@ impl CareListRota {
         }
     }
 }
+
+pub const KIND_CARE_LIST_ROTA: u8 = 2;

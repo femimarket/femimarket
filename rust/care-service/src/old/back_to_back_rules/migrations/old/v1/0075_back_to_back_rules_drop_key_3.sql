@@ -1,1 +1,0 @@
-ALTER TABLE IF EXISTS care.back_to_back_rules DROP FOREIGN KEY IF EXISTS `3`;

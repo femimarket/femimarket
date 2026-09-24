@@ -42,7 +42,7 @@ pub(crate) async fn list_service_user_shifts(
         return Err((StatusCode::BAD_REQUEST, message));
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
-    let user = crate::user::get_me::handle::get_me(&state.database.list_user, bearer.token())
+    let user = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -53,7 +53,7 @@ pub(crate) async fn list_service_user_shifts(
             (StatusCode::UNAUTHORIZED, "no user with this password".to_string())
         })?;
     span.record("user", tracing::field::display(&user.id));
-    let target = crate::user::get_user::handle::get_user(&state.database.list_user, id)
+    let target = crate::user::get_user::handle::get_user(state.database.user_list_user(), id)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -68,7 +68,7 @@ pub(crate) async fn list_service_user_shifts(
         span.record("status", 403).record("message", "only the owner or management may read a service user's shifts");
         return Err((StatusCode::FORBIDDEN, "only the owner or management may read a service user's shifts".to_string()));
     }
-    let shifts = super::handle::list_service_user_shifts(&state.database.list_shift, id)
+    let shifts = super::handle::list_service_user_shifts(state.database.care_list_shift(), id)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

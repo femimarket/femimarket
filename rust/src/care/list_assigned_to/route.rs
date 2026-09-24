@@ -32,7 +32,7 @@ pub(crate) async fn list_assigned_to(
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
 ) -> Result<axum::response::Response, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let user = crate::user::get_me::handle::get_me(&state.database.list_user, bearer.token())
+    let user = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -47,7 +47,7 @@ pub(crate) async fn list_assigned_to(
         span.record("status", 403).record("message", "only management may read the assignments");
         (StatusCode::FORBIDDEN, "only management may read the assignments".to_string())
     })?;
-    let assigned_tos = super::handle::list_assigned_to(&state.database.list_assigned_to, &state.database.list_shift, company_id)
+    let assigned_tos = super::handle::list_assigned_to(state.database.care_list_assigned_to(), state.database.care_list_shift(), company_id)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

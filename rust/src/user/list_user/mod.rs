@@ -8,6 +8,7 @@ pub mod route;
 #[derive(Debug, Clone, Copy)]
 pub struct UserListUser {
     pub id: u64,
+    pub kind: u8,
     presence_mask: u64,
     pub user_type: u8,
     first_name: [u8; 16],
@@ -19,41 +20,7 @@ pub struct UserListUser {
     postcode: [u8; 8],
     country: [u8; 2],
     company_id: u64,
-    pub monday_morning: u8,
-    pub monday_lunch: u8,
-    pub monday_tea: u8,
-    pub monday_evening: u8,
-    pub monday_night: u8,
-    pub tuesday_morning: u8,
-    pub tuesday_lunch: u8,
-    pub tuesday_tea: u8,
-    pub tuesday_evening: u8,
-    pub tuesday_night: u8,
-    pub wednesday_morning: u8,
-    pub wednesday_lunch: u8,
-    pub wednesday_tea: u8,
-    pub wednesday_evening: u8,
-    pub wednesday_night: u8,
-    pub thursday_morning: u8,
-    pub thursday_lunch: u8,
-    pub thursday_tea: u8,
-    pub thursday_evening: u8,
-    pub thursday_night: u8,
-    pub friday_morning: u8,
-    pub friday_lunch: u8,
-    pub friday_tea: u8,
-    pub friday_evening: u8,
-    pub friday_night: u8,
-    pub saturday_morning: u8,
-    pub saturday_lunch: u8,
-    pub saturday_tea: u8,
-    pub saturday_evening: u8,
-    pub saturday_night: u8,
-    pub sunday_morning: u8,
-    pub sunday_lunch: u8,
-    pub sunday_tea: u8,
-    pub sunday_evening: u8,
-    pub sunday_night: u8,
+    pub availability: u64,
     distinct_staff_per_day: i32,
     staff_call_per_day: i32,
     break_mins: i32,
@@ -70,6 +37,50 @@ pub struct UserListUser {
 }
 
 impl UserListUser {
+    pub const AVAILABILITY_MONDAY_MORNING: u64 = 1 << 0;
+    pub const AVAILABILITY_MONDAY_LUNCH: u64 = 1 << 1;
+    pub const AVAILABILITY_MONDAY_TEA: u64 = 1 << 2;
+    pub const AVAILABILITY_MONDAY_EVENING: u64 = 1 << 3;
+    pub const AVAILABILITY_MONDAY_NIGHT: u64 = 1 << 4;
+    pub const AVAILABILITY_TUESDAY_MORNING: u64 = 1 << 5;
+    pub const AVAILABILITY_TUESDAY_LUNCH: u64 = 1 << 6;
+    pub const AVAILABILITY_TUESDAY_TEA: u64 = 1 << 7;
+    pub const AVAILABILITY_TUESDAY_EVENING: u64 = 1 << 8;
+    pub const AVAILABILITY_TUESDAY_NIGHT: u64 = 1 << 9;
+    pub const AVAILABILITY_WEDNESDAY_MORNING: u64 = 1 << 10;
+    pub const AVAILABILITY_WEDNESDAY_LUNCH: u64 = 1 << 11;
+    pub const AVAILABILITY_WEDNESDAY_TEA: u64 = 1 << 12;
+    pub const AVAILABILITY_WEDNESDAY_EVENING: u64 = 1 << 13;
+    pub const AVAILABILITY_WEDNESDAY_NIGHT: u64 = 1 << 14;
+    pub const AVAILABILITY_THURSDAY_MORNING: u64 = 1 << 15;
+    pub const AVAILABILITY_THURSDAY_LUNCH: u64 = 1 << 16;
+    pub const AVAILABILITY_THURSDAY_TEA: u64 = 1 << 17;
+    pub const AVAILABILITY_THURSDAY_EVENING: u64 = 1 << 18;
+    pub const AVAILABILITY_THURSDAY_NIGHT: u64 = 1 << 19;
+    pub const AVAILABILITY_FRIDAY_MORNING: u64 = 1 << 20;
+    pub const AVAILABILITY_FRIDAY_LUNCH: u64 = 1 << 21;
+    pub const AVAILABILITY_FRIDAY_TEA: u64 = 1 << 22;
+    pub const AVAILABILITY_FRIDAY_EVENING: u64 = 1 << 23;
+    pub const AVAILABILITY_FRIDAY_NIGHT: u64 = 1 << 24;
+    pub const AVAILABILITY_SATURDAY_MORNING: u64 = 1 << 25;
+    pub const AVAILABILITY_SATURDAY_LUNCH: u64 = 1 << 26;
+    pub const AVAILABILITY_SATURDAY_TEA: u64 = 1 << 27;
+    pub const AVAILABILITY_SATURDAY_EVENING: u64 = 1 << 28;
+    pub const AVAILABILITY_SATURDAY_NIGHT: u64 = 1 << 29;
+    pub const AVAILABILITY_SUNDAY_MORNING: u64 = 1 << 30;
+    pub const AVAILABILITY_SUNDAY_LUNCH: u64 = 1 << 31;
+    pub const AVAILABILITY_SUNDAY_TEA: u64 = 1 << 32;
+    pub const AVAILABILITY_SUNDAY_EVENING: u64 = 1 << 33;
+    pub const AVAILABILITY_SUNDAY_NIGHT: u64 = 1 << 34;
+
+    pub const AVAILABILITY_MONDAY: u64 = 0x1F << 0;
+    pub const AVAILABILITY_TUESDAY: u64 = 0x1F << 5;
+    pub const AVAILABILITY_WEDNESDAY: u64 = 0x1F << 10;
+    pub const AVAILABILITY_THURSDAY: u64 = 0x1F << 15;
+    pub const AVAILABILITY_FRIDAY: u64 = 0x1F << 20;
+    pub const AVAILABILITY_SATURDAY: u64 = 0x1F << 25;
+    pub const AVAILABILITY_SUNDAY: u64 = 0x1F << 30;
+
     pub const USER_TYPE_SERVICE_USER: u8 = 0;
     pub const USER_TYPE_STAFF: u8 = 1;
     pub const USER_TYPE_CANDIDATE: u8 = 2;
@@ -493,3 +504,5 @@ impl UserListUser {
         }
     }
 }
+
+pub const KIND_USER_LIST_USER: u8 = 13;

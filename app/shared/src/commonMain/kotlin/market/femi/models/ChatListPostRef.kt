@@ -1,14 +1,15 @@
 package market.femi.models
 
 private const val OFF_ID = 0
-private const val OFF_USER_ID = 8
-private const val OFF_BODY = 16
-private const val OFF_CREATED_AT = 1136
-private const val OFF_UPDATED_AT = 1144
+private const val OFF_KIND = 8
+private const val OFF_USER_ID = 16
+private const val OFF_BODY = 24
+private const val OFF_CREATED_AT = 1144
+private const val OFF_UPDATED_AT = 1152
 
 private const val LEN_BODY = 1120
 
-const val CHAT_LIST_POST_RECORD_STRIDE = 1152
+const val CHAT_LIST_POST_RECORD_STRIDE = 1160
 
 @JvmInline
 value class ChatListPostRef(val bytes: ByteArray) {
@@ -21,6 +22,8 @@ value class ChatListPostRef(val bytes: ByteArray) {
     }
 
     fun id(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_ID).toULong()
+
+    fun kind(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_KIND].toUByte()
 
     fun userId(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_USER_ID).toULong()
 

@@ -3,65 +3,32 @@ package market.femi.models
 import kotlin.jvm.JvmInline
 
 private const val OFF_ID = 0
-private const val OFF_PRESENCE_MASK = 8
-private const val OFF_USER_TYPE = 16
-private const val OFF_FIRST_NAME = 17
-private const val OFF_LAST_NAME = 33
-private const val OFF_DATE_OF_BIRTH = 52
-private const val OFF_ADDRESS_LINE1 = 56
-private const val OFF_ADDRESS_LINE2 = 88
-private const val OFF_TOWN = 120
-private const val OFF_POSTCODE = 128
-private const val OFF_COUNTRY = 136
-private const val OFF_COMPANY_ID = 144
-private const val OFF_MONDAY_MORNING = 152
-private const val OFF_MONDAY_LUNCH = 153
-private const val OFF_MONDAY_TEA = 154
-private const val OFF_MONDAY_EVENING = 155
-private const val OFF_MONDAY_NIGHT = 156
-private const val OFF_TUESDAY_MORNING = 157
-private const val OFF_TUESDAY_LUNCH = 158
-private const val OFF_TUESDAY_TEA = 159
-private const val OFF_TUESDAY_EVENING = 160
-private const val OFF_TUESDAY_NIGHT = 161
-private const val OFF_WEDNESDAY_MORNING = 162
-private const val OFF_WEDNESDAY_LUNCH = 163
-private const val OFF_WEDNESDAY_TEA = 164
-private const val OFF_WEDNESDAY_EVENING = 165
-private const val OFF_WEDNESDAY_NIGHT = 166
-private const val OFF_THURSDAY_MORNING = 167
-private const val OFF_THURSDAY_LUNCH = 168
-private const val OFF_THURSDAY_TEA = 169
-private const val OFF_THURSDAY_EVENING = 170
-private const val OFF_THURSDAY_NIGHT = 171
-private const val OFF_FRIDAY_MORNING = 172
-private const val OFF_FRIDAY_LUNCH = 173
-private const val OFF_FRIDAY_TEA = 174
-private const val OFF_FRIDAY_EVENING = 175
-private const val OFF_FRIDAY_NIGHT = 176
-private const val OFF_SATURDAY_MORNING = 177
-private const val OFF_SATURDAY_LUNCH = 178
-private const val OFF_SATURDAY_TEA = 179
-private const val OFF_SATURDAY_EVENING = 180
-private const val OFF_SATURDAY_NIGHT = 181
-private const val OFF_SUNDAY_MORNING = 182
-private const val OFF_SUNDAY_LUNCH = 183
-private const val OFF_SUNDAY_TEA = 184
-private const val OFF_SUNDAY_EVENING = 185
-private const val OFF_SUNDAY_NIGHT = 186
-private const val OFF_DISTINCT_STAFF_PER_DAY = 188
-private const val OFF_STAFF_CALL_PER_DAY = 192
-private const val OFF_BREAK_MINS = 196
-private const val OFF_BREAK_REQUIRED_AFTER_MINS = 200
-private const val OFF_GENDER = 204
-private const val OFF_TRANSPORT = 205
-private const val OFF_REASON = 206
-private const val OFF_CREATED_BY = 240
-private const val OFF_UPDATED_BY = 248
-private const val OFF_CREATED_AT = 256
-private const val OFF_UPDATED_AT = 264
-private const val OFF_USERNAME = 272
-private const val OFF_PASSWORD = 288
+private const val OFF_KIND = 8
+private const val OFF_PRESENCE_MASK = 16
+private const val OFF_USER_TYPE = 24
+private const val OFF_FIRST_NAME = 25
+private const val OFF_LAST_NAME = 41
+private const val OFF_DATE_OF_BIRTH = 60
+private const val OFF_ADDRESS_LINE1 = 64
+private const val OFF_ADDRESS_LINE2 = 96
+private const val OFF_TOWN = 128
+private const val OFF_POSTCODE = 136
+private const val OFF_COUNTRY = 144
+private const val OFF_COMPANY_ID = 152
+private const val OFF_AVAILABILITY = 160
+private const val OFF_DISTINCT_STAFF_PER_DAY = 168
+private const val OFF_STAFF_CALL_PER_DAY = 172
+private const val OFF_BREAK_MINS = 176
+private const val OFF_BREAK_REQUIRED_AFTER_MINS = 180
+private const val OFF_GENDER = 184
+private const val OFF_TRANSPORT = 185
+private const val OFF_REASON = 186
+private const val OFF_CREATED_BY = 224
+private const val OFF_UPDATED_BY = 232
+private const val OFF_CREATED_AT = 240
+private const val OFF_UPDATED_AT = 248
+private const val OFF_USERNAME = 256
+private const val OFF_PASSWORD = 272
 
 private const val LEN_FIRST_NAME = 16
 private const val LEN_LAST_NAME = 16
@@ -92,7 +59,51 @@ private const val MASK_COUNTRY: ULong = 0x4000u
 private const val MASK_USERNAME: ULong = 0x8000u
 private const val MASK_PASSWORD: ULong = 0x10000u
 
-const val USER_LIST_USER_RECORD_STRIDE = 320
+const val USER_LIST_USER_RECORD_STRIDE = 304
+
+const val USER_LIST_USER_AVAILABILITY_MONDAY_MORNING: ULong = 0x1uL
+const val USER_LIST_USER_AVAILABILITY_MONDAY_LUNCH: ULong = 0x2uL
+const val USER_LIST_USER_AVAILABILITY_MONDAY_TEA: ULong = 0x4uL
+const val USER_LIST_USER_AVAILABILITY_MONDAY_EVENING: ULong = 0x8uL
+const val USER_LIST_USER_AVAILABILITY_MONDAY_NIGHT: ULong = 0x10uL
+const val USER_LIST_USER_AVAILABILITY_TUESDAY_MORNING: ULong = 0x20uL
+const val USER_LIST_USER_AVAILABILITY_TUESDAY_LUNCH: ULong = 0x40uL
+const val USER_LIST_USER_AVAILABILITY_TUESDAY_TEA: ULong = 0x80uL
+const val USER_LIST_USER_AVAILABILITY_TUESDAY_EVENING: ULong = 0x100uL
+const val USER_LIST_USER_AVAILABILITY_TUESDAY_NIGHT: ULong = 0x200uL
+const val USER_LIST_USER_AVAILABILITY_WEDNESDAY_MORNING: ULong = 0x400uL
+const val USER_LIST_USER_AVAILABILITY_WEDNESDAY_LUNCH: ULong = 0x800uL
+const val USER_LIST_USER_AVAILABILITY_WEDNESDAY_TEA: ULong = 0x1000uL
+const val USER_LIST_USER_AVAILABILITY_WEDNESDAY_EVENING: ULong = 0x2000uL
+const val USER_LIST_USER_AVAILABILITY_WEDNESDAY_NIGHT: ULong = 0x4000uL
+const val USER_LIST_USER_AVAILABILITY_THURSDAY_MORNING: ULong = 0x8000uL
+const val USER_LIST_USER_AVAILABILITY_THURSDAY_LUNCH: ULong = 0x10000uL
+const val USER_LIST_USER_AVAILABILITY_THURSDAY_TEA: ULong = 0x20000uL
+const val USER_LIST_USER_AVAILABILITY_THURSDAY_EVENING: ULong = 0x40000uL
+const val USER_LIST_USER_AVAILABILITY_THURSDAY_NIGHT: ULong = 0x80000uL
+const val USER_LIST_USER_AVAILABILITY_FRIDAY_MORNING: ULong = 0x100000uL
+const val USER_LIST_USER_AVAILABILITY_FRIDAY_LUNCH: ULong = 0x200000uL
+const val USER_LIST_USER_AVAILABILITY_FRIDAY_TEA: ULong = 0x400000uL
+const val USER_LIST_USER_AVAILABILITY_FRIDAY_EVENING: ULong = 0x800000uL
+const val USER_LIST_USER_AVAILABILITY_FRIDAY_NIGHT: ULong = 0x1000000uL
+const val USER_LIST_USER_AVAILABILITY_SATURDAY_MORNING: ULong = 0x2000000uL
+const val USER_LIST_USER_AVAILABILITY_SATURDAY_LUNCH: ULong = 0x4000000uL
+const val USER_LIST_USER_AVAILABILITY_SATURDAY_TEA: ULong = 0x8000000uL
+const val USER_LIST_USER_AVAILABILITY_SATURDAY_EVENING: ULong = 0x10000000uL
+const val USER_LIST_USER_AVAILABILITY_SATURDAY_NIGHT: ULong = 0x20000000uL
+const val USER_LIST_USER_AVAILABILITY_SUNDAY_MORNING: ULong = 0x40000000uL
+const val USER_LIST_USER_AVAILABILITY_SUNDAY_LUNCH: ULong = 0x80000000uL
+const val USER_LIST_USER_AVAILABILITY_SUNDAY_TEA: ULong = 0x100000000uL
+const val USER_LIST_USER_AVAILABILITY_SUNDAY_EVENING: ULong = 0x200000000uL
+const val USER_LIST_USER_AVAILABILITY_SUNDAY_NIGHT: ULong = 0x400000000uL
+
+const val USER_LIST_USER_AVAILABILITY_MONDAY: ULong = 0x1FuL
+const val USER_LIST_USER_AVAILABILITY_TUESDAY: ULong = 0x3E0uL
+const val USER_LIST_USER_AVAILABILITY_WEDNESDAY: ULong = 0x7C00uL
+const val USER_LIST_USER_AVAILABILITY_THURSDAY: ULong = 0xF8000uL
+const val USER_LIST_USER_AVAILABILITY_FRIDAY: ULong = 0x1F00000uL
+const val USER_LIST_USER_AVAILABILITY_SATURDAY: ULong = 0x3E000000uL
+const val USER_LIST_USER_AVAILABILITY_SUNDAY: ULong = 0x7C0000000uL
 
 const val USER_LIST_USER_TYPE_SERVICE_USER: UByte = 0u
 const val USER_LIST_USER_TYPE_STAFF: UByte = 1u
@@ -121,6 +132,8 @@ value class UserListUserRef(val bytes: ByteArray) {
     private fun presenceMask(index: Int, baseOffset: Int): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_PRESENCE_MASK).toULong()
 
     fun id(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_ID).toULong()
+
+    fun kind(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_KIND].toUByte()
 
     fun userType(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_USER_TYPE].toUByte()
 
@@ -151,75 +164,7 @@ value class UserListUserRef(val bytes: ByteArray) {
     fun companyId(index: Int = 0, baseOffset: Int = 0): ULong? =
         if ((presenceMask(index, baseOffset) and MASK_COMPANY_ID) != 0UL) bytes.readLongLe(offsetOf(index, baseOffset) + OFF_COMPANY_ID).toULong() else null
 
-    fun mondayMorning(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_MONDAY_MORNING].toUByte()
-
-    fun mondayLunch(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_MONDAY_LUNCH].toUByte()
-
-    fun mondayTea(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_MONDAY_TEA].toUByte()
-
-    fun mondayEvening(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_MONDAY_EVENING].toUByte()
-
-    fun mondayNight(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_MONDAY_NIGHT].toUByte()
-
-    fun tuesdayMorning(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_TUESDAY_MORNING].toUByte()
-
-    fun tuesdayLunch(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_TUESDAY_LUNCH].toUByte()
-
-    fun tuesdayTea(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_TUESDAY_TEA].toUByte()
-
-    fun tuesdayEvening(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_TUESDAY_EVENING].toUByte()
-
-    fun tuesdayNight(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_TUESDAY_NIGHT].toUByte()
-
-    fun wednesdayMorning(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_WEDNESDAY_MORNING].toUByte()
-
-    fun wednesdayLunch(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_WEDNESDAY_LUNCH].toUByte()
-
-    fun wednesdayTea(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_WEDNESDAY_TEA].toUByte()
-
-    fun wednesdayEvening(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_WEDNESDAY_EVENING].toUByte()
-
-    fun wednesdayNight(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_WEDNESDAY_NIGHT].toUByte()
-
-    fun thursdayMorning(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_THURSDAY_MORNING].toUByte()
-
-    fun thursdayLunch(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_THURSDAY_LUNCH].toUByte()
-
-    fun thursdayTea(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_THURSDAY_TEA].toUByte()
-
-    fun thursdayEvening(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_THURSDAY_EVENING].toUByte()
-
-    fun thursdayNight(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_THURSDAY_NIGHT].toUByte()
-
-    fun fridayMorning(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_FRIDAY_MORNING].toUByte()
-
-    fun fridayLunch(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_FRIDAY_LUNCH].toUByte()
-
-    fun fridayTea(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_FRIDAY_TEA].toUByte()
-
-    fun fridayEvening(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_FRIDAY_EVENING].toUByte()
-
-    fun fridayNight(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_FRIDAY_NIGHT].toUByte()
-
-    fun saturdayMorning(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_SATURDAY_MORNING].toUByte()
-
-    fun saturdayLunch(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_SATURDAY_LUNCH].toUByte()
-
-    fun saturdayTea(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_SATURDAY_TEA].toUByte()
-
-    fun saturdayEvening(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_SATURDAY_EVENING].toUByte()
-
-    fun saturdayNight(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_SATURDAY_NIGHT].toUByte()
-
-    fun sundayMorning(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_SUNDAY_MORNING].toUByte()
-
-    fun sundayLunch(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_SUNDAY_LUNCH].toUByte()
-
-    fun sundayTea(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_SUNDAY_TEA].toUByte()
-
-    fun sundayEvening(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_SUNDAY_EVENING].toUByte()
-
-    fun sundayNight(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_SUNDAY_NIGHT].toUByte()
+    fun availability(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_AVAILABILITY).toULong()
 
     fun distinctStaffPerDay(index: Int = 0, baseOffset: Int = 0): Int? =
         if ((presenceMask(index, baseOffset) and MASK_DISTINCT_STAFF_PER_DAY) != 0UL) bytes.readIntLe(offsetOf(index, baseOffset) + OFF_DISTINCT_STAFF_PER_DAY) else null
@@ -269,41 +214,7 @@ value class UserListUserRef(val bytes: ByteArray) {
         postcode: String? = postcode(index, baseOffset),
         country: String? = country(index, baseOffset),
         companyId: ULong? = companyId(index, baseOffset),
-        mondayMorning: UByte = mondayMorning(index, baseOffset),
-        mondayLunch: UByte = mondayLunch(index, baseOffset),
-        mondayTea: UByte = mondayTea(index, baseOffset),
-        mondayEvening: UByte = mondayEvening(index, baseOffset),
-        mondayNight: UByte = mondayNight(index, baseOffset),
-        tuesdayMorning: UByte = tuesdayMorning(index, baseOffset),
-        tuesdayLunch: UByte = tuesdayLunch(index, baseOffset),
-        tuesdayTea: UByte = tuesdayTea(index, baseOffset),
-        tuesdayEvening: UByte = tuesdayEvening(index, baseOffset),
-        tuesdayNight: UByte = tuesdayNight(index, baseOffset),
-        wednesdayMorning: UByte = wednesdayMorning(index, baseOffset),
-        wednesdayLunch: UByte = wednesdayLunch(index, baseOffset),
-        wednesdayTea: UByte = wednesdayTea(index, baseOffset),
-        wednesdayEvening: UByte = wednesdayEvening(index, baseOffset),
-        wednesdayNight: UByte = wednesdayNight(index, baseOffset),
-        thursdayMorning: UByte = thursdayMorning(index, baseOffset),
-        thursdayLunch: UByte = thursdayLunch(index, baseOffset),
-        thursdayTea: UByte = thursdayTea(index, baseOffset),
-        thursdayEvening: UByte = thursdayEvening(index, baseOffset),
-        thursdayNight: UByte = thursdayNight(index, baseOffset),
-        fridayMorning: UByte = fridayMorning(index, baseOffset),
-        fridayLunch: UByte = fridayLunch(index, baseOffset),
-        fridayTea: UByte = fridayTea(index, baseOffset),
-        fridayEvening: UByte = fridayEvening(index, baseOffset),
-        fridayNight: UByte = fridayNight(index, baseOffset),
-        saturdayMorning: UByte = saturdayMorning(index, baseOffset),
-        saturdayLunch: UByte = saturdayLunch(index, baseOffset),
-        saturdayTea: UByte = saturdayTea(index, baseOffset),
-        saturdayEvening: UByte = saturdayEvening(index, baseOffset),
-        saturdayNight: UByte = saturdayNight(index, baseOffset),
-        sundayMorning: UByte = sundayMorning(index, baseOffset),
-        sundayLunch: UByte = sundayLunch(index, baseOffset),
-        sundayTea: UByte = sundayTea(index, baseOffset),
-        sundayEvening: UByte = sundayEvening(index, baseOffset),
-        sundayNight: UByte = sundayNight(index, baseOffset),
+        availability: ULong = availability(index, baseOffset),
         distinctStaffPerDay: Int? = distinctStaffPerDay(index, baseOffset),
         staffCallPerDay: Int? = staffCallPerDay(index, baseOffset),
         breakMins: Int? = breakMins(index, baseOffset),
@@ -349,41 +260,7 @@ value class UserListUserRef(val bytes: ByteArray) {
         bytes.writeText(offset + OFF_POSTCODE, LEN_POSTCODE, postcode)
         bytes.writeText(offset + OFF_COUNTRY, LEN_COUNTRY, country)
         bytes.writeLongLe(offset + OFF_COMPANY_ID, (companyId ?: 0uL).toLong())
-        bytes[offset + OFF_MONDAY_MORNING] = mondayMorning.toByte()
-        bytes[offset + OFF_MONDAY_LUNCH] = mondayLunch.toByte()
-        bytes[offset + OFF_MONDAY_TEA] = mondayTea.toByte()
-        bytes[offset + OFF_MONDAY_EVENING] = mondayEvening.toByte()
-        bytes[offset + OFF_MONDAY_NIGHT] = mondayNight.toByte()
-        bytes[offset + OFF_TUESDAY_MORNING] = tuesdayMorning.toByte()
-        bytes[offset + OFF_TUESDAY_LUNCH] = tuesdayLunch.toByte()
-        bytes[offset + OFF_TUESDAY_TEA] = tuesdayTea.toByte()
-        bytes[offset + OFF_TUESDAY_EVENING] = tuesdayEvening.toByte()
-        bytes[offset + OFF_TUESDAY_NIGHT] = tuesdayNight.toByte()
-        bytes[offset + OFF_WEDNESDAY_MORNING] = wednesdayMorning.toByte()
-        bytes[offset + OFF_WEDNESDAY_LUNCH] = wednesdayLunch.toByte()
-        bytes[offset + OFF_WEDNESDAY_TEA] = wednesdayTea.toByte()
-        bytes[offset + OFF_WEDNESDAY_EVENING] = wednesdayEvening.toByte()
-        bytes[offset + OFF_WEDNESDAY_NIGHT] = wednesdayNight.toByte()
-        bytes[offset + OFF_THURSDAY_MORNING] = thursdayMorning.toByte()
-        bytes[offset + OFF_THURSDAY_LUNCH] = thursdayLunch.toByte()
-        bytes[offset + OFF_THURSDAY_TEA] = thursdayTea.toByte()
-        bytes[offset + OFF_THURSDAY_EVENING] = thursdayEvening.toByte()
-        bytes[offset + OFF_THURSDAY_NIGHT] = thursdayNight.toByte()
-        bytes[offset + OFF_FRIDAY_MORNING] = fridayMorning.toByte()
-        bytes[offset + OFF_FRIDAY_LUNCH] = fridayLunch.toByte()
-        bytes[offset + OFF_FRIDAY_TEA] = fridayTea.toByte()
-        bytes[offset + OFF_FRIDAY_EVENING] = fridayEvening.toByte()
-        bytes[offset + OFF_FRIDAY_NIGHT] = fridayNight.toByte()
-        bytes[offset + OFF_SATURDAY_MORNING] = saturdayMorning.toByte()
-        bytes[offset + OFF_SATURDAY_LUNCH] = saturdayLunch.toByte()
-        bytes[offset + OFF_SATURDAY_TEA] = saturdayTea.toByte()
-        bytes[offset + OFF_SATURDAY_EVENING] = saturdayEvening.toByte()
-        bytes[offset + OFF_SATURDAY_NIGHT] = saturdayNight.toByte()
-        bytes[offset + OFF_SUNDAY_MORNING] = sundayMorning.toByte()
-        bytes[offset + OFF_SUNDAY_LUNCH] = sundayLunch.toByte()
-        bytes[offset + OFF_SUNDAY_TEA] = sundayTea.toByte()
-        bytes[offset + OFF_SUNDAY_EVENING] = sundayEvening.toByte()
-        bytes[offset + OFF_SUNDAY_NIGHT] = sundayNight.toByte()
+        bytes.writeLongLe(offset + OFF_AVAILABILITY, availability.toLong())
         bytes.writeIntLe(offset + OFF_DISTINCT_STAFF_PER_DAY, distinctStaffPerDay ?: 0)
         bytes.writeIntLe(offset + OFF_STAFF_CALL_PER_DAY, staffCallPerDay ?: 0)
         bytes.writeIntLe(offset + OFF_BREAK_MINS, breakMins ?: 0)

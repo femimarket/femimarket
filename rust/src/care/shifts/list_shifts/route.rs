@@ -15,7 +15,7 @@ pub(crate) fn route() -> Router<AppState> {
 pub(crate) async fn list_shifts(
     State(state): State<AppState>,
 ) -> Result<Json<Vec<PublicShift>>, (StatusCode, String)> {
-    super::handle::list_shifts(&state.database.list_shift)
+    super::handle::list_shifts(state.database.care_list_shift())
         .await
         .map(Json)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))

@@ -5,6 +5,7 @@ pub mod route;
 #[derive(Debug, Clone, Copy)]
 pub struct CareListWhitelist {
     pub id: u64,
+    pub kind: u8,
     pub staff_id: u64,
     pub b_id: u64,
     pub b_kind: u8,
@@ -19,3 +20,5 @@ impl CareListWhitelist {
     pub const B_KIND_SHIFT: u8 = 0;
     pub const B_KIND_STAFF: u8 = 1;
 }
+
+pub const KIND_CARE_LIST_WHITELIST: u8 = 3;

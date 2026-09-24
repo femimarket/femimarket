@@ -31,7 +31,7 @@ pub(crate) async fn list_user(
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
 ) -> Result<axum::response::Response, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let user = crate::user::get_me::handle::get_me(&state.database.list_user, bearer.token())
+    let user = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -46,7 +46,7 @@ pub(crate) async fn list_user(
         span.record("status", 403).record("message", "only management may list other users");
         return Err((StatusCode::FORBIDDEN, "only management may list other users".to_string()));
     }
-    let users = super::handle::list_user(&state.database.list_user)
+    let users = super::handle::list_user(state.database.user_list_user())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

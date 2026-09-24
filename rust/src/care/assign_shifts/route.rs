@@ -48,7 +48,7 @@ pub(crate) async fn assign_shifts(
         .chunks_exact(expected_stride)
         .map(|chunk| unsafe { std::ptr::read_unaligned(chunk.as_ptr() as *const CareListShift) })
         .collect::<Vec<_>>();
-    let user = crate::user::get_me::handle::get_me(&state.database.list_user, bearer.token())
+    let user = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -63,7 +63,7 @@ pub(crate) async fn assign_shifts(
         span.record("status", 403).record("message", "only management may assign shifts");
         (StatusCode::FORBIDDEN, "only management may assign shifts".to_string())
     })?;
-    let rota = super::handle::assign_shifts(&state.database.list_rota, &state.database.list_assigned_to, id, shifts)
+    let rota = super::handle::assign_shifts(state.database.care_list_rota(), state.database.care_list_assigned_to(), id, shifts)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

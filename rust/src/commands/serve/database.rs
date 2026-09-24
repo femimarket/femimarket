@@ -1,37 +1,88 @@
 use crate::file::FileDbService;
 
 pub struct Database {
-    pub list_shift: FileDbService,
-    pub list_rota: FileDbService,
-    pub list_whitelist: FileDbService,
-    pub list_holiday: FileDbService,
-    pub list_weight: FileDbService,
-    pub list_assigned_to: FileDbService,
-    pub list_post: FileDbService,
-    pub list_reply: FileDbService,
-    pub list_geo: FileDbService,
-    pub list_asset: FileDbService,
-    pub list_lyrics: FileDbService,
-    pub list_asset_link: FileDbService,
-    pub list_user: FileDbService,
+    pub _184: FileDbService,
+    pub _80: FileDbService,
+    pub _104: FileDbService,
+    pub _96: FileDbService,
+    pub _136: FileDbService,
+    pub _56: FileDbService,
+    pub _1160: FileDbService,
+    pub _1168: FileDbService,
+    pub _40: FileDbService,
+    pub _2064: FileDbService,
+    pub _32: FileDbService,
+    pub _304: FileDbService,
 }
 
 impl Database {
     pub async fn init(base_dir: &str) -> Result<Self, std::io::Error> {
         Ok(Self {
-            list_shift: FileDbService::new::<crate::care::list_shift::CareListShift>(&format!("{}/{}", base_dir, "8-8-8-8-1-1-4-4-4-4-4-4-4-4-4-4-4-4-1-8-8-4-1-32-8-8-8-8"), 1).await?,
-            list_rota: FileDbService::new::<crate::care::list_rota::CareListRota>(&format!("{}/{}", base_dir, "8-8-8-32-8-8"), 2).await?,
-            list_whitelist: FileDbService::new::<crate::care::list_whitelist::CareListWhitelist>(&format!("{}/{}", base_dir, "8-8-8-1-32-8-8-8-8"), 3).await?,
-            list_holiday: FileDbService::new::<crate::care::list_holiday::CareListHoliday>(&format!("{}/{}", base_dir, "8-8-1-1-32-8-8-8-8"), 10).await?,
-            list_weight: FileDbService::new::<crate::care::list_weight::CareListWeight>(&format!("{}/{}", base_dir, "8-4-4-4-4-4-4-4-4-4-8-4-4-4-32-8-8-8-8"), 11).await?,
-            list_assigned_to: FileDbService::new::<crate::care::list_assigned_to::CareListAssignedTo>(&format!("{}/{}", base_dir, "8-8-8-8-4-4-1"), 4).await?,
-            list_post: FileDbService::new::<crate::chat::list_post::ChatListPost>(&format!("{}/{}", base_dir, "8-8-1120-8-8"), 5).await?,
-            list_reply: FileDbService::new::<crate::chat::list_reply::ChatListReply>(&format!("{}/{}", base_dir, "8-8-8-1120-8-8"), 6).await?,
-            list_geo: FileDbService::new::<crate::geo::list_geo::GeoListGeo>(&format!("{}/{}", base_dir, "2-10-8-8"), 7).await?,
-            list_asset: FileDbService::new::<crate::music::list_asset::MusicListAsset>(&format!("{}/{}", base_dir, "8-8-64-1"), 8).await?,
-            list_lyrics: FileDbService::new::<crate::music::list_lyrics::MusicListLyrics>(&format!("{}/{}", base_dir, "8-2048"), 9).await?,
-            list_asset_link: FileDbService::new::<crate::music::list_asset_link::MusicListAssetLink>(&format!("{}/{}", base_dir, "8-8-8"), 12).await?,
-            list_user: FileDbService::new::<crate::user::list_user::UserListUser>(&format!("{}/{}", base_dir, "8-8-1-16-16-4-32-32-8-8-2-8-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-4-4-4-4-1-1-32-8-8-8-8-16-32"), 10).await?,
+            _184: FileDbService::new(&format!("{}/{}", base_dir, "184"), 184).await?,
+            _80: FileDbService::new(&format!("{}/{}", base_dir, "80"), 80).await?,
+            _104: FileDbService::new(&format!("{}/{}", base_dir, "104"), 104).await?,
+            _96: FileDbService::new(&format!("{}/{}", base_dir, "96"), 96).await?,
+            _136: FileDbService::new(&format!("{}/{}", base_dir, "136"), 136).await?,
+            _56: FileDbService::new(&format!("{}/{}", base_dir, "56"), 56).await?,
+            _1160: FileDbService::new(&format!("{}/{}", base_dir, "1160"), 1160).await?,
+            _1168: FileDbService::new(&format!("{}/{}", base_dir, "1168"), 1168).await?,
+            _40: FileDbService::new(&format!("{}/{}", base_dir, "40"), 40).await?,
+            _2064: FileDbService::new(&format!("{}/{}", base_dir, "2064"), 2064).await?,
+            _32: FileDbService::new(&format!("{}/{}", base_dir, "32"), 32).await?,
+            _304: FileDbService::new(&format!("{}/{}", base_dir, "304"), 304).await?,
         })
     }
+
+    pub fn care_list_shift(&self) -> &FileDbService {
+        &self._184
+    }
+
+    pub fn care_list_rota(&self) -> &FileDbService {
+        &self._80
+    }
+
+    pub fn care_list_whitelist(&self) -> &FileDbService {
+        &self._104
+    }
+
+    pub fn care_list_holiday(&self) -> &FileDbService {
+        &self._96
+    }
+
+    pub fn care_list_weight(&self) -> &FileDbService {
+        &self._136
+    }
+
+    pub fn care_list_assigned_to(&self) -> &FileDbService {
+        &self._56
+    }
+
+    pub fn chat_list_post(&self) -> &FileDbService {
+        &self._1160
+    }
+
+    pub fn chat_list_reply(&self) -> &FileDbService {
+        &self._1168
+    }
+
+    pub fn geo_list_geo(&self) -> &FileDbService {
+        &self._40
+    }
+
+    pub fn music_list_asset(&self) -> &FileDbService {
+        &self._96
+    }
+
+    pub fn music_list_lyrics(&self) -> &FileDbService {
+        &self._2064
+    }
+
+    pub fn music_list_asset_link(&self) -> &FileDbService {
+        &self._32
+    }
+
+    pub fn user_list_user(&self) -> &FileDbService {
+        &self._304
+    }
+
 }

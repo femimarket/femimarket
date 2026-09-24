@@ -1,17 +1,18 @@
 package market.femi.models
 
 private const val OFF_ID = 0
-private const val OFF_PRESENCE_MASK = 8
-private const val OFF_WALL_SECONDS = 16
-private const val OFF_NOTE = 24
-private const val OFF_USER_ID = 56
-private const val OFF_CREATED_AT = 64
+private const val OFF_KIND = 8
+private const val OFF_PRESENCE_MASK = 16
+private const val OFF_WALL_SECONDS = 24
+private const val OFF_NOTE = 32
+private const val OFF_USER_ID = 64
+private const val OFF_CREATED_AT = 72
 
 private const val LEN_NOTE = 32
 
 private const val MASK_WALL_SECONDS: ULong = 0x1u
 
-const val CARE_LIST_ROTA_RECORD_STRIDE = 72
+const val CARE_LIST_ROTA_RECORD_STRIDE = 80
 
 @JvmInline
 value class CareListRotaRef(val bytes: ByteArray) {
@@ -26,6 +27,8 @@ value class CareListRotaRef(val bytes: ByteArray) {
     private fun presenceMask(index: Int, baseOffset: Int): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_PRESENCE_MASK).toULong()
 
     fun id(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_ID).toULong()
+
+    fun kind(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_KIND].toUByte()
 
     fun wallSeconds(index: Int = 0, baseOffset: Int = 0): Double? =
         if ((presenceMask(index, baseOffset) and MASK_WALL_SECONDS) != 0UL) Double.fromBits(bytes.readLongLe(offsetOf(index, baseOffset) + OFF_WALL_SECONDS)) else null

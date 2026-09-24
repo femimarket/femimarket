@@ -1,1 +1,0 @@
-ALTER TABLE IF EXISTS care.weight_solver_workers DROP FOREIGN KEY IF EXISTS `1`;

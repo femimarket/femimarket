@@ -43,7 +43,7 @@ pub(crate) async fn create_asset_link(
         return Err((StatusCode::BAD_REQUEST, message));
     }
     let music_create_asset_link: super::MusicCreateAssetLink = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const super::MusicCreateAssetLink) };
-    let user = crate::user::get_me::handle::get_me(&state.database.list_user, bearer.token())
+    let user = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -58,7 +58,7 @@ pub(crate) async fn create_asset_link(
         span.record("status", 403).record("message", "only management may link assets");
         return Err((StatusCode::FORBIDDEN, "only management may link assets".to_string()));
     }
-    let asset_link = super::handle::create_asset_link(&state.database.list_asset_link, music_create_asset_link)
+    let asset_link = super::handle::create_asset_link(state.database.music_list_asset_link(), music_create_asset_link)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

@@ -2,6 +2,7 @@ use crate::db_service::DbService;
 use crate::id_service::IdService;
 
 use crate::care::assigned_to::AssignedTo;
+use crate::care::list_assigned_to::KIND_CARE_LIST_ASSIGNED_TO;
 use crate::care::rota::Rota;
 use crate::care::list_shift::CareListShift;
 
@@ -22,6 +23,7 @@ pub(crate) async fn assign_shifts(
                 let mut found = unsafe { Box::<[std::mem::MaybeUninit<AssignedTo>; 1000]>::new_uninit().assume_init() };
                 let count = assigned_to_db_service
                     .filter1000(
+                        KIND_CARE_LIST_ASSIGNED_TO,
                         |assigned_to: &AssignedTo| assigned_to.rota_id == id && assigned_to.staff_id == staff_id && assigned_to.shift_id == shift.id,
                         &mut found,
                     )
@@ -29,15 +31,17 @@ pub(crate) async fn assign_shifts(
                     .map_err(|error| format!("{error:?}"))?;
                 match found[..count].first().map(|assigned_to| unsafe { assigned_to.assume_init_read() }) {
                     Some(stored) => {
+                        let assigned_to = AssignedTo { start_time, end_time, status: AssignedTo::STATUS_FALSE, ..stored };
                         assigned_to_db_service
-                            .update_with_id(stored.id, &AssignedTo { start_time, end_time, status: AssignedTo::STATUS_FALSE, ..stored })
+                            .update_with_id(stored.id, unsafe { std::slice::from_raw_parts((&assigned_to as *const AssignedTo) as *const u8, std::mem::size_of::<AssignedTo>()) })
                             .await
                             .map_err(|error| format!("{error:?}"))?;
                     }
                     None => {
                         let next_id = assigned_to_db_service.next_id().await;
+                        let assigned_to = AssignedTo { id: next_id.id(), rota_id: id, staff_id, shift_id: shift.id, start_time, end_time, status: AssignedTo::STATUS_FALSE };
                         assigned_to_db_service
-                            .create_with_id(&AssignedTo { id: next_id.id(), rota_id: id, staff_id, shift_id: shift.id, start_time, end_time, status: AssignedTo::STATUS_FALSE })
+                            .create_with_id(unsafe { std::slice::from_raw_parts((&assigned_to as *const AssignedTo) as *const u8, std::mem::size_of::<AssignedTo>()) })
                             .await
                             .map_err(|error| format!("{error:?}"))?;
                         next_id.commit();

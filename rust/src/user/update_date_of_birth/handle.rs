@@ -10,7 +10,7 @@ pub(crate) async fn update_date_of_birth(db_service: &impl DbService, id: u64, u
             user.reason = body.reason;
             user.updated_by = updated_by;
             user.updated_at = chrono::Utc::now().timestamp();
-            db_service.update_with_id(id, &user).await.map_err(|error| format!("{error:?}"))?;
+            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&user as *const UserListUser) as *const u8, std::mem::size_of::<UserListUser>()) }).await.map_err(|error| format!("{error:?}"))?;
             user.set_password(None);
             Ok(Some(user))
         }

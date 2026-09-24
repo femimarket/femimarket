@@ -12,6 +12,7 @@ pub mod route;
 #[derive(Debug, Clone, Copy)]
 pub struct CareListShift {
     pub id: u64,
+    pub kind: u8,
     presence_mask: u64,
     pub service_user_id: u64,
     pub company_id: u64,
@@ -413,3 +414,5 @@ impl CareListShift {
         }
     }
 }
+
+pub const KIND_CARE_LIST_SHIFT: u8 = 1;

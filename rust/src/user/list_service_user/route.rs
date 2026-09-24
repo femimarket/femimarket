@@ -31,7 +31,7 @@ pub(crate) async fn list_service_user(
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
 ) -> Result<axum::response::Response, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let user = crate::user::get_me::handle::get_me(&state.database.list_user, bearer.token())
+    let user = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -42,7 +42,7 @@ pub(crate) async fn list_service_user(
             (StatusCode::UNAUTHORIZED, "no user with this password".to_string())
         })?;
     span.record("user", tracing::field::display(&user.id));
-    let users = super::handle::list_service_user(&state.database.list_user, &user)
+    let users = super::handle::list_service_user(state.database.user_list_user(), &user)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

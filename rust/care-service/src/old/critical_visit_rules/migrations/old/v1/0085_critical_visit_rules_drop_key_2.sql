@@ -1,1 +1,0 @@
-ALTER TABLE IF EXISTS care.critical_visit_rules DROP FOREIGN KEY IF EXISTS `2`;

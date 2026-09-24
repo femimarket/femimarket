@@ -1,1 +1,0 @@
-ALTER TABLE IF EXISTS care.early_leave_rules DROP FOREIGN KEY IF EXISTS `2`;

@@ -1,18 +1,19 @@
 package market.femi.models
 
 private const val OFF_ID = 0
-private const val OFF_STAFF_ID = 8
-private const val OFF_AVAILABILITY = 16
-private const val OFF_IS_ON = 17
-private const val OFF_REASON = 18
-private const val OFF_CREATED_BY = 56
-private const val OFF_UPDATED_BY = 64
-private const val OFF_CREATED_AT = 72
-private const val OFF_UPDATED_AT = 80
+private const val OFF_KIND = 8
+private const val OFF_STAFF_ID = 16
+private const val OFF_AVAILABILITY = 24
+private const val OFF_IS_ON = 25
+private const val OFF_REASON = 26
+private const val OFF_CREATED_BY = 64
+private const val OFF_UPDATED_BY = 72
+private const val OFF_CREATED_AT = 80
+private const val OFF_UPDATED_AT = 88
 
 private const val LEN_REASON = 32
 
-const val CARE_LIST_HOLIDAY_RECORD_STRIDE = 88
+const val CARE_LIST_HOLIDAY_RECORD_STRIDE = 96
 
 const val CARE_LIST_HOLIDAY_AVAILABILITY_MONDAY_MORNING: UByte = 0u
 const val CARE_LIST_HOLIDAY_AVAILABILITY_MONDAY_LUNCH: UByte = 1u
@@ -61,6 +62,8 @@ value class CareListHolidayRef(val bytes: ByteArray) {
     }
 
     fun id(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_ID).toULong()
+
+    fun kind(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_KIND].toUByte()
 
     fun staffId(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_STAFF_ID).toULong()
 

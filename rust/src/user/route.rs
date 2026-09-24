@@ -15,9 +15,5 @@ pub fn route() -> Router<AppState> {
         .merge(super::list_staff::route::route())
         .merge(super::list_candidate::route::route())
         .merge(super::list_company::route::route())
-        .merge(super::list_service_users::route::route())
-        .merge(super::list_staffs::route::route())
-        .merge(super::list_candidates::route::route())
-        .merge(super::list_companies::route::route())
         .merge(super::get_user::route::route())
 }

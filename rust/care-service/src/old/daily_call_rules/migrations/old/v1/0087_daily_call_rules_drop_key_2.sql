@@ -1,1 +1,0 @@
-ALTER TABLE IF EXISTS care.daily_call_rules DROP FOREIGN KEY IF EXISTS `2`;

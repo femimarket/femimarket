@@ -28,9 +28,9 @@ pub(crate) async fn upload_image(
     let mut file = tokio::fs::File::create(std::path::Path::new(&state.fs_url).join(&name)).await?;
     tokio::io::copy(&mut reader, &mut file).await?;
 
-    let next_id = state.database.list_asset.next_id().await;
+    let next_id = state.database.music_list_asset().next_id().await;
     let asset = Asset { id: next_id.id(), user_id, name: name_bytes, asset_type: Asset::ASSET_TYPE_FRONT_COVER };
-    state.database.list_asset.create_with_id(&asset).await.map_err(|error| format!("{error:?}"))?;
+    state.database.music_list_asset().create_with_id(&asset).await.map_err(|error| format!("{error:?}"))?;
     next_id.commit();
     Ok(Some(asset))
 }

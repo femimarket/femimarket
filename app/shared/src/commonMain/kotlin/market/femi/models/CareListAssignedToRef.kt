@@ -3,14 +3,15 @@ package market.femi.models
 import kotlin.jvm.JvmInline
 
 private const val OFF_ID = 0
-private const val OFF_ROTA_ID = 8
-private const val OFF_STAFF_ID = 16
-private const val OFF_SHIFT_ID = 24
-private const val OFF_START_TIME = 32
-private const val OFF_END_TIME = 36
-private const val OFF_STATUS = 40
+private const val OFF_KIND = 8
+private const val OFF_ROTA_ID = 16
+private const val OFF_STAFF_ID = 24
+private const val OFF_SHIFT_ID = 32
+private const val OFF_START_TIME = 40
+private const val OFF_END_TIME = 44
+private const val OFF_STATUS = 48
 
-const val CARE_LIST_ASSIGNED_TO_RECORD_STRIDE = 48
+const val CARE_LIST_ASSIGNED_TO_RECORD_STRIDE = 56
 
 const val CARE_LIST_ASSIGNED_TO_STATUS_FALSE: UByte = 0u
 const val CARE_LIST_ASSIGNED_TO_STATUS_TRUE: UByte = 1u
@@ -26,6 +27,8 @@ value class CareListAssignedToRef(val bytes: ByteArray) {
     }
 
     fun id(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_ID).toULong()
+
+    fun kind(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_KIND].toUByte()
 
     fun rotaId(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_ROTA_ID).toULong()
 

@@ -23,7 +23,7 @@ pub(crate) async fn update_shift_rule(db_service: &impl DbService, id: u64, upda
             shift.reason = body.reason;
             shift.updated_by = updated_by;
             shift.updated_at = chrono::Utc::now().timestamp();
-            db_service.update_with_id(id, &shift).await.map_err(|error| format!("{error:?}"))?;
+            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&shift as *const CareListShift) as *const u8, std::mem::size_of::<CareListShift>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(shift))
         }
         None => Ok(None),

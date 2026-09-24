@@ -1,1 +1,0 @@
-ALTER TABLE IF EXISTS care.public_postcodes DROP FOREIGN KEY IF EXISTS `1`;

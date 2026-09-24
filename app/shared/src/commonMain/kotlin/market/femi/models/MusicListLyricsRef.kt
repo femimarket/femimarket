@@ -3,11 +3,12 @@ package market.femi.models
 import kotlin.jvm.JvmInline
 
 private const val OFF_ID = 0
-private const val OFF_LYRICS = 8
+private const val OFF_KIND = 8
+private const val OFF_LYRICS = 9
 
 private const val LEN_LYRICS = 2048
 
-const val MUSIC_LIST_LYRICS_RECORD_STRIDE = 2056
+const val MUSIC_LIST_LYRICS_RECORD_STRIDE = 2064
 
 @JvmInline
 value class MusicListLyricsRef(val bytes: ByteArray) {
@@ -20,6 +21,8 @@ value class MusicListLyricsRef(val bytes: ByteArray) {
     }
 
     fun id(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_ID).toULong()
+
+    fun kind(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_KIND].toUByte()
 
     fun lyrics(index: Int = 0, baseOffset: Int = 0): String = bytes.text(offsetOf(index, baseOffset) + OFF_LYRICS, LEN_LYRICS)
 

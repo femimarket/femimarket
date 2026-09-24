@@ -25,7 +25,7 @@ pub(crate) fn route() -> Router<AppState> {
 )]
 pub(crate) async fn login_anonymously(State(state): State<AppState>) -> Result<axum::response::Response, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let user = super::handle::login_anonymously(&state.database.list_user)
+    let user = super::handle::login_anonymously(state.database.user_list_user())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

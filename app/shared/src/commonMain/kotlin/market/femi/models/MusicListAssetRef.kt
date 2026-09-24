@@ -3,13 +3,14 @@ package market.femi.models
 import kotlin.jvm.JvmInline
 
 private const val OFF_ID = 0
-private const val OFF_USER_ID = 8
-private const val OFF_NAME = 16
-private const val OFF_ASSET_TYPE = 80
+private const val OFF_KIND = 8
+private const val OFF_USER_ID = 16
+private const val OFF_NAME = 24
+private const val OFF_ASSET_TYPE = 88
 
 private const val LEN_NAME = 64
 
-const val MUSIC_LIST_ASSET_RECORD_STRIDE = 88
+const val MUSIC_LIST_ASSET_RECORD_STRIDE = 96
 
 const val MUSIC_LIST_ASSET_TYPE_SONG: UByte = 0u
 const val MUSIC_LIST_ASSET_TYPE_INSTRUMENTAL: UByte = 1u
@@ -29,6 +30,8 @@ value class MusicListAssetRef(val bytes: ByteArray) {
     }
 
     fun id(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_ID).toULong()
+
+    fun kind(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_KIND].toUByte()
 
     fun userId(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_USER_ID).toULong()
 

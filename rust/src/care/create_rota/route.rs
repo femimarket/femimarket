@@ -43,7 +43,7 @@ pub(crate) async fn create_rota(
         return Err((StatusCode::BAD_REQUEST, message));
     }
     let care_create_rota: CareCreateRota = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const CareCreateRota) };
-    let user = crate::user::get_me::handle::get_me(&state.database.list_user, bearer.token())
+    let user = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -58,7 +58,7 @@ pub(crate) async fn create_rota(
         span.record("status", 403).record("message", "only management may create a rota");
         return Err((StatusCode::FORBIDDEN, "only management may create a rota".to_string()));
     }
-    let rota = super::handle::create_rota(&state.database.list_rota, user.id, care_create_rota)
+    let rota = super::handle::create_rota(state.database.care_list_rota(), user.id, care_create_rota)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

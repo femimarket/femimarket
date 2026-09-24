@@ -28,7 +28,7 @@ pub async fn solver(
     };
     let home = |user: &UserListUser| {
         user.postcode()
-            .and_then(|postcode| coords.iter().find(|geo| geo.id.iter().filter(|byte| **byte != 0).eq(postcode.iter().filter(|byte| **byte != 0 && !byte.is_ascii_whitespace()))))
+            .and_then(|postcode| coords.iter().find(|geo| geo.postcode.iter().filter(|byte| **byte != 0).eq(postcode.iter().filter(|byte| **byte != 0 && !byte.is_ascii_whitespace()))))
             .and_then(|geo| point(geo.lat, geo.long))
             .map(Some)
             .ok_or_else(|| format!("user {} has no postcode in coords", user.id))
@@ -153,41 +153,7 @@ pub async fn solver(
         ),
         ("staffs_break_mins", staffs.iter().map(|staff| staff.break_mins().map(i64::from)).collect()),
         ("staffs_break_required_after_mins", staffs.iter().map(|staff| staff.break_required_after_mins().map(i64::from)).collect()),
-        ("staffs_monday_morning", staffs.iter().map(|staff| Some(i64::from(staff.monday_morning != 0))).collect()),
-        ("staffs_monday_lunch", staffs.iter().map(|staff| Some(i64::from(staff.monday_lunch != 0))).collect()),
-        ("staffs_monday_tea", staffs.iter().map(|staff| Some(i64::from(staff.monday_tea != 0))).collect()),
-        ("staffs_monday_evening", staffs.iter().map(|staff| Some(i64::from(staff.monday_evening != 0))).collect()),
-        ("staffs_monday_night", staffs.iter().map(|staff| Some(i64::from(staff.monday_night != 0))).collect()),
-        ("staffs_tuesday_morning", staffs.iter().map(|staff| Some(i64::from(staff.tuesday_morning != 0))).collect()),
-        ("staffs_tuesday_lunch", staffs.iter().map(|staff| Some(i64::from(staff.tuesday_lunch != 0))).collect()),
-        ("staffs_tuesday_tea", staffs.iter().map(|staff| Some(i64::from(staff.tuesday_tea != 0))).collect()),
-        ("staffs_tuesday_evening", staffs.iter().map(|staff| Some(i64::from(staff.tuesday_evening != 0))).collect()),
-        ("staffs_tuesday_night", staffs.iter().map(|staff| Some(i64::from(staff.tuesday_night != 0))).collect()),
-        ("staffs_wednesday_morning", staffs.iter().map(|staff| Some(i64::from(staff.wednesday_morning != 0))).collect()),
-        ("staffs_wednesday_lunch", staffs.iter().map(|staff| Some(i64::from(staff.wednesday_lunch != 0))).collect()),
-        ("staffs_wednesday_tea", staffs.iter().map(|staff| Some(i64::from(staff.wednesday_tea != 0))).collect()),
-        ("staffs_wednesday_evening", staffs.iter().map(|staff| Some(i64::from(staff.wednesday_evening != 0))).collect()),
-        ("staffs_wednesday_night", staffs.iter().map(|staff| Some(i64::from(staff.wednesday_night != 0))).collect()),
-        ("staffs_thursday_morning", staffs.iter().map(|staff| Some(i64::from(staff.thursday_morning != 0))).collect()),
-        ("staffs_thursday_lunch", staffs.iter().map(|staff| Some(i64::from(staff.thursday_lunch != 0))).collect()),
-        ("staffs_thursday_tea", staffs.iter().map(|staff| Some(i64::from(staff.thursday_tea != 0))).collect()),
-        ("staffs_thursday_evening", staffs.iter().map(|staff| Some(i64::from(staff.thursday_evening != 0))).collect()),
-        ("staffs_thursday_night", staffs.iter().map(|staff| Some(i64::from(staff.thursday_night != 0))).collect()),
-        ("staffs_friday_morning", staffs.iter().map(|staff| Some(i64::from(staff.friday_morning != 0))).collect()),
-        ("staffs_friday_lunch", staffs.iter().map(|staff| Some(i64::from(staff.friday_lunch != 0))).collect()),
-        ("staffs_friday_tea", staffs.iter().map(|staff| Some(i64::from(staff.friday_tea != 0))).collect()),
-        ("staffs_friday_evening", staffs.iter().map(|staff| Some(i64::from(staff.friday_evening != 0))).collect()),
-        ("staffs_friday_night", staffs.iter().map(|staff| Some(i64::from(staff.friday_night != 0))).collect()),
-        ("staffs_saturday_morning", staffs.iter().map(|staff| Some(i64::from(staff.saturday_morning != 0))).collect()),
-        ("staffs_saturday_lunch", staffs.iter().map(|staff| Some(i64::from(staff.saturday_lunch != 0))).collect()),
-        ("staffs_saturday_tea", staffs.iter().map(|staff| Some(i64::from(staff.saturday_tea != 0))).collect()),
-        ("staffs_saturday_evening", staffs.iter().map(|staff| Some(i64::from(staff.saturday_evening != 0))).collect()),
-        ("staffs_saturday_night", staffs.iter().map(|staff| Some(i64::from(staff.saturday_night != 0))).collect()),
-        ("staffs_sunday_morning", staffs.iter().map(|staff| Some(i64::from(staff.sunday_morning != 0))).collect()),
-        ("staffs_sunday_lunch", staffs.iter().map(|staff| Some(i64::from(staff.sunday_lunch != 0))).collect()),
-        ("staffs_sunday_tea", staffs.iter().map(|staff| Some(i64::from(staff.sunday_tea != 0))).collect()),
-        ("staffs_sunday_evening", staffs.iter().map(|staff| Some(i64::from(staff.sunday_evening != 0))).collect()),
-        ("staffs_sunday_night", staffs.iter().map(|staff| Some(i64::from(staff.sunday_night != 0))).collect()),
+        ("staffs_availability", staffs.iter().map(|staff| Some(staff.availability as i64)).collect()),
         ("service_users_postcode", service_users.iter().map(|service_user| home(service_user)).collect::<Result<Vec<_>, String>>()?),
         ("service_users_distinct_staff_per_day", service_users.iter().map(|service_user| service_user.distinct_staff_per_day().map(i64::from)).collect()),
         ("service_users_staff_call_per_day", service_users.iter().map(|service_user| service_user.staff_call_per_day().map(i64::from)).collect()),

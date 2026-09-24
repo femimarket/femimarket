@@ -32,7 +32,7 @@ pub(crate) async fn get_rota(
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
 ) -> Result<axum::response::Response, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let user = crate::user::get_me::handle::get_me(&state.database.list_user, bearer.token())
+    let user = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -47,7 +47,7 @@ pub(crate) async fn get_rota(
         span.record("status", 403).record("message", "only management may read the rota");
         return Err((StatusCode::FORBIDDEN, "only management may read the rota".to_string()));
     }
-    let shift_rotas = super::handle::get_rota(&state.database.list_user, &state.database.list_shift)
+    let shift_rotas = super::handle::get_rota(state.database.user_list_user(), state.database.care_list_shift())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

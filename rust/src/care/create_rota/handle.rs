@@ -15,7 +15,7 @@ pub(crate) async fn create_rota(
     rota.note = body.note;
     rota.user_id = user_id;
     rota.created_at = chrono::Utc::now().timestamp();
-    db_service.create_with_id(&rota).await.map_err(|error| format!("{error:?}"))?;
+    db_service.create_with_id(unsafe { std::slice::from_raw_parts((&rota as *const Rota) as *const u8, std::mem::size_of::<Rota>()) }).await.map_err(|error| format!("{error:?}"))?;
     next_id.commit();
     Ok(Some(rota))
 }

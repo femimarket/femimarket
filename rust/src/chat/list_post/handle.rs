@@ -1,10 +1,11 @@
 use crate::db_service::DbService;
 
+use crate::chat::list_post::KIND_CHAT_LIST_POST;
 use crate::chat::list_user_post::ChatListUserPost;
 
 pub(crate) async fn list_post(db_service: &impl DbService) -> Result<Vec<ChatListUserPost>, Box<dyn std::error::Error + Send + Sync>> {
     let mut found = unsafe { Box::<[std::mem::MaybeUninit<ChatListUserPost>; 1000]>::new_uninit().assume_init() };
-    let count = db_service.limit1000(&mut found).await.map_err(|error| format!("{error:?}"))?;
+    let count = db_service.limit1000(KIND_CHAT_LIST_POST, &mut found).await.map_err(|error| format!("{error:?}"))?;
     let mut posts = found[..count].iter().map(|post| unsafe { post.assume_init_read() }).collect::<Vec<_>>();
     posts.sort_by_key(|post| post.created_at);
     Ok(posts)

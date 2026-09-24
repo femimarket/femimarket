@@ -822,40 +822,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "care-service"
-version = "0.1.0"
-dependencies = [
- "axum",
- "axum-extra",
- "chrono",
- "clap 4.6.4",
- "clap-verbosity-flag",
- "cp_sat",
- "csv",
- "db-service",
- "futures",
- "geo-client",
- "geo-service",
- "id-service",
- "mysql_async",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "serde_urlencoded",
- "tokio",
- "tokio-postgres",
- "tower-http",
- "tracing",
- "tracing-subscriber",
- "travel-client",
- "travel-service",
- "user-service",
- "utoipa",
- "uuid",
- "zip 6.0.0",
-]
-
-[[package]]
 name = "cbc"
 version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -932,27 +898,6 @@ dependencies = [
  "cipher",
  "poly1305",
  "zeroize",
-]
-
-[[package]]
-name = "chat-service"
-version = "0.1.0"
-dependencies = [
- "axum",
- "axum-extra",
- "chrono",
- "clap 4.6.4",
- "clap-verbosity-flag",
- "db-service",
- "id-service",
- "serde",
- "serde_json",
- "tokio",
- "tower-http",
- "tracing",
- "tracing-subscriber",
- "user-service",
- "utoipa",
 ]
 
 [[package]]
@@ -2926,45 +2871,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a588916bfdfd92e71cacef98a63d9b1f0d74d6599980d11894290e7ddefffcf7"
 dependencies = [
  "cfb",
-]
-
-[[package]]
-name = "infra-service"
-version = "0.1.0"
-dependencies = [
- "axum",
- "axum-server",
- "care-service",
- "chat-service",
- "clap 4.6.4",
- "clap-verbosity-flag",
- "db-service",
- "futures",
- "geo-service",
- "id-service",
- "libc",
- "localisation-service",
- "match-service",
- "music-service",
- "mysql_async",
- "owo-colors",
- "reqwest 0.12.28",
- "rustls",
- "serde",
- "serde_json",
- "serde_path_to_error",
- "tokio",
- "tokio-postgres",
- "tower",
- "tower-http",
- "tracing",
- "tracing-subscriber",
- "travel-service",
- "ui-service",
- "user-service",
- "utoipa",
- "uuid",
- "wordpress-service",
 ]
 
 [[package]]

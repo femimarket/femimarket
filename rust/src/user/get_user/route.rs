@@ -31,11 +31,11 @@ pub(crate) async fn get_user(
         return Err((StatusCode::BAD_REQUEST, format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len())));
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
-    let caller = crate::user::get_me::handle::get_me(&state.database.list_user, bearer.token())
+    let caller = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
         .ok_or((StatusCode::UNAUTHORIZED, "no user with this password".to_string()))?;
-    let user = super::handle::get_user(&state.database.list_user, id)
+    let user = super::handle::get_user(state.database.user_list_user(), id)
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
         .ok_or_else(|| (StatusCode::NOT_FOUND, format!("no user {id}")))?;

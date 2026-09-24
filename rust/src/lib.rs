@@ -4,7 +4,6 @@ pub mod care;
 pub mod chat;
 pub mod commands;
 pub mod db_service;
-pub mod edges;
 pub mod geo;
 pub mod id_service;
 pub mod music;

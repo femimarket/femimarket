@@ -1,5 +1,5 @@
 use crate::db_service::DbService;
-use crate::geo::list_geo::GeoListGeo;
+use crate::geo::list_geo::{GeoListGeo, KIND_GEO_LIST_GEO};
 use crate::id_service::IdService;
 
 pub async fn init_geo(
@@ -27,18 +27,21 @@ pub async fn init_geo(
                 continue;
             }
             let key = record[postcode_index].chars().filter(|character| !character.is_whitespace()).collect::<String>();
-            let mut id = [0u8; 10];
-            id.get_mut(..key.len())
+            let mut postcode_bytes = [0u8; 10];
+            postcode_bytes
+                .get_mut(..key.len())
                 .ok_or(format!("{}: {postcode} {key:?} is longer than 10 bytes", file.display()))?
                 .copy_from_slice(key.as_bytes());
+            let next_id = db_service.next_id().await;
             let geo = GeoListGeo {
+                id: next_id.id(),
+                kind: KIND_GEO_LIST_GEO,
+                postcode: postcode_bytes,
                 country,
-                id,
                 lat: latitude,
                 long: longitude,
             };
-            let next_id = db_service.next_id().await;
-            db_service.create_with_id(&geo).await.map_err(|error| format!("{}: {error:?}", file.display()))?;
+            db_service.create_with_id(unsafe { std::slice::from_raw_parts((&geo as *const GeoListGeo) as *const u8, std::mem::size_of::<GeoListGeo>()) }).await.map_err(|error| format!("{}: {error:?}", file.display()))?;
             next_id.commit();
             written += 1;
         }

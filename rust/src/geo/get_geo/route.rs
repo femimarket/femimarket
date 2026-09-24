@@ -28,7 +28,7 @@ pub(crate) async fn get_geo(
         return Err((StatusCode::BAD_REQUEST, format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len())));
     }
     let geo_get_geo: GeoGetGeo = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const GeoGetGeo) };
-    let geo = super::handle::get_geo(&state.database.list_geo, geo_get_geo.country, geo_get_geo.id)
+    let geo = super::handle::get_geo(state.database.geo_list_geo(), geo_get_geo.country, geo_get_geo.id)
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
         .ok_or_else(|| (StatusCode::NOT_FOUND, format!("no postcode {}", String::from_utf8_lossy(&geo_get_geo.id))))?;

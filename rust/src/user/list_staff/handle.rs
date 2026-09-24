@@ -1,12 +1,12 @@
 use crate::db_service::DbService;
 
-use crate::user::list_user::UserListUser;
+use crate::user::list_user::{UserListUser, KIND_USER_LIST_USER};
 
 pub(crate) async fn list_staff(db_service: &impl DbService, caller: &UserListUser) -> Result<Vec<UserListUser>, Box<dyn std::error::Error + Send + Sync>> {
     let management = caller.user_type == UserListUser::USER_TYPE_MANAGEMENT;
     let mut users = unsafe { Box::<[std::mem::MaybeUninit<UserListUser>; 1000]>::new_uninit().assume_init() };
     let count = db_service
-        .filter1000(|user: &UserListUser| user.user_type == UserListUser::USER_TYPE_STAFF && user.company_id() == caller.company_id(), &mut users)
+        .filter1000(KIND_USER_LIST_USER, |user: &UserListUser| user.user_type == UserListUser::USER_TYPE_STAFF && user.company_id() == caller.company_id(), &mut users)
         .await
         .map_err(|error| format!("{error:?}"))?;
     Ok(users[..count]

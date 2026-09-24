@@ -1,1 +1,0 @@
-ALTER TABLE IF EXISTS care.max_daily_hours_rules DROP FOREIGN KEY IF EXISTS `2`;

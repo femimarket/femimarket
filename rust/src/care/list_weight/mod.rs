@@ -5,6 +5,7 @@ pub mod route;
 #[derive(Debug, Clone, Copy)]
 pub struct CareListWeight {
     pub id: u64,
+    pub kind: u8,
     pub weight_min_same_client_gap_mins: i32,
     pub weight_penalty_non_preferred_worker: i32,
     pub weight_penalty_partial_double_up: i32,
@@ -24,3 +25,5 @@ pub struct CareListWeight {
     pub created_at: i64,
     pub updated_at: i64,
 }
+
+pub const KIND_CARE_LIST_WEIGHT: u8 = 11;

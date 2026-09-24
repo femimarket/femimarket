@@ -43,7 +43,7 @@ pub(crate) async fn update_status(
         return Err((StatusCode::BAD_REQUEST, message));
     }
     let shift_update_status: ShiftUpdateStatus = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const ShiftUpdateStatus) };
-    let user = crate::user::get_me::handle::get_me(&state.database.list_user, bearer.token())
+    let user = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -54,7 +54,7 @@ pub(crate) async fn update_status(
             (StatusCode::UNAUTHORIZED, "no user with this password".to_string())
         })?;
     span.record("user", tracing::field::display(&user.id));
-    let target = crate::care::shifts::get_shift::handle::get_shift(&state.database.list_shift, shift_update_status.id)
+    let target = crate::care::shifts::get_shift::handle::get_shift(state.database.care_list_shift(), shift_update_status.id)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -68,7 +68,7 @@ pub(crate) async fn update_status(
         span.record("status", 403).record("message", "only management may set a shift status");
         return Err((StatusCode::FORBIDDEN, "only management may set a shift status".to_string()));
     }
-    let shift = super::handle::update_status(&state.database.list_shift, shift_update_status.id, user.id, shift_update_status)
+    let shift = super::handle::update_status(state.database.care_list_shift(), shift_update_status.id, user.id, shift_update_status)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

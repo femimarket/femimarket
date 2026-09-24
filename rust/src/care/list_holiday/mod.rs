@@ -5,6 +5,7 @@ pub mod route;
 #[derive(Debug, Clone, Copy)]
 pub struct CareListHoliday {
     pub id: u64,
+    pub kind: u8,
     pub staff_id: u64,
     pub availability: u8,
     pub is_on: u8,
@@ -52,3 +53,5 @@ impl CareListHoliday {
     pub const AVAILABILITY_SUNDAY_EVENING: u8 = 33;
     pub const AVAILABILITY_SUNDAY_NIGHT: u8 = 34;
 }
+
+pub const KIND_CARE_LIST_HOLIDAY: u8 = 10;

@@ -1,15 +1,16 @@
 package market.femi.models
 
 private const val OFF_ID = 0
-private const val OFF_WEIGHT_MIN_SAME_CLIENT_GAP_MINS = 8
-private const val OFF_WEIGHT_PENALTY_NON_PREFERRED_WORKER = 12
-private const val OFF_WEIGHT_PENALTY_PARTIAL_DOUBLE_UP = 16
-private const val OFF_WEIGHT_PENALTY_PER_MINUTE_EARLY_LEAVE = 20
-private const val OFF_WEIGHT_PENALTY_PER_MINUTE_LATE = 24
-private const val OFF_WEIGHT_PENALTY_PER_MINUTE_PERMISSIONED_STRETCH = 28
-private const val OFF_WEIGHT_PENALTY_PER_MINUTE_START_MOVED = 32
-private const val OFF_WEIGHT_PENALTY_PER_MINUTE_TRAVEL = 36
-private const val OFF_WEIGHT_PENALTY_PER_TAXI_JOURNEY = 40
+private const val OFF_KIND = 8
+private const val OFF_WEIGHT_MIN_SAME_CLIENT_GAP_MINS = 12
+private const val OFF_WEIGHT_PENALTY_NON_PREFERRED_WORKER = 16
+private const val OFF_WEIGHT_PENALTY_PARTIAL_DOUBLE_UP = 20
+private const val OFF_WEIGHT_PENALTY_PER_MINUTE_EARLY_LEAVE = 24
+private const val OFF_WEIGHT_PENALTY_PER_MINUTE_LATE = 28
+private const val OFF_WEIGHT_PENALTY_PER_MINUTE_PERMISSIONED_STRETCH = 32
+private const val OFF_WEIGHT_PENALTY_PER_MINUTE_START_MOVED = 36
+private const val OFF_WEIGHT_PENALTY_PER_MINUTE_TRAVEL = 40
+private const val OFF_WEIGHT_PENALTY_PER_TAXI_JOURNEY = 44
 private const val OFF_WEIGHT_PENALTY_UNCOVERED_HIGH_PRIORITY_MULTIPLIER = 48
 private const val OFF_WEIGHT_PENALTY_UNCOVERED_VISIT = 56
 private const val OFF_WEIGHT_SOLVER_MAX_SECONDS = 60
@@ -35,6 +36,8 @@ value class CareListWeightRef(val bytes: ByteArray) {
     }
 
     fun id(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_ID).toULong()
+
+    fun kind(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_KIND].toUByte()
 
     fun weightMinSameClientGapMins(index: Int = 0, baseOffset: Int = 0): Int = bytes.readIntLe(offsetOf(index, baseOffset) + OFF_WEIGHT_MIN_SAME_CLIENT_GAP_MINS)
 

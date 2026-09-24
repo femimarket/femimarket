@@ -42,7 +42,7 @@ pub(crate) async fn create_lyrics(
         return Err((StatusCode::BAD_REQUEST, message));
     }
     let lyrics_create: super::MusicCreateLyrics = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const super::MusicCreateLyrics) };
-    let user = crate::user::get_me::handle::get_me(&state.database.list_user, bearer.token())
+    let user = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

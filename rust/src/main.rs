@@ -107,7 +107,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         Command::InitGeo { database_dir, files, postcode, lat, long, country } => {
             rust::commands::init_geo::command::init_geo(
-                &rust::commands::serve::database::Database::init(&database_dir).await?.list_geo,
+                rust::commands::serve::database::Database::init(&database_dir).await?.geo_list_geo(),
                 &files,
                 &postcode,
                 &lat,

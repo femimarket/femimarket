@@ -18,7 +18,7 @@ pub(crate) async fn login_anonymously(db_service: &(impl DbService + IdService))
     user.updated_at = now;
     user.set_username(Some(uuid::Uuid::new_v4().simple().to_string().as_bytes()[..16].try_into()?));
     user.set_password(Some(uuid::Uuid::new_v4().simple().to_string().as_bytes().try_into()?));
-    db_service.create_with_id(&user).await.map_err(|error| format!("{error:?}"))?;
+    db_service.create_with_id(unsafe { std::slice::from_raw_parts((&user as *const User) as *const u8, std::mem::size_of::<User>()) }).await.map_err(|error| format!("{error:?}"))?;
     next_id.commit();
     Ok(Some(user))
 }

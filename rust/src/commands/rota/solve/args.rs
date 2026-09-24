@@ -1,13 +1,19 @@
 use crate::db_service::DbService;
 
 use crate::care::list_holiday::CareListHoliday;
+use crate::care::list_holiday::KIND_CARE_LIST_HOLIDAY;
 use crate::care::list_shift::CareListShift;
+use crate::care::list_shift::KIND_CARE_LIST_SHIFT;
 use crate::care::list_weight::CareListWeight;
+use crate::care::list_weight::KIND_CARE_LIST_WEIGHT;
 use crate::care::list_whitelist::CareListWhitelist;
+use crate::care::list_whitelist::KIND_CARE_LIST_WHITELIST;
 use crate::geo::list_geo::GeoListGeo;
+use crate::geo::list_geo::KIND_GEO_LIST_GEO;
 use crate::travel::compute_journey::TravelComputeJourney;
 use crate::travel::Travel;
 use crate::user::list_user::UserListUser;
+use crate::user::list_user::KIND_USER_LIST_USER;
 
 pub async fn args(
     shift_db_service: &impl DbService,
@@ -31,10 +37,10 @@ pub async fn args(
     ),
     Box<dyn std::error::Error + Send + Sync>,
 > {
-    let same_postcode = |postcode: [u8; 8], geo: &GeoListGeo| geo.id.iter().filter(|byte| **byte != 0).eq(postcode.iter().filter(|byte| **byte != 0 && !byte.is_ascii_whitespace()));
+    let same_postcode = |postcode: [u8; 8], geo: &GeoListGeo| geo.postcode.iter().filter(|byte| **byte != 0).eq(postcode.iter().filter(|byte| **byte != 0 && !byte.is_ascii_whitespace()));
     let mut found_shifts = unsafe { Box::<[std::mem::MaybeUninit<CareListShift>; 1000]>::new_uninit().assume_init() };
     let shift_count = shift_db_service
-        .filter1000(|shift: &CareListShift| shift.company_id == company_id, &mut found_shifts)
+        .filter1000(KIND_CARE_LIST_SHIFT, |shift: &CareListShift| shift.company_id == company_id, &mut found_shifts)
         .await
         .map_err(|error| format!("{error:?}"))?;
     let shifts = found_shifts[..shift_count]
@@ -44,7 +50,7 @@ pub async fn args(
         .collect::<Vec<_>>();
     let mut found_users = unsafe { Box::<[std::mem::MaybeUninit<UserListUser>; 1000]>::new_uninit().assume_init() };
     let user_count = user_db_service
-        .filter1000(|user: &UserListUser| user.company_id() == Some(company_id), &mut found_users)
+        .filter1000(KIND_USER_LIST_USER, |user: &UserListUser| user.company_id() == Some(company_id), &mut found_users)
         .await
         .map_err(|error| format!("{error:?}"))?;
     let users: Vec<UserListUser> = found_users[..user_count]
@@ -58,6 +64,7 @@ pub async fn args(
     let mut found_whitelists = unsafe { Box::<[std::mem::MaybeUninit<CareListWhitelist>; 1000]>::new_uninit().assume_init() };
     let whitelist_count = whitelist_db_service
         .filter1000(
+            KIND_CARE_LIST_WHITELIST,
             |whitelist: &CareListWhitelist| {
                 whitelist.b_kind == CareListWhitelist::B_KIND_SHIFT && shifts.iter().any(|shift| shift.id == whitelist.b_id)
                     || whitelist.b_kind == CareListWhitelist::B_KIND_STAFF
@@ -70,7 +77,7 @@ pub async fn args(
         .map_err(|error| format!("{error:?}"))?;
     let whitelists = found_whitelists[..whitelist_count].iter().map(|whitelist| unsafe { whitelist.assume_init_read() }).collect::<Vec<_>>();
     let mut found_holidays = unsafe { Box::<[std::mem::MaybeUninit<CareListHoliday>; 1000]>::new_uninit().assume_init() };
-    let holiday_count = holiday_db_service.limit1000(&mut found_holidays).await.map_err(|error| format!("{error:?}"))?;
+    let holiday_count = holiday_db_service.limit1000(KIND_CARE_LIST_HOLIDAY, &mut found_holidays).await.map_err(|error| format!("{error:?}"))?;
     let holidays: Vec<CareListHoliday> = found_holidays[..holiday_count]
         .iter()
         .map(|holiday| unsafe { holiday.assume_init_read() })
@@ -114,7 +121,7 @@ pub async fn args(
         )
         .collect();
     let mut found_weights = unsafe { Box::<[std::mem::MaybeUninit<CareListWeight>; 1000]>::new_uninit().assume_init() };
-    let weight_count = weight_db_service.limit1000(&mut found_weights).await.map_err(|error| format!("{error:?}"))?;
+    let weight_count = weight_db_service.limit1000(KIND_CARE_LIST_WEIGHT, &mut found_weights).await.map_err(|error| format!("{error:?}"))?;
     let weights = found_weights[..weight_count].iter().map(|weight| unsafe { weight.assume_init_read() }).collect::<Vec<_>>();
     let country = user_db_service
         .id::<UserListUser>(company_id)
@@ -133,6 +140,7 @@ pub async fn args(
     let mut found_geos = unsafe { Box::<[std::mem::MaybeUninit<GeoListGeo>; 1000]>::new_uninit().assume_init() };
     let geo_count = geo_db_service
         .filter1000(
+            KIND_GEO_LIST_GEO,
             |geo: &GeoListGeo| {
                 geo.country == country
                     && staffs

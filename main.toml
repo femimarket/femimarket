@@ -92,7 +92,7 @@ list_candidate = "every candidate"
 list_company = "every company"
 list_service_user = "every service user"
 list_staff = "every staff member"
-list_user = { desc="users matching a query",db=true, kind=10 }
+list_user = { desc="users matching a query",db=true, kind=13 }
 login_anonymously = "new candidate with a generated username and password"
 update_date_of_birth = "sets a user's date of birth"
 

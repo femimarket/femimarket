@@ -1,8 +1,0 @@
-CREATE TABLE IF NOT EXISTS cares_history (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    note TEXT NOT NULL,
-    history_id TEXT NOT NULL
-) STRICT;
-CREATE TRIGGER IF NOT EXISTS cares_history AFTER UPDATE ON cares FOR EACH ROW BEGIN
-    INSERT INTO cares_history (note, history_id) VALUES (OLD.note, OLD.id);
-END;
