@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import market.femi.Server
 import market.femi.State
+import market.femi.models.UserListUserRef
 import market.femi.models.USER_LIST_USER_TYPE_CANDIDATE
 import market.femi.models.USER_LIST_USER_TYPE_COMPANY
 import market.femi.models.USER_LIST_USER_TYPE_MANAGEMENT
@@ -30,7 +31,7 @@ import market.femi.models.USER_LIST_USER_TYPE_STAFF
 fun CareServers(state: State) {
     LaunchedEffect(Unit) {
         try {
-            state.user.checkLogin()
+            state.user.user = if (state.kv.password.isEmpty()) UserListUserRef(ByteArray(0)) else state.user.getMe()
         } catch (e: Exception) {
             state.log.e(e) { "[CareServers] care user load failed: ${e.message}" }
         }

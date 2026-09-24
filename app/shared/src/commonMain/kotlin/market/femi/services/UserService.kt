@@ -23,17 +23,10 @@ import market.femi.models.writeLongLe
 
 interface UserService {
     var user: UserListUserRef
-    suspend fun checkLogin()
-    suspend fun login(password: String)
-    suspend fun signOut()
     suspend fun createCompany(firstName: String, reason: String): UserListUserRef
     suspend fun createServiceUser(firstName: String, lastName: String): UserListUserRef
     suspend fun getMe(): UserListUserRef
     suspend fun getUser(id: Long): UserListUserRef
-    suspend fun listCandidates(): UserListUserRef
-    suspend fun listCompanies(): UserListUserRef
-    suspend fun listServiceUsers(): UserListUserRef
-    suspend fun listStaffs(): UserListUserRef
     suspend fun listCandidate(): UserListUserRef
     suspend fun listCompany(): UserListUserRef
     suspend fun listServiceUser(): UserListUserRef
@@ -62,34 +55,6 @@ class RealUserService(
 ) : UserService {
 
     override var user by mutableStateOf(UserListUserRef(ByteArray(0)))
-
-    override suspend fun checkLogin() {
-        if (kv.password.isEmpty()) {
-            user = UserListUserRef(ByteArray(0))
-            return
-        }
-        val response = http.client.get("$url/get-me")
-        if (!response.status.isSuccess()) {
-            user = UserListUserRef(ByteArray(0))
-            log.e { "[checkLogin] ${response.status}" }
-            return
-        }
-        user = UserListUserRef(response.readRawBytes())
-    }
-
-    override suspend fun login(password: String) {
-        kv.password = password
-        http.client.authProviders.filterIsInstance<BearerAuthProvider>().forEach { it.clearToken() }
-        checkLogin()
-        if (user.size == 0) error("no user with this password")
-    }
-
-    override suspend fun signOut() {
-        kv.username = ""
-        kv.password = ""
-        http.client.authProviders.filterIsInstance<BearerAuthProvider>().forEach { it.clearToken() }
-        user = UserListUserRef(ByteArray(0))
-    }
 
     override suspend fun createCompany(firstName: String, reason: String): UserListUserRef {
         val response = http.client.post("$url/create-company") {
@@ -132,42 +97,6 @@ class RealUserService(
         if (!response.status.isSuccess()) {
             log.e { "[getUser] ${response.status}" }
             error("[getUser] ${response.status}")
-        }
-        return UserListUserRef(response.readRawBytes())
-    }
-
-    override suspend fun listCandidates(): UserListUserRef {
-        val response = http.client.get("$url/list-candidates")
-        if (!response.status.isSuccess()) {
-            log.e { "[listCandidates] ${response.status}" }
-            error("[listCandidates] ${response.status}")
-        }
-        return UserListUserRef(response.readRawBytes())
-    }
-
-    override suspend fun listCompanies(): UserListUserRef {
-        val response = http.client.get("$url/list-companies")
-        if (!response.status.isSuccess()) {
-            log.e { "[listCompanies] ${response.status}" }
-            error("[listCompanies] ${response.status}")
-        }
-        return UserListUserRef(response.readRawBytes())
-    }
-
-    override suspend fun listServiceUsers(): UserListUserRef {
-        val response = http.client.get("$url/list-service-users")
-        if (!response.status.isSuccess()) {
-            log.e { "[listServiceUsers] ${response.status}" }
-            error("[listServiceUsers] ${response.status}")
-        }
-        return UserListUserRef(response.readRawBytes())
-    }
-
-    override suspend fun listStaffs(): UserListUserRef {
-        val response = http.client.get("$url/list-staffs")
-        if (!response.status.isSuccess()) {
-            log.e { "[listStaffs] ${response.status}" }
-            error("[listStaffs] ${response.status}")
         }
         return UserListUserRef(response.readRawBytes())
     }
@@ -225,7 +154,9 @@ class RealUserService(
         }
         val userRef = UserListUserRef(response.readRawBytes())
         kv.username = userRef.username() ?: error("login anonymously returned no username")
-        login(userRef.password() ?: error("login anonymously returned no password"))
+        kv.password = userRef.password() ?: error("login anonymously returned no password")
+        http.client.authProviders.filterIsInstance<BearerAuthProvider>().forEach { it.clearToken() }
+        user = getMe()
     }
 
     override suspend fun updateDateOfBirth(id: Long, dateOfBirth: LocalDate, reason: String): UserListUserRef {

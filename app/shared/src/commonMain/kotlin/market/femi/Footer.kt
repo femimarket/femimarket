@@ -47,19 +47,6 @@ class FooterState(private val state: State): ActiveShowState() {
             navigateTo(CareJobsShiftsRoute)
         } else {
             navigateTo(CareCandidateCheckRoute)
-            working(
-                state.scope,
-                state.log,
-                "openCareJobs",
-                requireShown = false,
-            ) {
-                runCatching {
-                    state.care.getCandidateName(state.kv.candidateId)
-                }.getOrElse {
-                    state.nav.openCareContact()
-                    return@working
-                }
-            }
         }
     }
 

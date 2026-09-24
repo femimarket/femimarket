@@ -59,10 +59,10 @@ fun CareUserList(state: State) {
         users = UserListUserRef(ByteArray(0))
         try {
             users = when (tab) {
-                0 -> state.user.listServiceUsers()
-                1 -> state.user.listStaffs()
-                2 -> state.user.listCandidates()
-                else -> state.user.listCompanies()
+                0 -> state.user.listServiceUser()
+                1 -> state.user.listStaff()
+                2 -> state.user.listCandidate()
+                else -> state.user.listCompany()
             }
         } catch (e: Exception) {
             state.log.e(e) { "[CareUserList] ${tabs[tab].lowercase()} load failed: ${e.message}" }

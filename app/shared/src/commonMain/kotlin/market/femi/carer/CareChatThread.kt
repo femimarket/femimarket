@@ -54,7 +54,7 @@ import femi.app.shared.generated.resources.care_chat_reply
 import femi.app.shared.generated.resources.care_chat_send
 import kotlinx.coroutines.launch
 import market.femi.State
-import market.femi.models.ReplyRef
+import market.femi.models.ChatListPostReplyRef
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -64,13 +64,13 @@ fun CareChatThread(state: State, id: Long?) {
     var error by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val loginRequestTitle = stringResource(Res.string.care_chat_login_request_title)
-    var replies by remember { mutableStateOf(ReplyRef(ByteArray(0))) }
+    var replies by remember { mutableStateOf(ChatListPostReplyRef(ByteArray(0))) }
     var replyingTo by remember { mutableStateOf<Long?>(null) }
     var reply by remember { mutableStateOf("") }
     LaunchedEffect(threadId) {
         try {
             val thread = threadId
-            replies = if (thread == null) ReplyRef(ByteArray(0)) else state.chat.listPostReplies(thread)
+            replies = if (thread == null) ChatListPostReplyRef(ByteArray(0)) else state.chat.listPostReply(thread)
         } catch (e: Exception) {
             state.log.e(e) { "[CareChatThread] ${e.message}" }
             error = e.toString()
@@ -191,10 +191,10 @@ fun CareChatThread(state: State, id: Long?) {
                                         scope.launch {
                                             try {
                                                 threadId?.let { sent ->
-                                                    state.chat.createReplies(sent, reply)
+                                                    state.chat.createReply(sent, reply)
                                                     reply = ""
                                                     replyingTo = null
-                                                    replies = state.chat.listPostReplies(sent)
+                                                    replies = state.chat.listPostReply(sent)
                                                 }
                                             } catch (e: Exception) {
                                                 state.log.e(e) { "[CareChatThread] ${e.message}" }

@@ -76,7 +76,7 @@ fun CareUserServiceUserAvailability(state: State, id: Long) {
     var rev by remember { mutableIntStateOf(0) }
     LaunchedEffect(id) {
         serviceUser = state.user.getUser(id)
-        val shiftRef = state.care.listServiceUserShifts(id)
+        val shiftRef = state.care.listServiceUserShift(id)
         shifts = shiftRef
         draftShifts = CareListShiftRef(shiftRef.bytes.copyOf())
     }
@@ -283,7 +283,7 @@ fun CareUserServiceUserAvailability(state: State, id: Long) {
                                     reason = reason,
                                 )
                             }
-                            val shiftRef = state.care.listServiceUserShifts(id)
+                            val shiftRef = state.care.listServiceUserShift(id)
                             shifts = shiftRef
                             draftShifts = CareListShiftRef(shiftRef.bytes.copyOf())
                             rev = 0

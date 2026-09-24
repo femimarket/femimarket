@@ -39,18 +39,18 @@ import femi.app.shared.generated.resources.care_chat_start_chat
 import femi.app.shared.generated.resources.care_nav_chat
 import market.femi.Footer
 import market.femi.State
-import market.femi.models.PostRef
+import market.femi.models.ChatListUserPostRef
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CareChatList(state: State) {
-    var posts by remember { mutableStateOf(PostRef(ByteArray(0))) }
+    var posts by remember { mutableStateOf(ChatListUserPostRef(ByteArray(0))) }
     var error by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         try {
-            posts = state.chat.listUserPosts(state.user.user.id().toLong())
+            posts = state.chat.listUserPost(state.user.user.id().toLong())
         } catch (e: Exception) {
             state.log.e(e) { "[CareChatList] ${e.message}" }
             error = e.toString()

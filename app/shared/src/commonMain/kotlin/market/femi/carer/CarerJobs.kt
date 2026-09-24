@@ -73,7 +73,7 @@ class CareJobsState(private val state: State) : ActiveShowState(load = {state.is
             }
             searching = false
             working(state.scope, log, ::searchNearbyShifts.name, requireShown = false) {
-                nearby = state.care.listNearbyShifts(postcode, NEARBY_MIN_MINUTES, NEARBY_MAX_MINUTES)
+                nearby = state.care.listNearbyShift(postcode, NEARBY_MIN_MINUTES, NEARBY_MAX_MINUTES)
             }
         }
     }

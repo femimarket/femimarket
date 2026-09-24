@@ -49,7 +49,10 @@ import femi.app.shared.generated.resources.care_login_enter
 import femi.app.shared.generated.resources.care_login_password
 import io.github.kdroidfilter.composemediaplayer.VideoPlayerSurface
 import io.github.kdroidfilter.composemediaplayer.rememberVideoPlayerState
+import io.ktor.client.plugins.auth.authProviders
+import io.ktor.client.plugins.auth.providers.BearerAuthProvider
 import kotlinx.coroutines.launch
+import market.femi.models.UserListUserRef
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
@@ -81,7 +84,7 @@ fun AppLogin(
 ) {
     LaunchedEffect(Unit){
         try {
-            state.user.checkLogin()
+            state.user.user = if (state.kv.password.isEmpty()) UserListUserRef(ByteArray(0)) else state.user.getMe()
         } catch (e: Exception) {
             state.log.e(e) { "[AppLogin] login check failed: ${e.message}" }
         }
@@ -258,7 +261,14 @@ fun AppLogin(
                 Button(onClick = onEnter) {
                     Text("Enter")
                 }
-                OutlinedButton(onClick = { state.scope.launch { state.user.signOut() } }) {
+                OutlinedButton(onClick = {
+                    state.scope.launch {
+                        state.kv.username = ""
+                        state.kv.password = ""
+                        state.http.client.authProviders.filterIsInstance<BearerAuthProvider>().forEach { it.clearToken() }
+                        state.user.user = UserListUserRef(ByteArray(0))
+                    }
+                }) {
                     Text("Log out")
                 }
             } else {
@@ -293,7 +303,10 @@ fun AppLogin(
                                 onClick = {
                                     state.scope.launch {
                                         try {
-                                            state.user.login(password.value)
+                                            state.kv.password = password.value
+                                            state.http.client.authProviders.filterIsInstance<BearerAuthProvider>().forEach { it.clearToken() }
+                                            state.user.user = state.user.getMe()
+                                            if (state.user.user.size == 0) error("no user with this password")
                                             showLogin.value = false
                                             onEnter()
                                         } catch (e: Exception) {
