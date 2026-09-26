@@ -34,4 +34,17 @@ value class UserListCredRef(val bytes: ByteArray) {
     fun password(index: Int = 0): String = bytes.text(offsetOf(index, OFF_PASSWORD), LEN_PASSWORD)
 
     fun pad(index: Int = 0): Int = offsetOf(index, OFF_PAD)
+
+    fun write(
+        index: Int = 0,
+        id: ULong = id(index),
+        kind: UShort = kind(index),
+        userId: ULong = userId(index),
+        password: String = password(index),
+    ) {
+        bytes.writeLongLe(offsetOf(index, OFF_ID), id.toLong())
+        bytes.writeShortLe(offsetOf(index, OFF_KIND), kind.toShort())
+        bytes.writeLongLe(offsetOf(index, OFF_USER_ID), userId.toLong())
+        bytes.writeText(offsetOf(index, OFF_PASSWORD), LEN_PASSWORD, password)
+    }
 }

@@ -1,5 +1,6 @@
+use axum::body::Bytes;
 use axum::extract::State;
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::Router;
 use axum_extra::headers::authorization::Bearer;
 use axum_extra::headers::Authorization;
@@ -7,10 +8,12 @@ use axum_extra::TypedHeader;
 
 use crate::commands::serve::AppState;
 use crate::music::list_asset_link::MusicListAssetLink;
-use crate::user::list_user::UserListUser;
 
 pub(crate) fn route() -> Router<AppState> {
-    Router::new().route("/list-asset-link", axum::routing::get(list_asset_link))
+    Router::new()
+        .route("/list-asset-link", axum::routing::get(list_asset_link).post(post_list_asset_link).put(put_list_asset_link))
+        .route("/list-asset-link/a-id", axum::routing::patch(patch_list_asset_link_a_id))
+        .route("/list-asset-link/b-id", axum::routing::patch(patch_list_asset_link_b_id))
 }
 
 #[utoipa::path(
@@ -18,7 +21,7 @@ pub(crate) fn route() -> Router<AppState> {
     path = "/list-asset-link",
     tag = "music",
     security(("bearer" = [])),
-    responses((status = OK, body = Vec<u8>, content_type = "application/octet-stream"), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String)),
+    responses((status = OK, body = Vec<u8>, content_type = "application/octet-stream"), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String)),
 )]
 #[tracing::instrument(
     skip_all,
@@ -31,24 +34,25 @@ pub(crate) fn route() -> Router<AppState> {
 pub(crate) async fn list_asset_link(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
+    headers: HeaderMap,
 ) -> Result<axum::response::Response, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let user = crate::user::get_me::handle::get_me(state.database.as_ref(), bearer.token())
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", tracing::field::display(&error));
-            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
-        })?
-        .ok_or_else(|| {
-            span.record("status", 401).record("message", "no user with this password");
-            (StatusCode::UNAUTHORIZED, "no user with this password".to_string())
+    let mut wanted: MusicListAssetLink = unsafe { std::mem::zeroed() };
+    if let Some(filter) = headers.get("filter") {
+        if filter.len() != 128 {
+            let message = format!("FILTER_SIZE_MISMATCH: Expected exact 128 hex characters, got {}", filter.len());
+            span.record("status", 400).record("message", tracing::field::display(&message));
+            return Err((StatusCode::BAD_REQUEST, message));
+        }
+        hex::decode_to_slice(filter.as_bytes(), unsafe { std::slice::from_raw_parts_mut(&mut wanted as *mut MusicListAssetLink as *mut u8, 64) }).map_err(|error| {
+            let message = format!("filter: {error}");
+            span.record("status", 400).record("message", tracing::field::display(&message));
+            (StatusCode::BAD_REQUEST, message)
         })?;
-    span.record("user", tracing::field::display(&user.id));
-    if user.user_type != UserListUser::USER_TYPE_MANAGEMENT {
-        span.record("status", 403).record("message", "only management may list asset links");
-        return Err((StatusCode::FORBIDDEN, "only management may list asset links".to_string()));
     }
-    let asset_links = super::handle::list_asset_link(state.database.as_ref())
+    let ops: u64 = unsafe { std::ptr::read_unaligned((&wanted as *const MusicListAssetLink as *const u8).add(8) as *const u64) };
+    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may list asset links").await?;
+    let asset_links = super::handle::list_asset_link(state.database.as_ref(), &wanted, ops)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -57,4 +61,179 @@ pub(crate) async fn list_asset_link(
     span.record("status", 200);
     let bytes = unsafe { std::slice::from_raw_parts(asset_links.as_ptr() as *const u8, asset_links.len() * std::mem::size_of::<MusicListAssetLink>()) };
     Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+}
+
+#[utoipa::path(
+    post,
+    path = "/list-asset-link",
+    tag = "music",
+    security(("bearer" = [])),
+    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
+    responses((status = OK, body = Vec<u8>, content_type = "application/octet-stream"), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String)),
+)]
+#[tracing::instrument(
+    skip_all,
+    fields(
+        user = tracing::field::Empty,
+        status = tracing::field::Empty,
+        message = tracing::field::Empty,
+    ),
+)]
+pub(crate) async fn post_list_asset_link(
+    State(state): State<AppState>,
+    TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
+    body: Bytes,
+) -> Result<axum::response::Response, (StatusCode, String)> {
+    let span = tracing::Span::current();
+    let expected_stride = std::mem::size_of::<MusicListAssetLink>();
+    if body.len() != expected_stride {
+        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
+        span.record("status", 400).record("message", tracing::field::display(&message));
+        return Err((StatusCode::BAD_REQUEST, message));
+    }
+    let music_list_asset_link: MusicListAssetLink = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const MusicListAssetLink) };
+    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may create asset links").await?;
+    let asset_link = super::handle::post_list_asset_link(state.database.as_ref(), music_list_asset_link)
+        .await
+        .map_err(|error| {
+            span.record("status", 500).record("message", tracing::field::display(&error));
+            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        })?;
+    span.record("status", 200);
+    let bytes = unsafe { std::slice::from_raw_parts(&asset_link as *const MusicListAssetLink as *const u8, std::mem::size_of::<MusicListAssetLink>()) };
+    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+}
+
+#[utoipa::path(
+    put,
+    path = "/list-asset-link",
+    tag = "music",
+    security(("bearer" = [])),
+    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
+    responses((status = OK), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
+)]
+#[tracing::instrument(
+    skip_all,
+    fields(
+        user = tracing::field::Empty,
+        status = tracing::field::Empty,
+        message = tracing::field::Empty,
+    ),
+)]
+pub(crate) async fn put_list_asset_link(
+    State(state): State<AppState>,
+    TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
+    body: Bytes,
+) -> Result<axum::response::Response, (StatusCode, String)> {
+    let span = tracing::Span::current();
+    let expected_stride = std::mem::size_of::<MusicListAssetLink>();
+    if body.len() != expected_stride {
+        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
+        span.record("status", 400).record("message", tracing::field::display(&message));
+        return Err((StatusCode::BAD_REQUEST, message));
+    }
+    let music_list_asset_link: MusicListAssetLink = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const MusicListAssetLink) };
+    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may update asset links").await?;
+    super::handle::put_list_asset_link(state.database.as_ref(), music_list_asset_link)
+        .await
+        .map_err(|error| {
+            span.record("status", 500).record("message", tracing::field::display(&error));
+            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        })?
+        .ok_or_else(|| {
+            span.record("status", 404).record("message", tracing::field::display(&music_list_asset_link.id));
+            (StatusCode::NOT_FOUND, format!("no asset link {}", music_list_asset_link.id))
+        })?;
+    span.record("status", 200);
+    Ok(axum::response::Response::new(axum::body::Body::empty()))
+}
+
+#[utoipa::path(
+    patch,
+    path = "/list-asset-link/a-id",
+    tag = "music",
+    security(("bearer" = [])),
+    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
+    responses((status = OK), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
+)]
+#[tracing::instrument(
+    skip_all,
+    fields(
+        user = tracing::field::Empty,
+        status = tracing::field::Empty,
+        message = tracing::field::Empty,
+    ),
+)]
+pub(crate) async fn patch_list_asset_link_a_id(
+    State(state): State<AppState>,
+    TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
+    body: Bytes,
+) -> Result<axum::response::Response, (StatusCode, String)> {
+    let span = tracing::Span::current();
+    let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u64>();
+    if body.len() != expected_stride {
+        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
+        span.record("status", 400).record("message", tracing::field::display(&message));
+        return Err((StatusCode::BAD_REQUEST, message));
+    }
+    let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
+    let a_id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64) };
+    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may patch asset links").await?;
+    super::handle::patch_list_asset_link_a_id(state.database.as_ref(), id, a_id)
+        .await
+        .map_err(|error| {
+            span.record("status", 500).record("message", tracing::field::display(&error));
+            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        })?
+        .ok_or_else(|| {
+            span.record("status", 404).record("message", tracing::field::display(&id));
+            (StatusCode::NOT_FOUND, format!("no asset link {id}"))
+        })?;
+    span.record("status", 200);
+    Ok(axum::response::Response::new(axum::body::Body::empty()))
+}
+
+#[utoipa::path(
+    patch,
+    path = "/list-asset-link/b-id",
+    tag = "music",
+    security(("bearer" = [])),
+    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
+    responses((status = OK), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
+)]
+#[tracing::instrument(
+    skip_all,
+    fields(
+        user = tracing::field::Empty,
+        status = tracing::field::Empty,
+        message = tracing::field::Empty,
+    ),
+)]
+pub(crate) async fn patch_list_asset_link_b_id(
+    State(state): State<AppState>,
+    TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
+    body: Bytes,
+) -> Result<axum::response::Response, (StatusCode, String)> {
+    let span = tracing::Span::current();
+    let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u64>();
+    if body.len() != expected_stride {
+        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
+        span.record("status", 400).record("message", tracing::field::display(&message));
+        return Err((StatusCode::BAD_REQUEST, message));
+    }
+    let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
+    let b_id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64) };
+    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may patch asset links").await?;
+    super::handle::patch_list_asset_link_b_id(state.database.as_ref(), id, b_id)
+        .await
+        .map_err(|error| {
+            span.record("status", 500).record("message", tracing::field::display(&error));
+            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        })?
+        .ok_or_else(|| {
+            span.record("status", 404).record("message", tracing::field::display(&id));
+            (StatusCode::NOT_FOUND, format!("no asset link {id}"))
+        })?;
+    span.record("status", 200);
+    Ok(axum::response::Response::new(axum::body::Body::empty()))
 }

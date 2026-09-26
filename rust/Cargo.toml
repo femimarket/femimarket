@@ -46,6 +46,7 @@ id3 = { workspace = true }
 qwen-asr = { git = "https://github.com/huanglizhuo/QwenASR" }
 serde_qs = { version = "0.15.0" }
 url = { version = "2.5.8" }
+hex = "0.4.3"
 strum = { version = "0.28", features = ["derive"] }
 matrix-sdk = { workspace = true }
 tokio-util = { version = "0.7", features = ["io"] }

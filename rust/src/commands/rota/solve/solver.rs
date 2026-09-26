@@ -1,24 +1,36 @@
 use crate::care::list_holiday::CareListHoliday;
+use crate::care::list_rota_shift::CareListRotaShift;
+use crate::care::list_rota_shift::KIND_CARE_LIST_ROTA_SHIFT;
 use crate::care::list_shift::CareListShift;
 use crate::care::list_weight::CareListWeight;
 use crate::care::list_whitelist::CareListWhitelist;
 use crate::geo::list_geo::GeoListGeo;
 use crate::travel::Travel;
-use crate::user::list_user::UserListUser;
+use crate::user::list_address::UserListAddress;
+use crate::user::list_meta::UserListMeta;
+use crate::user::list_personal::UserListPersonal;
 
 pub async fn solver(
+    rota_id: u64,
     shifts: &[CareListShift],
-    staffs: &[UserListUser],
-    service_users: &[UserListUser],
+    staffs: &[u64],
+    service_users: &[u64],
     whitelists: &[CareListWhitelist],
     holidays: &[CareListHoliday],
+    rota_shifts: &[CareListRotaShift],
+    addresses: &[UserListAddress],
+    personals: &[UserListPersonal],
+    metas: &[UserListMeta],
     travels: &[Travel],
     coords: &[GeoListGeo],
     weights: &[CareListWeight],
-) -> Result<Vec<CareListShift>, Box<dyn std::error::Error + Send + Sync>> {
+    weight_solver_max_seconds: i32,
+    weight_solver_workers: i32,
+) -> Result<Vec<CareListRotaShift>, Box<dyn std::error::Error + Send + Sync>> {
     let weight = weights.first().ok_or("weights has no row")?;
-    let minutes = |time: u32| i64::from(time / 60);
-    let staff_position = |id: u64| staffs.iter().position(|staff| staff.id == id).map(|position| position as i64 + 1);
+    let time = |value: u16| (value != u16::MAX).then(|| i64::from(value));
+    let rule = |value: u8| (value != u8::MAX).then(|| i64::from(value));
+    let staff_position = |id: u64| staffs.iter().position(|staff| *staff == id).map(|position| position as i64 + 1);
     let shift_position = |id: u64| shifts.iter().position(|shift| shift.id == id).map(|position| position as i64 + 1);
     let point = |lat: f64, long: f64| {
         coords
@@ -26,12 +38,26 @@ pub async fn solver(
             .position(|geo| geo.lat == lat && geo.long == long)
             .map(|position| position as i64 + 1)
     };
-    let home = |user: &UserListUser| {
-        user.postcode()
-            .and_then(|postcode| coords.iter().find(|geo| geo.postcode.iter().filter(|byte| **byte != 0).eq(postcode.iter().filter(|byte| **byte != 0 && !byte.is_ascii_whitespace()))))
+    let home = |user_id: u64| {
+        addresses
+            .iter()
+            .find(|address| address.user_id == user_id && address.postcode[0] != 0)
+            .and_then(|address| {
+                coords.iter().find(|geo| {
+                    geo.country == address.country && geo.postcode.iter().filter(|byte| **byte != 0).eq(address.postcode.iter().filter(|byte| **byte != 0 && !byte.is_ascii_whitespace()))
+                })
+            })
             .and_then(|geo| point(geo.lat, geo.long))
             .map(Some)
-            .ok_or_else(|| format!("user {} has no postcode in coords", user.id))
+            .ok_or_else(|| format!("user {user_id} has no postcode in coords"))
+    };
+    let pinned = |shift: &CareListShift, nth: usize| {
+        rota_shifts
+            .iter()
+            .filter(|rota_shift| rota_shift.shift_id == shift.id && rota_shift.status == CareListRotaShift::STATUS_TRUE)
+            .nth(nth)
+            .map(|rota_shift| staff_position(rota_shift.staff_id).ok_or_else(|| format!("shift {} pins staff {} who is not whitelisted", shift.id, rota_shift.staff_id)))
+            .transpose()
     };
     let whitelisted = whitelists
         .iter()
@@ -65,101 +91,134 @@ pub async fn solver(
                 .map(|shift| {
                     service_users
                         .iter()
-                        .position(|service_user| service_user.id == shift.service_user_id)
+                        .position(|service_user| *service_user == shift.user_id)
                         .map(|position| Some(position as i64 + 1))
                         .ok_or_else(|| format!("shift {} has no service user", shift.id))
                 })
                 .collect::<Result<Vec<_>, String>>()?,
         ),
-        (
-            "shifts_availability",
-            shifts
-                .iter()
-                .map(|shift| (shift.availability.count_ones() == 1).then(|| Some(i64::from(shift.availability.trailing_zeros()) + 1)).ok_or_else(|| format!("shift {} is not one slot, its availability is {:#b}", shift.id, shift.availability)))
-                .collect::<Result<Vec<_>, String>>()?,
-        ),
+        ("shifts_availability", shifts.iter().map(|shift| Some(i64::from(shift.availability) + 1)).collect()),
         (
             "shifts_earliest_start",
             shifts
                 .iter()
-                .map(|shift| shift.earliest_start().map(minutes).map(Some).ok_or_else(|| format!("shift {} has no earliest_start", shift.id)))
+                .map(|shift| time(shift.earliest_start).map(Some).ok_or_else(|| format!("shift {} has no earliest_start", shift.id)))
                 .collect::<Result<Vec<_>, String>>()?,
         ),
         (
             "shifts_latest_start",
             shifts
                 .iter()
-                .map(|shift| shift.latest_start().map(minutes).map(Some).ok_or_else(|| format!("shift {} has no latest_start", shift.id)))
+                .map(|shift| time(shift.latest_start).map(Some).ok_or_else(|| format!("shift {} has no latest_start", shift.id)))
                 .collect::<Result<Vec<_>, String>>()?,
         ),
-        ("shifts_ideal_start", shifts.iter().map(|shift| shift.ideal_start().map(minutes)).collect()),
-        ("shifts_permissioned_from", shifts.iter().map(|shift| shift.permissioned_from().map(minutes)).collect()),
-        ("shifts_permissioned_to", shifts.iter().map(|shift| shift.permissioned_to().map(minutes)).collect()),
+        ("shifts_ideal_start", shifts.iter().map(|shift| time(shift.ideal_start)).collect()),
+        ("shifts_permissioned_from", shifts.iter().map(|shift| time(shift.permissioned_from)).collect()),
+        ("shifts_permissioned_to", shifts.iter().map(|shift| time(shift.permissioned_to)).collect()),
         (
             "shifts_duration_mins",
             shifts
                 .iter()
-                .map(|shift| shift.duration_mins().map(i64::from).map(Some).ok_or_else(|| format!("shift {} has no duration_mins", shift.id)))
+                .map(|shift| time(shift.duration_mins).map(Some).ok_or_else(|| format!("shift {} has no duration_mins", shift.id)))
                 .collect::<Result<Vec<_>, String>>()?,
         ),
         (
             "shifts_max_late_mins",
             shifts
                 .iter()
-                .map(|shift| shift.max_late_mins().map(i64::from).map(Some).ok_or_else(|| format!("shift {} has no max_late_mins", shift.id)))
+                .map(|shift| rule(shift.max_late_mins).map(Some).ok_or_else(|| format!("shift {} has no max_late_mins", shift.id)))
+                .collect::<Result<Vec<_>, String>>()?,
+        ),
+        ("shifts_start_time", shifts.iter().map(|shift| time(shift.start_time)).collect()),
+        (
+            "shifts_weight",
+            shifts
+                .iter()
+                .map(|shift| rule(shift.weight).map(Some).ok_or_else(|| format!("shift {} has no weight", shift.id)))
                 .collect::<Result<Vec<_>, String>>()?,
         ),
         (
-            "shifts_start_time",
+            "shifts_max_early_leave_min",
             shifts
                 .iter()
-                .map(|shift| shift.start_time().map(minutes))
+                .map(|shift| rule(shift.max_early_leave_min).map(Some).ok_or_else(|| format!("shift {} has no max_early_leave_min", shift.id)))
+                .collect::<Result<Vec<_>, String>>()?,
+        ),
+        (
+            "shifts_staffs_early_leave_count",
+            shifts
+                .iter()
+                .map(|shift| rule(shift.staffs_early_leave_count).map(Some).ok_or_else(|| format!("shift {} has no staffs_early_leave_count", shift.id)))
+                .collect::<Result<Vec<_>, String>>()?,
+        ),
+        ("shifts_gender", shifts.iter().map(|shift| rule(shift.gender).map(|gender| gender + 1)).collect()),
+        ("shifts_staff1_id", shifts.iter().map(|shift| pinned(shift, 0)).collect::<Result<Vec<_>, String>>()?),
+        ("shifts_staff2_id", shifts.iter().map(|shift| pinned(shift, 1)).collect::<Result<Vec<_>, String>>()?),
+        (
+            "shifts_staffs_required",
+            shifts
+                .iter()
+                .map(|shift| rule(shift.staffs_required).map(Some).ok_or_else(|| format!("shift {} has no staffs_required", shift.id)))
+                .collect::<Result<Vec<_>, String>>()?,
+        ),
+        ("staffs_postcode", staffs.iter().map(|staff| home(*staff)).collect::<Result<Vec<_>, String>>()?),
+        (
+            "staffs_gender",
+            staffs
+                .iter()
+                .map(|staff| personals.iter().find(|personal| personal.user_id == *staff).and_then(|personal| rule(personal.gender)).map(|gender| gender + 1))
                 .collect(),
         ),
-        ("shifts_weight", shifts.iter().map(|shift| Some(i64::from(shift.weight))).collect()),
-        ("shifts_max_early_leave_min", shifts.iter().map(|shift| Some(i64::from(shift.max_early_leave_min))).collect()),
-        ("shifts_staffs_early_leave_count", shifts.iter().map(|shift| Some(i64::from(shift.staffs_early_leave_count))).collect()),
-        ("shifts_gender", shifts.iter().map(|shift| shift.gender().map(|gender| i64::from(gender) + 1)).collect()),
-        (
-            "shifts_staff1_id",
-            shifts
-                .iter()
-                .map(|shift| {
-                    shift
-                        .staff1_id()
-                        .map(|staff1_id| staff_position(staff1_id).ok_or_else(|| format!("shift {} pins staff {staff1_id} who is not whitelisted", shift.id)))
-                        .transpose()
-                })
-                .collect::<Result<Vec<_>, String>>()?,
-        ),
-        (
-            "shifts_staff2_id",
-            shifts
-                .iter()
-                .map(|shift| {
-                    shift
-                        .staff2_id()
-                        .map(|staff2_id| staff_position(staff2_id).ok_or_else(|| format!("shift {} pins staff {staff2_id} who is not whitelisted", shift.id)))
-                        .transpose()
-                })
-                .collect::<Result<Vec<_>, String>>()?,
-        ),
-        ("shifts_staffs_required", shifts.iter().map(|shift| Some(i64::from(shift.staffs_required))).collect()),
-        ("staffs_postcode", staffs.iter().map(|staff| home(staff)).collect::<Result<Vec<_>, String>>()?),
-        ("staffs_gender", staffs.iter().map(|staff| staff.gender().map(|gender| i64::from(gender) + 1)).collect()),
         (
             "staffs_transport",
             staffs
                 .iter()
-                .map(|staff| staff.transport().map(|transport| Some(i64::from(transport) + 1)).ok_or_else(|| format!("staff {} has no transport", staff.id)))
+                .map(|staff| {
+                    metas
+                        .iter()
+                        .find(|meta| meta.user_id == *staff)
+                        .and_then(|meta| rule(meta.transport))
+                        .map(|transport| Some(transport + 1))
+                        .ok_or_else(|| format!("staff {staff} has no transport"))
+                })
                 .collect::<Result<Vec<_>, String>>()?,
         ),
-        ("staffs_break_mins", staffs.iter().map(|staff| staff.break_mins().map(i64::from)).collect()),
-        ("staffs_break_required_after_mins", staffs.iter().map(|staff| staff.break_required_after_mins().map(i64::from)).collect()),
-        ("staffs_availability", staffs.iter().map(|staff| Some(staff.availability as i64)).collect()),
-        ("service_users_postcode", service_users.iter().map(|service_user| home(service_user)).collect::<Result<Vec<_>, String>>()?),
-        ("service_users_distinct_staff_per_day", service_users.iter().map(|service_user| service_user.distinct_staff_per_day().map(i64::from)).collect()),
-        ("service_users_staff_call_per_day", service_users.iter().map(|service_user| service_user.staff_call_per_day().map(i64::from)).collect()),
+        ("staffs_break_mins", staffs.iter().map(|staff| metas.iter().find(|meta| meta.user_id == *staff).and_then(|meta| time(meta.break_mins))).collect()),
+        (
+            "staffs_break_required_after_mins",
+            staffs
+                .iter()
+                .map(|staff| metas.iter().find(|meta| meta.user_id == *staff).and_then(|meta| time(meta.break_required_after_mins)))
+                .collect(),
+        ),
+        (
+            "staffs_availability",
+            staffs
+                .iter()
+                .map(|staff| {
+                    metas
+                        .iter()
+                        .find(|meta| meta.user_id == *staff)
+                        .map(|meta| Some(meta.availability as i64))
+                        .ok_or_else(|| format!("staff {staff} has no availability"))
+                })
+                .collect::<Result<Vec<_>, String>>()?,
+        ),
+        ("service_users_postcode", service_users.iter().map(|service_user| home(*service_user)).collect::<Result<Vec<_>, String>>()?),
+        (
+            "service_users_distinct_staff_per_day",
+            service_users
+                .iter()
+                .map(|service_user| metas.iter().find(|meta| meta.user_id == *service_user).and_then(|meta| rule(meta.distinct_staff_per_day)))
+                .collect(),
+        ),
+        (
+            "service_users_staff_call_per_day",
+            service_users
+                .iter()
+                .map(|service_user| metas.iter().find(|meta| meta.user_id == *service_user).and_then(|meta| rule(meta.staff_call_per_day)))
+                .collect(),
+        ),
         ("whitelists_staff_id", whitelisted.iter().map(|(staff, _, _)| Some(*staff)).collect()),
         ("whitelists_b_id", whitelisted.iter().map(|(_, b, _)| Some(*b)).collect()),
         ("whitelists_b_kind", whitelisted.iter().map(|(_, _, b_kind)| Some(*b_kind)).collect()),
@@ -197,9 +256,9 @@ pub async fn solver(
     let solved = tokio::process::Command::new("minizinc")
         .args(["--solver", "cp-sat"])
         .arg("--time-limit")
-        .arg((i64::from(weight.weight_solver_max_seconds) * 1000).to_string())
+        .arg((i64::from(weight_solver_max_seconds) * 1000).to_string())
         .arg("--parallel")
-        .arg(weight.weight_solver_workers.to_string())
+        .arg(weight_solver_workers.to_string())
         .arg(&model)
         .arg(&data)
         .output()
@@ -226,35 +285,29 @@ pub async fn solver(
         .chunks_exact(3)
         .map(|placement| Ok((usize::try_from(placement[0])?, usize::try_from(placement[1])?, u32::try_from(placement[2])?)))
         .collect::<Result<Vec<(usize, usize, u32)>, std::num::TryFromIntError>>()?;
-    shifts
+    placements
         .iter()
-        .copied()
-        .enumerate()
-        .map(|(index, mut shift)| {
-            let crew = placements
+        .map(|(placed, staff, minute)| {
+            let shift = shifts.get(placed - 1).ok_or_else(|| format!("minizinc placed shift {placed} which is not in the list"))?;
+            let staff = staffs.get(staff - 1).ok_or_else(|| format!("minizinc placed staff {staff} who is not in the list"))?;
+            let duration_mins = time(shift.duration_mins).ok_or_else(|| format!("shift {} has no duration_mins", shift.id))?;
+            Ok(match rota_shifts
                 .iter()
-                .filter(|(placed, _, _)| *placed == index + 1)
-                .filter_map(|(_, staff, _)| staffs.get(staff - 1))
-                .map(|staff| staff.id)
-                .collect::<Vec<_>>();
-            match placements.iter().find(|(placed, _, _)| *placed == index + 1) {
-                None => Ok(shift),
-                Some((_, _, minute)) => {
-                    let pinned1 = shift.staff1_id();
-                    let pinned2 = shift.staff2_id();
-                    let staff1_id = pinned1.or_else(|| crew.iter().copied().find(|id| Some(*id) != pinned2));
-                    let staff2_id = pinned2.or_else(|| crew.iter().copied().find(|id| Some(*id) != staff1_id));
-                    let start_time = minute * 60;
-                    let duration_mins = shift
-                        .duration_mins()
-                        .ok_or_else(|| format!("shift {} has no duration_mins", shift.id))?;
-                    shift.set_staff1_id(staff1_id);
-                    shift.set_staff2_id(staff2_id);
-                    shift.set_start_time(Some(start_time));
-                    shift.set_end_time(Some((start_time + u32::try_from(duration_mins)? * 60) % (24 * 60 * 60)));
-                    Ok(shift)
+                .find(|rota_shift| rota_shift.shift_id == shift.id && rota_shift.staff_id == *staff && rota_shift.status == CareListRotaShift::STATUS_TRUE)
+            {
+                Some(pinned_rota_shift) => *pinned_rota_shift,
+                None => {
+                    let mut rota_shift: CareListRotaShift = unsafe { std::mem::zeroed() };
+                    rota_shift.kind = u16::from(KIND_CARE_LIST_ROTA_SHIFT);
+                    rota_shift.rota_id = rota_id;
+                    rota_shift.staff_id = *staff;
+                    rota_shift.shift_id = shift.id;
+                    rota_shift.start_time = minute * 60;
+                    rota_shift.end_time = (minute + u32::try_from(duration_mins)?) * 60 % (24 * 60 * 60);
+                    rota_shift.status = CareListRotaShift::STATUS_FALSE;
+                    rota_shift
                 }
-            }
+            })
         })
         .collect()
 }

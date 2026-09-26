@@ -42,6 +42,7 @@ import market.femi.State
 import market.femi.models.CARE_LIST_SHIFT_STATUS_FALSE
 import market.femi.models.CARE_LIST_SHIFT_STATUS_TRUE
 import market.femi.models.dayLabel
+import market.femi.services.CareService
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -53,7 +54,7 @@ fun IsCareNeededThisDay(state: State, id: Long, slot: Int) {
     LaunchedEffect(id, slot) {
         if (state.user.user.size == 0) return@LaunchedEffect
         try {
-            val rows = state.care.listServiceUserShift(id)
+            val rows = state.care.listShift(userId = id, ops = CareService.ListShift.OPS_USER_ID_EQ)
             var any = false
             for (row in 0 until rows.size) {
                 if (rows.availability(row).toInt() / 5 == slot / 5 && rows.status(row) == CARE_LIST_SHIFT_STATUS_TRUE) any = true
@@ -131,7 +132,7 @@ fun IsCareNeededThisDay(state: State, id: Long, slot: Int) {
                         working = true
                         error = null
                         try {
-                            val rows = state.care.listServiceUserShift(id)
+                            val rows = state.care.listShift(userId = id, ops = CareService.ListShift.OPS_USER_ID_EQ)
                             for (meal in 0 until 5) {
                                 var at = 0
                                 for (row in 0 until rows.size) {

@@ -1,5 +1,6 @@
+use axum::body::Bytes;
 use axum::extract::State;
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::Router;
 use axum_extra::headers::authorization::Bearer;
 use axum_extra::headers::Authorization;
@@ -9,7 +10,19 @@ use crate::care::list_weight::CareListWeight;
 use crate::commands::serve::AppState;
 
 pub(crate) fn route() -> Router<AppState> {
-    Router::new().route("/list-weight", axum::routing::get(list_weight))
+    Router::new()
+        .route("/list-weight", axum::routing::get(list_weight).post(post_list_weight).put(put_list_weight))
+        .route("/list-weight/weight-penalty-uncovered-high-priority-multiplier", axum::routing::patch(patch_list_weight_weight_penalty_uncovered_high_priority_multiplier))
+        .route("/list-weight/weight-min-same-client-gap-mins", axum::routing::patch(patch_list_weight_weight_min_same_client_gap_mins))
+        .route("/list-weight/weight-penalty-non-preferred-worker", axum::routing::patch(patch_list_weight_weight_penalty_non_preferred_worker))
+        .route("/list-weight/weight-penalty-partial-double-up", axum::routing::patch(patch_list_weight_weight_penalty_partial_double_up))
+        .route("/list-weight/weight-penalty-per-minute-early-leave", axum::routing::patch(patch_list_weight_weight_penalty_per_minute_early_leave))
+        .route("/list-weight/weight-penalty-per-minute-late", axum::routing::patch(patch_list_weight_weight_penalty_per_minute_late))
+        .route("/list-weight/weight-penalty-per-minute-permissioned-stretch", axum::routing::patch(patch_list_weight_weight_penalty_per_minute_permissioned_stretch))
+        .route("/list-weight/weight-penalty-per-minute-start-moved", axum::routing::patch(patch_list_weight_weight_penalty_per_minute_start_moved))
+        .route("/list-weight/weight-penalty-per-minute-travel", axum::routing::patch(patch_list_weight_weight_penalty_per_minute_travel))
+        .route("/list-weight/weight-penalty-per-taxi-journey", axum::routing::patch(patch_list_weight_weight_penalty_per_taxi_journey))
+        .route("/list-weight/weight-penalty-uncovered-visit", axum::routing::patch(patch_list_weight_weight_penalty_uncovered_visit))
 }
 
 #[utoipa::path(
@@ -17,7 +30,7 @@ pub(crate) fn route() -> Router<AppState> {
     path = "/list-weight",
     tag = "care",
     security(("bearer" = [])),
-    responses((status = OK, body = Vec<u8>, content_type = "application/octet-stream"), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String)),
+    responses((status = OK, body = Vec<u8>, content_type = "application/octet-stream"), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String)),
 )]
 #[tracing::instrument(
     skip_all,
@@ -30,10 +43,25 @@ pub(crate) fn route() -> Router<AppState> {
 pub(crate) async fn list_weight(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
+    headers: HeaderMap,
 ) -> Result<axum::response::Response, (StatusCode, String)> {
     let span = tracing::Span::current();
-    crate::user::middleware::require_management(state.database.as_ref(), bearer.token(), &span, "only management may list every weight").await?;
-    let weights = super::handle::list_weight(state.database.as_ref())
+    let mut wanted: CareListWeight = unsafe { std::mem::zeroed() };
+    if let Some(filter) = headers.get("filter") {
+        if filter.len() != 128 {
+            let message = format!("FILTER_SIZE_MISMATCH: Expected exact 128 hex characters, got {}", filter.len());
+            span.record("status", 400).record("message", tracing::field::display(&message));
+            return Err((StatusCode::BAD_REQUEST, message));
+        }
+        hex::decode_to_slice(filter.as_bytes(), unsafe { std::slice::from_raw_parts_mut(&mut wanted as *mut CareListWeight as *mut u8, 64) }).map_err(|error| {
+            let message = format!("filter: {error}");
+            span.record("status", 400).record("message", tracing::field::display(&message));
+            (StatusCode::BAD_REQUEST, message)
+        })?;
+    }
+    let ops: u64 = unsafe { std::ptr::read_unaligned((&wanted as *const CareListWeight as *const u8).add(8) as *const u64) };
+    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may list every weight").await?;
+    let weights = super::handle::list_weight(state.database.as_ref(), &wanted, ops)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -42,4 +70,584 @@ pub(crate) async fn list_weight(
     span.record("status", 200);
     let bytes = unsafe { std::slice::from_raw_parts(weights.as_ptr() as *const u8, weights.len() * std::mem::size_of::<CareListWeight>()) };
     Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+}
+
+#[utoipa::path(
+    post,
+    path = "/list-weight",
+    tag = "care",
+    security(("bearer" = [])),
+    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
+    responses((status = OK, body = Vec<u8>, content_type = "application/octet-stream"), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String)),
+)]
+#[tracing::instrument(
+    skip_all,
+    fields(
+        user = tracing::field::Empty,
+        status = tracing::field::Empty,
+        message = tracing::field::Empty,
+    ),
+)]
+pub(crate) async fn post_list_weight(
+    State(state): State<AppState>,
+    TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
+    body: Bytes,
+) -> Result<axum::response::Response, (StatusCode, String)> {
+    let span = tracing::Span::current();
+    let expected_stride = std::mem::size_of::<CareListWeight>();
+    if body.len() != expected_stride {
+        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
+        span.record("status", 400).record("message", tracing::field::display(&message));
+        return Err((StatusCode::BAD_REQUEST, message));
+    }
+    let care_list_weight: CareListWeight = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const CareListWeight) };
+    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may create a weight").await?;
+    let weight = super::handle::post_list_weight(state.database.as_ref(), care_list_weight)
+        .await
+        .map_err(|error| {
+            span.record("status", 500).record("message", tracing::field::display(&error));
+            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        })?;
+    span.record("status", 200);
+    let bytes = unsafe { std::slice::from_raw_parts(&weight as *const CareListWeight as *const u8, std::mem::size_of::<CareListWeight>()) };
+    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+}
+
+#[utoipa::path(
+    put,
+    path = "/list-weight",
+    tag = "care",
+    security(("bearer" = [])),
+    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
+    responses((status = OK), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
+)]
+#[tracing::instrument(
+    skip_all,
+    fields(
+        user = tracing::field::Empty,
+        status = tracing::field::Empty,
+        message = tracing::field::Empty,
+    ),
+)]
+pub(crate) async fn put_list_weight(
+    State(state): State<AppState>,
+    TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
+    body: Bytes,
+) -> Result<axum::response::Response, (StatusCode, String)> {
+    let span = tracing::Span::current();
+    let expected_stride = std::mem::size_of::<CareListWeight>();
+    if body.len() != expected_stride {
+        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
+        span.record("status", 400).record("message", tracing::field::display(&message));
+        return Err((StatusCode::BAD_REQUEST, message));
+    }
+    let care_list_weight: CareListWeight = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const CareListWeight) };
+    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may update a weight").await?;
+    super::handle::put_list_weight(state.database.as_ref(), care_list_weight)
+        .await
+        .map_err(|error| {
+            span.record("status", 500).record("message", tracing::field::display(&error));
+            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        })?
+        .ok_or_else(|| {
+            span.record("status", 404).record("message", tracing::field::display(&care_list_weight.id));
+            (StatusCode::NOT_FOUND, format!("no weight {}", care_list_weight.id))
+        })?;
+    span.record("status", 200);
+    Ok(axum::response::Response::new(axum::body::Body::empty()))
+}
+
+#[utoipa::path(
+    patch,
+    path = "/list-weight/weight-penalty-uncovered-high-priority-multiplier",
+    tag = "care",
+    security(("bearer" = [])),
+    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
+    responses((status = OK), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
+)]
+#[tracing::instrument(
+    skip_all,
+    fields(
+        user = tracing::field::Empty,
+        status = tracing::field::Empty,
+        message = tracing::field::Empty,
+    ),
+)]
+pub(crate) async fn patch_list_weight_weight_penalty_uncovered_high_priority_multiplier(
+    State(state): State<AppState>,
+    TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
+    body: Bytes,
+) -> Result<axum::response::Response, (StatusCode, String)> {
+    let span = tracing::Span::current();
+    let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<f64>();
+    if body.len() != expected_stride {
+        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
+        span.record("status", 400).record("message", tracing::field::display(&message));
+        return Err((StatusCode::BAD_REQUEST, message));
+    }
+    let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
+    let weight_penalty_uncovered_high_priority_multiplier: f64 = unsafe { std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const f64) };
+    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may patch a weight").await?;
+    super::handle::patch_list_weight_weight_penalty_uncovered_high_priority_multiplier(state.database.as_ref(), id, weight_penalty_uncovered_high_priority_multiplier)
+        .await
+        .map_err(|error| {
+            span.record("status", 500).record("message", tracing::field::display(&error));
+            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        })?
+        .ok_or_else(|| {
+            span.record("status", 404).record("message", tracing::field::display(&id));
+            (StatusCode::NOT_FOUND, format!("no weight {id}"))
+        })?;
+    span.record("status", 200);
+    Ok(axum::response::Response::new(axum::body::Body::empty()))
+}
+
+#[utoipa::path(
+    patch,
+    path = "/list-weight/weight-min-same-client-gap-mins",
+    tag = "care",
+    security(("bearer" = [])),
+    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
+    responses((status = OK), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
+)]
+#[tracing::instrument(
+    skip_all,
+    fields(
+        user = tracing::field::Empty,
+        status = tracing::field::Empty,
+        message = tracing::field::Empty,
+    ),
+)]
+pub(crate) async fn patch_list_weight_weight_min_same_client_gap_mins(
+    State(state): State<AppState>,
+    TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
+    body: Bytes,
+) -> Result<axum::response::Response, (StatusCode, String)> {
+    let span = tracing::Span::current();
+    let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<i32>();
+    if body.len() != expected_stride {
+        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
+        span.record("status", 400).record("message", tracing::field::display(&message));
+        return Err((StatusCode::BAD_REQUEST, message));
+    }
+    let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
+    let weight_min_same_client_gap_mins: i32 = unsafe { std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32) };
+    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may patch a weight").await?;
+    super::handle::patch_list_weight_weight_min_same_client_gap_mins(state.database.as_ref(), id, weight_min_same_client_gap_mins)
+        .await
+        .map_err(|error| {
+            span.record("status", 500).record("message", tracing::field::display(&error));
+            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        })?
+        .ok_or_else(|| {
+            span.record("status", 404).record("message", tracing::field::display(&id));
+            (StatusCode::NOT_FOUND, format!("no weight {id}"))
+        })?;
+    span.record("status", 200);
+    Ok(axum::response::Response::new(axum::body::Body::empty()))
+}
+
+#[utoipa::path(
+    patch,
+    path = "/list-weight/weight-penalty-non-preferred-worker",
+    tag = "care",
+    security(("bearer" = [])),
+    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
+    responses((status = OK), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
+)]
+#[tracing::instrument(
+    skip_all,
+    fields(
+        user = tracing::field::Empty,
+        status = tracing::field::Empty,
+        message = tracing::field::Empty,
+    ),
+)]
+pub(crate) async fn patch_list_weight_weight_penalty_non_preferred_worker(
+    State(state): State<AppState>,
+    TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
+    body: Bytes,
+) -> Result<axum::response::Response, (StatusCode, String)> {
+    let span = tracing::Span::current();
+    let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<i32>();
+    if body.len() != expected_stride {
+        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
+        span.record("status", 400).record("message", tracing::field::display(&message));
+        return Err((StatusCode::BAD_REQUEST, message));
+    }
+    let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
+    let weight_penalty_non_preferred_worker: i32 = unsafe { std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32) };
+    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may patch a weight").await?;
+    super::handle::patch_list_weight_weight_penalty_non_preferred_worker(state.database.as_ref(), id, weight_penalty_non_preferred_worker)
+        .await
+        .map_err(|error| {
+            span.record("status", 500).record("message", tracing::field::display(&error));
+            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        })?
+        .ok_or_else(|| {
+            span.record("status", 404).record("message", tracing::field::display(&id));
+            (StatusCode::NOT_FOUND, format!("no weight {id}"))
+        })?;
+    span.record("status", 200);
+    Ok(axum::response::Response::new(axum::body::Body::empty()))
+}
+
+#[utoipa::path(
+    patch,
+    path = "/list-weight/weight-penalty-partial-double-up",
+    tag = "care",
+    security(("bearer" = [])),
+    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
+    responses((status = OK), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
+)]
+#[tracing::instrument(
+    skip_all,
+    fields(
+        user = tracing::field::Empty,
+        status = tracing::field::Empty,
+        message = tracing::field::Empty,
+    ),
+)]
+pub(crate) async fn patch_list_weight_weight_penalty_partial_double_up(
+    State(state): State<AppState>,
+    TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
+    body: Bytes,
+) -> Result<axum::response::Response, (StatusCode, String)> {
+    let span = tracing::Span::current();
+    let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<i32>();
+    if body.len() != expected_stride {
+        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
+        span.record("status", 400).record("message", tracing::field::display(&message));
+        return Err((StatusCode::BAD_REQUEST, message));
+    }
+    let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
+    let weight_penalty_partial_double_up: i32 = unsafe { std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32) };
+    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may patch a weight").await?;
+    super::handle::patch_list_weight_weight_penalty_partial_double_up(state.database.as_ref(), id, weight_penalty_partial_double_up)
+        .await
+        .map_err(|error| {
+            span.record("status", 500).record("message", tracing::field::display(&error));
+            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        })?
+        .ok_or_else(|| {
+            span.record("status", 404).record("message", tracing::field::display(&id));
+            (StatusCode::NOT_FOUND, format!("no weight {id}"))
+        })?;
+    span.record("status", 200);
+    Ok(axum::response::Response::new(axum::body::Body::empty()))
+}
+
+#[utoipa::path(
+    patch,
+    path = "/list-weight/weight-penalty-per-minute-early-leave",
+    tag = "care",
+    security(("bearer" = [])),
+    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
+    responses((status = OK), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
+)]
+#[tracing::instrument(
+    skip_all,
+    fields(
+        user = tracing::field::Empty,
+        status = tracing::field::Empty,
+        message = tracing::field::Empty,
+    ),
+)]
+pub(crate) async fn patch_list_weight_weight_penalty_per_minute_early_leave(
+    State(state): State<AppState>,
+    TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
+    body: Bytes,
+) -> Result<axum::response::Response, (StatusCode, String)> {
+    let span = tracing::Span::current();
+    let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<i32>();
+    if body.len() != expected_stride {
+        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
+        span.record("status", 400).record("message", tracing::field::display(&message));
+        return Err((StatusCode::BAD_REQUEST, message));
+    }
+    let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
+    let weight_penalty_per_minute_early_leave: i32 = unsafe { std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32) };
+    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may patch a weight").await?;
+    super::handle::patch_list_weight_weight_penalty_per_minute_early_leave(state.database.as_ref(), id, weight_penalty_per_minute_early_leave)
+        .await
+        .map_err(|error| {
+            span.record("status", 500).record("message", tracing::field::display(&error));
+            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        })?
+        .ok_or_else(|| {
+            span.record("status", 404).record("message", tracing::field::display(&id));
+            (StatusCode::NOT_FOUND, format!("no weight {id}"))
+        })?;
+    span.record("status", 200);
+    Ok(axum::response::Response::new(axum::body::Body::empty()))
+}
+
+#[utoipa::path(
+    patch,
+    path = "/list-weight/weight-penalty-per-minute-late",
+    tag = "care",
+    security(("bearer" = [])),
+    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
+    responses((status = OK), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
+)]
+#[tracing::instrument(
+    skip_all,
+    fields(
+        user = tracing::field::Empty,
+        status = tracing::field::Empty,
+        message = tracing::field::Empty,
+    ),
+)]
+pub(crate) async fn patch_list_weight_weight_penalty_per_minute_late(
+    State(state): State<AppState>,
+    TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
+    body: Bytes,
+) -> Result<axum::response::Response, (StatusCode, String)> {
+    let span = tracing::Span::current();
+    let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<i32>();
+    if body.len() != expected_stride {
+        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
+        span.record("status", 400).record("message", tracing::field::display(&message));
+        return Err((StatusCode::BAD_REQUEST, message));
+    }
+    let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
+    let weight_penalty_per_minute_late: i32 = unsafe { std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32) };
+    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may patch a weight").await?;
+    super::handle::patch_list_weight_weight_penalty_per_minute_late(state.database.as_ref(), id, weight_penalty_per_minute_late)
+        .await
+        .map_err(|error| {
+            span.record("status", 500).record("message", tracing::field::display(&error));
+            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        })?
+        .ok_or_else(|| {
+            span.record("status", 404).record("message", tracing::field::display(&id));
+            (StatusCode::NOT_FOUND, format!("no weight {id}"))
+        })?;
+    span.record("status", 200);
+    Ok(axum::response::Response::new(axum::body::Body::empty()))
+}
+
+#[utoipa::path(
+    patch,
+    path = "/list-weight/weight-penalty-per-minute-permissioned-stretch",
+    tag = "care",
+    security(("bearer" = [])),
+    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
+    responses((status = OK), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
+)]
+#[tracing::instrument(
+    skip_all,
+    fields(
+        user = tracing::field::Empty,
+        status = tracing::field::Empty,
+        message = tracing::field::Empty,
+    ),
+)]
+pub(crate) async fn patch_list_weight_weight_penalty_per_minute_permissioned_stretch(
+    State(state): State<AppState>,
+    TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
+    body: Bytes,
+) -> Result<axum::response::Response, (StatusCode, String)> {
+    let span = tracing::Span::current();
+    let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<i32>();
+    if body.len() != expected_stride {
+        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
+        span.record("status", 400).record("message", tracing::field::display(&message));
+        return Err((StatusCode::BAD_REQUEST, message));
+    }
+    let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
+    let weight_penalty_per_minute_permissioned_stretch: i32 = unsafe { std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32) };
+    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may patch a weight").await?;
+    super::handle::patch_list_weight_weight_penalty_per_minute_permissioned_stretch(state.database.as_ref(), id, weight_penalty_per_minute_permissioned_stretch)
+        .await
+        .map_err(|error| {
+            span.record("status", 500).record("message", tracing::field::display(&error));
+            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        })?
+        .ok_or_else(|| {
+            span.record("status", 404).record("message", tracing::field::display(&id));
+            (StatusCode::NOT_FOUND, format!("no weight {id}"))
+        })?;
+    span.record("status", 200);
+    Ok(axum::response::Response::new(axum::body::Body::empty()))
+}
+
+#[utoipa::path(
+    patch,
+    path = "/list-weight/weight-penalty-per-minute-start-moved",
+    tag = "care",
+    security(("bearer" = [])),
+    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
+    responses((status = OK), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
+)]
+#[tracing::instrument(
+    skip_all,
+    fields(
+        user = tracing::field::Empty,
+        status = tracing::field::Empty,
+        message = tracing::field::Empty,
+    ),
+)]
+pub(crate) async fn patch_list_weight_weight_penalty_per_minute_start_moved(
+    State(state): State<AppState>,
+    TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
+    body: Bytes,
+) -> Result<axum::response::Response, (StatusCode, String)> {
+    let span = tracing::Span::current();
+    let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<i32>();
+    if body.len() != expected_stride {
+        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
+        span.record("status", 400).record("message", tracing::field::display(&message));
+        return Err((StatusCode::BAD_REQUEST, message));
+    }
+    let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
+    let weight_penalty_per_minute_start_moved: i32 = unsafe { std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32) };
+    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may patch a weight").await?;
+    super::handle::patch_list_weight_weight_penalty_per_minute_start_moved(state.database.as_ref(), id, weight_penalty_per_minute_start_moved)
+        .await
+        .map_err(|error| {
+            span.record("status", 500).record("message", tracing::field::display(&error));
+            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        })?
+        .ok_or_else(|| {
+            span.record("status", 404).record("message", tracing::field::display(&id));
+            (StatusCode::NOT_FOUND, format!("no weight {id}"))
+        })?;
+    span.record("status", 200);
+    Ok(axum::response::Response::new(axum::body::Body::empty()))
+}
+
+#[utoipa::path(
+    patch,
+    path = "/list-weight/weight-penalty-per-minute-travel",
+    tag = "care",
+    security(("bearer" = [])),
+    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
+    responses((status = OK), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
+)]
+#[tracing::instrument(
+    skip_all,
+    fields(
+        user = tracing::field::Empty,
+        status = tracing::field::Empty,
+        message = tracing::field::Empty,
+    ),
+)]
+pub(crate) async fn patch_list_weight_weight_penalty_per_minute_travel(
+    State(state): State<AppState>,
+    TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
+    body: Bytes,
+) -> Result<axum::response::Response, (StatusCode, String)> {
+    let span = tracing::Span::current();
+    let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<i32>();
+    if body.len() != expected_stride {
+        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
+        span.record("status", 400).record("message", tracing::field::display(&message));
+        return Err((StatusCode::BAD_REQUEST, message));
+    }
+    let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
+    let weight_penalty_per_minute_travel: i32 = unsafe { std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32) };
+    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may patch a weight").await?;
+    super::handle::patch_list_weight_weight_penalty_per_minute_travel(state.database.as_ref(), id, weight_penalty_per_minute_travel)
+        .await
+        .map_err(|error| {
+            span.record("status", 500).record("message", tracing::field::display(&error));
+            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        })?
+        .ok_or_else(|| {
+            span.record("status", 404).record("message", tracing::field::display(&id));
+            (StatusCode::NOT_FOUND, format!("no weight {id}"))
+        })?;
+    span.record("status", 200);
+    Ok(axum::response::Response::new(axum::body::Body::empty()))
+}
+
+#[utoipa::path(
+    patch,
+    path = "/list-weight/weight-penalty-per-taxi-journey",
+    tag = "care",
+    security(("bearer" = [])),
+    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
+    responses((status = OK), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
+)]
+#[tracing::instrument(
+    skip_all,
+    fields(
+        user = tracing::field::Empty,
+        status = tracing::field::Empty,
+        message = tracing::field::Empty,
+    ),
+)]
+pub(crate) async fn patch_list_weight_weight_penalty_per_taxi_journey(
+    State(state): State<AppState>,
+    TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
+    body: Bytes,
+) -> Result<axum::response::Response, (StatusCode, String)> {
+    let span = tracing::Span::current();
+    let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<i32>();
+    if body.len() != expected_stride {
+        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
+        span.record("status", 400).record("message", tracing::field::display(&message));
+        return Err((StatusCode::BAD_REQUEST, message));
+    }
+    let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
+    let weight_penalty_per_taxi_journey: i32 = unsafe { std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32) };
+    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may patch a weight").await?;
+    super::handle::patch_list_weight_weight_penalty_per_taxi_journey(state.database.as_ref(), id, weight_penalty_per_taxi_journey)
+        .await
+        .map_err(|error| {
+            span.record("status", 500).record("message", tracing::field::display(&error));
+            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        })?
+        .ok_or_else(|| {
+            span.record("status", 404).record("message", tracing::field::display(&id));
+            (StatusCode::NOT_FOUND, format!("no weight {id}"))
+        })?;
+    span.record("status", 200);
+    Ok(axum::response::Response::new(axum::body::Body::empty()))
+}
+
+#[utoipa::path(
+    patch,
+    path = "/list-weight/weight-penalty-uncovered-visit",
+    tag = "care",
+    security(("bearer" = [])),
+    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
+    responses((status = OK), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
+)]
+#[tracing::instrument(
+    skip_all,
+    fields(
+        user = tracing::field::Empty,
+        status = tracing::field::Empty,
+        message = tracing::field::Empty,
+    ),
+)]
+pub(crate) async fn patch_list_weight_weight_penalty_uncovered_visit(
+    State(state): State<AppState>,
+    TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
+    body: Bytes,
+) -> Result<axum::response::Response, (StatusCode, String)> {
+    let span = tracing::Span::current();
+    let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<i32>();
+    if body.len() != expected_stride {
+        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
+        span.record("status", 400).record("message", tracing::field::display(&message));
+        return Err((StatusCode::BAD_REQUEST, message));
+    }
+    let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
+    let weight_penalty_uncovered_visit: i32 = unsafe { std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32) };
+    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may patch a weight").await?;
+    super::handle::patch_list_weight_weight_penalty_uncovered_visit(state.database.as_ref(), id, weight_penalty_uncovered_visit)
+        .await
+        .map_err(|error| {
+            span.record("status", 500).record("message", tracing::field::display(&error));
+            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        })?
+        .ok_or_else(|| {
+            span.record("status", 404).record("message", tracing::field::display(&id));
+            (StatusCode::NOT_FOUND, format!("no weight {id}"))
+        })?;
+    span.record("status", 200);
+    Ok(axum::response::Response::new(axum::body::Body::empty()))
 }

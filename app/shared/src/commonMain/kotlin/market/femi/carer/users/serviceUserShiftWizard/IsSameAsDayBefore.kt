@@ -38,6 +38,7 @@ import market.femi.IsCareNeededThisDayRoute
 import market.femi.IsSameAsDayBeforeRoute
 import market.femi.State
 import market.femi.models.dayLabel
+import market.femi.services.CareService
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -92,7 +93,7 @@ fun IsSameAsDayBefore(state: State, id: Long, slot: Int) {
                         working = true
                         error = null
                         try {
-                            val rows = state.care.listServiceUserShift(id)
+                            val rows = state.care.listShift(userId = id, ops = CareService.ListShift.OPS_USER_ID_EQ)
                             for (meal in 0 until 5) {
                                 var from = 0
                                 var into = 0
@@ -100,23 +101,19 @@ fun IsSameAsDayBefore(state: State, id: Long, slot: Int) {
                                     if (rows.availability(row).toInt() == slot - 5 + meal) from = row
                                     if (rows.availability(row).toInt() == slot + meal) into = row
                                 }
-                                state.care.updateShiftRule(
-                                    id = rows.id(into).toLong(),
-                                    status = rows.status(from),
-                                    shiftType = rows.shiftType(from),
-                                    earliestStart = rows.earliestStart(from),
-                                    latestStart = rows.latestStart(from),
-                                    idealStart = rows.idealStart(from),
-                                    permissionedFrom = rows.permissionedFrom(from),
-                                    permissionedTo = rows.permissionedTo(from),
-                                    durationMins = rows.durationMins(from),
-                                    maxLateMins = rows.maxLateMins(from),
-                                    weight = rows.weight(from),
-                                    maxEarlyLeaveMin = rows.maxEarlyLeaveMin(from),
-                                    staffsEarlyLeaveCount = rows.staffsEarlyLeaveCount(from),
-                                    gender = rows.gender(from),
-                                    staffsRequired = rows.staffsRequired(from),
-                                )
+                                state.care.patchListShiftShiftType(id = rows.id(into).toLong(), shiftType = rows.shiftType(from))
+                                state.care.patchListShiftEarliestStart(id = rows.id(into).toLong(), earliestStart = rows.earliestStart(from))
+                                state.care.patchListShiftLatestStart(id = rows.id(into).toLong(), latestStart = rows.latestStart(from))
+                                state.care.patchListShiftIdealStart(id = rows.id(into).toLong(), idealStart = rows.idealStart(from))
+                                state.care.patchListShiftPermissionedFrom(id = rows.id(into).toLong(), permissionedFrom = rows.permissionedFrom(from))
+                                state.care.patchListShiftPermissionedTo(id = rows.id(into).toLong(), permissionedTo = rows.permissionedTo(from))
+                                state.care.patchListShiftDurationMins(id = rows.id(into).toLong(), durationMins = rows.durationMins(from))
+                                state.care.patchListShiftMaxLateMins(id = rows.id(into).toLong(), maxLateMins = rows.maxLateMins(from))
+                                state.care.patchListShiftWeight(id = rows.id(into).toLong(), weight = rows.weight(from))
+                                state.care.patchListShiftMaxEarlyLeaveMin(id = rows.id(into).toLong(), maxEarlyLeaveMin = rows.maxEarlyLeaveMin(from))
+                                state.care.patchListShiftStaffsEarlyLeaveCount(id = rows.id(into).toLong(), staffsEarlyLeaveCount = rows.staffsEarlyLeaveCount(from))
+                                state.care.patchListShiftGender(id = rows.id(into).toLong(), gender = rows.gender(from))
+                                state.care.patchListShiftStaffsRequired(id = rows.id(into).toLong(), staffsRequired = rows.staffsRequired(from))
                             }
                             state.nav.navigateTo(
                                 if (slot / 5 < 6) IsSameAsDayBeforeRoute(id, slot + 5)

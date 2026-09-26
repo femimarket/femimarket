@@ -42,6 +42,7 @@ import market.femi.State
 import market.femi.models.CareListShiftRef
 import market.femi.models.dayLabel
 import market.femi.models.mealLabel
+import market.femi.services.CareService
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -54,7 +55,7 @@ fun WhatReason(state: State, id: Long, slot: Int) {
     LaunchedEffect(id, slot) {
         if (state.user.user.size == 0) return@LaunchedEffect
         try {
-            val rows = state.care.listServiceUserShift(id)
+            val rows = state.care.listShift(userId = id, ops = CareService.ListShift.OPS_USER_ID_EQ)
             var at = 0
             for (row in 0 until rows.size) {
                 if (rows.availability(row).toInt() == slot) {

@@ -5329,6 +5329,7 @@ dependencies = [
  "csv",
  "futures",
  "geo-client",
+ "hex",
  "id3",
  "infer",
  "libc",

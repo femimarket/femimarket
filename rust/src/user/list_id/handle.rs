@@ -1,9 +1,63 @@
 use crate::db_service::DbService;
+use crate::id_service::IdService;
 
 use crate::user::list_id::{UserListId, KIND_USER_LIST_ID};
 
-pub(crate) async fn list_id(db_service: &impl DbService) -> Result<Vec<UserListId>, Box<dyn std::error::Error + Send + Sync>> {
-    let mut found = unsafe { Box::<[std::mem::MaybeUninit<UserListId>; 1000]>::new_uninit().assume_init() };
-    let count = db_service.limit1000(KIND_USER_LIST_ID, &mut found).await.map_err(|error| format!("{error:?}"))?;
-    Ok(found[..count].iter().map(|id| unsafe { id.assume_init_read() }).collect())
+pub(crate) async fn list_id(db_service: &impl DbService, wanted: &UserListId, ops: u64, found: &mut [std::mem::MaybeUninit<UserListId>; 1000]) -> Result<usize, Box<dyn std::error::Error + Send + Sync>> {
+    let count = db_service
+        .filter1000(
+            KIND_USER_LIST_ID,
+            |list_id: &UserListId| {
+                list_id.passes_filter(wanted, ops)
+            },
+            found,
+        )
+        .await
+        .map_err(|error| format!("{error:?}"))?;
+    found[..count].iter_mut().for_each(|list_id| unsafe { list_id.assume_init_mut() }.password = [0; 32]);
+    Ok(count)
+}
+
+pub(crate) async fn post_list_id(db_service: &(impl DbService + IdService), body: UserListId) -> Result<UserListId, Box<dyn std::error::Error + Send + Sync>> {
+    let next_id = db_service.next_id().await;
+    let mut list_id = body;
+    list_id.id = next_id.id();
+    list_id.kind = u16::from(KIND_USER_LIST_ID);
+    db_service.create_with_id(unsafe { std::slice::from_raw_parts((&list_id as *const UserListId) as *const u8, std::mem::size_of::<UserListId>()) }).await.map_err(|error| format!("{error:?}"))?;
+    next_id.commit();
+    Ok(list_id)
+}
+
+pub(crate) async fn put_list_id(db_service: &impl DbService, body: UserListId) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
+    match db_service.id::<UserListId>(body.id).await.map_err(|error| format!("{error:?}"))? {
+        Some(_) => {
+            let mut list_id = body;
+            list_id.kind = u16::from(KIND_USER_LIST_ID);
+            db_service.update_with_id(list_id.id, unsafe { std::slice::from_raw_parts((&list_id as *const UserListId) as *const u8, std::mem::size_of::<UserListId>()) }).await.map_err(|error| format!("{error:?}"))?;
+            Ok(Some(()))
+        }
+        None => Ok(None),
+    }
+}
+
+pub(crate) async fn patch_list_id_user_type(db_service: &impl DbService, id: u64, user_type: u8) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
+    match db_service.id::<UserListId>(id).await.map_err(|error| format!("{error:?}"))? {
+        Some(mut list_id) => {
+            list_id.user_type = user_type;
+            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&list_id as *const UserListId) as *const u8, std::mem::size_of::<UserListId>()) }).await.map_err(|error| format!("{error:?}"))?;
+            Ok(Some(()))
+        }
+        None => Ok(None),
+    }
+}
+
+pub(crate) async fn patch_list_id_password(db_service: &impl DbService, id: u64, password: [u8; 32]) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
+    match db_service.id::<UserListId>(id).await.map_err(|error| format!("{error:?}"))? {
+        Some(mut list_id) => {
+            list_id.password = password;
+            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&list_id as *const UserListId) as *const u8, std::mem::size_of::<UserListId>()) }).await.map_err(|error| format!("{error:?}"))?;
+            Ok(Some(()))
+        }
+        None => Ok(None),
+    }
 }

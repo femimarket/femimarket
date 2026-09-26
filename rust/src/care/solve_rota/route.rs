@@ -8,6 +8,7 @@ use axum_extra::TypedHeader;
 
 use crate::care::list_shift::CareListShift;
 use crate::commands::serve::AppState;
+use crate::db_service::DbService;
 use crate::user::list_user::UserListUser;
 
 pub(crate) fn route() -> Router<AppState> {
@@ -36,18 +37,18 @@ pub(crate) async fn solve_rota(
 ) -> Result<axum::response::Response, (StatusCode, String)> {
     let span = tracing::Span::current();
     let availability = body.to_vec();
-    let user = crate::user::get_me::handle::get_me(state.database.as_ref(), bearer.token())
+    let user = crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may solve a rota").await?;
+    let user_list_user = state.database.id::<UserListUser>(user.id)
         .await
         .map_err(|error| {
-            span.record("status", 500).record("message", tracing::field::display(&error));
-            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+            span.record("status", 500).record("message", tracing::field::debug(&error));
+            (StatusCode::INTERNAL_SERVER_ERROR, format!("{error:?}"))
         })?
         .ok_or_else(|| {
-            span.record("status", 401).record("message", "no user with this password");
-            (StatusCode::UNAUTHORIZED, "no user with this password".to_string())
+            span.record("status", 404).record("message", tracing::field::display(&user.id));
+            (StatusCode::NOT_FOUND, format!("no user {}", user.id))
         })?;
-    span.record("user", tracing::field::display(&user.id));
-    let company_id = user.company_id().filter(|_| user.user_type == UserListUser::USER_TYPE_MANAGEMENT).ok_or_else(|| {
+    let company_id = user_list_user.company_id().ok_or_else(|| {
         span.record("status", 403).record("message", "only management may solve a rota");
         (StatusCode::FORBIDDEN, "only management may solve a rota".to_string())
     })?;

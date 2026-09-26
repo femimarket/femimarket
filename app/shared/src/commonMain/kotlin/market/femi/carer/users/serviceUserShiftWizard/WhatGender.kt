@@ -49,6 +49,7 @@ import market.femi.models.CareListShiftRef
 import market.femi.models.dayLabel
 import market.femi.models.genderLabel
 import market.femi.models.mealLabel
+import market.femi.services.CareService
 
 private val genders = listOf(
     CARE_LIST_SHIFT_GENDER_FEMALE,
@@ -67,7 +68,7 @@ fun WhatGender(state: State, id: Long, slot: Int) {
     LaunchedEffect(id, slot) {
         if (state.user.user.size == 0) return@LaunchedEffect
         try {
-            val rows = state.care.listServiceUserShift(id)
+            val rows = state.care.listShift(userId = id, ops = CareService.ListShift.OPS_USER_ID_EQ)
             var at = 0
             for (row in 0 until rows.size) {
                 if (rows.availability(row).toInt() == slot) {
@@ -165,23 +166,7 @@ fun WhatGender(state: State, id: Long, slot: Int) {
                             working = true
                             error = null
                             try {
-                                state.care.updateShiftRule(
-                                    id = shift.id(index).toLong(),
-                                    status = shift.status(index),
-                                    shiftType = shift.shiftType(index),
-                                    earliestStart = shift.earliestStart(index),
-                                    latestStart = shift.latestStart(index),
-                                    idealStart = shift.idealStart(index),
-                                    permissionedFrom = shift.permissionedFrom(index),
-                                    permissionedTo = shift.permissionedTo(index),
-                                    durationMins = shift.durationMins(index),
-                                    maxLateMins = shift.maxLateMins(index),
-                                    weight = shift.weight(index),
-                                    maxEarlyLeaveMin = shift.maxEarlyLeaveMin(index),
-                                    staffsEarlyLeaveCount = shift.staffsEarlyLeaveCount(index),
-                                    gender = answer,
-                                    staffsRequired = shift.staffsRequired(index),
-                                )
+                                state.care.patchListShiftGender(id = shift.id(index).toLong(), gender = answer)
                                 state.nav.navigateTo(WhatMaxLateMinsRoute(id, slot))
                             } catch (e: Exception) {
                                 error = e.toString()
@@ -202,23 +187,7 @@ fun WhatGender(state: State, id: Long, slot: Int) {
                             error = null
                             try {
                                 answer = CARE_LIST_SHIFT_RULE_UNSET
-                                state.care.updateShiftRule(
-                                    id = shift.id(index).toLong(),
-                                    status = shift.status(index),
-                                    shiftType = shift.shiftType(index),
-                                    earliestStart = shift.earliestStart(index),
-                                    latestStart = shift.latestStart(index),
-                                    idealStart = shift.idealStart(index),
-                                    permissionedFrom = shift.permissionedFrom(index),
-                                    permissionedTo = shift.permissionedTo(index),
-                                    durationMins = shift.durationMins(index),
-                                    maxLateMins = shift.maxLateMins(index),
-                                    weight = shift.weight(index),
-                                    maxEarlyLeaveMin = shift.maxEarlyLeaveMin(index),
-                                    staffsEarlyLeaveCount = shift.staffsEarlyLeaveCount(index),
-                                    gender = answer,
-                                    staffsRequired = shift.staffsRequired(index),
-                                )
+                                state.care.patchListShiftGender(id = shift.id(index).toLong(), gender = answer)
                                 state.nav.navigateTo(WhatMaxLateMinsRoute(id, slot))
                             } catch (e: Exception) {
                                 error = e.toString()

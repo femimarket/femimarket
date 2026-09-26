@@ -40,4 +40,23 @@ value class HistoryLogRef(val bytes: ByteArray) {
     fun targetKind(index: Int = 0): UShort = bytes.readShortLe(offsetOf(index, OFF_TARGET_KIND)).toUShort()
 
     fun reason(index: Int = 0): String = bytes.text(offsetOf(index, OFF_REASON), LEN_REASON)
+
+    fun write(
+        index: Int = 0,
+        id: ULong = id(index),
+        kind: UShort = kind(index),
+        targetId: ULong = targetId(index),
+        rootId: ULong = rootId(index),
+        createdAt: UInt = createdAt(index),
+        targetKind: UShort = targetKind(index),
+        reason: String = reason(index),
+    ) {
+        bytes.writeLongLe(offsetOf(index, OFF_ID), id.toLong())
+        bytes.writeShortLe(offsetOf(index, OFF_KIND), kind.toShort())
+        bytes.writeLongLe(offsetOf(index, OFF_TARGET_ID), targetId.toLong())
+        bytes.writeLongLe(offsetOf(index, OFF_ROOT_ID), rootId.toLong())
+        bytes.writeIntLe(offsetOf(index, OFF_CREATED_AT), createdAt.toInt())
+        bytes.writeShortLe(offsetOf(index, OFF_TARGET_KIND), targetKind.toShort())
+        bytes.writeText(offsetOf(index, OFF_REASON), LEN_REASON, reason)
+    }
 }

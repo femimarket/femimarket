@@ -1,16 +1,6 @@
 //! care-service: the rota database and its solver, served and scripted.
 
-pub mod create_rota;
-pub mod get_my_rota;
-pub mod get_rota;
-pub mod list_org_rota_shift;
-pub mod get_rota_shift;
-pub mod list_org_shift;
-pub mod list_org_whitelist;
 pub mod list_rota_shift;
-pub mod list_service_user_shift;
-pub mod get_shift;
-pub mod list_my_rota_shift;
 pub mod list_holiday;
 pub mod list_nearby_shift;
 pub mod list_rota;
@@ -18,7 +8,6 @@ pub mod list_shift;
 pub mod list_weight;
 pub mod list_whitelist;
 pub mod solve_rota;
-pub mod update_shift_rule;
 // pub mod assignment_types;
 // pub mod assignments;
 // pub mod blacklisted_workers;
@@ -265,24 +254,69 @@ pub async fn retime_shift(
 
 #[derive(utoipa::OpenApi)]
 #[openapi(info(title = "care-service"), paths(
-    create_rota::route::create_rota,
-    get_my_rota::route::get_my_rota,
-    get_rota::route::get_rota,
-    get_shift::route::get_shift,
-    list_my_rota_shift::route::list_my_rota_shift,
     list_rota_shift::route::list_rota_shift,
+    list_rota_shift::route::post_list_rota_shift,
+    list_rota_shift::route::put_list_rota_shift,
+    list_rota_shift::route::patch_list_rota_shift_rota_id,
+    list_rota_shift::route::patch_list_rota_shift_staff_id,
+    list_rota_shift::route::patch_list_rota_shift_shift_id,
+    list_rota_shift::route::patch_list_rota_shift_start_time,
+    list_rota_shift::route::patch_list_rota_shift_end_time,
+    list_rota_shift::route::patch_list_rota_shift_status,
     list_holiday::route::list_holiday,
+    list_holiday::route::post_list_holiday,
+    list_holiday::route::put_list_holiday,
+    list_holiday::route::patch_list_holiday_staff_id,
+    list_holiday::route::patch_list_holiday_availability,
+    list_holiday::route::patch_list_holiday_is_on,
+    list_holiday::route::patch_list_holiday_reason,
     list_nearby_shift::route::list_nearby_shift,
     list_rota::route::list_rota,
-    list_org_rota_shift::route::list_org_rota_shift,
-    get_rota_shift::route::get_rota_shift,
-    list_org_shift::route::list_org_shift,
-    list_org_whitelist::route::list_org_whitelist,
-    list_service_user_shift::route::list_service_user_shift,
+    list_rota::route::post_list_rota,
+    list_rota::route::put_list_rota,
+    list_rota::route::patch_list_rota_user_id,
+    list_rota::route::patch_list_rota_second3,
+    list_rota::route::patch_list_rota_note,
     list_shift::route::list_shift,
+    list_shift::route::post_list_shift,
+    list_shift::route::put_list_shift,
+    list_shift::route::patch_list_shift_user_id,
+    list_shift::route::patch_list_shift_start_time,
+    list_shift::route::patch_list_shift_end_time,
+    list_shift::route::patch_list_shift_duration_mins,
+    list_shift::route::patch_list_shift_earliest_start,
+    list_shift::route::patch_list_shift_latest_start,
+    list_shift::route::patch_list_shift_ideal_start,
+    list_shift::route::patch_list_shift_permissioned_from,
+    list_shift::route::patch_list_shift_permissioned_to,
+    list_shift::route::patch_list_shift_weight,
+    list_shift::route::patch_list_shift_max_late_mins,
+    list_shift::route::patch_list_shift_max_early_leave_min,
+    list_shift::route::patch_list_shift_staffs_early_leave_count,
+    list_shift::route::patch_list_shift_staffs_required,
+    list_shift::route::patch_list_shift_availability,
+    list_shift::route::patch_list_shift_shift_type,
+    list_shift::route::patch_list_shift_gender,
     list_weight::route::list_weight,
+    list_weight::route::post_list_weight,
+    list_weight::route::put_list_weight,
+    list_weight::route::patch_list_weight_weight_penalty_uncovered_high_priority_multiplier,
+    list_weight::route::patch_list_weight_weight_min_same_client_gap_mins,
+    list_weight::route::patch_list_weight_weight_penalty_non_preferred_worker,
+    list_weight::route::patch_list_weight_weight_penalty_partial_double_up,
+    list_weight::route::patch_list_weight_weight_penalty_per_minute_early_leave,
+    list_weight::route::patch_list_weight_weight_penalty_per_minute_late,
+    list_weight::route::patch_list_weight_weight_penalty_per_minute_permissioned_stretch,
+    list_weight::route::patch_list_weight_weight_penalty_per_minute_start_moved,
+    list_weight::route::patch_list_weight_weight_penalty_per_minute_travel,
+    list_weight::route::patch_list_weight_weight_penalty_per_taxi_journey,
+    list_weight::route::patch_list_weight_weight_penalty_uncovered_visit,
     list_whitelist::route::list_whitelist,
+    list_whitelist::route::post_list_whitelist,
+    list_whitelist::route::put_list_whitelist,
+    list_whitelist::route::patch_list_whitelist_staff_id,
+    list_whitelist::route::patch_list_whitelist_b_id,
+    list_whitelist::route::patch_list_whitelist_b_kind,
     solve_rota::route::solve_rota,
-    update_shift_rule::route::update_shift_rule,
 ))]
 pub struct ApiDoc;

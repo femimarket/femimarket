@@ -43,6 +43,7 @@ import market.femi.models.CARE_LIST_SHIFT_TIME_UNSET
 import market.femi.models.CareListShiftRef
 import market.femi.models.dayLabel
 import market.femi.models.mealLabel
+import market.femi.services.CareService
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -55,7 +56,7 @@ fun WhatDurationMins(state: State, id: Long, slot: Int) {
     LaunchedEffect(id, slot) {
         if (state.user.user.size == 0) return@LaunchedEffect
         try {
-            val rows = state.care.listServiceUserShift(id)
+            val rows = state.care.listShift(userId = id, ops = CareService.ListShift.OPS_USER_ID_EQ)
             var at = 0
             for (row in 0 until rows.size) {
                 if (rows.availabilityHas(row, slot)) {
@@ -127,23 +128,7 @@ fun WhatDurationMins(state: State, id: Long, slot: Int) {
                             working = true
                             error = null
                             try {
-                                state.care.updateShiftRule(
-                                    id = shift.id(index).toLong(),
-                                    availability = shift.availability(index),
-                                    shiftType = shift.shiftType(index),
-                                    earliestStart = shift.earliestStart(index),
-                                    latestStart = shift.latestStart(index),
-                                    idealStart = shift.idealStart(index),
-                                    permissionedFrom = shift.permissionedFrom(index),
-                                    permissionedTo = shift.permissionedTo(index),
-                                    durationMins = answer.toUShortOrNull() ?: CARE_LIST_SHIFT_TIME_UNSET,
-                                    maxLateMins = shift.maxLateMins(index),
-                                    weight = shift.weight(index),
-                                    maxEarlyLeaveMin = shift.maxEarlyLeaveMin(index),
-                                    staffsEarlyLeaveCount = shift.staffsEarlyLeaveCount(index),
-                                    gender = shift.gender(index),
-                                    staffsRequired = shift.staffsRequired(index),
-                                )
+                                state.care.patchListShiftDurationMins(id = shift.id(index).toLong(), durationMins = answer.toUShortOrNull() ?: CARE_LIST_SHIFT_TIME_UNSET)
                                 state.nav.navigateTo(WhatStaffsRequiredRoute(id, slot))
                             } catch (e: Exception) {
                                 error = e.toString()

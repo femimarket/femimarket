@@ -2,11 +2,11 @@ package market.femi.models
 
 import kotlin.jvm.JvmInline
 
-private const val OFF_BODY = 0
+private const val OFF_ID = 0
+private const val OFF_BODY_ID = 8
+private const val OFF_PAD = 16
 
-private const val LEN_BODY = 1120
-
-const val CHAT_CREATE_POST_STRIDE = 1120
+const val CHAT_CREATE_POST_STRIDE = 64
 
 @JvmInline
 value class ChatCreatePostRef(val bytes: ByteArray) {
@@ -15,9 +15,13 @@ value class ChatCreatePostRef(val bytes: ByteArray) {
         operator fun invoke(): ChatCreatePostRef = ChatCreatePostRef(ByteArray(CHAT_CREATE_POST_STRIDE))
     }
 
-    val body: String get() = bytes.text(OFF_BODY, LEN_BODY)
+    val id: ULong get() = bytes.readLongLe(OFF_ID).toULong()
 
-    fun populate(body: String) {
-        bytes.writeText(OFF_BODY, LEN_BODY, body)
+    val bodyId: ULong get() = bytes.readLongLe(OFF_BODY_ID).toULong()
+
+    val pad: Int get() = OFF_PAD
+
+    fun populate(bodyId: ULong) {
+        bytes.writeLongLe(OFF_BODY_ID, bodyId.toLong())
     }
 }

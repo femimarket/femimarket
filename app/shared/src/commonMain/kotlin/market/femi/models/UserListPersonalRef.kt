@@ -47,4 +47,23 @@ value class UserListPersonalRef(val bytes: ByteArray) {
     fun lastName(index: Int = 0): String = bytes.text(offsetOf(index, OFF_LAST_NAME), LEN_LAST_NAME)
 
     fun pad(index: Int = 0): Int = offsetOf(index, OFF_PAD)
+
+    fun write(
+        index: Int = 0,
+        id: ULong = id(index),
+        kind: UShort = kind(index),
+        userId: ULong = userId(index),
+        dateOfBirth: UByte = dateOfBirth(index),
+        gender: UByte = gender(index),
+        firstName: String = firstName(index),
+        lastName: String = lastName(index),
+    ) {
+        bytes.writeLongLe(offsetOf(index, OFF_ID), id.toLong())
+        bytes.writeShortLe(offsetOf(index, OFF_KIND), kind.toShort())
+        bytes.writeLongLe(offsetOf(index, OFF_USER_ID), userId.toLong())
+        bytes[offsetOf(index, OFF_DATE_OF_BIRTH)] = dateOfBirth.toByte()
+        bytes[offsetOf(index, OFF_GENDER)] = gender.toByte()
+        bytes.writeText(offsetOf(index, OFF_FIRST_NAME), LEN_FIRST_NAME, firstName)
+        bytes.writeText(offsetOf(index, OFF_LAST_NAME), LEN_LAST_NAME, lastName)
+    }
 }

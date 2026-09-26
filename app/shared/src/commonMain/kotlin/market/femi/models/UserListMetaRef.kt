@@ -54,4 +54,29 @@ value class UserListMetaRef(val bytes: ByteArray) {
     fun username(index: Int = 0): String = bytes.text(offsetOf(index, OFF_USERNAME), LEN_USERNAME)
 
     fun pad(index: Int = 0): Int = offsetOf(index, OFF_PAD)
+
+    fun write(
+        index: Int = 0,
+        id: ULong = id(index),
+        kind: UShort = kind(index),
+        userId: ULong = userId(index),
+        availability: ULong = availability(index),
+        breakMins: UShort = breakMins(index),
+        breakRequiredAfterMins: UShort = breakRequiredAfterMins(index),
+        transport: UByte = transport(index),
+        distinctStaffPerDay: UByte = distinctStaffPerDay(index),
+        staffCallPerDay: UByte = staffCallPerDay(index),
+        username: String = username(index),
+    ) {
+        bytes.writeLongLe(offsetOf(index, OFF_ID), id.toLong())
+        bytes.writeShortLe(offsetOf(index, OFF_KIND), kind.toShort())
+        bytes.writeLongLe(offsetOf(index, OFF_USER_ID), userId.toLong())
+        bytes.writeLongLe(offsetOf(index, OFF_AVAILABILITY), availability.toLong())
+        bytes.writeShortLe(offsetOf(index, OFF_BREAK_MINS), breakMins.toShort())
+        bytes.writeShortLe(offsetOf(index, OFF_BREAK_REQUIRED_AFTER_MINS), breakRequiredAfterMins.toShort())
+        bytes[offsetOf(index, OFF_TRANSPORT)] = transport.toByte()
+        bytes[offsetOf(index, OFF_DISTINCT_STAFF_PER_DAY)] = distinctStaffPerDay.toByte()
+        bytes[offsetOf(index, OFF_STAFF_CALL_PER_DAY)] = staffCallPerDay.toByte()
+        bytes.writeText(offsetOf(index, OFF_USERNAME), LEN_USERNAME, username)
+    }
 }

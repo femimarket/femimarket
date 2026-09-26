@@ -40,4 +40,19 @@ value class UserListOrgLinkRef(val bytes: ByteArray) {
     fun bKind(index: Int = 0): UByte = bytes[offsetOf(index, OFF_B_KIND)].toUByte()
 
     fun pad(index: Int = 0): Int = offsetOf(index, OFF_PAD)
+
+    fun write(
+        index: Int = 0,
+        id: ULong = id(index),
+        kind: UShort = kind(index),
+        orgId: ULong = orgId(index),
+        bId: ULong = bId(index),
+        bKind: UByte = bKind(index),
+    ) {
+        bytes.writeLongLe(offsetOf(index, OFF_ID), id.toLong())
+        bytes.writeShortLe(offsetOf(index, OFF_KIND), kind.toShort())
+        bytes.writeLongLe(offsetOf(index, OFF_ORG_ID), orgId.toLong())
+        bytes.writeLongLe(offsetOf(index, OFF_B_ID), bId.toLong())
+        bytes[offsetOf(index, OFF_B_KIND)] = bKind.toByte()
+    }
 }

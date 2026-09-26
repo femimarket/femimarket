@@ -1,11 +1,76 @@
 use crate::db_service::DbService;
+use crate::id_service::IdService;
 
 use crate::care::list_whitelist::{CareListWhitelist, KIND_CARE_LIST_WHITELIST};
 
-pub(crate) async fn list_whitelist(db_service: &impl DbService) -> Result<Vec<CareListWhitelist>, Box<dyn std::error::Error + Send + Sync>> {
+pub(crate) async fn list_whitelist(db_service: &impl DbService, wanted: &CareListWhitelist, ops: u64) -> Result<Vec<CareListWhitelist>, Box<dyn std::error::Error + Send + Sync>> {
     let mut found = unsafe { Box::<[std::mem::MaybeUninit<CareListWhitelist>; 1000]>::new_uninit().assume_init() };
-    let count = db_service.limit1000(KIND_CARE_LIST_WHITELIST, &mut found).await.map_err(|error| format!("{error:?}"))?;
+    let count = db_service
+        .filter1000(
+            KIND_CARE_LIST_WHITELIST,
+            |whitelist: &CareListWhitelist| {
+                whitelist.passes_filter(wanted, ops)
+            },
+            &mut found,
+        )
+        .await
+        .map_err(|error| format!("{error:?}"))?;
     let mut whitelists = found[..count].iter().map(|whitelist| unsafe { whitelist.assume_init_read() }).collect::<Vec<_>>();
     whitelists.sort_by_key(|whitelist| whitelist.id);
     Ok(whitelists)
+}
+
+pub(crate) async fn post_list_whitelist(db_service: &(impl DbService + IdService), body: CareListWhitelist) -> Result<CareListWhitelist, Box<dyn std::error::Error + Send + Sync>> {
+    let next_id = db_service.next_id().await;
+    let mut whitelist = body;
+    whitelist.id = next_id.id();
+    whitelist.kind = u16::from(KIND_CARE_LIST_WHITELIST);
+    db_service.create_with_id(unsafe { std::slice::from_raw_parts((&whitelist as *const CareListWhitelist) as *const u8, std::mem::size_of::<CareListWhitelist>()) }).await.map_err(|error| format!("{error:?}"))?;
+    next_id.commit();
+    Ok(whitelist)
+}
+
+pub(crate) async fn put_list_whitelist(db_service: &impl DbService, body: CareListWhitelist) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
+    match db_service.id::<CareListWhitelist>(body.id).await.map_err(|error| format!("{error:?}"))? {
+        Some(_) => {
+            let mut whitelist = body;
+            whitelist.kind = u16::from(KIND_CARE_LIST_WHITELIST);
+            db_service.update_with_id(whitelist.id, unsafe { std::slice::from_raw_parts((&whitelist as *const CareListWhitelist) as *const u8, std::mem::size_of::<CareListWhitelist>()) }).await.map_err(|error| format!("{error:?}"))?;
+            Ok(Some(()))
+        }
+        None => Ok(None),
+    }
+}
+
+pub(crate) async fn patch_list_whitelist_staff_id(db_service: &impl DbService, id: u64, staff_id: u64) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
+    match db_service.id::<CareListWhitelist>(id).await.map_err(|error| format!("{error:?}"))? {
+        Some(mut whitelist) => {
+            whitelist.staff_id = staff_id;
+            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&whitelist as *const CareListWhitelist) as *const u8, std::mem::size_of::<CareListWhitelist>()) }).await.map_err(|error| format!("{error:?}"))?;
+            Ok(Some(()))
+        }
+        None => Ok(None),
+    }
+}
+
+pub(crate) async fn patch_list_whitelist_b_id(db_service: &impl DbService, id: u64, b_id: u64) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
+    match db_service.id::<CareListWhitelist>(id).await.map_err(|error| format!("{error:?}"))? {
+        Some(mut whitelist) => {
+            whitelist.b_id = b_id;
+            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&whitelist as *const CareListWhitelist) as *const u8, std::mem::size_of::<CareListWhitelist>()) }).await.map_err(|error| format!("{error:?}"))?;
+            Ok(Some(()))
+        }
+        None => Ok(None),
+    }
+}
+
+pub(crate) async fn patch_list_whitelist_b_kind(db_service: &impl DbService, id: u64, b_kind: u8) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
+    match db_service.id::<CareListWhitelist>(id).await.map_err(|error| format!("{error:?}"))? {
+        Some(mut whitelist) => {
+            whitelist.b_kind = b_kind;
+            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&whitelist as *const CareListWhitelist) as *const u8, std::mem::size_of::<CareListWhitelist>()) }).await.map_err(|error| format!("{error:?}"))?;
+            Ok(Some(()))
+        }
+        None => Ok(None),
+    }
 }

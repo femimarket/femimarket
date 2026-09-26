@@ -15,6 +15,21 @@ private const val OFF_PAD = 49
 
 const val CARE_LIST_ROTA_SHIFT_RECORD_STRIDE = 64
 
+const val CARE_LIST_ROTA_SHIFT_OP_NONE: UByte = 0u
+const val CARE_LIST_ROTA_SHIFT_OP_EQ: UByte = 1u
+const val CARE_LIST_ROTA_SHIFT_OP_GT: UByte = 2u
+const val CARE_LIST_ROTA_SHIFT_OP_GTE: UByte = 3u
+const val CARE_LIST_ROTA_SHIFT_OP_LT: UByte = 4u
+const val CARE_LIST_ROTA_SHIFT_OP_LTE: UByte = 5u
+
+const val CARE_LIST_ROTA_SHIFT_FIELD_ID: UInt = 0u
+const val CARE_LIST_ROTA_SHIFT_FIELD_ROTA_ID: UInt = 1u
+const val CARE_LIST_ROTA_SHIFT_FIELD_STAFF_ID: UInt = 2u
+const val CARE_LIST_ROTA_SHIFT_FIELD_SHIFT_ID: UInt = 3u
+const val CARE_LIST_ROTA_SHIFT_FIELD_START_TIME: UInt = 4u
+const val CARE_LIST_ROTA_SHIFT_FIELD_END_TIME: UInt = 5u
+const val CARE_LIST_ROTA_SHIFT_FIELD_STATUS: UInt = 6u
+
 const val CARE_LIST_ROTA_SHIFT_STATUS_FALSE: UByte = 0u
 const val CARE_LIST_ROTA_SHIFT_STATUS_TRUE: UByte = 1u
 
@@ -47,4 +62,27 @@ value class CareListRotaShiftRef(val bytes: ByteArray) {
     fun status(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_STATUS].toUByte()
 
     fun pad(index: Int = 0, baseOffset: Int = 0): Int = offsetOf(index, baseOffset) + OFF_PAD
+
+    fun write(
+        index: Int = 0,
+        baseOffset: Int = 0,
+        id: ULong = id(index, baseOffset),
+        kind: UShort = kind(index, baseOffset),
+        rotaId: ULong = rotaId(index, baseOffset),
+        staffId: ULong = staffId(index, baseOffset),
+        shiftId: ULong = shiftId(index, baseOffset),
+        startTime: UInt = startTime(index, baseOffset),
+        endTime: UInt = endTime(index, baseOffset),
+        status: UByte = status(index, baseOffset),
+    ) {
+        val offset = offsetOf(index, baseOffset)
+        bytes.writeLongLe(offset + OFF_ID, id.toLong())
+        bytes.writeShortLe(offset + OFF_KIND, kind.toShort())
+        bytes.writeLongLe(offset + OFF_ROTA_ID, rotaId.toLong())
+        bytes.writeLongLe(offset + OFF_STAFF_ID, staffId.toLong())
+        bytes.writeLongLe(offset + OFF_SHIFT_ID, shiftId.toLong())
+        bytes.writeIntLe(offset + OFF_START_TIME, startTime.toInt())
+        bytes.writeIntLe(offset + OFF_END_TIME, endTime.toInt())
+        bytes[offset + OFF_STATUS] = status.toByte()
+    }
 }

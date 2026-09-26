@@ -2,20 +2,12 @@ use crate::file::FileDbService;
 
 pub struct Database {
     pub _64: FileDbService,
-    pub _1160: FileDbService,
-    pub _1168: FileDbService,
-    pub _2064: FileDbService,
-    pub _304: FileDbService,
 }
 
 impl Database {
     pub async fn init(base_dir: &str) -> Result<Self, std::io::Error> {
         Ok(Self {
             _64: FileDbService::new(&format!("{}/{}", base_dir, "64"), 64).await?,
-            _1160: FileDbService::new(&format!("{}/{}", base_dir, "1160"), 1160).await?,
-            _1168: FileDbService::new(&format!("{}/{}", base_dir, "1168"), 1168).await?,
-            _2064: FileDbService::new(&format!("{}/{}", base_dir, "2064"), 2064).await?,
-            _304: FileDbService::new(&format!("{}/{}", base_dir, "304"), 304).await?,
         })
     }
 
@@ -44,11 +36,15 @@ impl Database {
     }
 
     pub fn chat_list_post(&self) -> &FileDbService {
-        &self._1160
+        &self._64
+    }
+
+    pub fn chat_list_body(&self) -> &FileDbService {
+        &self._64
     }
 
     pub fn chat_list_reply(&self) -> &FileDbService {
-        &self._1168
+        &self._64
     }
 
     pub fn geo_list_geo(&self) -> &FileDbService {
@@ -64,11 +60,11 @@ impl Database {
     }
 
     pub fn music_list_lyrics(&self) -> &FileDbService {
-        &self._2064
+        &self._64
     }
 
-    pub fn user_list_user(&self) -> &FileDbService {
-        &self._304
+    pub fn music_list_line(&self) -> &FileDbService {
+        &self._64
     }
 
     pub fn user_list_org(&self) -> &FileDbService {
@@ -84,10 +80,6 @@ impl Database {
     }
 
     pub fn user_list_personal(&self) -> &FileDbService {
-        &self._64
-    }
-
-    pub fn user_list_cred(&self) -> &FileDbService {
         &self._64
     }
 

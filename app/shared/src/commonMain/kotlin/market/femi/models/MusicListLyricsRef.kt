@@ -4,11 +4,12 @@ import kotlin.jvm.JvmInline
 
 private const val OFF_ID = 0
 private const val OFF_KIND = 8
-private const val OFF_LYRICS = 9
+private const val OFF_HEADER_PAD = 10
+private const val OFF_ASSET_ID = 16
+private const val OFF_LYRICS_ID = 24
+private const val OFF_PAD = 32
 
-private const val LEN_LYRICS = 2048
-
-const val MUSIC_LIST_LYRICS_RECORD_STRIDE = 2064
+const val MUSIC_LIST_LYRICS_RECORD_STRIDE = 64
 
 @JvmInline
 value class MusicListLyricsRef(val bytes: ByteArray) {
@@ -22,18 +23,28 @@ value class MusicListLyricsRef(val bytes: ByteArray) {
 
     fun id(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_ID).toULong()
 
-    fun kind(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_KIND].toUByte()
+    fun kind(index: Int = 0, baseOffset: Int = 0): UShort = bytes.readShortLe(offsetOf(index, baseOffset) + OFF_KIND).toUShort()
 
-    fun lyrics(index: Int = 0, baseOffset: Int = 0): String = bytes.text(offsetOf(index, baseOffset) + OFF_LYRICS, LEN_LYRICS)
+    fun headerPad(index: Int = 0, baseOffset: Int = 0): Int = offsetOf(index, baseOffset) + OFF_HEADER_PAD
+
+    fun assetId(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_ASSET_ID).toULong()
+
+    fun lyricsId(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_LYRICS_ID).toULong()
+
+    fun pad(index: Int = 0, baseOffset: Int = 0): Int = offsetOf(index, baseOffset) + OFF_PAD
 
     fun write(
         index: Int = 0,
         baseOffset: Int = 0,
         id: ULong = id(index, baseOffset),
-        lyrics: String = lyrics(index, baseOffset),
+        kind: UShort = kind(index, baseOffset),
+        assetId: ULong = assetId(index, baseOffset),
+        lyricsId: ULong = lyricsId(index, baseOffset),
     ) {
         val offset = offsetOf(index, baseOffset)
         bytes.writeLongLe(offset + OFF_ID, id.toLong())
-        bytes.writeText(offset + OFF_LYRICS, LEN_LYRICS, lyrics)
+        bytes.writeShortLe(offset + OFF_KIND, kind.toShort())
+        bytes.writeLongLe(offset + OFF_ASSET_ID, assetId.toLong())
+        bytes.writeLongLe(offset + OFF_LYRICS_ID, lyricsId.toLong())
     }
 }

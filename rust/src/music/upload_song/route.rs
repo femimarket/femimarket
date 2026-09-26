@@ -37,17 +37,7 @@ pub(crate) async fn upload_song(
     mut multipart: Multipart,
 ) -> Result<axum::response::Response, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let user = crate::user::get_me::handle::get_me(state.database.as_ref(), bearer.token())
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", tracing::field::display(&error));
-            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
-        })?
-        .ok_or_else(|| {
-            span.record("status", 401).record("message", "no user with this password");
-            (StatusCode::UNAUTHORIZED, "no user with this password".to_string())
-        })?;
-    span.record("user", tracing::field::display(&user.id));
+    let user = crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT, "only management may upload songs").await?;
 
     while let Ok(Some(field)) = multipart.next_field().await {
         if field.name() == Some("file") {

@@ -47,4 +47,25 @@ value class UserListAddressRef(val bytes: ByteArray) {
     fun postcode(index: Int = 0): String = bytes.text(offsetOf(index, OFF_POSTCODE), LEN_POSTCODE)
 
     fun country(index: Int = 0): String = bytes.text(offsetOf(index, OFF_COUNTRY), LEN_COUNTRY)
+
+    fun write(
+        index: Int = 0,
+        id: ULong = id(index),
+        kind: UShort = kind(index),
+        userId: ULong = userId(index),
+        address1: String = address1(index),
+        address2: String = address2(index),
+        town: String = town(index),
+        postcode: String = postcode(index),
+        country: String = country(index),
+    ) {
+        bytes.writeLongLe(offsetOf(index, OFF_ID), id.toLong())
+        bytes.writeShortLe(offsetOf(index, OFF_KIND), kind.toShort())
+        bytes.writeLongLe(offsetOf(index, OFF_USER_ID), userId.toLong())
+        bytes.writeText(offsetOf(index, OFF_ADDRESS1), LEN_ADDRESS1, address1)
+        bytes.writeText(offsetOf(index, OFF_ADDRESS2), LEN_ADDRESS2, address2)
+        bytes.writeText(offsetOf(index, OFF_TOWN), LEN_TOWN, town)
+        bytes.writeText(offsetOf(index, OFF_POSTCODE), LEN_POSTCODE, postcode)
+        bytes.writeText(offsetOf(index, OFF_COUNTRY), LEN_COUNTRY, country)
+    }
 }

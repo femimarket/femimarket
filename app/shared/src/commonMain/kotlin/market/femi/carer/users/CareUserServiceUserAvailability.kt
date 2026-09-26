@@ -63,6 +63,7 @@ import market.femi.models.CARE_LIST_SHIFT_STATUS_TRUE
 import market.femi.models.CareListShiftRef
 import market.femi.models.UserListUserRef
 import market.femi.models.availabilityLabel
+import market.femi.services.CareService
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -76,7 +77,7 @@ fun CareUserServiceUserAvailability(state: State, id: Long) {
     var rev by remember { mutableIntStateOf(0) }
     LaunchedEffect(id) {
         serviceUser = state.user.getUser(id)
-        val shiftRef = state.care.listServiceUserShift(id)
+        val shiftRef = state.care.listShift(userId = id, ops = CareService.ListShift.OPS_USER_ID_EQ)
         shifts = shiftRef
         draftShifts = CareListShiftRef(shiftRef.bytes.copyOf())
     }
@@ -264,25 +265,21 @@ fun CareUserServiceUserAvailability(state: State, id: Long) {
                                     }
                                 }
                                 if (!changed) continue
-                                state.care.updateShiftRule(
-                                    id = draftShifts.id(index).toLong(),
-                                    status = draftShifts.status(index),
-                                    shiftType = draftShifts.shiftType(index),
-                                    earliestStart = draftShifts.earliestStart(index),
-                                    latestStart = draftShifts.latestStart(index),
-                                    idealStart = draftShifts.idealStart(index),
-                                    permissionedFrom = draftShifts.permissionedFrom(index),
-                                    permissionedTo = draftShifts.permissionedTo(index),
-                                    durationMins = draftShifts.durationMins(index),
-                                    maxLateMins = draftShifts.maxLateMins(index),
-                                    weight = draftShifts.weight(index),
-                                    maxEarlyLeaveMin = draftShifts.maxEarlyLeaveMin(index),
-                                    staffsEarlyLeaveCount = draftShifts.staffsEarlyLeaveCount(index),
-                                    gender = draftShifts.gender(index),
-                                    staffsRequired = draftShifts.staffsRequired(index),
-                                )
+                                state.care.patchListShiftShiftType(id = draftShifts.id(index).toLong(), shiftType = draftShifts.shiftType(index))
+                                state.care.patchListShiftEarliestStart(id = draftShifts.id(index).toLong(), earliestStart = draftShifts.earliestStart(index))
+                                state.care.patchListShiftLatestStart(id = draftShifts.id(index).toLong(), latestStart = draftShifts.latestStart(index))
+                                state.care.patchListShiftIdealStart(id = draftShifts.id(index).toLong(), idealStart = draftShifts.idealStart(index))
+                                state.care.patchListShiftPermissionedFrom(id = draftShifts.id(index).toLong(), permissionedFrom = draftShifts.permissionedFrom(index))
+                                state.care.patchListShiftPermissionedTo(id = draftShifts.id(index).toLong(), permissionedTo = draftShifts.permissionedTo(index))
+                                state.care.patchListShiftDurationMins(id = draftShifts.id(index).toLong(), durationMins = draftShifts.durationMins(index))
+                                state.care.patchListShiftMaxLateMins(id = draftShifts.id(index).toLong(), maxLateMins = draftShifts.maxLateMins(index))
+                                state.care.patchListShiftWeight(id = draftShifts.id(index).toLong(), weight = draftShifts.weight(index))
+                                state.care.patchListShiftMaxEarlyLeaveMin(id = draftShifts.id(index).toLong(), maxEarlyLeaveMin = draftShifts.maxEarlyLeaveMin(index))
+                                state.care.patchListShiftStaffsEarlyLeaveCount(id = draftShifts.id(index).toLong(), staffsEarlyLeaveCount = draftShifts.staffsEarlyLeaveCount(index))
+                                state.care.patchListShiftGender(id = draftShifts.id(index).toLong(), gender = draftShifts.gender(index))
+                                state.care.patchListShiftStaffsRequired(id = draftShifts.id(index).toLong(), staffsRequired = draftShifts.staffsRequired(index))
                             }
-                            val shiftRef = state.care.listServiceUserShift(id)
+                            val shiftRef = state.care.listShift(userId = id, ops = CareService.ListShift.OPS_USER_ID_EQ)
                             shifts = shiftRef
                             draftShifts = CareListShiftRef(shiftRef.bytes.copyOf())
                             rev = 0

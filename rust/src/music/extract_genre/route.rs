@@ -43,17 +43,7 @@ pub(crate) async fn extract_genre(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     span.record("id", id);
-    let user = crate::user::get_me::handle::get_me(state.database.as_ref(), bearer.token())
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", tracing::field::display(&error));
-            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
-        })?
-        .ok_or_else(|| {
-            span.record("status", 401).record("message", "no user with this password");
-            (StatusCode::UNAUTHORIZED, "no user with this password".to_string())
-        })?;
-    span.record("user", tracing::field::display(&user.id));
+    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT, "only management may extract genres").await?;
 
     let genre = super::handle::extract_genre(&state, id)
         .await

@@ -90,6 +90,65 @@ impl CareListShift {
 
     pub const GENDER_FEMALE: u8 = 0;
     pub const GENDER_MALE: u8 = 1;
+
+    pub const OP_NONE: u8 = 0;
+    pub const OP_EQ: u8 = 1;
+    pub const OP_GT: u8 = 2;
+    pub const OP_GTE: u8 = 3;
+    pub const OP_LT: u8 = 4;
+    pub const OP_LTE: u8 = 5;
+
+    pub const FIELD_ID: u32 = 0;
+    pub const FIELD_USER_ID: u32 = 1;
+    pub const FIELD_START_TIME: u32 = 2;
+    pub const FIELD_END_TIME: u32 = 3;
+    pub const FIELD_DURATION_MINS: u32 = 4;
+    pub const FIELD_EARLIEST_START: u32 = 5;
+    pub const FIELD_LATEST_START: u32 = 6;
+    pub const FIELD_IDEAL_START: u32 = 7;
+    pub const FIELD_PERMISSIONED_FROM: u32 = 8;
+    pub const FIELD_PERMISSIONED_TO: u32 = 9;
+    pub const FIELD_WEIGHT: u32 = 10;
+    pub const FIELD_MAX_LATE_MINS: u32 = 11;
+    pub const FIELD_MAX_EARLY_LEAVE_MIN: u32 = 12;
+    pub const FIELD_STAFFS_EARLY_LEAVE_COUNT: u32 = 13;
+    pub const FIELD_STAFFS_REQUIRED: u32 = 14;
+    pub const FIELD_AVAILABILITY: u32 = 15;
+    pub const FIELD_SHIFT_TYPE: u32 = 16;
+    pub const FIELD_GENDER: u32 = 17;
+
+    pub fn passes<T: PartialOrd>(ops: u64, field: u32, actual: T, wanted: T) -> bool {
+        match ((ops >> (3 * field)) & 7) as u8 {
+            Self::OP_NONE => true,
+            Self::OP_EQ => actual == wanted,
+            Self::OP_GT => actual > wanted,
+            Self::OP_GTE => actual >= wanted,
+            Self::OP_LT => actual < wanted,
+            Self::OP_LTE => actual <= wanted,
+            _ => false,
+        }
+    }
+
+    pub fn passes_filter(&self, wanted: &Self, ops: u64) -> bool {
+        Self::passes(ops, Self::FIELD_ID, self.id, wanted.id)
+            && Self::passes(ops, Self::FIELD_USER_ID, self.user_id, wanted.user_id)
+            && Self::passes(ops, Self::FIELD_START_TIME, self.start_time, wanted.start_time)
+            && Self::passes(ops, Self::FIELD_END_TIME, self.end_time, wanted.end_time)
+            && Self::passes(ops, Self::FIELD_DURATION_MINS, self.duration_mins, wanted.duration_mins)
+            && Self::passes(ops, Self::FIELD_EARLIEST_START, self.earliest_start, wanted.earliest_start)
+            && Self::passes(ops, Self::FIELD_LATEST_START, self.latest_start, wanted.latest_start)
+            && Self::passes(ops, Self::FIELD_IDEAL_START, self.ideal_start, wanted.ideal_start)
+            && Self::passes(ops, Self::FIELD_PERMISSIONED_FROM, self.permissioned_from, wanted.permissioned_from)
+            && Self::passes(ops, Self::FIELD_PERMISSIONED_TO, self.permissioned_to, wanted.permissioned_to)
+            && Self::passes(ops, Self::FIELD_WEIGHT, self.weight, wanted.weight)
+            && Self::passes(ops, Self::FIELD_MAX_LATE_MINS, self.max_late_mins, wanted.max_late_mins)
+            && Self::passes(ops, Self::FIELD_MAX_EARLY_LEAVE_MIN, self.max_early_leave_min, wanted.max_early_leave_min)
+            && Self::passes(ops, Self::FIELD_STAFFS_EARLY_LEAVE_COUNT, self.staffs_early_leave_count, wanted.staffs_early_leave_count)
+            && Self::passes(ops, Self::FIELD_STAFFS_REQUIRED, self.staffs_required, wanted.staffs_required)
+            && Self::passes(ops, Self::FIELD_AVAILABILITY, self.availability, wanted.availability)
+            && Self::passes(ops, Self::FIELD_SHIFT_TYPE, self.shift_type, wanted.shift_type)
+            && Self::passes(ops, Self::FIELD_GENDER, self.gender, wanted.gender)
+    }
 }
 
 pub const KIND_CARE_LIST_SHIFT: u8 = 1;

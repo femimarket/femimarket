@@ -28,4 +28,15 @@ value class UserListOrgRef(val bytes: ByteArray) {
     fun headerPad(index: Int = 0): Int = offsetOf(index, OFF_HEADER_PAD)
 
     fun name(index: Int = 0): String = bytes.text(offsetOf(index, OFF_NAME), LEN_NAME)
+
+    fun write(
+        index: Int = 0,
+        id: ULong = id(index),
+        kind: UShort = kind(index),
+        name: String = name(index),
+    ) {
+        bytes.writeLongLe(offsetOf(index, OFF_ID), id.toLong())
+        bytes.writeShortLe(offsetOf(index, OFF_KIND), kind.toShort())
+        bytes.writeText(offsetOf(index, OFF_NAME), LEN_NAME, name)
+    }
 }

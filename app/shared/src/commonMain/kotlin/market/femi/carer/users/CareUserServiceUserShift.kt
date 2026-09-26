@@ -87,6 +87,7 @@ import market.femi.models.CareListShiftRef
 import market.femi.models.availabilityLabel
 import market.femi.models.genderLabel
 import market.femi.models.shiftTypeLabel
+import market.femi.services.CareService
 
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -105,7 +106,7 @@ fun CareUserServiceUserShift(state: State, id: Long) {
     var permissionedToDialog by remember { mutableStateOf(false) }
     var rev by remember { mutableIntStateOf(0) }
     LaunchedEffect(id) {
-        val shiftRef = state.care.getShift(id)
+        val shiftRef = state.care.listShift(id = id, ops = CareService.ListShift.OPS_ID_EQ)
         shift = shiftRef
         draftShift = CareListShiftRef(shiftRef.bytes.copyOf())
     }
@@ -848,25 +849,21 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                         state.scope.launch {
                             if (draftShift.size > 0) {
                                 val draft = draftShift
-                                state.care.updateShiftRule(
-                                    id = draft.id().toLong(),
-                                    status = draft.status(),
-                                    shiftType = draft.shiftType(),
-                                    earliestStart = draft.earliestStart(),
-                                    latestStart = draft.latestStart(),
-                                    idealStart = draft.idealStart(),
-                                    permissionedFrom = draft.permissionedFrom(),
-                                    permissionedTo = draft.permissionedTo(),
-                                    durationMins = draft.durationMins(),
-                                    maxLateMins = draft.maxLateMins(),
-                                    weight = draft.weight(),
-                                    maxEarlyLeaveMin = draft.maxEarlyLeaveMin(),
-                                    staffsEarlyLeaveCount = draft.staffsEarlyLeaveCount(),
-                                    gender = draft.gender(),
-                                    staffsRequired = draft.staffsRequired(),
-                                )
+                                state.care.patchListShiftShiftType(id = draft.id().toLong(), shiftType = draft.shiftType())
+                                state.care.patchListShiftEarliestStart(id = draft.id().toLong(), earliestStart = draft.earliestStart())
+                                state.care.patchListShiftLatestStart(id = draft.id().toLong(), latestStart = draft.latestStart())
+                                state.care.patchListShiftIdealStart(id = draft.id().toLong(), idealStart = draft.idealStart())
+                                state.care.patchListShiftPermissionedFrom(id = draft.id().toLong(), permissionedFrom = draft.permissionedFrom())
+                                state.care.patchListShiftPermissionedTo(id = draft.id().toLong(), permissionedTo = draft.permissionedTo())
+                                state.care.patchListShiftDurationMins(id = draft.id().toLong(), durationMins = draft.durationMins())
+                                state.care.patchListShiftMaxLateMins(id = draft.id().toLong(), maxLateMins = draft.maxLateMins())
+                                state.care.patchListShiftWeight(id = draft.id().toLong(), weight = draft.weight())
+                                state.care.patchListShiftMaxEarlyLeaveMin(id = draft.id().toLong(), maxEarlyLeaveMin = draft.maxEarlyLeaveMin())
+                                state.care.patchListShiftStaffsEarlyLeaveCount(id = draft.id().toLong(), staffsEarlyLeaveCount = draft.staffsEarlyLeaveCount())
+                                state.care.patchListShiftGender(id = draft.id().toLong(), gender = draft.gender())
+                                state.care.patchListShiftStaffsRequired(id = draft.id().toLong(), staffsRequired = draft.staffsRequired())
                             }
-                            val shiftRef = state.care.getShift(id)
+                            val shiftRef = state.care.listShift(id = id, ops = CareService.ListShift.OPS_ID_EQ)
                             shift = shiftRef
                             draftShift = CareListShiftRef(shiftRef.bytes.copyOf())
                             rev = 0

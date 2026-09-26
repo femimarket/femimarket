@@ -217,6 +217,16 @@ pub mod chat {
 
     #[repr(C, align(64))]
     #[derive(Clone, Copy)]
+    pub struct ListBody {
+        pub id: u64,                  // Offset 0..8   (8 bytes - Physical Slot ID)
+        pub kind: u16,                // Offset 8..10  (2 bytes - Kind Tag + History Bit)
+        _header_pad: [u8; 6],         // Offset 10..16 (6 bytes - Header Total: 16B)
+        pub text: [u8; 40],           // Offset 16..56 (40 bytes)
+        _pad: [u8; 8],                // Offset 56..64 (8 bytes)
+    }
+
+    #[repr(C, align(64))]
+    #[derive(Clone, Copy)]
     pub struct ListReply {
         pub id: u64,                  // Offset 0..8   (8 bytes - Physical Slot ID)
         pub kind: u16,                // Offset 8..10  (2 bytes - Kind Tag + History Bit)
@@ -242,6 +252,8 @@ pub mod geo {
         _pad: [u8; 20],               // Offset 44..64 (20 bytes)
     }
 }
+
+
 
 pub mod music {
     #[repr(C, align(64))]
@@ -285,28 +297,20 @@ pub mod music {
         pub lyrics_id: u64,           // Offset 24..32 (8 bytes)
         _pad: [u8; 32],               // Offset 32..64 (32 bytes)
     }
-}
 
-pub mod user {
     #[repr(C, align(64))]
     #[derive(Clone, Copy)]
-    pub struct ListUser {
+    pub struct ListLine {
         pub id: u64,                  // Offset 0..8   (8 bytes - Physical Slot ID)
         pub kind: u16,                // Offset 8..10  (2 bytes - Kind Tag + History Bit)
         _header_pad: [u8; 6],         // Offset 10..16 (6 bytes - Header Total: 16B)
-        pub company_id: u64,          // Offset 16..24 (8 bytes)
-        pub user_type: u8,            // Offset 24..25 (1 byte)
-        _pad: [u8; 39],               // Offset 25..64 (39 bytes)
+        pub lyrics_id: u64,           // Offset 16..24 (8 bytes)
+        pub text: [u8; 16],           // Offset 24..40 (16 bytes)
+        _pad: [u8; 24],               // Offset 40..64 (24 bytes)
     }
+}
 
-    impl ListUser {
-        pub const USER_TYPE_SERVICE_USER: u8 = 0;
-        pub const USER_TYPE_STAFF: u8 = 1;
-        pub const USER_TYPE_CANDIDATE: u8 = 2;
-        pub const USER_TYPE_MANAGEMENT: u8 = 3;
-        pub const USER_TYPE_COMPANY: u8 = 4;
-    }
-
+pub mod user {
     #[repr(C, align(64))]
     #[derive(Clone, Copy)]
     pub struct ListOrg {
@@ -323,7 +327,8 @@ pub mod user {
         pub kind: u16,                // Offset 8..10  (2 bytes - Kind Tag + History Bit)
         _header_pad: [u8; 6],         // Offset 10..16 (6 bytes - Header Total: 16B)
         pub user_type: u8,            // Offset 16..17 (1 byte)
-        _pad: [u8; 47],               // Offset 17..64 (47 bytes)
+        pub password: [u8; 32],       // Offset 17..49 (32 bytes)
+        _pad: [u8; 15],               // Offset 49..64 (15 bytes)
     }
 
     impl ListId {
@@ -370,17 +375,6 @@ pub mod user {
     impl ListPersonal {
         pub const GENDER_FEMALE: u8 = 0;
         pub const GENDER_MALE: u8 = 1;
-    }
-
-    #[repr(C, align(64))]
-    #[derive(Clone, Copy)]
-    pub struct ListCred {
-        pub id: u64,                  // Offset 0..8   (8 bytes - Physical Slot ID)
-        pub kind: u16,                // Offset 8..10  (2 bytes - Kind Tag + History Bit)
-        _header_pad: [u8; 6],         // Offset 10..16 (6 bytes - Header Total: 16B)
-        pub user_id: u64,             // Offset 16..24 (8 bytes - the ListId this belongs to)
-        pub password: [u8; 32],       // Offset 24..56 (32 bytes)
-        _pad: [u8; 8],                // Offset 56..64 (8 bytes)
     }
 
     #[repr(C, align(64))]

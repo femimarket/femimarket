@@ -14,6 +14,20 @@ private const val LEN_NOTE = 32
 
 const val CARE_LIST_ROTA_RECORD_STRIDE = 64
 
+const val CARE_LIST_ROTA_OP_NONE: UByte = 0u
+const val CARE_LIST_ROTA_OP_EQ: UByte = 1u
+const val CARE_LIST_ROTA_OP_GT: UByte = 2u
+const val CARE_LIST_ROTA_OP_GTE: UByte = 3u
+const val CARE_LIST_ROTA_OP_LT: UByte = 4u
+const val CARE_LIST_ROTA_OP_LTE: UByte = 5u
+const val CARE_LIST_ROTA_OP_STARTS_WITH: UByte = 6u
+const val CARE_LIST_ROTA_OP_CONTAINS: UByte = 7u
+
+const val CARE_LIST_ROTA_FIELD_ID: UInt = 0u
+const val CARE_LIST_ROTA_FIELD_USER_ID: UInt = 1u
+const val CARE_LIST_ROTA_FIELD_SECOND3: UInt = 2u
+const val CARE_LIST_ROTA_FIELD_NOTE: UInt = 3u
+
 @JvmInline
 value class CareListRotaRef(val bytes: ByteArray) {
 
