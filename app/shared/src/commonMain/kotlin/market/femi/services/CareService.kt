@@ -13,10 +13,11 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import market.femi.models.AssignedToRef
-import market.femi.models.CareListAssignedToRef
+import market.femi.models.CareListRotaShiftRef
+import market.femi.models.CareListMyRotaShiftRef
 import market.femi.models.CareListRotaRef
 import market.femi.models.CareListHolidayRef
+import market.femi.models.CareListNearbyShiftRef
 import market.femi.models.CareListShiftRef
 import market.femi.models.CareListWeightRef
 import market.femi.models.CareListWhitelistRef
@@ -26,6 +27,11 @@ import market.femi.models.WhitelistRef
 import market.femi.models.CareCreateRotaRef
 import market.femi.models.CareGetMyRotaRef
 import market.femi.models.CareGetRotaRef
+import market.femi.models.CareGetRotaShiftRef
+import market.femi.models.CareGetOrgRotaShiftsRef
+import market.femi.models.CareGetOrgShiftsRef
+import market.femi.models.CareGetOrgWhitelistsRef
+import market.femi.models.CareGetServiceUserShiftsRef
 import market.femi.models.CareUpdateShiftRuleRef
 import market.femi.models.CareUpdateShiftStatusRef
 import market.femi.models.writeLongLe
@@ -41,41 +47,41 @@ data class CandidateName(
 
 
 interface CareService {
-    suspend fun assignShifts(rotaId: Long, shifts: CareListShiftRef): RotaRef
-    suspend fun createRota(note: String): RotaRef
-    suspend fun getMyRota(): CareGetMyRotaRef
+    suspend fun createRota(note: String): CareListRotaRef
     suspend fun getRota(): CareGetRotaRef
-    suspend fun getShift(id: Long): CareListShiftRef
-    suspend fun getWhitelists(): WhitelistRef
-    suspend fun listAssignedTo(): CareListAssignedToRef
+    suspend fun getRotaShift(assignedToId: Long): CareListRotaShiftRef
+    suspend fun getShift(shiftId: Long): CareListShiftRef
+    suspend fun listMyRotaShift(): CareListMyRotaShiftRef
     suspend fun listNearbyShift(postcode: String, min: Int, max: Int): String
-    suspend fun listServiceUserShift(id: Long): CareListShiftRef
+    suspend fun listOrgRotaShift(orgId: Long): CareListRotaShiftRef
+    suspend fun listOrgShift(orgId: Long): CareListShiftRef
+    suspend fun listOrgWhitelist(orgId: Long): CareListWhitelistRef
+    suspend fun listServiceUserShift(serviceUserId: Long): CareListShiftRef
+    suspend fun solveRota(availability: ByteArray): CareListShiftRef
+    suspend fun updateShiftRule(
+        id: Long,
+        earliestStart: UShort,
+        latestStart: UShort,
+        idealStart: UShort,
+        permissionedFrom: UShort,
+        permissionedTo: UShort,
+        durationMins: UShort,
+        maxLateMins: UByte,
+        weight: UByte,
+        maxEarlyLeaveMin: UByte,
+        staffsEarlyLeaveCount: UByte,
+        staffsRequired: UByte,
+        availability: UByte,
+        shiftType: UByte,
+        gender: UByte,
+    ): CareListShiftRef
+    suspend fun listRotaShift(): CareListRotaShiftRef
     suspend fun listRota(): CareListRotaRef
     suspend fun listShift(): CareListShiftRef
     suspend fun listWhitelist(): CareListWhitelistRef
     suspend fun listHoliday(): CareListHolidayRef
     suspend fun listWeight(): CareListWeightRef
-    suspend fun solveRota(availability: List<UByte>): CareListShiftRef
-    suspend fun updateShiftStatus(id: Long, status: UByte, reason: String): CareListShiftRef
-    suspend fun updateShiftRule(
-        id: Long,
-        status: UByte,
-        shiftType: UByte?,
-        earliestStart: UInt?,
-        latestStart: UInt?,
-        idealStart: UInt?,
-        permissionedFrom: UInt?,
-        permissionedTo: UInt?,
-        durationMins: Int?,
-        maxLateMins: Int?,
-        weight: Int,
-        maxEarlyLeaveMin: Int,
-        staffsEarlyLeaveCount: Int,
-        gender: UByte?,
-        staffsRequired: Int,
-        reason: String,
-    ): CareListShiftRef
-}
+    }
 
 fun createRealCareService(kv: KvService, http: HttpService): CareService = RealCareService(kv, http)
 
@@ -86,22 +92,7 @@ class RealCareService(
     private val url: String = "${kv.apiUrl}/api/care",
 ) : CareService {
 
-    override suspend fun assignShifts(rotaId: Long, shifts: CareListShiftRef): RotaRef {
-        val body = ByteArray(8 + shifts.bytes.size)
-        body.writeLongLe(0, rotaId)
-        shifts.bytes.copyInto(body, 8)
-        val response = http.client.post("$url/assign-shifts") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(body)
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[assignShifts] ${response.status}" }
-            error("[assignShifts] ${response.status}")
-        }
-        return RotaRef(response.readRawBytes())
-    }
-
-    override suspend fun createRota(note: String): RotaRef {
+    override suspend fun createRota(note: String): CareListRotaRef {
         val response = http.client.post("$url/create-rota") {
             contentType(ContentType.Application.OctetStream)
             setBody(CareCreateRotaRef().apply { populate(note) }.bytes)
@@ -110,16 +101,7 @@ class RealCareService(
             log.e { "[createRota] ${response.status}" }
             error("[createRota] ${response.status}")
         }
-        return RotaRef(response.readRawBytes())
-    }
-
-    override suspend fun getMyRota(): CareGetMyRotaRef {
-        val response = http.client.get("$url/get-my-rota")
-        if (!response.status.isSuccess()) {
-            log.e { "[getMyRota] ${response.status}" }
-            error("[getMyRota] ${response.status}")
-        }
-        return CareGetMyRotaRef(response.readRawBytes())
+        return CareListRotaRef(response.readRawBytes())
     }
 
     override suspend fun getRota(): CareGetRotaRef {
@@ -131,11 +113,17 @@ class RealCareService(
         return CareGetRotaRef(response.readRawBytes())
     }
 
-    override suspend fun getShift(id: Long): CareListShiftRef {
-        val response = http.client.post("$url/get-shift") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(ByteArray(8).apply { writeLongLe(0, id) })
+    override suspend fun getRotaShift(assignedToId: Long): CareListRotaShiftRef {
+        val response = http.client.get("$url/get-rota-shift/$assignedToId")
+        if (!response.status.isSuccess()) {
+            log.e { "[getRotaShift] ${response.status}" }
+            error("[getRotaShift] ${response.status}")
         }
+        return CareListRotaShiftRef(response.readRawBytes())
+    }
+
+    override suspend fun getShift(shiftId: Long): CareListShiftRef {
+        val response = http.client.get("$url/get-shift/$shiftId")
         if (!response.status.isSuccess()) {
             log.e { "[getShift] ${response.status}" }
             error("[getShift] ${response.status}")
@@ -143,26 +131,20 @@ class RealCareService(
         return CareListShiftRef(response.readRawBytes())
     }
 
-    override suspend fun getWhitelists(): WhitelistRef {
-        val response = http.client.get("$url/get-whitelists")
+    override suspend fun listMyRotaShift(): CareListMyRotaShiftRef {
+        val response = http.client.get("$url/list-my-rota-shift")
         if (!response.status.isSuccess()) {
-            log.e { "[getWhitelists] ${response.status}" }
-            error("[getWhitelists] ${response.status}")
+            log.e { "[listMyRotaShift] ${response.status}" }
+            error("[listMyRotaShift] ${response.status}")
         }
-        return WhitelistRef(response.readRawBytes())
-    }
-
-    override suspend fun listAssignedTo(): CareListAssignedToRef {
-        val response = http.client.get("$url/list-assigned-to")
-        if (!response.status.isSuccess()) {
-            log.e { "[listAssignedTo] ${response.status}" }
-            error("[listAssignedTo] ${response.status}")
-        }
-        return CareListAssignedToRef(response.readRawBytes())
+        return CareListMyRotaShiftRef(response.readRawBytes())
     }
 
     override suspend fun listNearbyShift(postcode: String, min: Int, max: Int): String {
-        val response = http.client.get("$url/shifts/list-nearby-shifts/$postcode/$min/$max")
+        val response = http.client.post("$url/list-nearby-shift") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(CareListNearbyShiftRef().apply { populate(0uL, min.toUInt(), max.toUInt(), postcode) }.bytes)
+        }
         if (!response.status.isSuccess()) {
             log.e { "[listNearbyShift] ${response.status}" }
             error("[listNearbyShift] ${response.status}")
@@ -170,14 +152,98 @@ class RealCareService(
         return response.bodyAsText()
     }
 
-    override suspend fun listServiceUserShift(id: Long): CareListShiftRef {
-        val response = http.client.post("$url/list-service-user-shift") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(ByteArray(8).apply { writeLongLe(0, id) })
+    override suspend fun listOrgRotaShift(orgId: Long): CareListRotaShiftRef {
+        val response = http.client.get("$url/list-org-rota-shift/$orgId")
+        if (!response.status.isSuccess()) {
+            log.e { "[listOrgRotaShift] ${response.status}" }
+            error("[listOrgRotaShift] ${response.status}")
         }
+        return CareListRotaShiftRef(response.readRawBytes())
+    }
+
+    override suspend fun listOrgShift(orgId: Long): CareListShiftRef {
+        val response = http.client.get("$url/list-org-shift/$orgId")
+        if (!response.status.isSuccess()) {
+            log.e { "[listOrgShift] ${response.status}" }
+            error("[listOrgShift] ${response.status}")
+        }
+        return CareListShiftRef(response.readRawBytes())
+    }
+
+    override suspend fun listOrgWhitelist(orgId: Long): CareListWhitelistRef {
+        val response = http.client.get("$url/list-org-whitelist/$orgId")
+        if (!response.status.isSuccess()) {
+            log.e { "[listOrgWhitelist] ${response.status}" }
+            error("[listOrgWhitelist] ${response.status}")
+        }
+        return CareListWhitelistRef(response.readRawBytes())
+    }
+
+    override suspend fun listServiceUserShift(serviceUserId: Long): CareListShiftRef {
+        val response = http.client.get("$url/list-service-user-shift/$serviceUserId")
         if (!response.status.isSuccess()) {
             log.e { "[listServiceUserShift] ${response.status}" }
             error("[listServiceUserShift] ${response.status}")
+        }
+        return CareListShiftRef(response.readRawBytes())
+    }
+
+    override suspend fun solveRota(availability: ByteArray): CareListShiftRef {
+        val response = http.client.post("$url/solve-rota") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(availability)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[solveRota] ${response.status}" }
+            error("[solveRota] ${response.status}")
+        }
+        return CareListShiftRef(response.readRawBytes())
+    }
+
+    override suspend fun updateShiftRule(
+        id: Long,
+        earliestStart: UShort,
+        latestStart: UShort,
+        idealStart: UShort,
+        permissionedFrom: UShort,
+        permissionedTo: UShort,
+        durationMins: UShort,
+        maxLateMins: UByte,
+        weight: UByte,
+        maxEarlyLeaveMin: UByte,
+        staffsEarlyLeaveCount: UByte,
+        staffsRequired: UByte,
+        availability: UByte,
+        shiftType: UByte,
+        gender: UByte,
+    ): CareListShiftRef {
+        val response = http.client.post("$url/update-shift-rule") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(
+                CareUpdateShiftRuleRef().apply {
+                    populate(
+                        id.toULong(),
+                        earliestStart,
+                        latestStart,
+                        idealStart,
+                        permissionedFrom,
+                        permissionedTo,
+                        durationMins,
+                        maxLateMins,
+                        weight,
+                        maxEarlyLeaveMin,
+                        staffsEarlyLeaveCount,
+                        staffsRequired,
+                        availability,
+                        shiftType,
+                        gender,
+                    )
+                }.bytes,
+            )
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[updateShiftRule] ${response.status}" }
+            error("[updateShiftRule] ${response.status}")
         }
         return CareListShiftRef(response.readRawBytes())
     }
@@ -227,77 +293,13 @@ class RealCareService(
         return CareListWeightRef(response.readRawBytes())
     }
 
-    override suspend fun solveRota(availability: List<UByte>): CareListShiftRef {
-        val response = http.client.post("$url/solve-rota") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(ByteArray(availability.size) { availability[it].toByte() })
-        }
+    override suspend fun listRotaShift(): CareListRotaShiftRef {
+        val response = http.client.get("$url/list-rota-shift")
         if (!response.status.isSuccess()) {
-            log.e { "[solveRota] ${response.status}" }
-            error("[solveRota] ${response.status}")
+            log.e { "[listRotaShift] ${response.status}" }
+            error("[listRotaShift] ${response.status}")
         }
-        return CareListShiftRef(response.readRawBytes())
+        return CareListRotaShiftRef(response.readRawBytes())
     }
 
-    override suspend fun updateShiftStatus(id: Long, status: UByte, reason: String): CareListShiftRef {
-        val response = http.client.post("$url/update-shift-status") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(CareUpdateShiftStatusRef().apply { populate(id.toULong(), status, reason) }.bytes)
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[updateShiftStatus] ${response.status}" }
-            error("[updateShiftStatus] ${response.status}")
-        }
-        return CareListShiftRef(response.readRawBytes())
     }
-
-    override suspend fun updateShiftRule(
-        id: Long,
-        status: UByte,
-        shiftType: UByte?,
-        earliestStart: UInt?,
-        latestStart: UInt?,
-        idealStart: UInt?,
-        permissionedFrom: UInt?,
-        permissionedTo: UInt?,
-        durationMins: Int?,
-        maxLateMins: Int?,
-        weight: Int,
-        maxEarlyLeaveMin: Int,
-        staffsEarlyLeaveCount: Int,
-        gender: UByte?,
-        staffsRequired: Int,
-        reason: String,
-    ): CareListShiftRef {
-        val response = http.client.post("$url/update-shift-rule") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(
-                CareUpdateShiftRuleRef().apply {
-                    populate(
-                        id.toULong(),
-                        status,
-                        shiftType,
-                        earliestStart,
-                        latestStart,
-                        idealStart,
-                        permissionedFrom,
-                        permissionedTo,
-                        durationMins,
-                        maxLateMins,
-                        weight,
-                        maxEarlyLeaveMin,
-                        staffsEarlyLeaveCount,
-                        gender,
-                        staffsRequired,
-                        reason,
-                    )
-                }.bytes,
-            )
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[updateShiftRule] ${response.status}" }
-            error("[updateShiftRule] ${response.status}")
-        }
-        return CareListShiftRef(response.readRawBytes())
-    }
-}

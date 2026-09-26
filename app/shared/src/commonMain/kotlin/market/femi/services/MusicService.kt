@@ -25,14 +25,9 @@ interface MusicService {
     suspend fun listAsset(): MusicListAssetRef
     suspend fun listAssetLink(): MusicListAssetLinkRef
     suspend fun listLyrics(): MusicListLyricsRef
-    suspend fun uploadSong(name: String, bytes: ByteArray): MusicListAssetRef
-    suspend fun uploadImage(name: String, bytes: ByteArray): MusicListAssetRef
     suspend fun createAssetLink(aId: Long, bId: Long): MusicListAssetLinkRef
     suspend fun createLyrics(lyrics: String): MusicListLyricsRef
-    suspend fun extractGenre(id: Long): String
-    suspend fun extractImage(id: Long): ByteArray
-    suspend fun extractLyrics(id: Long): String
-}
+    }
 
 fun createRealMusicService(kv: KvService, http: HttpService): MusicService = RealMusicService(kv, http)
 
@@ -70,42 +65,6 @@ class RealMusicService(
         return MusicListLyricsRef(response.readRawBytes())
     }
 
-    override suspend fun uploadSong(name: String, bytes: ByteArray): MusicListAssetRef {
-        val response = http.client.submitFormWithBinaryData(
-            url = "$url/upload-song",
-            formData = formData {
-                append(
-                    "file",
-                    InputProvider(bytes.size.toLong()) { ByteReadPacket(bytes) },
-                    Headers.build { append(HttpHeaders.ContentDisposition, "filename=\"$name\"") },
-                )
-            },
-        )
-        if (!response.status.isSuccess()) {
-            log.e { "[uploadSong] ${response.status}" }
-            error("[uploadSong] ${response.status}")
-        }
-        return MusicListAssetRef(response.readRawBytes())
-    }
-
-    override suspend fun uploadImage(name: String, bytes: ByteArray): MusicListAssetRef {
-        val response = http.client.submitFormWithBinaryData(
-            url = "$url/upload-image",
-            formData = formData {
-                append(
-                    "file",
-                    InputProvider(bytes.size.toLong()) { ByteReadPacket(bytes) },
-                    Headers.build { append(HttpHeaders.ContentDisposition, "filename=\"$name\"") },
-                )
-            },
-        )
-        if (!response.status.isSuccess()) {
-            log.e { "[uploadImage] ${response.status}" }
-            error("[uploadImage] ${response.status}")
-        }
-        return MusicListAssetRef(response.readRawBytes())
-    }
-
     override suspend fun createAssetLink(aId: Long, bId: Long): MusicListAssetLinkRef {
         val response = http.client.post("$url/create-asset-link") {
             contentType(ContentType.Application.OctetStream)
@@ -130,39 +89,4 @@ class RealMusicService(
         return MusicListLyricsRef(response.readRawBytes())
     }
 
-    override suspend fun extractGenre(id: Long): String {
-        val response = http.client.post("$url/extract-genre") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(ByteArray(8).apply { writeLongLe(0, id) })
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[extractGenre] ${response.status}" }
-            error("[extractGenre] ${response.status}")
-        }
-        return response.readRawBytes().decodeToString()
     }
-
-    override suspend fun extractImage(id: Long): ByteArray {
-        val response = http.client.post("$url/extract-image") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(ByteArray(8).apply { writeLongLe(0, id) })
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[extractImage] ${response.status}" }
-            error("[extractImage] ${response.status}")
-        }
-        return response.readRawBytes()
-    }
-
-    override suspend fun extractLyrics(id: Long): String {
-        val response = http.client.post("$url/extract-lyrics") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(ByteArray(8).apply { writeLongLe(0, id) })
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[extractLyrics] ${response.status}" }
-            error("[extractLyrics] ${response.status}")
-        }
-        return response.readRawBytes().decodeToString()
-    }
-}

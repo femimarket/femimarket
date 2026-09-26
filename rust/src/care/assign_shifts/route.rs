@@ -7,7 +7,7 @@ use axum_extra::headers::Authorization;
 use axum_extra::TypedHeader;
 
 use crate::commands::serve::AppState;
-use crate::care::rota::Rota;
+use crate::care::list_rota::CareListRota;
 use crate::care::list_shift::CareListShift;
 use crate::user::list_user::UserListUser;
 
@@ -48,7 +48,7 @@ pub(crate) async fn assign_shifts(
         .chunks_exact(expected_stride)
         .map(|chunk| unsafe { std::ptr::read_unaligned(chunk.as_ptr() as *const CareListShift) })
         .collect::<Vec<_>>();
-    let user = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
+    let user = crate::user::get_me::handle::get_me(state.database.as_ref(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -63,7 +63,7 @@ pub(crate) async fn assign_shifts(
         span.record("status", 403).record("message", "only management may assign shifts");
         (StatusCode::FORBIDDEN, "only management may assign shifts".to_string())
     })?;
-    let rota = super::handle::assign_shifts(state.database.care_list_rota(), state.database.care_list_assigned_to(), id, shifts)
+    let rota = super::handle::assign_shifts(state.database.as_ref(), state.database.as_ref(), id, shifts)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -74,6 +74,6 @@ pub(crate) async fn assign_shifts(
             (StatusCode::NOT_FOUND, format!("no rota {id}"))
         })?;
     span.record("status", 200);
-    let bytes = unsafe { std::slice::from_raw_parts(&rota as *const Rota as *const u8, std::mem::size_of::<Rota>()) };
+    let bytes = unsafe { std::slice::from_raw_parts(&rota as *const CareListRota as *const u8, std::mem::size_of::<CareListRota>()) };
     Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
 }

@@ -6,7 +6,7 @@ use axum_extra::headers::authorization::Bearer;
 use axum_extra::headers::Authorization;
 use axum_extra::TypedHeader;
 
-use crate::care::assigned_to::AssignedTo;
+use crate::care::assigned_to::CareAssignedTo;
 use crate::commands::serve::AppState;
 
 pub(crate) fn route() -> Router<AppState> {
@@ -41,7 +41,7 @@ pub(crate) async fn assigned_to(
         return Err((StatusCode::BAD_REQUEST, message));
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
-    let user = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
+    let user = crate::user::get_me::handle::get_me(state.database.as_ref(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -52,7 +52,7 @@ pub(crate) async fn assigned_to(
             (StatusCode::UNAUTHORIZED, "no user with this password".to_string())
         })?;
     span.record("user", tracing::field::display(&user.id));
-    let assigned_to = super::handle::assigned_to(state.database.care_list_assigned_to(), id)
+    let assigned_to = super::handle::assigned_to(state.database.as_ref(), id)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -63,6 +63,6 @@ pub(crate) async fn assigned_to(
             (StatusCode::NOT_FOUND, format!("no assigned_to {id}"))
         })?;
     span.record("status", 200);
-    let bytes = unsafe { std::slice::from_raw_parts(&assigned_to as *const AssignedTo as *const u8, std::mem::size_of::<AssignedTo>()) };
+    let bytes = unsafe { std::slice::from_raw_parts(&assigned_to as *const CareAssignedTo as *const u8, std::mem::size_of::<CareAssignedTo>()) };
     Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
 }

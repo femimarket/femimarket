@@ -18,7 +18,6 @@ array[int] of opt int: shifts_gender;
 array[int] of opt int: shifts_staff1_id;
 array[int] of opt int: shifts_staff2_id;
 array[int] of int: shifts_staffs_required;
-array[int] of int: shifts_status;
 
 array[int] of int: staffs_postcode;
 array[int] of opt int: staffs_gender;
@@ -82,7 +81,7 @@ function bool: gender_ok(int: s, int: t) =
 function bool: available(int: t, int: av) = (staffs_availability[t] div pow(2, av - 1)) mod 2 = 1;
 function bool: allowed(int: s, int: t) = whitelisted(s, t) /\ available(t, shifts_availability[s]) /\ not on_holiday(s, t) /\ gender_ok(s, t);
 function bool: pinned_to(opt int: staff_id, int: t) = if occurs(staff_id) then deopt(staff_id) = t else false endif;
-function bool: pinned(int: s, int: t) = shifts_status[s] = 1 /\ (pinned_to(shifts_staff1_id[s], t) \/ pinned_to(shifts_staff2_id[s], t));
+function bool: pinned(int: s, int: t) = pinned_to(shifts_staff1_id[s], t) \/ pinned_to(shifts_staff2_id[s], t);
 function bool: can_follow(int: a, int: b) =
     a != b /\ window_from(a) + shifts_duration_mins[a] - shifts_max_early_leave_min[a] <= window_to(b) + shifts_max_late_mins[b];
 function bool: leg_possible(int: a, int: b, int: t) = can_follow(a, b) /\ allowed(a, t) /\ allowed(b, t);

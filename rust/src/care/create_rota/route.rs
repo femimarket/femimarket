@@ -8,7 +8,7 @@ use axum_extra::TypedHeader;
 
 use crate::commands::serve::AppState;
 use crate::care::create_rota::CareCreateRota;
-use crate::care::rota::Rota;
+use crate::care::list_rota::CareListRota;
 use crate::user::list_user::UserListUser;
 
 pub(crate) fn route() -> Router<AppState> {
@@ -43,7 +43,7 @@ pub(crate) async fn create_rota(
         return Err((StatusCode::BAD_REQUEST, message));
     }
     let care_create_rota: CareCreateRota = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const CareCreateRota) };
-    let user = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
+    let user = crate::user::get_me::handle::get_me(state.database.as_ref(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -58,7 +58,7 @@ pub(crate) async fn create_rota(
         span.record("status", 403).record("message", "only management may create a rota");
         return Err((StatusCode::FORBIDDEN, "only management may create a rota".to_string()));
     }
-    let rota = super::handle::create_rota(state.database.care_list_rota(), user.id, care_create_rota)
+    let rota = super::handle::create_rota(state.database.as_ref(), user.id, care_create_rota)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -69,6 +69,6 @@ pub(crate) async fn create_rota(
             (StatusCode::INTERNAL_SERVER_ERROR, "insert returned no row".to_string())
         })?;
     span.record("status", 200);
-    let bytes = unsafe { std::slice::from_raw_parts(&rota as *const Rota as *const u8, std::mem::size_of::<Rota>()) };
+    let bytes = unsafe { std::slice::from_raw_parts(&rota as *const CareListRota as *const u8, std::mem::size_of::<CareListRota>()) };
     Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
 }

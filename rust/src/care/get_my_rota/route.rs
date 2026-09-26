@@ -31,7 +31,7 @@ pub(crate) async fn get_my_rota(
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
 ) -> Result<axum::response::Response, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let user = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
+    let user = crate::user::get_me::handle::get_me(state.database.as_ref(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -42,7 +42,7 @@ pub(crate) async fn get_my_rota(
             (StatusCode::UNAUTHORIZED, "no user with this password".to_string())
         })?;
     span.record("user", tracing::field::display(&user.id));
-    let shift_rotas = super::handle::get_my_rota(state.database.user_list_user(), state.database.care_list_shift(), user.id)
+    let shift_rotas = super::handle::get_my_rota(state.database.as_ref(), state.database.as_ref(), state.database.as_ref(), user.id)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

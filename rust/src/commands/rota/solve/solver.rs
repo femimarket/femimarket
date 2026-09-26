@@ -71,7 +71,13 @@ pub async fn solver(
                 })
                 .collect::<Result<Vec<_>, String>>()?,
         ),
-        ("shifts_availability", shifts.iter().map(|shift| Some(i64::from(shift.availability) + 1)).collect()),
+        (
+            "shifts_availability",
+            shifts
+                .iter()
+                .map(|shift| (shift.availability.count_ones() == 1).then(|| Some(i64::from(shift.availability.trailing_zeros()) + 1)).ok_or_else(|| format!("shift {} is not one slot, its availability is {:#b}", shift.id, shift.availability)))
+                .collect::<Result<Vec<_>, String>>()?,
+        ),
         (
             "shifts_earliest_start",
             shifts
@@ -107,7 +113,7 @@ pub async fn solver(
             "shifts_start_time",
             shifts
                 .iter()
-                .map(|shift| shift.start_time().filter(|_| shift.status == CareListShift::STATUS_TRUE).map(minutes))
+                .map(|shift| shift.start_time().map(minutes))
                 .collect(),
         ),
         ("shifts_weight", shifts.iter().map(|shift| Some(i64::from(shift.weight))).collect()),
@@ -121,7 +127,6 @@ pub async fn solver(
                 .map(|shift| {
                     shift
                         .staff1_id()
-                        .filter(|_| shift.status == CareListShift::STATUS_TRUE)
                         .map(|staff1_id| staff_position(staff1_id).ok_or_else(|| format!("shift {} pins staff {staff1_id} who is not whitelisted", shift.id)))
                         .transpose()
                 })
@@ -134,14 +139,12 @@ pub async fn solver(
                 .map(|shift| {
                     shift
                         .staff2_id()
-                        .filter(|_| shift.status == CareListShift::STATUS_TRUE)
                         .map(|staff2_id| staff_position(staff2_id).ok_or_else(|| format!("shift {} pins staff {staff2_id} who is not whitelisted", shift.id)))
                         .transpose()
                 })
                 .collect::<Result<Vec<_>, String>>()?,
         ),
         ("shifts_staffs_required", shifts.iter().map(|shift| Some(i64::from(shift.staffs_required))).collect()),
-        ("shifts_status", shifts.iter().map(|shift| Some(i64::from(shift.status == CareListShift::STATUS_TRUE))).collect()),
         ("staffs_postcode", staffs.iter().map(|staff| home(staff)).collect::<Result<Vec<_>, String>>()?),
         ("staffs_gender", staffs.iter().map(|staff| staff.gender().map(|gender| i64::from(gender) + 1)).collect()),
         (
@@ -237,8 +240,8 @@ pub async fn solver(
             match placements.iter().find(|(placed, _, _)| *placed == index + 1) {
                 None => Ok(shift),
                 Some((_, _, minute)) => {
-                    let pinned1 = shift.staff1_id().filter(|_| shift.status == CareListShift::STATUS_TRUE);
-                    let pinned2 = shift.staff2_id().filter(|_| shift.status == CareListShift::STATUS_TRUE);
+                    let pinned1 = shift.staff1_id();
+                    let pinned2 = shift.staff2_id();
                     let staff1_id = pinned1.or_else(|| crew.iter().copied().find(|id| Some(*id) != pinned2));
                     let staff2_id = pinned2.or_else(|| crew.iter().copied().find(|id| Some(*id) != staff1_id));
                     let start_time = minute * 60;

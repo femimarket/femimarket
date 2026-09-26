@@ -1,2 +1,0 @@
-ALTER TABLE IF EXISTS care.rota DROP FOREIGN KEY IF EXISTS `fk-rota-user_id`;
-ALTER TABLE IF EXISTS care.rota DROP FOREIGN KEY IF EXISTS `rota_ibfk_1`;

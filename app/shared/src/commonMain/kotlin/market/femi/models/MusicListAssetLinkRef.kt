@@ -2,10 +2,12 @@ package market.femi.models
 
 private const val OFF_ID = 0
 private const val OFF_KIND = 8
+private const val OFF_HEADER_PAD = 10
 private const val OFF_A_ID = 16
 private const val OFF_B_ID = 24
+private const val OFF_PAD = 32
 
-const val MUSIC_LIST_ASSET_LINK_RECORD_STRIDE = 32
+const val MUSIC_LIST_ASSET_LINK_RECORD_STRIDE = 64
 
 @JvmInline
 value class MusicListAssetLinkRef(val bytes: ByteArray) {
@@ -19,21 +21,27 @@ value class MusicListAssetLinkRef(val bytes: ByteArray) {
 
     fun id(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_ID).toULong()
 
-    fun kind(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_KIND].toUByte()
+    fun kind(index: Int = 0, baseOffset: Int = 0): UShort = bytes.readShortLe(offsetOf(index, baseOffset) + OFF_KIND).toUShort()
+
+    fun headerPad(index: Int = 0, baseOffset: Int = 0): Int = offsetOf(index, baseOffset) + OFF_HEADER_PAD
 
     fun aId(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_A_ID).toULong()
 
     fun bId(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_B_ID).toULong()
 
+    fun pad(index: Int = 0, baseOffset: Int = 0): Int = offsetOf(index, baseOffset) + OFF_PAD
+
     fun write(
         index: Int = 0,
         baseOffset: Int = 0,
         id: ULong = id(index, baseOffset),
+        kind: UShort = kind(index, baseOffset),
         aId: ULong = aId(index, baseOffset),
         bId: ULong = bId(index, baseOffset),
     ) {
         val offset = offsetOf(index, baseOffset)
         bytes.writeLongLe(offset + OFF_ID, id.toLong())
+        bytes.writeShortLe(offset + OFF_KIND, kind.toShort())
         bytes.writeLongLe(offset + OFF_A_ID, aId.toLong())
         bytes.writeLongLe(offset + OFF_B_ID, bId.toLong())
     }

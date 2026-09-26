@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shift wizard — decision tree</title>
+<style>
+:root{--bg:#fff;--panel:#f7f6f3;--panel2:#efeee9;--line:#dddbd4;
+ --ink:#1d1c1a;--ink2:#63615c;--ink3:#8a8781;--accent:#534ab7;--accent-bg:#eeedfe}
+@media (prefers-color-scheme:dark){:root{--bg:#16150f;--panel:#201f18;--panel2:#2a2921;--line:#3a382e;
+ --ink:#f1efe8;--ink2:#b4b2a9;--ink3:#888780;--accent:#afa9ec;--accent-bg:#26215c}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);
+ font:400 15px/1.5 ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
+ display:flex;flex-direction:column;overflow:hidden}
+header{padding:12px 20px;border-bottom:1px solid var(--line);flex:none}
+h1{margin:0 0 6px;font-size:17px;font-weight:500}
+.rule{margin:0 0 8px;font-size:13px;color:var(--ink2)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:13px;padding:5px 11px;border:1px solid var(--line);
+ background:var(--panel);color:var(--ink);border-radius:7px;cursor:pointer}
+button:hover{background:var(--panel2)}
+button[aria-pressed="true"]{background:var(--accent-bg);border-color:var(--accent);color:var(--accent)}
+.spacer{flex:1}
+#wrap{flex:1;position:relative;overflow:hidden}
+#stage{position:absolute;inset:0;overflow:hidden;cursor:grab}
+#stage.drag{cursor:grabbing}
+#canvas{transform-origin:0 0;position:absolute;left:0;top:0}
+#src{position:absolute;inset:0;background:var(--bg);overflow:auto;padding:16px 20px;display:none}
+#src pre{margin:0;font:400 12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;
+ white-space:pre;color:var(--ink)}
+#status{position:absolute;left:16px;bottom:12px;font-size:12px;color:var(--ink3)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Shift wizard — decision tree</h1>
+  <p class="rule">Every box is one question. Every arrow is the answer that takes you there.</p>
+  <div class="bar">
+    <button id="bVisit" aria-pressed="true">One visit</button>
+    <button id="bCompact" aria-pressed="false">The loop (24 boxes)</button>
+    <button id="bSame" aria-pressed="false">Same every day</button>
+    <button id="bOne" aria-pressed="false">One day in full</button>
+    <button id="bAll" aria-pressed="false">All seven days</button>
+    <span class="spacer"></span>
+    <button id="zIn">Zoom in</button>
+    <button id="zOut">Zoom out</button>
+    <button id="zFit">Fit</button>
+    <button id="bSrc" aria-pressed="false">Show source</button>
+  </div>
+</header>
+<div id="wrap">
+  <div id="stage"><div id="canvas"></div></div>
+  <div id="src"><pre id="srcText"></pre></div>
+  <div id="status">drag to pan · scroll to zoom</div>
+</div>
+
+<script type="module">
+import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+mermaid.initialize({
+  startOnLoad: false,
+  securityLevel: "loose",
+  maxTextSize: 2000000,
+  maxEdges: 5000,
+  theme: "base",
+  themeVariables: {
+    background: dark ? "#16150f" : "#ffffff",
+    primaryColor: dark ? "#26215c" : "#eeedfe",
+    primaryTextColor: dark ? "#cecbf6" : "#3c3489",
+    primaryBorderColor: dark ? "#afa9ec" : "#534ab7",
+    lineColor: dark ? "#888780" : "#8a8781",
+    fontSize: "14px",
+    fontFamily: "ui-sans-serif, -apple-system, 'Segoe UI', Roboto, sans-serif"
+  },
+  flowchart: { useMaxWidth: false, htmlLabels: true, nodeSpacing: 40, rankSpacing: 60, curve: "basis" }
+});
+
+const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const MEALS = ["morning","lunch","tea","evening","night"];
+const FIELDS = [
+  ["What kind of visit is this?", "shiftType", "Breakfast / Lunch / Tea / Bedtime 30-45-60, Long hours, Waking night, Live-in, or Not sure"],
+  ["What time should it ideally start?", "idealStart", "a time, or No particular time"],
+  ["What is the earliest it may start?", "earliestStart", "a time, or No earliest"],
+  ["What is the latest it may start?", "latestStart", "a time, or No latest"],
+  ["How long should the visit be?", "durationMins", "minutes, or Not set"],
+  ["How many carers should attend?", "staffsRequired", "a number"],
+  ["Does the carer need to be male or female?", "gender", "Female, Male, or No preference"],
+  ["How late may a carer arrive?", "maxLateMins", "minutes, or Not set"],
+  ["How early may a carer leave?", "maxEarlyLeaveMin", "minutes"],
+  ["How many carers may leave early?", "staffsEarlyLeaveCount", "a number"],
+  ["Is there a time a carer is allowed in from?", "permissionedFrom", "a time, or No restriction"],
+  ["Is there a time they must be out by?", "permissionedTo", "a time, or No restriction"],
+  ["How important is this visit?", "weight", "1 to 10"],
+  ["Any note about this visit?", "reason", "text, up to 32 characters"]
+];
+
+function q(s) { return '"' + String(s).replace(/"/g, "&quot;") + '"'; }
+
+function buildShapeFirst() {
+  const MAX = 5;
+  const L = ["flowchart TD"];
+  const ask = [], fld = [], neu = [];
+  const id = (s, f) => "S" + s + (f === undefined ? "D" : "F" + f);
+
+  neu.push("Q0");
+  L.push("  Q0[" + q("How many different kinds of visit does this person have?") + "]");
+  neu.push("SAVE");
+  L.push("  SAVE[" + q("Check everything, then save. update_shift_rule runs once per shift row.") + "]");
+
+  for (let s = 1; s <= MAX; s++) {
+    for (let f = 0; f < FIELDS.length; f++) {
+      fld.push(id(s, f));
+      L.push("  " + id(s, f) + "[" + q("Visit " + s + " — " + FIELDS[f][0]) + "]");
+    }
+    ask.push(id(s));
+    L.push("  " + id(s) + "[" + q("Which days does visit " + s + " happen on?") + "]");
+  }
+
+  L.push("  Q0 -->|" + q("1, 2, 3, 4 or 5") + "| " + id(1, 0));
+  for (let s = 1; s <= MAX; s++) {
+    for (let f = 0; f < FIELDS.length - 1; f++)
+      L.push("  " + id(s, f) + " -->|" + q(FIELDS[f][2]) + "| " + id(s, f + 1));
+    L.push("  " + id(s, FIELDS.length - 1) + " -->|" + q(FIELDS[FIELDS.length - 1][2]) + "| " + id(s));
+    L.push("  " + id(s) + " -->|" + q("tick any of Monday to Sunday") + "| " +
+      (s < MAX ? "X" + s : "SAVE"));
+    if (s < MAX) {
+      ask.push("X" + s);
+      L.push("  X" + s + "[" + q("Is there another kind of visit?") + "]");
+      L.push("  X" + s + " -->|" + q("Yes") + "| " + id(s + 1, 0));
+      L.push("  X" + s + " -.->|" + q("No, that is all of them") + "| SAVE");
+    }
+  }
+
+  const css = (l, d) => "fill:" + (dark ? d[0] : l[0]) + ",stroke:" + (dark ? d[1] : l[1]) + ",color:" + (dark ? d[2] : l[2]) + ",rx:8,ry:8;";
+  L.push("  classDef ask " + css(["#eeedfe", "#534ab7", "#3c3489"], ["#26215c", "#afa9ec", "#cecbf6"]));
+  L.push("  classDef fld " + css(["#e1f5ee", "#0f6e56", "#085041"], ["#04342c", "#5dcaa5", "#9fe1cb"]));
+  L.push("  classDef neu " + css(["#f1efe8", "#5f5e5a", "#2c2c2a"], ["#2c2c2a", "#b4b2a9", "#f1efe8"]));
+  L.push("  class " + ask.join(",") + " ask;");
+  L.push("  class " + fld.join(",") + " fld;");
+  L.push("  class " + neu.join(",") + " neu;");
+  return { text: L.join("\n"), boxes: ask.length + fld.length + neu.length };
+}
+
+function buildCompact() {
+  const L = ["flowchart TD"];
+  const N = {
+    START: ["neu", "Start"],
+    SAME: ["ask", "Does this person need the same care every day?"],
+    ONEDAY: ["cpy", "You will set up one day. It is copied to all seven."],
+    DAYQ: ["cpy", "Is this day the same as the day before?"],
+    CARE: ["ask", "Does this person need care on this day?"],
+    VISITQ: ["ask", "Does this person need this visit?"],
+    SAMEV: ["cpy", "Is this visit the same as the last one you set up?"],
+    MOREV: ["ask", "Any more visits in this day?"],
+    MORED: ["ask", "Any more days?"],
+    SAVE: ["neu", "Check everything, then save. update_shift_rule runs once per shift row."]
+  };
+  for (const k in N) L.push("  " + k + "[" + q(N[k][1]) + "]");
+  for (let i = 0; i < FIELDS.length; i++) L.push("  F" + i + "[" + q(FIELDS[i][0]) + "]");
+
+  L.push("  START --> SAME");
+  L.push("  SAME -->|" + q("Yes, the same every day") + "| ONEDAY");
+  L.push("  SAME -->|" + q("No, it changes") + "| DAYQ");
+  L.push("  ONEDAY --> CARE");
+  L.push("  DAYQ -->|" + q("No") + "| CARE");
+  L.push("  DAYQ -.->|" + q("Yes — copy it") + "| MORED");
+  L.push("  CARE -->|" + q("Yes") + "| VISITQ");
+  L.push("  CARE -.->|" + q("No care at all this day") + "| MORED");
+  L.push("  VISITQ -->|" + q("Yes") + "| SAMEV");
+  L.push("  VISITQ -.->|" + q("No") + "| MOREV");
+  L.push("  SAMEV -.->|" + q("Yes, same as the last visit") + "| MOREV");
+  L.push("  SAMEV -->|" + q("No, or this is the first visit") + "| F0");
+  for (let i = 0; i < FIELDS.length - 1; i++)
+    L.push("  F" + i + " -->|" + q(FIELDS[i][2]) + "| F" + (i + 1));
+  L.push("  F" + (FIELDS.length - 1) + " -->|" + q(FIELDS[FIELDS.length - 1][2]) + "| MOREV");
+  L.push("  MOREV -->|" + q("Yes — next visit of this day") + "| VISITQ");
+  L.push("  MOREV -->|" + q("No") + "| MORED");
+  L.push("  MORED -->|" + q("Yes — next day") + "| DAYQ");
+  L.push("  MORED -->|" + q("No") + "| SAVE");
+
+  const of = k => Object.keys(N).filter(x => N[x][0] === k);
+  const css = (l, d) => "fill:" + (dark ? d[0] : l[0]) + ",stroke:" + (dark ? d[1] : l[1]) + ",color:" + (dark ? d[2] : l[2]) + ",rx:8,ry:8;";
+  L.push("  classDef ask " + css(["#eeedfe", "#534ab7", "#3c3489"], ["#26215c", "#afa9ec", "#cecbf6"]));
+  L.push("  classDef fld " + css(["#e1f5ee", "#0f6e56", "#085041"], ["#04342c", "#5dcaa5", "#9fe1cb"]));
+  L.push("  classDef cpy " + css(["#e6f1fb", "#185fa5", "#0c447c"], ["#042c53", "#85b7eb", "#b5d4f4"]));
+  L.push("  classDef neu " + css(["#f1efe8", "#5f5e5a", "#2c2c2a"], ["#2c2c2a", "#b4b2a9", "#f1efe8"]));
+  L.push("  class " + of("ask").join(",") + " ask;");
+  L.push("  class " + of("cpy").join(",") + " cpy;");
+  L.push("  class " + of("neu").join(",") + " neu;");
+  L.push("  class " + FIELDS.map((_, i) => "F" + i).join(",") + " fld;");
+  return { text: L.join("\n"), boxes: Object.keys(N).length + FIELDS.length };
+}
+
+function build(mode) {
+  if (mode === "shape") return buildShapeFirst();
+  if (mode === "compact") return buildCompact();
+  const steps = [], copyAt = [], dayAt = [], mealAt = [], dayEnd = [], mealEnd = [];
+  let n = 0;
+  const push = (kind, text) => { steps.push({ id: "N" + (++n), kind: kind, text: text }); return steps.length - 1; };
+
+  const days = mode === "same" ? ["a typical day"] : (mode === "all" ? DAYS : ["Monday"]);
+
+  if (mode !== "visit") push("neu", "Does this person need the same care every day?");
+
+  for (let d = 0; d < days.length; d++) {
+    const day = days[d], prev = d > 0 ? days[d - 1] : null;
+    if (prev) copyAt.push({ at: push("cpy", "Is " + day + " the same as " + prev + "?"), prev: prev, day: d });
+    dayAt.push({ at: push("ask", "Does this person need care on " + day + "?"), day: d });
+    const meals = mode === "visit" ? ["morning"] : MEALS;
+    for (const m of meals) {
+      const at = push("ask", "Does this person need a " + m + " visit on " + day + "?");
+      for (const f of FIELDS) push("fld", f[0]);
+      mealAt.push({ at: at, end: steps.length, day: d });
+    }
+    dayEnd[d] = steps.length;
+  }
+  const saveAt = push("neu", "Check everything, then save. update_shift_rule runs once per shift row.");
+
+  const L = ["flowchart TD"];
+  for (const s of steps) L.push("  " + s.id + "[" + q(s.text) + "]");
+
+  const forwardLabel = i => {
+    const here = steps[i], next = steps[i + 1];
+    if (!next) return "";
+    if (here.kind === "cpy") return "No";
+    if (here.kind === "neu") return mode === "same" ? "Yes" : "No";
+    if (here.kind === "ask") return "Yes";
+    const f = FIELDS.find(x => x[0] === here.text);
+    return f ? f[2] : "then";
+  };
+  for (let i = 0; i < steps.length - 1; i++)
+    L.push("  " + steps[i].id + " -->|" + q(forwardLabel(i)) + "| " + steps[i + 1].id);
+
+  for (const c of copyAt)
+    L.push("  " + steps[c.at].id + " -.->|" + q("Yes, same as " + c.prev) + "| " + steps[dayEnd[c.day]].id);
+  for (const d of dayAt)
+    L.push("  " + steps[d.at].id + " -.->|" + q("No") + "| " + steps[dayEnd[d.day]].id);
+  for (const m of mealAt)
+    L.push("  " + steps[m.at].id + " -.->|" + q("No") + "| " + steps[m.end].id);
+
+  const byKind = k => steps.filter(s => s.kind === k).map(s => s.id);
+  const css = (k, l, d) => "fill:" + (dark ? d[0] : l[0]) + ",stroke:" + (dark ? d[1] : l[1]) + ",color:" + (dark ? d[2] : l[2]) + ",rx:8,ry:8;";
+  L.push("  classDef ask " + css("ask", ["#eeedfe", "#534ab7", "#3c3489"], ["#26215c", "#afa9ec", "#cecbf6"]));
+  L.push("  classDef fld " + css("fld", ["#e1f5ee", "#0f6e56", "#085041"], ["#04342c", "#5dcaa5", "#9fe1cb"]));
+  L.push("  classDef cpy " + css("cpy", ["#e6f1fb", "#185fa5", "#0c447c"], ["#042c53", "#85b7eb", "#b5d4f4"]));
+  L.push("  classDef neu " + css("neu", ["#f1efe8", "#5f5e5a", "#2c2c2a"], ["#2c2c2a", "#b4b2a9", "#f1efe8"]));
+  for (const k of ["ask", "fld", "cpy", "neu"]) {
+    const ids = byKind(k);
+    if (ids.length) L.push("  class " + ids.join(",") + " " + k + ";");
+  }
+
+  return { text: L.join("\n"), boxes: steps.length };
+}
+const canvas = document.getElementById("canvas");
+const stage = document.getElementById("stage");
+const status = document.getElementById("status");
+let scale = 1, tx = 0, ty = 0;
+function apply() { canvas.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + scale + ")"; }
+function fit() {
+  const svg = canvas.querySelector("svg");
+  if (!svg) return;
+  const bb = svg.getBoundingClientRect();
+  const r = stage.getBoundingClientRect();
+  const w = svg.viewBox.baseVal.width || bb.width, h = svg.viewBox.baseVal.height || bb.height;
+  scale = Math.min(r.width / w, r.height / h) * 0.94;
+  tx = (r.width - w * scale) / 2; ty = 20;
+  apply();
+}
+
+let mode = "visit";
+async function render() {
+  status.textContent = "laying out…";
+  const g = build(mode);
+  document.getElementById("srcText").textContent = g.text;
+  try {
+    const { svg } = await mermaid.render("graph" + Date.now(), g.text);
+    canvas.innerHTML = svg;
+    const s = canvas.querySelector("svg");
+    s.removeAttribute("height"); s.removeAttribute("width");
+    s.style.maxWidth = "none";
+    s.setAttribute("width", s.viewBox.baseVal.width);
+    s.setAttribute("height", s.viewBox.baseVal.height);
+    fit();
+    status.textContent = g.boxes + " boxes · drag to pan · scroll to zoom";
+  } catch (e) {
+    canvas.innerHTML = "";
+    status.textContent = "mermaid failed: " + e.message;
+  }
+}
+
+let dragging = false, px = 0, py = 0;
+stage.addEventListener("mousedown", e => { dragging = true; px = e.clientX; py = e.clientY; stage.classList.add("drag"); });
+addEventListener("mouseup", () => { dragging = false; stage.classList.remove("drag"); });
+addEventListener("mousemove", e => { if (!dragging) return; tx += e.clientX - px; ty += e.clientY - py; px = e.clientX; py = e.clientY; apply(); });
+stage.addEventListener("wheel", e => {
+  e.preventDefault();
+  const r = stage.getBoundingClientRect(), cx = e.clientX - r.left, cy = e.clientY - r.top;
+  const k = e.deltaY > 0 ? 0.9 : 1.1, ns = Math.min(4, Math.max(0.02, scale * k));
+  tx = cx - (cx - tx) * (ns / scale); ty = cy - (cy - ty) * (ns / scale); scale = ns; apply();
+}, { passive: false });
+
+function pick(which) {
+  mode = which;
+  for (const [b, m] of [["bCompact","compact"],["bVisit","visit"],["bSame","same"],["bOne","one"],["bAll","all"]])
+    document.getElementById(b).setAttribute("aria-pressed", String(m === which));
+  render();
+}
+document.getElementById("bCompact").onclick = () => pick("compact");
+document.getElementById("bVisit").onclick = () => pick("visit");
+document.getElementById("bSame").onclick = () => pick("same");
+document.getElementById("bOne").onclick = () => pick("one");
+document.getElementById("bAll").onclick = () => pick("all");
+document.getElementById("zIn").onclick = () => { scale *= 1.25; apply(); };
+document.getElementById("zOut").onclick = () => { scale *= 0.8; apply(); };
+document.getElementById("zFit").onclick = fit;
+document.getElementById("bSrc").onclick = () => {
+  const on = document.getElementById("src").style.display !== "block";
+  document.getElementById("src").style.display = on ? "block" : "none";
+  document.getElementById("bSrc").setAttribute("aria-pressed", String(on));
+};
+
+render();
+</script>
+</body>
+</html>

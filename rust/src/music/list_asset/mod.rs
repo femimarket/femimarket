@@ -1,14 +1,15 @@
 pub mod handle;
 pub mod route;
 
-#[repr(C)]
+#[repr(C, align(64))]
 #[derive(Debug, Clone, Copy)]
 pub struct MusicListAsset {
     pub id: u64,
-    pub kind: u8,
+    pub kind: u16,
+    _header_pad: [u8; 6],
     pub user_id: u64,
-    pub name: [u8; 64],
     pub asset_type: u8,
+    pub name: [u8; 39],
 }
 
 impl MusicListAsset {

@@ -42,7 +42,7 @@ pub(crate) async fn create_service_user(
         return Err((StatusCode::BAD_REQUEST, message));
     }
     let user_create_service_user: UserCreateServiceUser = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const UserCreateServiceUser) };
-    let caller = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
+    let caller = crate::user::get_me::handle::get_me(state.database.as_ref(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -57,7 +57,7 @@ pub(crate) async fn create_service_user(
         span.record("status", 403).record("message", "only management may create service users");
         return Err((StatusCode::FORBIDDEN, "only management may create service users".to_string()));
     }
-    let user = super::handle::create_service_user(state.database.user_list_user(), caller.id, caller.company_id(), user_create_service_user)
+    let user = super::handle::create_service_user(state.database.as_ref(), caller.id, caller.company_id(), user_create_service_user)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

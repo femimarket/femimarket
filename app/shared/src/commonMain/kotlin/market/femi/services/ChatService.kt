@@ -70,15 +70,6 @@ class RealChatService(
         return ChatListUserPostRef(response.readRawBytes())
     }
 
-    override suspend fun listReply(): ChatListReplyRef {
-        val response = http.client.get("$url/list-reply")
-        if (!response.status.isSuccess()) {
-            log.e { "[listReply] ${response.status}" }
-            error("[listReply] ${response.status}")
-        }
-        return ChatListReplyRef(response.readRawBytes())
-    }
-
     override suspend fun listPostReply(postId: Long): ChatListPostReplyRef {
         val response = http.client.post("$url/list-post-reply") {
             contentType(ContentType.Application.OctetStream)
@@ -101,6 +92,15 @@ class RealChatService(
             error("[listUserPost] ${response.status}")
         }
         return ChatListUserPostRef(response.readRawBytes())
+    }
+
+    override suspend fun listReply(): ChatListReplyRef {
+        val response = http.client.get("$url/list-reply")
+        if (!response.status.isSuccess()) {
+            log.e { "[listReply] ${response.status}" }
+            error("[listReply] ${response.status}")
+        }
+        return ChatListReplyRef(response.readRawBytes())
     }
 
     }

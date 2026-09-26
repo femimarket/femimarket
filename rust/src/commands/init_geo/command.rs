@@ -33,14 +33,13 @@ pub async fn init_geo(
                 .ok_or(format!("{}: {postcode} {key:?} is longer than 10 bytes", file.display()))?
                 .copy_from_slice(key.as_bytes());
             let next_id = db_service.next_id().await;
-            let geo = GeoListGeo {
-                id: next_id.id(),
-                kind: KIND_GEO_LIST_GEO,
-                postcode: postcode_bytes,
-                country,
-                lat: latitude,
-                long: longitude,
-            };
+            let mut geo: GeoListGeo = unsafe { std::mem::zeroed() };
+            geo.id = next_id.id();
+            geo.kind = u16::from(KIND_GEO_LIST_GEO);
+            geo.lat = latitude;
+            geo.long = longitude;
+            geo.country = country;
+            geo.postcode = postcode_bytes;
             db_service.create_with_id(unsafe { std::slice::from_raw_parts((&geo as *const GeoListGeo) as *const u8, std::mem::size_of::<GeoListGeo>()) }).await.map_err(|error| format!("{}: {error:?}", file.display()))?;
             next_id.commit();
             written += 1;

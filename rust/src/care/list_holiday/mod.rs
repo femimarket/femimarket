@@ -1,19 +1,17 @@
 pub mod handle;
 pub mod route;
 
-#[repr(C)]
+#[repr(C, align(64))]
 #[derive(Debug, Clone, Copy)]
 pub struct CareListHoliday {
     pub id: u64,
-    pub kind: u8,
+    pub kind: u16,
+    _header_pad: [u8; 6],
     pub staff_id: u64,
     pub availability: u8,
     pub is_on: u8,
     pub reason: [u8; 32],
-    pub created_by: u64,
-    pub updated_by: u64,
-    pub created_at: i64,
-    pub updated_at: i64,
+    _pad: [u8; 6],
 }
 
 impl CareListHoliday {

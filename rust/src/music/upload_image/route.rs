@@ -37,7 +37,7 @@ pub(crate) async fn upload_image(
     mut multipart: Multipart,
 ) -> Result<axum::response::Response, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let user = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
+    let user = crate::user::get_me::handle::get_me(state.database.as_ref(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

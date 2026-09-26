@@ -31,11 +31,11 @@ pub(crate) async fn list_user_post(
         return Err((StatusCode::BAD_REQUEST, format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len())));
     }
     let user_id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
-    crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
+    crate::user::get_me::handle::get_me(state.database.as_ref(), bearer.token())
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
         .ok_or((StatusCode::UNAUTHORIZED, "no user with this password".to_string()))?;
-    let posts = super::handle::list_user_post(state.database.chat_list_post(), user_id)
+    let posts = super::handle::list_user_post(state.database.as_ref(), user_id)
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     let bytes = unsafe { std::slice::from_raw_parts(posts.as_ptr() as *const u8, posts.len() * std::mem::size_of::<ChatListUserPost>()) };

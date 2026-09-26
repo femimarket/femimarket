@@ -3,7 +3,7 @@ pub mod route;
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct AssignedTo {
+pub struct CareAssignedTo {
     pub id: u64,
     pub rota_id: u64,
     pub staff_id: u64,
@@ -13,7 +13,7 @@ pub struct AssignedTo {
     pub status: u8,
 }
 
-impl AssignedTo {
+impl CareAssignedTo {
     pub const STATUS_FALSE: u8 = 0;
     pub const STATUS_TRUE: u8 = 1;
 }

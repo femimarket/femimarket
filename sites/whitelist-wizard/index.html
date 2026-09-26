@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whitelist wizard — decision tree</title>
+<style>
+:root{--bg:#fff;--panel:#f7f6f3;--panel2:#efeee9;--line:#dddbd4;
+ --ink:#1d1c1a;--ink2:#63615c;--ink3:#8a8781;--accent:#534ab7;--accent-bg:#eeedfe}
+@media (prefers-color-scheme:dark){:root{--bg:#16150f;--panel:#201f18;--panel2:#2a2921;--line:#3a382e;
+ --ink:#f1efe8;--ink2:#b4b2a9;--ink3:#888780;--accent:#afa9ec;--accent-bg:#26215c}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);
+ font:400 15px/1.5 ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
+ display:flex;flex-direction:column;overflow:hidden}
+header{padding:12px 20px;border-bottom:1px solid var(--line);flex:none}
+h1{margin:0 0 6px;font-size:17px;font-weight:500}
+.rule{margin:0 0 8px;font-size:13px;color:var(--ink2)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:13px;padding:5px 11px;border:1px solid var(--line);
+ background:var(--panel);color:var(--ink);border-radius:7px;cursor:pointer}
+button:hover{background:var(--panel2)}
+button[aria-pressed="true"]{background:var(--accent-bg);border-color:var(--accent);color:var(--accent)}
+.spacer{flex:1}
+#wrap{flex:1;position:relative;overflow:hidden}
+#stage{position:absolute;inset:0;overflow:hidden;cursor:grab}
+#stage.drag{cursor:grabbing}
+#canvas{transform-origin:0 0;position:absolute;left:0;top:0}
+#src{position:absolute;inset:0;background:var(--bg);overflow:auto;padding:16px 20px;display:none}
+#src pre{margin:0;font:400 12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;
+ white-space:pre;color:var(--ink)}
+#status{position:absolute;left:16px;bottom:12px;font-size:12px;color:var(--ink3)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Whitelist wizard — decision tree</h1>
+  <p class="rule">Two starting points. Where you start is what you are whitelisting.</p>
+  <div class="bar">
+    <button id="zIn">Zoom in</button>
+    <button id="zOut">Zoom out</button>
+    <button id="zFit">Fit</button>
+    <span class="spacer"></span>
+    <button id="bSrc" aria-pressed="false">Show source</button>
+  </div>
+</header>
+<div id="wrap">
+  <div id="stage"><div id="canvas"></div></div>
+  <div id="src"><pre id="srcText"></pre></div>
+  <div id="status">drag to pan · scroll to zoom</div>
+</div>
+
+<script type="module">
+import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+mermaid.initialize({
+  startOnLoad: false,
+  securityLevel: "loose",
+  maxTextSize: 2000000,
+  maxEdges: 5000,
+  theme: "base",
+  themeVariables: {
+    background: dark ? "#16150f" : "#ffffff",
+    primaryColor: dark ? "#26215c" : "#eeedfe",
+    primaryTextColor: dark ? "#cecbf6" : "#3c3489",
+    primaryBorderColor: dark ? "#afa9ec" : "#534ab7",
+    lineColor: dark ? "#888780" : "#8a8781",
+    fontSize: "14px",
+    fontFamily: "ui-sans-serif, -apple-system, 'Segoe UI', Roboto, sans-serif"
+  },
+  flowchart: { useMaxWidth: false, htmlLabels: true, nodeSpacing: 40, rankSpacing: 60, curve: "basis" }
+});
+
+const TICK = "tick any number of them, untick to take it away";
+const TEXT32 = "text, up to 32 characters";
+
+const ON_SHIFT = {
+  start: "You are on a shift.",
+  pick: "Which staff members may cover this shift?",
+  end: "The ones left unticked cannot cover this shift."
+};
+const ON_STAFF = {
+  start: "You are on a staff member.",
+  pick: "Which staff members may they work alongside?",
+  end: "The ones left unticked cannot be sent to the same visit as them."
+};
+
+function q(s) { return '"' + String(s).replace(/"/g, "&quot;") + '"'; }
+
+const css = (l, d) => "fill:" + (dark ? d[0] : l[0]) + ",stroke:" + (dark ? d[1] : l[1]) + ",color:" + (dark ? d[2] : l[2]) + ",rx:8,ry:8;";
+
+function root(p, tag, N, E) {
+  const s = tag + "S", w = tag + "W", y = tag + "Y", e = tag + "E";
+  N[s] = ["neu", p.start];
+  N[w] = ["fld", p.pick];
+  N[y] = ["fld", "Why is this allowed?"];
+  N[e] = ["neu", p.end];
+  E.push([s, w, ""]);
+  E.push([w, y, TICK]);
+  E.push([y, e, TEXT32]);
+}
+
+function build() {
+  const N = {}, E = [];
+  root(ON_SHIFT, "A", N, E);
+  root(ON_STAFF, "B", N, E);
+  const L = ["flowchart TD"];
+  for (const k in N) L.push("  " + k + "[" + q(N[k][1]) + "]");
+  for (const e of E)
+    L.push("  " + e[0] + " -->" + (e[2] ? "|" + q(e[2]) + "| " : " ") + e[1]);
+  L.push("  classDef fld " + css(["#e1f5ee", "#0f6e56", "#085041"], ["#04342c", "#5dcaa5", "#9fe1cb"]));
+  L.push("  classDef neu " + css(["#f1efe8", "#5f5e5a", "#2c2c2a"], ["#2c2c2a", "#b4b2a9", "#f1efe8"]));
+  for (const k of ["fld", "neu"]) {
+    const ids = Object.keys(N).filter(x => N[x][0] === k);
+    if (ids.length) L.push("  class " + ids.join(",") + " " + k + ";");
+  }
+  return { text: L.join("\n"), boxes: Object.keys(N).length };
+}
+
+const canvas = document.getElementById("canvas");
+const stage = document.getElementById("stage");
+const status = document.getElementById("status");
+let scale = 1, tx = 0, ty = 0;
+function apply() { canvas.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + scale + ")"; }
+function fit() {
+  const svg = canvas.querySelector("svg");
+  if (!svg) return;
+  const bb = svg.getBoundingClientRect();
+  const r = stage.getBoundingClientRect();
+  const w = svg.viewBox.baseVal.width || bb.width, h = svg.viewBox.baseVal.height || bb.height;
+  scale = Math.min(r.width / w, r.height / h) * 0.94;
+  tx = (r.width - w * scale) / 2; ty = 20;
+  apply();
+}
+
+async function render() {
+  status.textContent = "laying out…";
+  const g = build();
+  document.getElementById("srcText").textContent = g.text;
+  try {
+    const { svg } = await mermaid.render("graph" + Date.now(), g.text);
+    canvas.innerHTML = svg;
+    const s = canvas.querySelector("svg");
+    s.removeAttribute("height"); s.removeAttribute("width");
+    s.style.maxWidth = "none";
+    s.setAttribute("width", s.viewBox.baseVal.width);
+    s.setAttribute("height", s.viewBox.baseVal.height);
+    fit();
+    status.textContent = g.boxes + " boxes · drag to pan · scroll to zoom";
+  } catch (e) {
+    canvas.innerHTML = "";
+    status.textContent = "mermaid failed: " + e.message;
+  }
+}
+
+let dragging = false, px = 0, py = 0;
+stage.addEventListener("mousedown", e => { dragging = true; px = e.clientX; py = e.clientY; stage.classList.add("drag"); });
+addEventListener("mouseup", () => { dragging = false; stage.classList.remove("drag"); });
+addEventListener("mousemove", e => { if (!dragging) return; tx += e.clientX - px; ty += e.clientY - py; px = e.clientX; py = e.clientY; apply(); });
+stage.addEventListener("wheel", e => {
+  e.preventDefault();
+  const r = stage.getBoundingClientRect(), cx = e.clientX - r.left, cy = e.clientY - r.top;
+  const k = e.deltaY > 0 ? 0.9 : 1.1, ns = Math.min(4, Math.max(0.02, scale * k));
+  tx = cx - (cx - tx) * (ns / scale); ty = cy - (cy - ty) * (ns / scale); scale = ns; apply();
+}, { passive: false });
+
+document.getElementById("zIn").onclick = () => { scale *= 1.25; apply(); };
+document.getElementById("zOut").onclick = () => { scale *= 0.8; apply(); };
+document.getElementById("zFit").onclick = fit;
+document.getElementById("bSrc").onclick = () => {
+  const on = document.getElementById("src").style.display !== "block";
+  document.getElementById("src").style.display = on ? "block" : "none";
+  document.getElementById("bSrc").setAttribute("aria-pressed", String(on));
+};
+
+render();
+</script>
+</body>
+</html>

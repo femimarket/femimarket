@@ -5,8 +5,15 @@ pub mod create_company;
 pub mod create_service_user;
 pub mod get_me;
 pub mod get_user;
+pub mod list_address;
 pub mod list_candidate;
 pub mod list_company;
+pub mod list_cred;
+pub mod list_id;
+pub mod list_meta;
+pub mod list_org;
+pub mod list_org_link;
+pub mod list_personal;
 pub mod list_service_user;
 pub mod list_staff;
 pub mod list_user;
@@ -14,6 +21,7 @@ pub mod login_anonymously;
 pub mod route;
 pub mod update_address;
 pub mod update_date_of_birth;
+pub mod middleware;
 
 use crate::commands::serve::SecurityAddon;
 
@@ -32,6 +40,13 @@ use crate::commands::serve::SecurityAddon;
         crate::user::list_service_user::route::list_service_user,
         crate::user::list_staff::route::list_staff,
         crate::user::list_user::route::list_user,
+        crate::user::list_address::route::list_address,
+        crate::user::list_cred::route::list_cred,
+        crate::user::list_id::route::list_id,
+        crate::user::list_meta::route::list_meta,
+        crate::user::list_org::route::list_org,
+        crate::user::list_org_link::route::list_org_link,
+        crate::user::list_personal::route::list_personal,
         crate::user::get_me::route::get_me,
         crate::user::get_user::route::get_user,
     ),

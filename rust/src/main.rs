@@ -90,7 +90,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             frpc_dir,
         } => {
             rust::commands::serve::command::serve(
-                rust::commands::serve::database::Database::init(&database_dir).await?,
+                rust::file::FileDbService::new(&database_dir).await?,
                 &motis_url,
                 &ui_database_url,
                 &localisation_database_url,
@@ -107,7 +107,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         Command::InitGeo { database_dir, files, postcode, lat, long, country } => {
             rust::commands::init_geo::command::init_geo(
-                rust::commands::serve::database::Database::init(&database_dir).await?.geo_list_geo(),
+                &rust::file::FileDbService::new(&database_dir).await?,
                 &files,
                 &postcode,
                 &lat,

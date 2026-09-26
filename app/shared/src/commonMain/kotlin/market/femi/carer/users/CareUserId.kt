@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cake
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Person
@@ -43,6 +44,7 @@ import androidx.window.core.layout.WindowSizeClass
 import market.femi.CareUserServiceUserAvailabilityRoute
 import market.femi.CareUserCreateUserNameRoute
 import market.femi.CareUserDateOfBirthRoute
+import market.femi.IsCareNeededThisDayRoute
 import market.femi.State
 import market.femi.models.UserListUserRef
 
@@ -115,6 +117,17 @@ fun CareUserId(state: State, id: Long) {
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
                         .clickable { state.nav.backStack.add(CareUserServiceUserAvailabilityRoute(it.id().toLong())) },
+                )
+                ListItem(
+                    overlineContent = { Text("Shift Wizard") },
+                    headlineContent = { Text("Set the week up one question at a time") },
+                    leadingContent = { Icon(Icons.Filled.AutoAwesome, contentDescription = null) },
+                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    tonalElevation = 1.dp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { state.nav.backStack.add(IsCareNeededThisDayRoute(it.id().toLong(), 0)) },
                 )
             }
         }

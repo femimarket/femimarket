@@ -1,2 +1,0 @@
-ALTER TABLE IF EXISTS care.shifts DROP FOREIGN KEY IF EXISTS `fk-shifts-user_id`;
-ALTER TABLE IF EXISTS care.shifts DROP FOREIGN KEY IF EXISTS `shifts_ibfk_7`;

@@ -6,12 +6,11 @@ get_whitelists = "the whitelists, staff paired with the shift they may cover"
 solve_rota = "runs the solver over a rota"
 get_shift = "one shift by id"
 list_service_user_shift = "the 35 shifts of one service user"
-list_shift = { desc="every shift", db=true, kind=1 }
-list_rota = { desc="every rota", db=true, kind=2 }
-list_whitelist = { desc="every whitelists", db=true, kind=3 }
-list_holiday = { desc="every holidays", db=true, kind=10 }
-list_weight = { desc="every holidays", db=true, kind=11 }
-update_shift_status = "ticks or unticks a shift, allocating the slot"
+list_shift = { desc = "every shift", db = true, kind = 1 }
+list_rota = { desc = "every rota", db = true, kind = 2 }
+list_whitelist = { desc = "every whitelists", db = true, kind = 3 }
+list_holiday = { desc = "every holidays", db = true, kind = 10 }
+list_weight = { desc = "every holidays", db = true, kind = 11 }
 get_my_rota = "the signed-in staff member's own shifts"
 
 
@@ -20,8 +19,8 @@ get_my_rota = "the signed-in staff member's own shifts"
 
 
 [care.list_assigned_to]
-kind=4
-db=true
+kind = 4
+db = true
 desc = "one staff member assigned to one shift of one rota"
 fields.id = "u64"
 fields.rota_id = "u64"
@@ -38,7 +37,7 @@ path = "/shifts/list-nearby-shifts/{postcode}/{min}/{max}"
 [care.update_shift_rule]
 desc = "changes the rules the rota must honour for one shift"
 fields.id = "u64"
-fields.status = "u8"
+fields.availability = "u8"
 fields.shift_type = { type = "u8", optional = true }
 fields.earliest_start = { type = "u32", optional = true }
 fields.latest_start = { type = "u32", optional = true }
@@ -59,24 +58,24 @@ create_post = "starts a thread"
 create_reply = "replies to a thread"
 list_post_reply = "every reply on a thread"
 list_user_post = "every thread a user started"
-list_post = { desc="post list", db=true, kind=5 }
-list_reply = { desc="reply list", db=true, kind=6 }
+list_post = { desc = "post list", db = true, kind = 5 }
+list_reply = { desc = "reply list", db = true, kind = 6 }
 
 [geo]
-list_geo = {desc="geo", db=true, kind=7}
+list_geo = { desc = "geo", db = true, kind = 7 }
 get_geo = "the lat and long of a postcode"
 
 [music]
-list_asset = { desc="asset",db=true,kind=8 }
-list_lyrics = { desc="lyrics",db=true,kind=9 }
-list_asset_link = { desc="asset links",db=true,kind=12 }
+list_asset = { desc = "asset", db = true, kind = 8 }
+list_lyrics = { desc = "lyrics", db = true, kind = 9 }
+list_asset_link = { desc = "asset links", db = true, kind = 12 }
 create_asset_link = "create asset link"
-create_lyrics = {desc="stores a set of lyrics", auth=["token"]}
-upload_song = {desc="uploads a song and reads its tags", auth=["token"]}
-upload_image = {desc="uploads an image as an asset", auth=["token"]}
-extract_genre = {desc="the genre of an uploaded song", auth=["token"]}
-extract_image = {desc="the cover image of an uploaded song", auth=["token"]}
-extract_lyrics = {desc="the lyrics of an uploaded song", auth=["token"]}
+create_lyrics = { desc = "stores a set of lyrics", auth = ["token"] }
+upload_song = { desc = "uploads a song and reads its tags", auth = ["token"] }
+upload_image = { desc = "uploads an image as an asset", auth = ["token"] }
+extract_genre = { desc = "the genre of an uploaded song", auth = ["token"] }
+extract_image = { desc = "the cover image of an uploaded song", auth = ["token"] }
+extract_lyrics = { desc = "the lyrics of an uploaded song", auth = ["token"] }
 
 
 
@@ -92,9 +91,19 @@ list_candidate = "every candidate"
 list_company = "every company"
 list_service_user = "every service user"
 list_staff = "every staff member"
-list_user = { desc="users matching a query",db=true, kind=13 }
+list_user = { desc = "users matching a query", db = true, kind = 13 }
 login_anonymously = "new candidate with a generated username and password"
 update_date_of_birth = "sets a user's date of birth"
+
+list_org = { db = true }
+list_id = { db = true }
+list_org_link = { db = true }
+list_profile = { db = true }
+list_cred = { db = true }
+
+list_meta = { db = true }
+
+
 
 [user.update_address]
 auth = ["token"]
@@ -107,7 +116,8 @@ fields.postcode = { type = "text", len = 8, optional = true }
 fields.country = { type = "text", len = 2, optional = true }
 fields.reason = { type = "text", len = 32 }
 
-
+[history]
+log = ""
 
 # checks
 # - [database] database.rs regend from this file

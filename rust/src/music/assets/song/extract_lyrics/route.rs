@@ -47,7 +47,7 @@ pub(crate) async fn extract_lyrics(
         span.record("status", 401).record("message", "no bearer token on the request");
         (StatusCode::UNAUTHORIZED, "no bearer token on the request".to_string())
     })?;
-    let user = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
+    let user = crate::user::get_me::handle::get_me(state.database.as_ref(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

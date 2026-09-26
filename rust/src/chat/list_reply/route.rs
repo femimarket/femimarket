@@ -33,7 +33,7 @@ pub(crate) async fn list_reply(
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
 ) -> Result<axum::response::Response, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let user = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
+    let user = crate::user::get_me::handle::get_me(state.database.as_ref(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -48,7 +48,7 @@ pub(crate) async fn list_reply(
         span.record("status", 403).record("message", "only management may list every reply");
         return Err((StatusCode::FORBIDDEN, "only management may list every reply".to_string()));
     }
-    let replies = super::handle::list_reply(state.database.chat_list_reply())
+    let replies = super::handle::list_reply(state.database.as_ref())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

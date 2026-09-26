@@ -32,7 +32,7 @@ pub(crate) async fn get_whitelists(
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
 ) -> Result<axum::response::Response, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let user = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
+    let user = crate::user::get_me::handle::get_me(state.database.as_ref(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -47,7 +47,7 @@ pub(crate) async fn get_whitelists(
         span.record("status", 403).record("message", "only management may read whitelists");
         (StatusCode::FORBIDDEN, "only management may read whitelists".to_string())
     })?;
-    let whitelists = super::handle::get_whitelists(state.database.care_list_whitelist(), state.database.care_list_shift(), company_id)
+    let whitelists = super::handle::get_whitelists(state.database.as_ref(), state.database.as_ref(), state.database.as_ref(), company_id)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

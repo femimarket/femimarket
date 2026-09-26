@@ -864,7 +864,6 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                                     staffsEarlyLeaveCount = draft.staffsEarlyLeaveCount(),
                                     gender = draft.gender(),
                                     staffsRequired = draft.staffsRequired(),
-                                    reason = reason,
                                 )
                             }
                             val shiftRef = state.care.getShift(id)

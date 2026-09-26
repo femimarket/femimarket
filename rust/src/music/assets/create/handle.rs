@@ -38,9 +38,9 @@ pub(crate) async fn create(
     let mut file = tokio::fs::File::create(&path).await?;
     tokio::io::copy(&mut reader, &mut file).await?;
 
-    let next_id = state.database.music_list_asset().next_id().await;
+    let next_id = state.database.next_id().await;
     let asset = Asset { id: next_id.id(), user_id, name: name_bytes, asset_type: Asset::ASSET_TYPE_SONG };
-    state.database.music_list_asset().create_with_id(&asset).await.map_err(|error| format!("{error:?}"))?;
+    state.database.create_with_id(&asset).await.map_err(|error| format!("{error:?}"))?;
     next_id.commit();
 
     if let Ok(tag) = Tag::read_from_path(&path) {
@@ -58,9 +58,9 @@ pub(crate) async fn create(
                     == 0
                 {
                     tokio::fs::write(std::path::Path::new(&state.fs_url).join(&cover_name), &picture.data).await?;
-                    let cover_next_id = state.database.music_list_asset().next_id().await;
+                    let cover_next_id = state.database.next_id().await;
                     let cover = Asset { id: cover_next_id.id(), user_id, name: cover_name_bytes, asset_type: Asset::ASSET_TYPE_FRONT_COVER };
-                    state.database.music_list_asset().create_with_id(&cover).await.map_err(|error| format!("{error:?}"))?;
+                    state.database.create_with_id(&cover).await.map_err(|error| format!("{error:?}"))?;
                     cover_next_id.commit();
                     let link_next_id = state.database.asset_links.next_id().await;
                     state

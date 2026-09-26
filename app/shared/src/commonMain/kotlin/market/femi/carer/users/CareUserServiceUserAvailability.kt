@@ -280,7 +280,6 @@ fun CareUserServiceUserAvailability(state: State, id: Long) {
                                     staffsEarlyLeaveCount = draftShifts.staffsEarlyLeaveCount(index),
                                     gender = draftShifts.gender(index),
                                     staffsRequired = draftShifts.staffsRequired(index),
-                                    reason = reason,
                                 )
                             }
                             val shiftRef = state.care.listServiceUserShift(id)

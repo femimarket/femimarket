@@ -6,7 +6,7 @@ pub(crate) async fn list_company(db_service: &impl DbService, caller: &UserListU
     let management = caller.user_type == UserListUser::USER_TYPE_MANAGEMENT;
     let mut users = unsafe { Box::<[std::mem::MaybeUninit<UserListUser>; 1000]>::new_uninit().assume_init() };
     let count = db_service
-        .filter1000(KIND_USER_LIST_USER, |user: &UserListUser| user.user_type == UserListUser::USER_TYPE_COMPANY, &mut users)
+        .filter1000(KIND_USER_LIST_USER, |user: &UserListUser| user.user_type == UserListUser::USER_TYPE_COMPANY && user.company_id() == caller.company_id(), &mut users)
         .await
         .map_err(|error| format!("{error:?}"))?;
     Ok(users[..count]

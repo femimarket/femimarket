@@ -15,6 +15,13 @@ import io.ktor.http.isSuccess
 import kotlinx.datetime.LocalDate
 import market.femi.models.USER_LIST_USER_RECORD_STRIDE
 import market.femi.models.UserListUserRef
+import market.femi.models.UserListAddressRef
+import market.femi.models.UserListCredRef
+import market.femi.models.UserListIdRef
+import market.femi.models.UserListMetaRef
+import market.femi.models.UserListOrgLinkRef
+import market.femi.models.UserListOrgRef
+import market.femi.models.UserListPersonalRef
 import market.femi.models.UserCreateCompanyRef
 import market.femi.models.UserCreateServiceUserRef
 import market.femi.models.UserUpdateAddressRef
@@ -25,14 +32,7 @@ interface UserService {
     var user: UserListUserRef
     suspend fun createCompany(firstName: String, reason: String): UserListUserRef
     suspend fun createServiceUser(firstName: String, lastName: String): UserListUserRef
-    suspend fun getMe(): UserListUserRef
     suspend fun getUser(id: Long): UserListUserRef
-    suspend fun listCandidate(): UserListUserRef
-    suspend fun listCompany(): UserListUserRef
-    suspend fun listServiceUser(): UserListUserRef
-    suspend fun listStaff(): UserListUserRef
-    suspend fun listUser(): UserListUserRef
-    suspend fun loginAnonymously()
     suspend fun updateDateOfBirth(id: Long, dateOfBirth: LocalDate, reason: String): UserListUserRef
     suspend fun updateAddress(
         id: Long,
@@ -43,7 +43,15 @@ interface UserService {
         country: String?,
         reason: String,
     ): UserListUserRef
-}
+    suspend fun listUser(): UserListUserRef
+    suspend fun listAddress(): UserListAddressRef
+    suspend fun listCred(): UserListCredRef
+    suspend fun listId(): UserListIdRef
+    suspend fun listMeta(): UserListMetaRef
+    suspend fun listOrg(): UserListOrgRef
+    suspend fun listOrgLink(): UserListOrgLinkRef
+    suspend fun listPersonal(): UserListPersonalRef
+    }
 
 fun createRealUserService(kv: KvService, http: HttpService): UserService = RealUserService(kv, http)
 
@@ -80,83 +88,13 @@ class RealUserService(
         return UserListUserRef(response.readRawBytes())
     }
 
-    override suspend fun getMe(): UserListUserRef {
-        val response = http.client.get("$url/get-me")
-        if (!response.status.isSuccess()) {
-            log.e { "[getMe] ${response.status}" }
-            error("[getMe] ${response.status}")
-        }
-        return UserListUserRef(response.readRawBytes())
-    }
-
     override suspend fun getUser(id: Long): UserListUserRef {
-        val response = http.client.post("$url/get-user") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(ByteArray(8).apply { writeLongLe(0, id) })
-        }
+        val response = http.client.get("$url/get-user/$id")
         if (!response.status.isSuccess()) {
             log.e { "[getUser] ${response.status}" }
             error("[getUser] ${response.status}")
         }
         return UserListUserRef(response.readRawBytes())
-    }
-
-    override suspend fun listCandidate(): UserListUserRef {
-        val response = http.client.get("$url/list-candidate")
-        if (!response.status.isSuccess()) {
-            log.e { "[listCandidate] ${response.status}" }
-            error("[listCandidate] ${response.status}")
-        }
-        return UserListUserRef(response.readRawBytes())
-    }
-
-    override suspend fun listCompany(): UserListUserRef {
-        val response = http.client.get("$url/list-company")
-        if (!response.status.isSuccess()) {
-            log.e { "[listCompany] ${response.status}" }
-            error("[listCompany] ${response.status}")
-        }
-        return UserListUserRef(response.readRawBytes())
-    }
-
-    override suspend fun listServiceUser(): UserListUserRef {
-        val response = http.client.get("$url/list-service-user")
-        if (!response.status.isSuccess()) {
-            log.e { "[listServiceUser] ${response.status}" }
-            error("[listServiceUser] ${response.status}")
-        }
-        return UserListUserRef(response.readRawBytes())
-    }
-
-    override suspend fun listStaff(): UserListUserRef {
-        val response = http.client.get("$url/list-staff")
-        if (!response.status.isSuccess()) {
-            log.e { "[listStaff] ${response.status}" }
-            error("[listStaff] ${response.status}")
-        }
-        return UserListUserRef(response.readRawBytes())
-    }
-
-    override suspend fun listUser(): UserListUserRef {
-        val response = http.client.get("$url/list-user")
-        if (!response.status.isSuccess()) {
-            log.e { "[listUser] ${response.status}" }
-            error("[listUser] ${response.status}")
-        }
-        return UserListUserRef(response.readRawBytes())
-    }
-
-    override suspend fun loginAnonymously() {
-        val response = http.client.post("$url/login-anonymously")
-        if (!response.status.isSuccess()) {
-            log.e { "[loginAnonymously] ${response.status}" }
-            error("[loginAnonymously] ${response.status}")
-        }
-        val userRef = UserListUserRef(response.readRawBytes())
-        kv.username = userRef.username() ?: error("login anonymously returned no username")
-        kv.password = userRef.password() ?: error("login anonymously returned no password")
-        http.client.authProviders.filterIsInstance<BearerAuthProvider>().forEach { it.clearToken() }
-        user = getMe()
     }
 
     override suspend fun updateDateOfBirth(id: Long, dateOfBirth: LocalDate, reason: String): UserListUserRef {
@@ -194,4 +132,77 @@ class RealUserService(
         }
         return UserListUserRef(response.readRawBytes())
     }
-}
+
+    override suspend fun listAddress(): UserListAddressRef {
+        val response = http.client.get("$url/list-address")
+        if (!response.status.isSuccess()) {
+            log.e { "[listAddress] ${response.status}" }
+            error("[listAddress] ${response.status}")
+        }
+        return UserListAddressRef(response.readRawBytes())
+    }
+
+    override suspend fun listCred(): UserListCredRef {
+        val response = http.client.get("$url/list-cred")
+        if (!response.status.isSuccess()) {
+            log.e { "[listCred] ${response.status}" }
+            error("[listCred] ${response.status}")
+        }
+        return UserListCredRef(response.readRawBytes())
+    }
+
+    override suspend fun listId(): UserListIdRef {
+        val response = http.client.get("$url/list-id")
+        if (!response.status.isSuccess()) {
+            log.e { "[listId] ${response.status}" }
+            error("[listId] ${response.status}")
+        }
+        return UserListIdRef(response.readRawBytes())
+    }
+
+    override suspend fun listMeta(): UserListMetaRef {
+        val response = http.client.get("$url/list-meta")
+        if (!response.status.isSuccess()) {
+            log.e { "[listMeta] ${response.status}" }
+            error("[listMeta] ${response.status}")
+        }
+        return UserListMetaRef(response.readRawBytes())
+    }
+
+    override suspend fun listOrg(): UserListOrgRef {
+        val response = http.client.get("$url/list-org")
+        if (!response.status.isSuccess()) {
+            log.e { "[listOrg] ${response.status}" }
+            error("[listOrg] ${response.status}")
+        }
+        return UserListOrgRef(response.readRawBytes())
+    }
+
+    override suspend fun listOrgLink(): UserListOrgLinkRef {
+        val response = http.client.get("$url/list-org-link")
+        if (!response.status.isSuccess()) {
+            log.e { "[listOrgLink] ${response.status}" }
+            error("[listOrgLink] ${response.status}")
+        }
+        return UserListOrgLinkRef(response.readRawBytes())
+    }
+
+    override suspend fun listPersonal(): UserListPersonalRef {
+        val response = http.client.get("$url/list-personal")
+        if (!response.status.isSuccess()) {
+            log.e { "[listPersonal] ${response.status}" }
+            error("[listPersonal] ${response.status}")
+        }
+        return UserListPersonalRef(response.readRawBytes())
+    }
+
+    override suspend fun listUser(): UserListUserRef {
+        val response = http.client.get("$url/list-user")
+        if (!response.status.isSuccess()) {
+            log.e { "[listUser] ${response.status}" }
+            error("[listUser] ${response.status}")
+        }
+        return UserListUserRef(response.readRawBytes())
+    }
+
+    }

@@ -26,7 +26,7 @@ pub struct Service {
 }
 
 pub async fn serve(
-    database: super::database::Database,
+    database: crate::file::FileDbService,
     motis_url: &str,
     ui_database_url: &str,
     localisation_database_url: &str,
@@ -134,29 +134,31 @@ pub async fn serve(
         .nest(
             "/api/care",
             Router::new()
-                .merge(crate::care::assign_shifts::route::route())
-                .merge(crate::care::assigned_to::route::route())
+                .merge(crate::care::list_org_rota_shift::route::route())
+                .merge(crate::care::get_rota_shift::route::route())
                 .merge(crate::care::create_rota::route::route())
                 .merge(crate::care::get_my_rota::route::route())
                 .merge(crate::care::get_rota::route::route())
                 .merge(crate::care::get_shift::route::route())
-                .merge(crate::care::get_whitelists::route::route())
-                .merge(crate::care::list_assigned_to::route::route())
+                .merge(crate::care::list_org_whitelist::route::route())
+                .merge(crate::care::list_rota_shift::route::route())
+                .merge(crate::care::list_my_rota_shift::route::route())
                 .merge(crate::care::list_holiday::route::route())
                 .merge(crate::care::list_nearby_shift::route::route())
                 .merge(crate::care::list_rota::route::route())
                 .merge(crate::care::list_service_user_shift::route::route())
                 .merge(crate::care::list_shift::route::route())
+                .merge(crate::care::list_org_shift::route::route())
                 .merge(crate::care::list_weight::route::route())
                 .merge(crate::care::list_whitelist::route::route())
                 .merge(crate::care::solve_rota::route::route())
-                .merge(crate::care::update_shift_rule::route::route())
-                .merge(crate::care::update_shift_status::route::route()),
+                .merge(crate::care::update_shift_rule::route::route()),
         )
         .nest("/api/user", Router::new().merge(crate::user::route::route()))
         .nest("/api/chat", Router::new().merge(crate::chat::route::route()))
         .nest("/api/travel", Router::new().merge(crate::travel::compute_journey::route::route()))
         .nest("/api/geo", Router::new().merge(crate::geo::route::route()))
+        .nest("/api/history", Router::new().merge(crate::history::route::route()))
         .nest(
             "/api/music",
             Router::new()

@@ -4,51 +4,32 @@ import kotlin.jvm.JvmInline
 
 private const val OFF_ID = 0
 private const val OFF_KIND = 8
-private const val OFF_PRESENCE_MASK = 16
-private const val OFF_SERVICE_USER_ID = 24
-private const val OFF_COMPANY_ID = 32
-private const val OFF_AVAILABILITY = 40
-private const val OFF_SHIFT_TYPE = 41
-private const val OFF_EARLIEST_START = 44
-private const val OFF_LATEST_START = 48
-private const val OFF_IDEAL_START = 52
-private const val OFF_PERMISSIONED_FROM = 56
-private const val OFF_PERMISSIONED_TO = 60
-private const val OFF_DURATION_MINS = 64
-private const val OFF_MAX_LATE_MINS = 68
-private const val OFF_START_TIME = 72
-private const val OFF_END_TIME = 76
-private const val OFF_WEIGHT = 80
-private const val OFF_MAX_EARLY_LEAVE_MIN = 84
-private const val OFF_STAFFS_EARLY_LEAVE_COUNT = 88
-private const val OFF_GENDER = 92
-private const val OFF_STAFF1_ID = 96
-private const val OFF_STAFF2_ID = 104
-private const val OFF_STAFFS_REQUIRED = 112
-private const val OFF_STATUS = 116
-private const val OFF_REASON = 117
-private const val OFF_CREATED_BY = 152
-private const val OFF_UPDATED_BY = 160
-private const val OFF_CREATED_AT = 168
-private const val OFF_UPDATED_AT = 176
+private const val OFF_HEADER_PAD = 10
+private const val OFF_USER_ID = 16
+private const val OFF_START_TIME = 24
+private const val OFF_END_TIME = 26
+private const val OFF_DURATION_MINS = 28
+private const val OFF_EARLIEST_START = 30
+private const val OFF_LATEST_START = 32
+private const val OFF_IDEAL_START = 34
+private const val OFF_PERMISSIONED_FROM = 36
+private const val OFF_PERMISSIONED_TO = 38
+private const val OFF_WEIGHT = 40
+private const val OFF_MAX_LATE_MINS = 41
+private const val OFF_MAX_EARLY_LEAVE_MIN = 42
+private const val OFF_STAFFS_EARLY_LEAVE_COUNT = 43
+private const val OFF_STAFFS_REQUIRED = 44
+private const val OFF_AVAILABILITY = 45
+private const val OFF_SHIFT_TYPE = 46
+private const val OFF_GENDER = 47
+private const val OFF_PAD = 48
 
-private const val LEN_REASON = 32
+const val CARE_LIST_SHIFT_RECORD_STRIDE = 64
 
-private const val MASK_SHIFT_TYPE: ULong = 0x1u
-private const val MASK_EARLIEST_START: ULong = 0x2u
-private const val MASK_LATEST_START: ULong = 0x4u
-private const val MASK_IDEAL_START: ULong = 0x8u
-private const val MASK_PERMISSIONED_FROM: ULong = 0x10u
-private const val MASK_PERMISSIONED_TO: ULong = 0x20u
-private const val MASK_DURATION_MINS: ULong = 0x40u
-private const val MASK_MAX_LATE_MINS: ULong = 0x80u
-private const val MASK_START_TIME: ULong = 0x100u
-private const val MASK_END_TIME: ULong = 0x200u
-private const val MASK_GENDER: ULong = 0x400u
-private const val MASK_STAFF1_ID: ULong = 0x800u
-private const val MASK_STAFF2_ID: ULong = 0x1000u
+const val CARE_LIST_SHIFT_TIME_UNSET: UShort = 65535u
+const val CARE_LIST_SHIFT_RULE_UNSET: UByte = 255u
 
-const val CARE_LIST_SHIFT_RECORD_STRIDE = 184
+const val CARE_LIST_SHIFT_AVAILABILITY_NOT_AVAILABLE: UByte = 35u
 
 const val CARE_LIST_SHIFT_TYPE_BREAKFAST30: UByte = 0u
 const val CARE_LIST_SHIFT_TYPE_BREAKFAST45: UByte = 1u
@@ -69,9 +50,6 @@ const val CARE_LIST_SHIFT_TYPE_LIVE_IN: UByte = 14u
 const val CARE_LIST_SHIFT_GENDER_FEMALE: UByte = 0u
 const val CARE_LIST_SHIFT_GENDER_MALE: UByte = 1u
 
-const val CARE_LIST_SHIFT_STATUS_FALSE: UByte = 0u
-const val CARE_LIST_SHIFT_STATUS_TRUE: UByte = 1u
-
 @JvmInline
 value class CareListShiftRef(val bytes: ByteArray) {
 
@@ -82,151 +60,91 @@ value class CareListShiftRef(val bytes: ByteArray) {
         return baseOffset + index * CARE_LIST_SHIFT_RECORD_STRIDE
     }
 
-    private fun presenceMask(index: Int, baseOffset: Int): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_PRESENCE_MASK).toULong()
-
     fun id(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_ID).toULong()
 
-    fun kind(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_KIND].toUByte()
+    fun kind(index: Int = 0, baseOffset: Int = 0): UShort = bytes.readShortLe(offsetOf(index, baseOffset) + OFF_KIND).toUShort()
 
-    fun serviceUserId(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_SERVICE_USER_ID).toULong()
+    fun headerPad(index: Int = 0, baseOffset: Int = 0): Int = offsetOf(index, baseOffset) + OFF_HEADER_PAD
 
-    fun companyId(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_COMPANY_ID).toULong()
+    fun userId(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_USER_ID).toULong()
+
+    fun startTime(index: Int = 0, baseOffset: Int = 0): UShort = bytes.readShortLe(offsetOf(index, baseOffset) + OFF_START_TIME).toUShort()
+
+    fun endTime(index: Int = 0, baseOffset: Int = 0): UShort = bytes.readShortLe(offsetOf(index, baseOffset) + OFF_END_TIME).toUShort()
+
+    fun durationMins(index: Int = 0, baseOffset: Int = 0): UShort = bytes.readShortLe(offsetOf(index, baseOffset) + OFF_DURATION_MINS).toUShort()
+
+    fun earliestStart(index: Int = 0, baseOffset: Int = 0): UShort = bytes.readShortLe(offsetOf(index, baseOffset) + OFF_EARLIEST_START).toUShort()
+
+    fun latestStart(index: Int = 0, baseOffset: Int = 0): UShort = bytes.readShortLe(offsetOf(index, baseOffset) + OFF_LATEST_START).toUShort()
+
+    fun idealStart(index: Int = 0, baseOffset: Int = 0): UShort = bytes.readShortLe(offsetOf(index, baseOffset) + OFF_IDEAL_START).toUShort()
+
+    fun permissionedFrom(index: Int = 0, baseOffset: Int = 0): UShort = bytes.readShortLe(offsetOf(index, baseOffset) + OFF_PERMISSIONED_FROM).toUShort()
+
+    fun permissionedTo(index: Int = 0, baseOffset: Int = 0): UShort = bytes.readShortLe(offsetOf(index, baseOffset) + OFF_PERMISSIONED_TO).toUShort()
+
+    fun weight(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_WEIGHT].toUByte()
+
+    fun maxLateMins(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_MAX_LATE_MINS].toUByte()
+
+    fun maxEarlyLeaveMin(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_MAX_EARLY_LEAVE_MIN].toUByte()
+
+    fun staffsEarlyLeaveCount(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_STAFFS_EARLY_LEAVE_COUNT].toUByte()
+
+    fun staffsRequired(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_STAFFS_REQUIRED].toUByte()
 
     fun availability(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_AVAILABILITY].toUByte()
 
-    fun shiftType(index: Int = 0, baseOffset: Int = 0): UByte? =
-        if ((presenceMask(index, baseOffset) and MASK_SHIFT_TYPE) != 0UL) bytes[offsetOf(index, baseOffset) + OFF_SHIFT_TYPE].toUByte() else null
+    fun shiftType(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_SHIFT_TYPE].toUByte()
 
-    fun earliestStart(index: Int = 0, baseOffset: Int = 0): UInt? =
-        if ((presenceMask(index, baseOffset) and MASK_EARLIEST_START) != 0UL) bytes.readIntLe(offsetOf(index, baseOffset) + OFF_EARLIEST_START).toUInt() else null
+    fun gender(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_GENDER].toUByte()
 
-    fun latestStart(index: Int = 0, baseOffset: Int = 0): UInt? =
-        if ((presenceMask(index, baseOffset) and MASK_LATEST_START) != 0UL) bytes.readIntLe(offsetOf(index, baseOffset) + OFF_LATEST_START).toUInt() else null
-
-    fun idealStart(index: Int = 0, baseOffset: Int = 0): UInt? =
-        if ((presenceMask(index, baseOffset) and MASK_IDEAL_START) != 0UL) bytes.readIntLe(offsetOf(index, baseOffset) + OFF_IDEAL_START).toUInt() else null
-
-    fun permissionedFrom(index: Int = 0, baseOffset: Int = 0): UInt? =
-        if ((presenceMask(index, baseOffset) and MASK_PERMISSIONED_FROM) != 0UL) bytes.readIntLe(offsetOf(index, baseOffset) + OFF_PERMISSIONED_FROM).toUInt() else null
-
-    fun permissionedTo(index: Int = 0, baseOffset: Int = 0): UInt? =
-        if ((presenceMask(index, baseOffset) and MASK_PERMISSIONED_TO) != 0UL) bytes.readIntLe(offsetOf(index, baseOffset) + OFF_PERMISSIONED_TO).toUInt() else null
-
-    fun durationMins(index: Int = 0, baseOffset: Int = 0): Int? =
-        if ((presenceMask(index, baseOffset) and MASK_DURATION_MINS) != 0UL) bytes.readIntLe(offsetOf(index, baseOffset) + OFF_DURATION_MINS) else null
-
-    fun maxLateMins(index: Int = 0, baseOffset: Int = 0): Int? =
-        if ((presenceMask(index, baseOffset) and MASK_MAX_LATE_MINS) != 0UL) bytes.readIntLe(offsetOf(index, baseOffset) + OFF_MAX_LATE_MINS) else null
-
-    fun startTime(index: Int = 0, baseOffset: Int = 0): UInt? =
-        if ((presenceMask(index, baseOffset) and MASK_START_TIME) != 0UL) bytes.readIntLe(offsetOf(index, baseOffset) + OFF_START_TIME).toUInt() else null
-
-    fun endTime(index: Int = 0, baseOffset: Int = 0): UInt? =
-        if ((presenceMask(index, baseOffset) and MASK_END_TIME) != 0UL) bytes.readIntLe(offsetOf(index, baseOffset) + OFF_END_TIME).toUInt() else null
-
-    fun weight(index: Int = 0, baseOffset: Int = 0): Int = bytes.readIntLe(offsetOf(index, baseOffset) + OFF_WEIGHT)
-
-    fun maxEarlyLeaveMin(index: Int = 0, baseOffset: Int = 0): Int = bytes.readIntLe(offsetOf(index, baseOffset) + OFF_MAX_EARLY_LEAVE_MIN)
-
-    fun staffsEarlyLeaveCount(index: Int = 0, baseOffset: Int = 0): Int = bytes.readIntLe(offsetOf(index, baseOffset) + OFF_STAFFS_EARLY_LEAVE_COUNT)
-
-    fun gender(index: Int = 0, baseOffset: Int = 0): UByte? =
-        if ((presenceMask(index, baseOffset) and MASK_GENDER) != 0UL) bytes[offsetOf(index, baseOffset) + OFF_GENDER].toUByte() else null
-
-    fun staff1Id(index: Int = 0, baseOffset: Int = 0): ULong? =
-        if ((presenceMask(index, baseOffset) and MASK_STAFF1_ID) != 0UL) bytes.readLongLe(offsetOf(index, baseOffset) + OFF_STAFF1_ID).toULong() else null
-
-    fun staff2Id(index: Int = 0, baseOffset: Int = 0): ULong? =
-        if ((presenceMask(index, baseOffset) and MASK_STAFF2_ID) != 0UL) bytes.readLongLe(offsetOf(index, baseOffset) + OFF_STAFF2_ID).toULong() else null
-
-    fun staffsRequired(index: Int = 0, baseOffset: Int = 0): Int = bytes.readIntLe(offsetOf(index, baseOffset) + OFF_STAFFS_REQUIRED)
-
-    fun status(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_STATUS].toUByte()
-
-    fun reason(index: Int = 0, baseOffset: Int = 0): String = bytes.text(offsetOf(index, baseOffset) + OFF_REASON, LEN_REASON)
-
-    fun createdBy(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_CREATED_BY).toULong()
-
-    fun updatedBy(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_UPDATED_BY).toULong()
-
-    fun createdAt(index: Int = 0, baseOffset: Int = 0): Long = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_CREATED_AT)
-
-    fun updatedAt(index: Int = 0, baseOffset: Int = 0): Long = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_UPDATED_AT)
+    fun pad(index: Int = 0, baseOffset: Int = 0): Int = offsetOf(index, baseOffset) + OFF_PAD
 
     fun write(
         index: Int = 0,
         baseOffset: Int = 0,
         id: ULong = id(index, baseOffset),
-        serviceUserId: ULong = serviceUserId(index, baseOffset),
-        companyId: ULong = companyId(index, baseOffset),
+        kind: UShort = kind(index, baseOffset),
+        userId: ULong = userId(index, baseOffset),
+        startTime: UShort = startTime(index, baseOffset),
+        endTime: UShort = endTime(index, baseOffset),
+        durationMins: UShort = durationMins(index, baseOffset),
+        earliestStart: UShort = earliestStart(index, baseOffset),
+        latestStart: UShort = latestStart(index, baseOffset),
+        idealStart: UShort = idealStart(index, baseOffset),
+        permissionedFrom: UShort = permissionedFrom(index, baseOffset),
+        permissionedTo: UShort = permissionedTo(index, baseOffset),
+        weight: UByte = weight(index, baseOffset),
+        maxLateMins: UByte = maxLateMins(index, baseOffset),
+        maxEarlyLeaveMin: UByte = maxEarlyLeaveMin(index, baseOffset),
+        staffsEarlyLeaveCount: UByte = staffsEarlyLeaveCount(index, baseOffset),
+        staffsRequired: UByte = staffsRequired(index, baseOffset),
         availability: UByte = availability(index, baseOffset),
-        shiftType: UByte? = shiftType(index, baseOffset),
-        earliestStart: UInt? = earliestStart(index, baseOffset),
-        latestStart: UInt? = latestStart(index, baseOffset),
-        idealStart: UInt? = idealStart(index, baseOffset),
-        permissionedFrom: UInt? = permissionedFrom(index, baseOffset),
-        permissionedTo: UInt? = permissionedTo(index, baseOffset),
-        durationMins: Int? = durationMins(index, baseOffset),
-        maxLateMins: Int? = maxLateMins(index, baseOffset),
-        startTime: UInt? = startTime(index, baseOffset),
-        endTime: UInt? = endTime(index, baseOffset),
-        weight: Int = weight(index, baseOffset),
-        maxEarlyLeaveMin: Int = maxEarlyLeaveMin(index, baseOffset),
-        staffsEarlyLeaveCount: Int = staffsEarlyLeaveCount(index, baseOffset),
-        gender: UByte? = gender(index, baseOffset),
-        staff1Id: ULong? = staff1Id(index, baseOffset),
-        staff2Id: ULong? = staff2Id(index, baseOffset),
-        staffsRequired: Int = staffsRequired(index, baseOffset),
-        status: UByte = status(index, baseOffset),
-        reason: String = reason(index, baseOffset),
-        createdBy: ULong = createdBy(index, baseOffset),
-        updatedBy: ULong = updatedBy(index, baseOffset),
-        createdAt: Long = createdAt(index, baseOffset),
-        updatedAt: Long = updatedAt(index, baseOffset),
+        shiftType: UByte = shiftType(index, baseOffset),
+        gender: UByte = gender(index, baseOffset),
     ) {
         val offset = offsetOf(index, baseOffset)
-        var newMask = 0UL
-        if (shiftType != null) newMask = newMask or MASK_SHIFT_TYPE
-        if (earliestStart != null) newMask = newMask or MASK_EARLIEST_START
-        if (latestStart != null) newMask = newMask or MASK_LATEST_START
-        if (idealStart != null) newMask = newMask or MASK_IDEAL_START
-        if (permissionedFrom != null) newMask = newMask or MASK_PERMISSIONED_FROM
-        if (permissionedTo != null) newMask = newMask or MASK_PERMISSIONED_TO
-        if (durationMins != null) newMask = newMask or MASK_DURATION_MINS
-        if (maxLateMins != null) newMask = newMask or MASK_MAX_LATE_MINS
-        if (startTime != null) newMask = newMask or MASK_START_TIME
-        if (endTime != null) newMask = newMask or MASK_END_TIME
-        if (gender != null) newMask = newMask or MASK_GENDER
-        if (staff1Id != null) newMask = newMask or MASK_STAFF1_ID
-        if (staff2Id != null) newMask = newMask or MASK_STAFF2_ID
         bytes.writeLongLe(offset + OFF_ID, id.toLong())
-        bytes.writeLongLe(offset + OFF_PRESENCE_MASK, newMask.toLong())
-        bytes.writeLongLe(offset + OFF_SERVICE_USER_ID, serviceUserId.toLong())
-        bytes.writeLongLe(offset + OFF_COMPANY_ID, companyId.toLong())
+        bytes.writeShortLe(offset + OFF_KIND, kind.toShort())
+        bytes.writeLongLe(offset + OFF_USER_ID, userId.toLong())
+        bytes.writeShortLe(offset + OFF_START_TIME, startTime.toShort())
+        bytes.writeShortLe(offset + OFF_END_TIME, endTime.toShort())
+        bytes.writeShortLe(offset + OFF_DURATION_MINS, durationMins.toShort())
+        bytes.writeShortLe(offset + OFF_EARLIEST_START, earliestStart.toShort())
+        bytes.writeShortLe(offset + OFF_LATEST_START, latestStart.toShort())
+        bytes.writeShortLe(offset + OFF_IDEAL_START, idealStart.toShort())
+        bytes.writeShortLe(offset + OFF_PERMISSIONED_FROM, permissionedFrom.toShort())
+        bytes.writeShortLe(offset + OFF_PERMISSIONED_TO, permissionedTo.toShort())
+        bytes[offset + OFF_WEIGHT] = weight.toByte()
+        bytes[offset + OFF_MAX_LATE_MINS] = maxLateMins.toByte()
+        bytes[offset + OFF_MAX_EARLY_LEAVE_MIN] = maxEarlyLeaveMin.toByte()
+        bytes[offset + OFF_STAFFS_EARLY_LEAVE_COUNT] = staffsEarlyLeaveCount.toByte()
+        bytes[offset + OFF_STAFFS_REQUIRED] = staffsRequired.toByte()
         bytes[offset + OFF_AVAILABILITY] = availability.toByte()
-        bytes[offset + OFF_SHIFT_TYPE] = (shiftType ?: 0u).toByte()
-        bytes.writeIntLe(offset + OFF_EARLIEST_START, (earliestStart ?: 0u).toInt())
-        bytes.writeIntLe(offset + OFF_LATEST_START, (latestStart ?: 0u).toInt())
-        bytes.writeIntLe(offset + OFF_IDEAL_START, (idealStart ?: 0u).toInt())
-        bytes.writeIntLe(offset + OFF_PERMISSIONED_FROM, (permissionedFrom ?: 0u).toInt())
-        bytes.writeIntLe(offset + OFF_PERMISSIONED_TO, (permissionedTo ?: 0u).toInt())
-        bytes.writeIntLe(offset + OFF_DURATION_MINS, durationMins ?: 0)
-        bytes.writeIntLe(offset + OFF_MAX_LATE_MINS, maxLateMins ?: 0)
-        bytes.writeIntLe(offset + OFF_START_TIME, (startTime ?: 0u).toInt())
-        bytes.writeIntLe(offset + OFF_END_TIME, (endTime ?: 0u).toInt())
-        bytes.writeIntLe(offset + OFF_WEIGHT, weight)
-        bytes.writeIntLe(offset + OFF_MAX_EARLY_LEAVE_MIN, maxEarlyLeaveMin)
-        bytes.writeIntLe(offset + OFF_STAFFS_EARLY_LEAVE_COUNT, staffsEarlyLeaveCount)
-        bytes[offset + OFF_GENDER] = (gender ?: 0u).toByte()
-        bytes.writeLongLe(offset + OFF_STAFF1_ID, (staff1Id ?: 0uL).toLong())
-        bytes.writeLongLe(offset + OFF_STAFF2_ID, (staff2Id ?: 0uL).toLong())
-        bytes.writeIntLe(offset + OFF_STAFFS_REQUIRED, staffsRequired)
-        bytes[offset + OFF_STATUS] = status.toByte()
-        bytes.writeText(offset + OFF_REASON, LEN_REASON, reason)
-        bytes.writeLongLe(offset + OFF_CREATED_BY, createdBy.toLong())
-        bytes.writeLongLe(offset + OFF_UPDATED_BY, updatedBy.toLong())
-        bytes.writeLongLe(offset + OFF_CREATED_AT, createdAt)
-        bytes.writeLongLe(offset + OFF_UPDATED_AT, updatedAt)
+        bytes[offset + OFF_SHIFT_TYPE] = shiftType.toByte()
+        bytes[offset + OFF_GENDER] = gender.toByte()
     }
 }
 
@@ -291,5 +209,26 @@ fun CareListShiftRef.availabilityLabel(index: Int = 0, baseOffset: Int = 0): Str
     32 -> "SundayTea"
     33 -> "SundayEvening"
     34 -> "SundayNight"
+    35 -> "NotAvailable"
     else -> error("availability ${availability(index, baseOffset).toInt()}")
+}
+
+fun dayLabel(availability: UByte): String = when (availability.toInt() / 5) {
+    0 -> "Monday"
+    1 -> "Tuesday"
+    2 -> "Wednesday"
+    3 -> "Thursday"
+    4 -> "Friday"
+    5 -> "Saturday"
+    6 -> "Sunday"
+    else -> ""
+}
+
+fun mealLabel(availability: UByte): String = when (availability.toInt() % 5) {
+    0 -> "morning"
+    1 -> "lunch"
+    2 -> "tea"
+    3 -> "evening"
+    4 -> "night"
+    else -> ""
 }

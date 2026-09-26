@@ -34,6 +34,15 @@ inline fun ByteArray.writeIntLe(offset: Int, value: Int) {
     this[offset + 3] = (value ushr 24).toByte()
 }
 
+inline fun ByteArray.readShortLe(offset: Int): Short =
+    ((this[offset].toInt() and 0xFF) or
+        ((this[offset + 1].toInt() and 0xFF) shl 8)).toShort()
+
+inline fun ByteArray.writeShortLe(offset: Int, value: Short) {
+    this[offset] = value.toByte()
+    this[offset + 1] = (value.toInt() ushr 8).toByte()
+}
+
 inline fun ByteArray.text(offset: Int, length: Int): String {
     var end = offset
     val max = offset + length

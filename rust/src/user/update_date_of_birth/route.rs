@@ -42,7 +42,7 @@ pub(crate) async fn update_date_of_birth(
         return Err((StatusCode::BAD_REQUEST, message));
     }
     let user_update_date_of_birth: UserUpdateDateOfBirth = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const UserUpdateDateOfBirth) };
-    let caller = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
+    let caller = crate::user::get_me::handle::get_me(state.database.as_ref(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -57,7 +57,7 @@ pub(crate) async fn update_date_of_birth(
         span.record("status", 403).record("message", "only management may set a date of birth");
         return Err((StatusCode::FORBIDDEN, "only management may set a date of birth".to_string()));
     }
-    let user = super::handle::update_date_of_birth(state.database.user_list_user(), user_update_date_of_birth.id, caller.id, user_update_date_of_birth)
+    let user = super::handle::update_date_of_birth(state.database.as_ref(), user_update_date_of_birth.id, caller.id, user_update_date_of_birth)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

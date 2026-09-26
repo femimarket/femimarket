@@ -43,7 +43,7 @@ pub(crate) async fn update_shift_rule(
         return Err((StatusCode::BAD_REQUEST, message));
     }
     let shift_update_rule: CareUpdateShiftRule = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const CareUpdateShiftRule) };
-    let user = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
+    let user = crate::user::get_me::handle::get_me(state.database.as_ref(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -54,7 +54,7 @@ pub(crate) async fn update_shift_rule(
             (StatusCode::UNAUTHORIZED, "no user with this password".to_string())
         })?;
     span.record("user", tracing::field::display(&user.id));
-    let target = crate::care::get_shift::handle::get_shift(state.database.care_list_shift(), shift_update_rule.id)
+    let target = crate::care::get_shift::handle::get_shift(state.database.as_ref(), shift_update_rule.id)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -64,11 +64,21 @@ pub(crate) async fn update_shift_rule(
             span.record("status", 404).record("message", tracing::field::display(&shift_update_rule.id));
             (StatusCode::NOT_FOUND, format!("no shift {}", shift_update_rule.id))
         })?;
-    if user.user_type != UserListUser::USER_TYPE_MANAGEMENT || user.company_id() != Some(target.company_id) {
+    let service_user = crate::user::get_user::handle::get_user(state.database.as_ref(), target.user_id)
+        .await
+        .map_err(|error| {
+            span.record("status", 500).record("message", tracing::field::display(&error));
+            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        })?
+        .ok_or_else(|| {
+            span.record("status", 404).record("message", tracing::field::display(&target.user_id));
+            (StatusCode::NOT_FOUND, format!("no user {}", target.user_id))
+        })?;
+    if user.user_type != UserListUser::USER_TYPE_MANAGEMENT || user.company_id() != service_user.company_id() {
         span.record("status", 403).record("message", "only management may set shift rules");
         return Err((StatusCode::FORBIDDEN, "only management may set shift rules".to_string()));
     }
-    let shift = super::handle::update_shift_rule(state.database.care_list_shift(), shift_update_rule.id, user.id, shift_update_rule)
+    let shift = super::handle::update_shift_rule(state.database.as_ref(), shift_update_rule.id, shift_update_rule)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

@@ -36,7 +36,7 @@ pub(crate) async fn solve_rota(
 ) -> Result<axum::response::Response, (StatusCode, String)> {
     let span = tracing::Span::current();
     let availability = body.to_vec();
-    let user = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
+    let user = crate::user::get_me::handle::get_me(state.database.as_ref(), bearer.token())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
@@ -52,12 +52,12 @@ pub(crate) async fn solve_rota(
         (StatusCode::FORBIDDEN, "only management may solve a rota".to_string())
     })?;
     let shifts = super::handle::solve_rota(
-        state.database.care_list_shift(),
-        state.database.care_list_whitelist(),
-        state.database.care_list_holiday(),
-        state.database.user_list_user(),
-        state.database.care_list_weight(),
-        state.database.geo_list_geo(),
+        state.database.as_ref(),
+        state.database.as_ref(),
+        state.database.as_ref(),
+        state.database.as_ref(),
+        state.database.as_ref(),
+        state.database.as_ref(),
         &state.motis_url,
         company_id,
         availability,

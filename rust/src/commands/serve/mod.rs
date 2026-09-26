@@ -4,7 +4,6 @@ pub mod frpc;
 pub mod phpfm;
 pub mod spring;
 pub mod web;
-pub mod database;
 
 use axum::extract::Request;
 use axum::middleware::Next;
@@ -14,7 +13,7 @@ use std::time::Instant;
 
 #[derive(Clone)]
 pub struct AppState {
-    pub database: std::sync::Arc<database::Database>,
+    pub database: std::sync::Arc<crate::file::FileDbService>,
     pub geo_database_url: String,
     pub motis_url: String,
     pub fs_url: String,

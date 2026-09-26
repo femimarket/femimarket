@@ -7,7 +7,6 @@ use axum_extra::TypedHeader;
 
 use crate::care::list_holiday::CareListHoliday;
 use crate::commands::serve::AppState;
-use crate::user::list_user::UserListUser;
 
 pub(crate) fn route() -> Router<AppState> {
     Router::new().route("/list-holiday", axum::routing::get(list_holiday))
@@ -33,22 +32,8 @@ pub(crate) async fn list_holiday(
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
 ) -> Result<axum::response::Response, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let user = crate::user::get_me::handle::get_me(state.database.user_list_user(), bearer.token())
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", tracing::field::display(&error));
-            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
-        })?
-        .ok_or_else(|| {
-            span.record("status", 401).record("message", "no user with this password");
-            (StatusCode::UNAUTHORIZED, "no user with this password".to_string())
-        })?;
-    span.record("user", tracing::field::display(&user.id));
-    if user.user_type != UserListUser::USER_TYPE_MANAGEMENT {
-        span.record("status", 403).record("message", "only management may list every holiday");
-        return Err((StatusCode::FORBIDDEN, "only management may list every holiday".to_string()));
-    }
-    let holidays = super::handle::list_holiday(state.database.care_list_holiday())
+    crate::user::middleware::require_management(state.database.as_ref(), bearer.token(), &span, "only management may list every holiday").await?;
+    let holidays = super::handle::list_holiday(state.database.as_ref())
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));

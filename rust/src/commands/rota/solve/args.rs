@@ -46,7 +46,13 @@ pub async fn args(
     let shifts = found_shifts[..shift_count]
         .iter()
         .map(|shift| unsafe { shift.assume_init_read() })
-        .filter(|shift| shift.status == CareListShift::STATUS_TRUE && availability.contains(&shift.availability))
+        .flat_map(|shift| {
+            availability.iter().filter(move |slot| shift.availability & (1 << *slot) != 0).map(move |slot| {
+                let mut visit = shift;
+                visit.availability = 1 << *slot;
+                visit
+            })
+        })
         .collect::<Vec<_>>();
     let mut found_users = unsafe { Box::<[std::mem::MaybeUninit<UserListUser>; 1000]>::new_uninit().assume_init() };
     let user_count = user_db_service

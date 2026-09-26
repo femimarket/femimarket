@@ -1,23 +1,24 @@
 //! care-service: the rota database and its solver, served and scripted.
 
-pub mod assign_shifts;
-pub mod assigned_to;
 pub mod create_rota;
 pub mod get_my_rota;
 pub mod get_rota;
+pub mod list_org_rota_shift;
+pub mod get_rota_shift;
+pub mod list_org_shift;
+pub mod list_org_whitelist;
+pub mod list_rota_shift;
+pub mod list_service_user_shift;
 pub mod get_shift;
-pub mod get_whitelists;
-pub mod list_assigned_to;
+pub mod list_my_rota_shift;
 pub mod list_holiday;
 pub mod list_nearby_shift;
 pub mod list_rota;
-pub mod list_service_user_shift;
 pub mod list_shift;
 pub mod list_weight;
 pub mod list_whitelist;
 pub mod solve_rota;
 pub mod update_shift_rule;
-pub mod update_shift_status;
 // pub mod assignment_types;
 // pub mod assignments;
 // pub mod blacklisted_workers;
@@ -38,7 +39,6 @@ pub mod weekly_hours;
 // pub mod preferred_workers;
 pub mod public_postcodes;
 // pub mod packages;
-pub mod rota;
 // pub mod staffs;
 // pub mod supervisions;
 // pub mod supervisors;
@@ -265,23 +265,24 @@ pub async fn retime_shift(
 
 #[derive(utoipa::OpenApi)]
 #[openapi(info(title = "care-service"), paths(
-    assign_shifts::route::assign_shifts,
-    assigned_to::route::assigned_to,
     create_rota::route::create_rota,
     get_my_rota::route::get_my_rota,
     get_rota::route::get_rota,
     get_shift::route::get_shift,
-    get_whitelists::route::get_whitelists,
-    list_assigned_to::route::list_assigned_to,
+    list_my_rota_shift::route::list_my_rota_shift,
+    list_rota_shift::route::list_rota_shift,
     list_holiday::route::list_holiday,
     list_nearby_shift::route::list_nearby_shift,
     list_rota::route::list_rota,
+    list_org_rota_shift::route::list_org_rota_shift,
+    get_rota_shift::route::get_rota_shift,
+    list_org_shift::route::list_org_shift,
+    list_org_whitelist::route::list_org_whitelist,
     list_service_user_shift::route::list_service_user_shift,
     list_shift::route::list_shift,
     list_weight::route::list_weight,
     list_whitelist::route::list_whitelist,
     solve_rota::route::solve_rota,
     update_shift_rule::route::update_shift_rule,
-    update_shift_status::route::update_shift_status,
 ))]
 pub struct ApiDoc;
