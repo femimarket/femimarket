@@ -125,6 +125,28 @@ impl UserListMeta {
             && Self::passes(ops, Self::FIELD_STAFF_CALL_PER_DAY, self.staff_call_per_day, wanted.staff_call_per_day)
             && Self::passes_text(ops, Self::FIELD_USERNAME, &self.username, &wanted.username)
     }
+
+    pub fn list_meta(&mut self) {}
+
+    pub fn post_list_meta(&mut self) {}
+
+    pub fn put_list_meta(&mut self) {}
+
+    pub fn patch_list_meta_user_id(&mut self) {}
+
+    pub fn patch_list_meta_availability(&mut self) {}
+
+    pub fn patch_list_meta_break_mins(&mut self) {}
+
+    pub fn patch_list_meta_break_required_after_mins(&mut self) {}
+
+    pub fn patch_list_meta_transport(&mut self) {}
+
+    pub fn patch_list_meta_distinct_staff_per_day(&mut self) {}
+
+    pub fn patch_list_meta_staff_call_per_day(&mut self) {}
+
+    pub fn patch_list_meta_username(&mut self) {}
 }
 
 pub const KIND_USER_LIST_META: u8 = 22;

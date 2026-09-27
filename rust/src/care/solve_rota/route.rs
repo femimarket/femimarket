@@ -6,7 +6,7 @@ use axum_extra::headers::authorization::Bearer;
 use axum_extra::headers::Authorization;
 use axum_extra::TypedHeader;
 
-use crate::care::list_rota_shift::CareListRotaShift;
+use crate::care::list_shift::CareListShift;
 use crate::care::solve_rota::CareSolveRota;
 use crate::commands::serve::AppState;
 use crate::user::list_org_link::UserListOrgLink;
@@ -85,6 +85,6 @@ pub(crate) async fn solve_rota(
         (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
     })?;
     span.record("status", 200);
-    let bytes = unsafe { std::slice::from_raw_parts(rota_shifts.as_ptr() as *const u8, rota_shifts.len() * std::mem::size_of::<CareListRotaShift>()) };
+    let bytes = unsafe { std::slice::from_raw_parts(rota_shifts.as_ptr() as *const u8, rota_shifts.len() * std::mem::size_of::<CareListShift>()) };
     Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
 }

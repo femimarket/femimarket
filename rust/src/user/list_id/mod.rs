@@ -54,6 +54,18 @@ impl UserListId {
             && Self::passes(ops, Self::FIELD_USER_TYPE, self.user_type, wanted.user_type)
             && Self::passes(ops, Self::FIELD_PASSWORD, self.password, wanted.password)
     }
+
+    pub fn list_id(&mut self) {
+        self.password = [0; 32];
+    }
+
+    pub fn post_list_id(&mut self) {}
+
+    pub fn put_list_id(&mut self) {}
+
+    pub fn patch_list_id_user_type(&mut self) {}
+
+    pub fn patch_list_id_password(&mut self) {}
 }
 
 pub const KIND_USER_LIST_ID: u8 = 18;

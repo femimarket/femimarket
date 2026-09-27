@@ -57,6 +57,14 @@ impl UserListOrg {
         Self::passes(ops, Self::FIELD_ID, self.id, wanted.id)
             && Self::passes_text(ops, Self::FIELD_NAME, &self.name, &wanted.name)
     }
+
+    pub fn list_org(&mut self) {}
+
+    pub fn post_list_org(&mut self) {}
+
+    pub fn put_list_org(&mut self) {}
+
+    pub fn patch_list_org_name(&mut self) {}
 }
 
 pub const KIND_USER_LIST_ORG: u8 = 17;

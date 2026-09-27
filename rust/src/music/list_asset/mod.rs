@@ -70,6 +70,18 @@ impl MusicListAsset {
             && Self::passes(ops, Self::FIELD_ASSET_TYPE, self.asset_type, wanted.asset_type)
             && Self::passes_text(ops, Self::FIELD_NAME, &self.name, &wanted.name)
     }
+
+    pub fn list_asset(&mut self) {}
+
+    pub fn post_list_asset(&mut self) {}
+
+    pub fn put_list_asset(&mut self) {}
+
+    pub fn patch_list_asset_user_id(&mut self) {}
+
+    pub fn patch_list_asset_asset_type(&mut self) {}
+
+    pub fn patch_list_asset_name(&mut self) {}
 }
 
 pub const KIND_MUSIC_LIST_ASSET: u8 = 8;

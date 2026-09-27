@@ -61,6 +61,16 @@ impl MusicListLine {
             && Self::passes(ops, Self::FIELD_LYRICS_ID, self.lyrics_id, wanted.lyrics_id)
             && Self::passes_text(ops, Self::FIELD_TEXT, &self.text, &wanted.text)
     }
+
+    pub fn list_line(&mut self) {}
+
+    pub fn post_list_line(&mut self) {}
+
+    pub fn put_list_line(&mut self) {}
+
+    pub fn patch_list_line_lyrics_id(&mut self) {}
+
+    pub fn patch_list_line_text(&mut self) {}
 }
 
 pub const KIND_MUSIC_LIST_LINE: u8 = 16;

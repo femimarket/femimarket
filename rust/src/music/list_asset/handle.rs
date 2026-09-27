@@ -16,6 +16,7 @@ pub(crate) async fn list_asset(db_service: &impl DbService, wanted: &MusicListAs
         )
         .await
         .map_err(|error| format!("{error:?}"))?;
+    found[..count].iter_mut().for_each(|asset| unsafe { asset.assume_init_mut() }.list_asset());
     Ok(found[..count].iter().map(|asset| unsafe { asset.assume_init_read() }).collect())
 }
 
@@ -48,6 +49,7 @@ pub(crate) async fn post_list_asset(
     asset.name = name_bytes;
     db_service.create_with_id(unsafe { std::slice::from_raw_parts((&asset as *const MusicListAsset) as *const u8, std::mem::size_of::<MusicListAsset>()) }).await.map_err(|error| format!("{error:?}"))?;
     next_id.commit();
+    asset.post_list_asset();
     Ok(asset)
 }
 
@@ -56,6 +58,7 @@ pub(crate) async fn put_list_asset(db_service: &impl DbService, body: MusicListA
         Some(_) => {
             let mut asset = body;
             asset.kind = u16::from(KIND_MUSIC_LIST_ASSET);
+            asset.put_list_asset();
             db_service.update_with_id(asset.id, unsafe { std::slice::from_raw_parts((&asset as *const MusicListAsset) as *const u8, std::mem::size_of::<MusicListAsset>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -67,6 +70,7 @@ pub(crate) async fn patch_list_asset_user_id(db_service: &impl DbService, id: u6
     match db_service.id::<MusicListAsset>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut asset) => {
             asset.user_id = user_id;
+            asset.patch_list_asset_user_id();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&asset as *const MusicListAsset) as *const u8, std::mem::size_of::<MusicListAsset>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -78,6 +82,7 @@ pub(crate) async fn patch_list_asset_asset_type(db_service: &impl DbService, id:
     match db_service.id::<MusicListAsset>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut asset) => {
             asset.asset_type = asset_type;
+            asset.patch_list_asset_asset_type();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&asset as *const MusicListAsset) as *const u8, std::mem::size_of::<MusicListAsset>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -89,6 +94,7 @@ pub(crate) async fn patch_list_asset_name(db_service: &impl DbService, id: u64, 
     match db_service.id::<MusicListAsset>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut asset) => {
             asset.name = name;
+            asset.patch_list_asset_name();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&asset as *const MusicListAsset) as *const u8, std::mem::size_of::<MusicListAsset>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }

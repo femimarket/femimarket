@@ -10,7 +10,7 @@ pub mod route;
 
 #[repr(C, align(64))]
 #[derive(Debug, Clone, Copy)]
-pub struct CareListShift {
+pub struct CareListSlot {
     pub id: u64,
     pub kind: u16,
     _header_pad: [u8; 6],
@@ -29,12 +29,12 @@ pub struct CareListShift {
     pub staffs_early_leave_count: u8,
     pub staffs_required: u8,
     pub availability: u8,
-    pub shift_type: u8,
+    pub slot_type: u8,
     pub gender: u8,
     _pad: [u8; 16],
 }
 
-impl CareListShift {
+impl CareListSlot {
     pub const AVAILABILITY_MONDAY_MORNING: u8 = 0;
     pub const AVAILABILITY_MONDAY_LUNCH: u8 = 1;
     pub const AVAILABILITY_MONDAY_TEA: u8 = 2;
@@ -73,21 +73,21 @@ impl CareListShift {
     pub const AVAILABILITY_NOT_AVAILABLE: u8 = 35;
     pub const MASK_AVAILABILITY_NOT_AVAILABLE: u8 = 0x80;
 
-    pub const SHIFT_TYPE_BREAKFAST30: u8 = 0;
-    pub const SHIFT_TYPE_BREAKFAST45: u8 = 1;
-    pub const SHIFT_TYPE_BREAKFAST60: u8 = 2;
-    pub const SHIFT_TYPE_LUNCH30: u8 = 3;
-    pub const SHIFT_TYPE_LUNCH45: u8 = 4;
-    pub const SHIFT_TYPE_LUNCH60: u8 = 5;
-    pub const SHIFT_TYPE_TEA30: u8 = 6;
-    pub const SHIFT_TYPE_TEA45: u8 = 7;
-    pub const SHIFT_TYPE_TEA60: u8 = 8;
-    pub const SHIFT_TYPE_BEDTIME30: u8 = 9;
-    pub const SHIFT_TYPE_BEDTIME45: u8 = 10;
-    pub const SHIFT_TYPE_BEDTIME60: u8 = 11;
-    pub const SHIFT_TYPE_LONG_HOURS: u8 = 12;
-    pub const SHIFT_TYPE_WAKING_NIGHT: u8 = 13;
-    pub const SHIFT_TYPE_LIVE_IN: u8 = 14;
+    pub const SLOT_TYPE_BREAKFAST30: u8 = 0;
+    pub const SLOT_TYPE_BREAKFAST45: u8 = 1;
+    pub const SLOT_TYPE_BREAKFAST60: u8 = 2;
+    pub const SLOT_TYPE_LUNCH30: u8 = 3;
+    pub const SLOT_TYPE_LUNCH45: u8 = 4;
+    pub const SLOT_TYPE_LUNCH60: u8 = 5;
+    pub const SLOT_TYPE_TEA30: u8 = 6;
+    pub const SLOT_TYPE_TEA45: u8 = 7;
+    pub const SLOT_TYPE_TEA60: u8 = 8;
+    pub const SLOT_TYPE_BEDTIME30: u8 = 9;
+    pub const SLOT_TYPE_BEDTIME45: u8 = 10;
+    pub const SLOT_TYPE_BEDTIME60: u8 = 11;
+    pub const SLOT_TYPE_LONG_HOURS: u8 = 12;
+    pub const SLOT_TYPE_WAKING_NIGHT: u8 = 13;
+    pub const SLOT_TYPE_LIVE_IN: u8 = 14;
 
     pub const GENDER_FEMALE: u8 = 0;
     pub const GENDER_MALE: u8 = 1;
@@ -115,7 +115,7 @@ impl CareListShift {
     pub const FIELD_STAFFS_EARLY_LEAVE_COUNT: u32 = 13;
     pub const FIELD_STAFFS_REQUIRED: u32 = 14;
     pub const FIELD_AVAILABILITY: u32 = 15;
-    pub const FIELD_SHIFT_TYPE: u32 = 16;
+    pub const FIELD_SLOT_TYPE: u32 = 16;
     pub const FIELD_GENDER: u32 = 17;
 
     pub fn passes<T: PartialOrd>(ops: u64, field: u32, actual: T, wanted: T) -> bool {
@@ -147,9 +147,51 @@ impl CareListShift {
             && Self::passes(ops, Self::FIELD_STAFFS_EARLY_LEAVE_COUNT, self.staffs_early_leave_count, wanted.staffs_early_leave_count)
             && Self::passes(ops, Self::FIELD_STAFFS_REQUIRED, self.staffs_required, wanted.staffs_required)
             && Self::passes(ops, Self::FIELD_AVAILABILITY, self.availability, wanted.availability)
-            && Self::passes(ops, Self::FIELD_SHIFT_TYPE, self.shift_type, wanted.shift_type)
+            && Self::passes(ops, Self::FIELD_SLOT_TYPE, self.slot_type, wanted.slot_type)
             && Self::passes(ops, Self::FIELD_GENDER, self.gender, wanted.gender)
     }
+
+    pub fn list_slot(&mut self) {}
+
+    pub fn get_list_slot(&mut self) {}
+
+    pub fn post_list_slot(&mut self) {}
+
+    pub fn put_list_slot(&mut self) {}
+
+    pub fn patch_list_slot_user_id(&mut self) {}
+
+    pub fn patch_list_slot_start_time(&mut self) {}
+
+    pub fn patch_list_slot_end_time(&mut self) {}
+
+    pub fn patch_list_slot_duration_mins(&mut self) {}
+
+    pub fn patch_list_slot_earliest_start(&mut self) {}
+
+    pub fn patch_list_slot_latest_start(&mut self) {}
+
+    pub fn patch_list_slot_ideal_start(&mut self) {}
+
+    pub fn patch_list_slot_permissioned_from(&mut self) {}
+
+    pub fn patch_list_slot_permissioned_to(&mut self) {}
+
+    pub fn patch_list_slot_weight(&mut self) {}
+
+    pub fn patch_list_slot_max_late_mins(&mut self) {}
+
+    pub fn patch_list_slot_max_early_leave_min(&mut self) {}
+
+    pub fn patch_list_slot_staffs_early_leave_count(&mut self) {}
+
+    pub fn patch_list_slot_staffs_required(&mut self) {}
+
+    pub fn patch_list_slot_availability(&mut self) {}
+
+    pub fn patch_list_slot_slot_type(&mut self) {}
+
+    pub fn patch_list_slot_gender(&mut self) {}
 }
 
-pub const KIND_CARE_LIST_SHIFT: u8 = 1;
+pub const KIND_CARE_LIST_SLOT: u8 = 1;

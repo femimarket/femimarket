@@ -1,10 +1,11 @@
 //! care-service: the rota database and its solver, served and scripted.
 
-pub mod list_rota_shift;
+pub mod list_doc;
+pub mod list_shift;
 pub mod list_holiday;
 pub mod list_nearby_shift;
 pub mod list_rota;
-pub mod list_shift;
+pub mod list_slot;
 pub mod list_weight;
 pub mod list_whitelist;
 pub mod solve_rota;
@@ -254,15 +255,21 @@ pub async fn retime_shift(
 
 #[derive(utoipa::OpenApi)]
 #[openapi(info(title = "care-service"), paths(
-    list_rota_shift::route::list_rota_shift,
-    list_rota_shift::route::post_list_rota_shift,
-    list_rota_shift::route::put_list_rota_shift,
-    list_rota_shift::route::patch_list_rota_shift_rota_id,
-    list_rota_shift::route::patch_list_rota_shift_staff_id,
-    list_rota_shift::route::patch_list_rota_shift_shift_id,
-    list_rota_shift::route::patch_list_rota_shift_start_time,
-    list_rota_shift::route::patch_list_rota_shift_end_time,
-    list_rota_shift::route::patch_list_rota_shift_status,
+    list_doc::route::list_doc,
+    list_doc::route::post_list_doc,
+    list_doc::route::put_list_doc,
+    list_doc::route::patch_list_doc_user_id,
+    list_doc::route::patch_list_doc_b_id,
+    list_doc::route::patch_list_doc_doc_type,
+    list_shift::route::list_shift,
+    list_shift::route::post_list_shift,
+    list_shift::route::put_list_shift,
+    list_shift::route::patch_list_shift_rota_id,
+    list_shift::route::patch_list_shift_staff_id,
+    list_shift::route::patch_list_shift_slot_id,
+    list_shift::route::patch_list_shift_start_time,
+    list_shift::route::patch_list_shift_end_time,
+    list_shift::route::patch_list_shift_status,
     list_holiday::route::list_holiday,
     list_holiday::route::post_list_holiday,
     list_holiday::route::put_list_holiday,
@@ -277,26 +284,26 @@ pub async fn retime_shift(
     list_rota::route::patch_list_rota_user_id,
     list_rota::route::patch_list_rota_second3,
     list_rota::route::patch_list_rota_note,
-    list_shift::route::list_shift,
-    list_shift::route::post_list_shift,
-    list_shift::route::put_list_shift,
-    list_shift::route::patch_list_shift_user_id,
-    list_shift::route::patch_list_shift_start_time,
-    list_shift::route::patch_list_shift_end_time,
-    list_shift::route::patch_list_shift_duration_mins,
-    list_shift::route::patch_list_shift_earliest_start,
-    list_shift::route::patch_list_shift_latest_start,
-    list_shift::route::patch_list_shift_ideal_start,
-    list_shift::route::patch_list_shift_permissioned_from,
-    list_shift::route::patch_list_shift_permissioned_to,
-    list_shift::route::patch_list_shift_weight,
-    list_shift::route::patch_list_shift_max_late_mins,
-    list_shift::route::patch_list_shift_max_early_leave_min,
-    list_shift::route::patch_list_shift_staffs_early_leave_count,
-    list_shift::route::patch_list_shift_staffs_required,
-    list_shift::route::patch_list_shift_availability,
-    list_shift::route::patch_list_shift_shift_type,
-    list_shift::route::patch_list_shift_gender,
+    list_slot::route::list_slot,
+    list_slot::route::post_list_slot,
+    list_slot::route::put_list_slot,
+    list_slot::route::patch_list_slot_user_id,
+    list_slot::route::patch_list_slot_start_time,
+    list_slot::route::patch_list_slot_end_time,
+    list_slot::route::patch_list_slot_duration_mins,
+    list_slot::route::patch_list_slot_earliest_start,
+    list_slot::route::patch_list_slot_latest_start,
+    list_slot::route::patch_list_slot_ideal_start,
+    list_slot::route::patch_list_slot_permissioned_from,
+    list_slot::route::patch_list_slot_permissioned_to,
+    list_slot::route::patch_list_slot_weight,
+    list_slot::route::patch_list_slot_max_late_mins,
+    list_slot::route::patch_list_slot_max_early_leave_min,
+    list_slot::route::patch_list_slot_staffs_early_leave_count,
+    list_slot::route::patch_list_slot_staffs_required,
+    list_slot::route::patch_list_slot_availability,
+    list_slot::route::patch_list_slot_slot_type,
+    list_slot::route::patch_list_slot_gender,
     list_weight::route::list_weight,
     list_weight::route::post_list_weight,
     list_weight::route::put_list_weight,

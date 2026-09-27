@@ -15,6 +15,7 @@ pub(crate) async fn list_meta(db_service: &impl DbService, wanted: &UserListMeta
         )
         .await
         .map_err(|error| format!("{error:?}"))?;
+    found[..count].iter_mut().for_each(|meta| unsafe { meta.assume_init_mut() }.list_meta());
     Ok(found[..count].iter().map(|meta| unsafe { meta.assume_init_read() }).collect())
 }
 
@@ -25,6 +26,7 @@ pub(crate) async fn post_list_meta(db_service: &(impl DbService + IdService), bo
     meta.kind = u16::from(KIND_USER_LIST_META);
     db_service.create_with_id(unsafe { std::slice::from_raw_parts((&meta as *const UserListMeta) as *const u8, std::mem::size_of::<UserListMeta>()) }).await.map_err(|error| format!("{error:?}"))?;
     next_id.commit();
+    meta.post_list_meta();
     Ok(meta)
 }
 
@@ -33,6 +35,7 @@ pub(crate) async fn put_list_meta(db_service: &impl DbService, body: UserListMet
         Some(_) => {
             let mut meta = body;
             meta.kind = u16::from(KIND_USER_LIST_META);
+            meta.put_list_meta();
             db_service.update_with_id(meta.id, unsafe { std::slice::from_raw_parts((&meta as *const UserListMeta) as *const u8, std::mem::size_of::<UserListMeta>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -44,6 +47,7 @@ pub(crate) async fn patch_list_meta_user_id(db_service: &impl DbService, id: u64
     match db_service.id::<UserListMeta>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut meta) => {
             meta.user_id = user_id;
+            meta.patch_list_meta_user_id();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&meta as *const UserListMeta) as *const u8, std::mem::size_of::<UserListMeta>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -55,6 +59,7 @@ pub(crate) async fn patch_list_meta_availability(db_service: &impl DbService, id
     match db_service.id::<UserListMeta>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut meta) => {
             meta.availability = availability;
+            meta.patch_list_meta_availability();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&meta as *const UserListMeta) as *const u8, std::mem::size_of::<UserListMeta>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -66,6 +71,7 @@ pub(crate) async fn patch_list_meta_break_mins(db_service: &impl DbService, id: 
     match db_service.id::<UserListMeta>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut meta) => {
             meta.break_mins = break_mins;
+            meta.patch_list_meta_break_mins();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&meta as *const UserListMeta) as *const u8, std::mem::size_of::<UserListMeta>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -77,6 +83,7 @@ pub(crate) async fn patch_list_meta_break_required_after_mins(db_service: &impl 
     match db_service.id::<UserListMeta>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut meta) => {
             meta.break_required_after_mins = break_required_after_mins;
+            meta.patch_list_meta_break_required_after_mins();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&meta as *const UserListMeta) as *const u8, std::mem::size_of::<UserListMeta>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -88,6 +95,7 @@ pub(crate) async fn patch_list_meta_transport(db_service: &impl DbService, id: u
     match db_service.id::<UserListMeta>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut meta) => {
             meta.transport = transport;
+            meta.patch_list_meta_transport();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&meta as *const UserListMeta) as *const u8, std::mem::size_of::<UserListMeta>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -99,6 +107,7 @@ pub(crate) async fn patch_list_meta_distinct_staff_per_day(db_service: &impl DbS
     match db_service.id::<UserListMeta>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut meta) => {
             meta.distinct_staff_per_day = distinct_staff_per_day;
+            meta.patch_list_meta_distinct_staff_per_day();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&meta as *const UserListMeta) as *const u8, std::mem::size_of::<UserListMeta>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -110,6 +119,7 @@ pub(crate) async fn patch_list_meta_staff_call_per_day(db_service: &impl DbServi
     match db_service.id::<UserListMeta>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut meta) => {
             meta.staff_call_per_day = staff_call_per_day;
+            meta.patch_list_meta_staff_call_per_day();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&meta as *const UserListMeta) as *const u8, std::mem::size_of::<UserListMeta>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -121,6 +131,7 @@ pub(crate) async fn patch_list_meta_username(db_service: &impl DbService, id: u6
     match db_service.id::<UserListMeta>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut meta) => {
             meta.username = username;
+            meta.patch_list_meta_username();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&meta as *const UserListMeta) as *const u8, std::mem::size_of::<UserListMeta>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }

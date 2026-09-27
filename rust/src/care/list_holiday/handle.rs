@@ -15,6 +15,7 @@ pub(crate) async fn list_holiday(db_service: &impl DbService, wanted: &CareListH
         )
         .await
         .map_err(|error| format!("{error:?}"))?;
+    found[..count].iter_mut().for_each(|holiday| unsafe { holiday.assume_init_mut() }.list_holiday());
     let mut holidays = found[..count].iter().map(|holiday| unsafe { holiday.assume_init_read() }).collect::<Vec<_>>();
     holidays.sort_by_key(|holiday| holiday.id);
     Ok(holidays)
@@ -27,6 +28,7 @@ pub(crate) async fn post_list_holiday(db_service: &(impl DbService + IdService),
     holiday.kind = u16::from(KIND_CARE_LIST_HOLIDAY);
     db_service.create_with_id(unsafe { std::slice::from_raw_parts((&holiday as *const CareListHoliday) as *const u8, std::mem::size_of::<CareListHoliday>()) }).await.map_err(|error| format!("{error:?}"))?;
     next_id.commit();
+    holiday.post_list_holiday();
     Ok(holiday)
 }
 
@@ -35,6 +37,7 @@ pub(crate) async fn put_list_holiday(db_service: &impl DbService, body: CareList
         Some(_) => {
             let mut holiday = body;
             holiday.kind = u16::from(KIND_CARE_LIST_HOLIDAY);
+            holiday.put_list_holiday();
             db_service.update_with_id(holiday.id, unsafe { std::slice::from_raw_parts((&holiday as *const CareListHoliday) as *const u8, std::mem::size_of::<CareListHoliday>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -46,6 +49,7 @@ pub(crate) async fn patch_list_holiday_staff_id(db_service: &impl DbService, id:
     match db_service.id::<CareListHoliday>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut holiday) => {
             holiday.staff_id = staff_id;
+            holiday.patch_list_holiday_staff_id();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&holiday as *const CareListHoliday) as *const u8, std::mem::size_of::<CareListHoliday>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -57,6 +61,7 @@ pub(crate) async fn patch_list_holiday_availability(db_service: &impl DbService,
     match db_service.id::<CareListHoliday>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut holiday) => {
             holiday.availability = availability;
+            holiday.patch_list_holiday_availability();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&holiday as *const CareListHoliday) as *const u8, std::mem::size_of::<CareListHoliday>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -68,6 +73,7 @@ pub(crate) async fn patch_list_holiday_is_on(db_service: &impl DbService, id: u6
     match db_service.id::<CareListHoliday>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut holiday) => {
             holiday.is_on = is_on;
+            holiday.patch_list_holiday_is_on();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&holiday as *const CareListHoliday) as *const u8, std::mem::size_of::<CareListHoliday>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -79,6 +85,7 @@ pub(crate) async fn patch_list_holiday_reason(db_service: &impl DbService, id: u
     match db_service.id::<CareListHoliday>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut holiday) => {
             holiday.reason = reason;
+            holiday.patch_list_holiday_reason();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&holiday as *const CareListHoliday) as *const u8, std::mem::size_of::<CareListHoliday>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }

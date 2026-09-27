@@ -11,6 +11,10 @@ impl Database {
         })
     }
 
+    pub fn care_list_doc(&self) -> &FileDbService {
+        &self._64
+    }
+
     pub fn care_list_rota(&self) -> &FileDbService {
         &self._64
     }
@@ -23,7 +27,7 @@ impl Database {
         &self._64
     }
 
-    pub fn care_list_shift(&self) -> &FileDbService {
+    pub fn care_list_slot(&self) -> &FileDbService {
         &self._64
     }
 
@@ -31,7 +35,7 @@ impl Database {
         &self._64
     }
 
-    pub fn care_list_rota_shift(&self) -> &FileDbService {
+    pub fn care_list_shift(&self) -> &FileDbService {
         &self._64
     }
 
@@ -88,10 +92,6 @@ impl Database {
     }
 
     pub fn user_list_address(&self) -> &FileDbService {
-        &self._64
-    }
-
-    pub fn history_log(&self) -> &FileDbService {
         &self._64
     }
 

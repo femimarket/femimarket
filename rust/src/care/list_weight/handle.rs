@@ -15,6 +15,7 @@ pub(crate) async fn list_weight(db_service: &impl DbService, wanted: &CareListWe
         )
         .await
         .map_err(|error| format!("{error:?}"))?;
+    found[..count].iter_mut().for_each(|weight| unsafe { weight.assume_init_mut() }.list_weight());
     let mut weights = found[..count].iter().map(|weight| unsafe { weight.assume_init_read() }).collect::<Vec<_>>();
     weights.sort_by_key(|weight| weight.id);
     Ok(weights)
@@ -27,6 +28,7 @@ pub(crate) async fn post_list_weight(db_service: &(impl DbService + IdService), 
     weight.kind = u16::from(KIND_CARE_LIST_WEIGHT);
     db_service.create_with_id(unsafe { std::slice::from_raw_parts((&weight as *const CareListWeight) as *const u8, std::mem::size_of::<CareListWeight>()) }).await.map_err(|error| format!("{error:?}"))?;
     next_id.commit();
+    weight.post_list_weight();
     Ok(weight)
 }
 
@@ -35,6 +37,7 @@ pub(crate) async fn put_list_weight(db_service: &impl DbService, body: CareListW
         Some(_) => {
             let mut weight = body;
             weight.kind = u16::from(KIND_CARE_LIST_WEIGHT);
+            weight.put_list_weight();
             db_service.update_with_id(weight.id, unsafe { std::slice::from_raw_parts((&weight as *const CareListWeight) as *const u8, std::mem::size_of::<CareListWeight>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -46,6 +49,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_uncovered_high_priority_mul
     match db_service.id::<CareListWeight>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut weight) => {
             weight.weight_penalty_uncovered_high_priority_multiplier = weight_penalty_uncovered_high_priority_multiplier;
+            weight.patch_list_weight_weight_penalty_uncovered_high_priority_multiplier();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&weight as *const CareListWeight) as *const u8, std::mem::size_of::<CareListWeight>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -57,6 +61,7 @@ pub(crate) async fn patch_list_weight_weight_min_same_client_gap_mins(db_service
     match db_service.id::<CareListWeight>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut weight) => {
             weight.weight_min_same_client_gap_mins = weight_min_same_client_gap_mins;
+            weight.patch_list_weight_weight_min_same_client_gap_mins();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&weight as *const CareListWeight) as *const u8, std::mem::size_of::<CareListWeight>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -68,6 +73,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_non_preferred_worker(db_ser
     match db_service.id::<CareListWeight>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut weight) => {
             weight.weight_penalty_non_preferred_worker = weight_penalty_non_preferred_worker;
+            weight.patch_list_weight_weight_penalty_non_preferred_worker();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&weight as *const CareListWeight) as *const u8, std::mem::size_of::<CareListWeight>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -79,6 +85,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_partial_double_up(db_servic
     match db_service.id::<CareListWeight>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut weight) => {
             weight.weight_penalty_partial_double_up = weight_penalty_partial_double_up;
+            weight.patch_list_weight_weight_penalty_partial_double_up();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&weight as *const CareListWeight) as *const u8, std::mem::size_of::<CareListWeight>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -90,6 +97,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_early_leave(db_s
     match db_service.id::<CareListWeight>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut weight) => {
             weight.weight_penalty_per_minute_early_leave = weight_penalty_per_minute_early_leave;
+            weight.patch_list_weight_weight_penalty_per_minute_early_leave();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&weight as *const CareListWeight) as *const u8, std::mem::size_of::<CareListWeight>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -101,6 +109,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_late(db_service:
     match db_service.id::<CareListWeight>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut weight) => {
             weight.weight_penalty_per_minute_late = weight_penalty_per_minute_late;
+            weight.patch_list_weight_weight_penalty_per_minute_late();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&weight as *const CareListWeight) as *const u8, std::mem::size_of::<CareListWeight>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -112,6 +121,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_permissioned_str
     match db_service.id::<CareListWeight>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut weight) => {
             weight.weight_penalty_per_minute_permissioned_stretch = weight_penalty_per_minute_permissioned_stretch;
+            weight.patch_list_weight_weight_penalty_per_minute_permissioned_stretch();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&weight as *const CareListWeight) as *const u8, std::mem::size_of::<CareListWeight>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -123,6 +133,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_start_moved(db_s
     match db_service.id::<CareListWeight>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut weight) => {
             weight.weight_penalty_per_minute_start_moved = weight_penalty_per_minute_start_moved;
+            weight.patch_list_weight_weight_penalty_per_minute_start_moved();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&weight as *const CareListWeight) as *const u8, std::mem::size_of::<CareListWeight>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -134,6 +145,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_travel(db_servic
     match db_service.id::<CareListWeight>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut weight) => {
             weight.weight_penalty_per_minute_travel = weight_penalty_per_minute_travel;
+            weight.patch_list_weight_weight_penalty_per_minute_travel();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&weight as *const CareListWeight) as *const u8, std::mem::size_of::<CareListWeight>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -145,6 +157,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_taxi_journey(db_service
     match db_service.id::<CareListWeight>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut weight) => {
             weight.weight_penalty_per_taxi_journey = weight_penalty_per_taxi_journey;
+            weight.patch_list_weight_weight_penalty_per_taxi_journey();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&weight as *const CareListWeight) as *const u8, std::mem::size_of::<CareListWeight>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -156,6 +169,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_uncovered_visit(db_service:
     match db_service.id::<CareListWeight>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut weight) => {
             weight.weight_penalty_uncovered_visit = weight_penalty_uncovered_visit;
+            weight.patch_list_weight_weight_penalty_uncovered_visit();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&weight as *const CareListWeight) as *const u8, std::mem::size_of::<CareListWeight>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }

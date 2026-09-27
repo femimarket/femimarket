@@ -14,7 +14,7 @@ pub(crate) async fn list_id(db_service: &impl DbService, wanted: &UserListId, op
         )
         .await
         .map_err(|error| format!("{error:?}"))?;
-    found[..count].iter_mut().for_each(|list_id| unsafe { list_id.assume_init_mut() }.password = [0; 32]);
+    found[..count].iter_mut().for_each(|list_id| unsafe { list_id.assume_init_mut() }.list_id());
     Ok(count)
 }
 
@@ -25,6 +25,7 @@ pub(crate) async fn post_list_id(db_service: &(impl DbService + IdService), body
     list_id.kind = u16::from(KIND_USER_LIST_ID);
     db_service.create_with_id(unsafe { std::slice::from_raw_parts((&list_id as *const UserListId) as *const u8, std::mem::size_of::<UserListId>()) }).await.map_err(|error| format!("{error:?}"))?;
     next_id.commit();
+    list_id.post_list_id();
     Ok(list_id)
 }
 
@@ -33,6 +34,7 @@ pub(crate) async fn put_list_id(db_service: &impl DbService, body: UserListId) -
         Some(_) => {
             let mut list_id = body;
             list_id.kind = u16::from(KIND_USER_LIST_ID);
+            list_id.put_list_id();
             db_service.update_with_id(list_id.id, unsafe { std::slice::from_raw_parts((&list_id as *const UserListId) as *const u8, std::mem::size_of::<UserListId>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -44,6 +46,7 @@ pub(crate) async fn patch_list_id_user_type(db_service: &impl DbService, id: u64
     match db_service.id::<UserListId>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut list_id) => {
             list_id.user_type = user_type;
+            list_id.patch_list_id_user_type();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&list_id as *const UserListId) as *const u8, std::mem::size_of::<UserListId>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -55,6 +58,7 @@ pub(crate) async fn patch_list_id_password(db_service: &impl DbService, id: u64,
     match db_service.id::<UserListId>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut list_id) => {
             list_id.password = password;
+            list_id.patch_list_id_password();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&list_id as *const UserListId) as *const u8, std::mem::size_of::<UserListId>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }

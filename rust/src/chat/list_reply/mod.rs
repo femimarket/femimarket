@@ -44,6 +44,18 @@ impl ChatListReply {
             && Self::passes(ops, Self::FIELD_USER_ID, self.user_id, wanted.user_id)
             && Self::passes(ops, Self::FIELD_BODY_ID, self.body_id, wanted.body_id)
     }
+
+    pub fn list_reply(&mut self) {}
+
+    pub fn post_list_reply(&mut self) {}
+
+    pub fn put_list_reply(&mut self) {}
+
+    pub fn patch_list_reply_post_id(&mut self) {}
+
+    pub fn patch_list_reply_user_id(&mut self) {}
+
+    pub fn patch_list_reply_body_id(&mut self) {}
 }
 
 pub const KIND_CHAT_LIST_REPLY: u8 = 6;

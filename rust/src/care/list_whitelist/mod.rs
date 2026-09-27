@@ -47,6 +47,18 @@ impl CareListWhitelist {
             && Self::passes(ops, Self::FIELD_B_ID, self.b_id, wanted.b_id)
             && Self::passes(ops, Self::FIELD_B_KIND, self.b_kind, wanted.b_kind)
     }
+
+    pub fn list_whitelist(&mut self) {}
+
+    pub fn post_list_whitelist(&mut self) {}
+
+    pub fn put_list_whitelist(&mut self) {}
+
+    pub fn patch_list_whitelist_staff_id(&mut self) {}
+
+    pub fn patch_list_whitelist_b_id(&mut self) {}
+
+    pub fn patch_list_whitelist_b_kind(&mut self) {}
 }
 
 pub const KIND_CARE_LIST_WHITELIST: u8 = 3;

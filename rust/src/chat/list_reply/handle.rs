@@ -15,6 +15,7 @@ pub(crate) async fn list_reply(db_service: &impl DbService, wanted: &ChatListRep
         )
         .await
         .map_err(|error| format!("{error:?}"))?;
+    found[..count].iter_mut().for_each(|reply| unsafe { reply.assume_init_mut() }.list_reply());
     let mut replies = found[..count].iter().map(|reply| unsafe { reply.assume_init_read() }).collect::<Vec<_>>();
     replies.sort_by_key(|reply| reply.id);
     Ok(replies)
@@ -27,6 +28,7 @@ pub(crate) async fn post_list_reply(db_service: &(impl DbService + IdService), b
     reply.kind = u16::from(KIND_CHAT_LIST_REPLY);
     db_service.create_with_id(unsafe { std::slice::from_raw_parts((&reply as *const ChatListReply) as *const u8, std::mem::size_of::<ChatListReply>()) }).await.map_err(|error| format!("{error:?}"))?;
     next_id.commit();
+    reply.post_list_reply();
     Ok(reply)
 }
 
@@ -35,6 +37,7 @@ pub(crate) async fn put_list_reply(db_service: &impl DbService, body: ChatListRe
         Some(_) => {
             let mut reply = body;
             reply.kind = u16::from(KIND_CHAT_LIST_REPLY);
+            reply.put_list_reply();
             db_service.update_with_id(reply.id, unsafe { std::slice::from_raw_parts((&reply as *const ChatListReply) as *const u8, std::mem::size_of::<ChatListReply>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -46,6 +49,7 @@ pub(crate) async fn patch_list_reply_post_id(db_service: &impl DbService, id: u6
     match db_service.id::<ChatListReply>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut reply) => {
             reply.post_id = post_id;
+            reply.patch_list_reply_post_id();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&reply as *const ChatListReply) as *const u8, std::mem::size_of::<ChatListReply>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -57,6 +61,7 @@ pub(crate) async fn patch_list_reply_user_id(db_service: &impl DbService, id: u6
     match db_service.id::<ChatListReply>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut reply) => {
             reply.user_id = user_id;
+            reply.patch_list_reply_user_id();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&reply as *const ChatListReply) as *const u8, std::mem::size_of::<ChatListReply>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -68,6 +73,7 @@ pub(crate) async fn patch_list_reply_body_id(db_service: &impl DbService, id: u6
     match db_service.id::<ChatListReply>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut reply) => {
             reply.body_id = body_id;
+            reply.patch_list_reply_body_id();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&reply as *const ChatListReply) as *const u8, std::mem::size_of::<ChatListReply>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }

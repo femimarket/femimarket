@@ -41,6 +41,16 @@ impl MusicListAssetLink {
             && Self::passes(ops, Self::FIELD_A_ID, self.a_id, wanted.a_id)
             && Self::passes(ops, Self::FIELD_B_ID, self.b_id, wanted.b_id)
     }
+
+    pub fn list_asset_link(&mut self) {}
+
+    pub fn post_list_asset_link(&mut self) {}
+
+    pub fn put_list_asset_link(&mut self) {}
+
+    pub fn patch_list_asset_link_a_id(&mut self) {}
+
+    pub fn patch_list_asset_link_b_id(&mut self) {}
 }
 
 pub const KIND_MUSIC_LIST_ASSET_LINK: u8 = 12;

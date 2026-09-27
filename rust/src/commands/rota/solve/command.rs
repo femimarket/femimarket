@@ -5,17 +5,17 @@ use crate::user::list_meta::UserListMeta;
 use crate::user::list_personal::UserListPersonal;
 
 use crate::care::list_holiday::CareListHoliday;
-use crate::care::list_rota_shift::CareListRotaShift;
 use crate::care::list_shift::CareListShift;
+use crate::care::list_slot::CareListSlot;
 use crate::care::list_weight::CareListWeight;
 use crate::care::list_whitelist::CareListWhitelist;
 
 pub async fn rota(
     rota_id: u64,
-    shifts: Vec<CareListShift>,
+    shifts: Vec<CareListSlot>,
     whitelists: Vec<CareListWhitelist>,
     holidays: Vec<CareListHoliday>,
-    rota_shifts: Vec<CareListRotaShift>,
+    rota_shifts: Vec<CareListShift>,
     addresses: Vec<UserListAddress>,
     personals: Vec<UserListPersonal>,
     metas: Vec<UserListMeta>,
@@ -24,7 +24,7 @@ pub async fn rota(
     weights: Vec<CareListWeight>,
     weight_solver_max_seconds: i32,
     weight_solver_workers: i32,
-) -> Result<Vec<CareListRotaShift>, Box<dyn std::error::Error + Send + Sync>> {
+) -> Result<Vec<CareListShift>, Box<dyn std::error::Error + Send + Sync>> {
     let staffs = whitelists
         .iter()
         .filter(|whitelist| whitelist.b_kind == CareListWhitelist::B_KIND_SHIFT)
@@ -53,7 +53,7 @@ pub async fn rota(
     .await?;
     solved.iter().for_each(|rota_shift| {
         tracing::info!(
-            shift = rota_shift.shift_id,
+            shift = rota_shift.slot_id,
             staff = rota_shift.staff_id,
             start_time = rota_shift.start_time,
             end_time = rota_shift.end_time,

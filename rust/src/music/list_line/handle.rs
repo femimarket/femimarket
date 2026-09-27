@@ -15,6 +15,7 @@ pub(crate) async fn list_line(db_service: &impl DbService, wanted: &MusicListLin
         )
         .await
         .map_err(|error| format!("{error:?}"))?;
+    found[..count].iter_mut().for_each(|line| unsafe { line.assume_init_mut() }.list_line());
     Ok(found[..count].iter().map(|line| unsafe { line.assume_init_read() }).collect())
 }
 
@@ -25,6 +26,7 @@ pub(crate) async fn post_list_line(db_service: &(impl DbService + IdService), bo
     line.kind = u16::from(KIND_MUSIC_LIST_LINE);
     db_service.create_with_id(unsafe { std::slice::from_raw_parts((&line as *const MusicListLine) as *const u8, std::mem::size_of::<MusicListLine>()) }).await.map_err(|error| format!("{error:?}"))?;
     next_id.commit();
+    line.post_list_line();
     Ok(line)
 }
 
@@ -33,6 +35,7 @@ pub(crate) async fn put_list_line(db_service: &impl DbService, body: MusicListLi
         Some(_) => {
             let mut line = body;
             line.kind = u16::from(KIND_MUSIC_LIST_LINE);
+            line.put_list_line();
             db_service.update_with_id(line.id, unsafe { std::slice::from_raw_parts((&line as *const MusicListLine) as *const u8, std::mem::size_of::<MusicListLine>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -44,6 +47,7 @@ pub(crate) async fn patch_list_line_lyrics_id(db_service: &impl DbService, id: u
     match db_service.id::<MusicListLine>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut line) => {
             line.lyrics_id = lyrics_id;
+            line.patch_list_line_lyrics_id();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&line as *const MusicListLine) as *const u8, std::mem::size_of::<MusicListLine>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -55,6 +59,7 @@ pub(crate) async fn patch_list_line_text(db_service: &impl DbService, id: u64, t
     match db_service.id::<MusicListLine>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut line) => {
             line.text = text;
+            line.patch_list_line_text();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&line as *const MusicListLine) as *const u8, std::mem::size_of::<MusicListLine>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }

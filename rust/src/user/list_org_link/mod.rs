@@ -49,6 +49,18 @@ impl UserListOrgLink {
             && Self::passes(ops, Self::FIELD_B_ID, self.b_id, wanted.b_id)
             && Self::passes(ops, Self::FIELD_B_KIND, self.b_kind, wanted.b_kind)
     }
+
+    pub fn list_org_link(&mut self) {}
+
+    pub fn post_list_org_link(&mut self) {}
+
+    pub fn put_list_org_link(&mut self) {}
+
+    pub fn patch_list_org_link_org_id(&mut self) {}
+
+    pub fn patch_list_org_link_b_id(&mut self) {}
+
+    pub fn patch_list_org_link_b_kind(&mut self) {}
 }
 
 pub const KIND_USER_LIST_ORG_LINK: u8 = 19;

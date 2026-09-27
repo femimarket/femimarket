@@ -67,6 +67,20 @@ impl GeoListGeo {
             && Self::passes_text(ops, Self::FIELD_COUNTRY, &self.country, &wanted.country)
             && Self::passes_text(ops, Self::FIELD_POSTCODE, &self.postcode, &wanted.postcode)
     }
+
+    pub fn list_geo(&mut self) {}
+
+    pub fn post_list_geo(&mut self) {}
+
+    pub fn put_list_geo(&mut self) {}
+
+    pub fn patch_list_geo_lat(&mut self) {}
+
+    pub fn patch_list_geo_long(&mut self) {}
+
+    pub fn patch_list_geo_country(&mut self) {}
+
+    pub fn patch_list_geo_postcode(&mut self) {}
 }
 
 pub const KIND_GEO_LIST_GEO: u8 = 7;

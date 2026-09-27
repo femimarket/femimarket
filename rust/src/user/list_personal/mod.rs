@@ -80,6 +80,22 @@ impl UserListPersonal {
             && Self::passes_text(ops, Self::FIELD_FIRST_NAME, &self.first_name, &wanted.first_name)
             && Self::passes_text(ops, Self::FIELD_LAST_NAME, &self.last_name, &wanted.last_name)
     }
+
+    pub fn list_personal(&mut self) {}
+
+    pub fn post_list_personal(&mut self) {}
+
+    pub fn put_list_personal(&mut self) {}
+
+    pub fn patch_list_personal_user_id(&mut self) {}
+
+    pub fn patch_list_personal_date_of_birth(&mut self) {}
+
+    pub fn patch_list_personal_gender(&mut self) {}
+
+    pub fn patch_list_personal_first_name(&mut self) {}
+
+    pub fn patch_list_personal_last_name(&mut self) {}
 }
 
 pub const KIND_USER_LIST_PERSONAL: u8 = 20;

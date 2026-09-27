@@ -136,11 +136,12 @@ pub async fn serve(
         .nest(
             "/api/care",
             Router::new()
-                .merge(crate::care::list_rota_shift::route::route())
+                .merge(crate::care::list_doc::route::route())
+                .merge(crate::care::list_shift::route::route())
                 .merge(crate::care::list_holiday::route::route())
                 .merge(crate::care::list_nearby_shift::route::route())
                 .merge(crate::care::list_rota::route::route())
-                .merge(crate::care::list_shift::route::route())
+                .merge(crate::care::list_slot::route::route())
                 .merge(crate::care::list_weight::route::route())
                 .merge(crate::care::list_whitelist::route::route())
                 .merge(crate::care::solve_rota::route::route()),

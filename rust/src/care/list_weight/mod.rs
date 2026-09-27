@@ -67,6 +67,34 @@ impl CareListWeight {
             && Self::passes(ops, Self::FIELD_WEIGHT_PENALTY_PER_TAXI_JOURNEY, self.weight_penalty_per_taxi_journey, wanted.weight_penalty_per_taxi_journey)
             && Self::passes(ops, Self::FIELD_WEIGHT_PENALTY_UNCOVERED_VISIT, self.weight_penalty_uncovered_visit, wanted.weight_penalty_uncovered_visit)
     }
+
+    pub fn list_weight(&mut self) {}
+
+    pub fn post_list_weight(&mut self) {}
+
+    pub fn put_list_weight(&mut self) {}
+
+    pub fn patch_list_weight_weight_penalty_uncovered_high_priority_multiplier(&mut self) {}
+
+    pub fn patch_list_weight_weight_min_same_client_gap_mins(&mut self) {}
+
+    pub fn patch_list_weight_weight_penalty_non_preferred_worker(&mut self) {}
+
+    pub fn patch_list_weight_weight_penalty_partial_double_up(&mut self) {}
+
+    pub fn patch_list_weight_weight_penalty_per_minute_early_leave(&mut self) {}
+
+    pub fn patch_list_weight_weight_penalty_per_minute_late(&mut self) {}
+
+    pub fn patch_list_weight_weight_penalty_per_minute_permissioned_stretch(&mut self) {}
+
+    pub fn patch_list_weight_weight_penalty_per_minute_start_moved(&mut self) {}
+
+    pub fn patch_list_weight_weight_penalty_per_minute_travel(&mut self) {}
+
+    pub fn patch_list_weight_weight_penalty_per_taxi_journey(&mut self) {}
+
+    pub fn patch_list_weight_weight_penalty_uncovered_visit(&mut self) {}
 }
 
 pub const KIND_CARE_LIST_WEIGHT: u8 = 11;

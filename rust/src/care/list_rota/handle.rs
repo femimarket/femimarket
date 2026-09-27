@@ -15,6 +15,7 @@ pub(crate) async fn list_rota(db_service: &impl DbService, wanted: &CareListRota
         )
         .await
         .map_err(|error| format!("{error:?}"))?;
+    found[..count].iter_mut().for_each(|rota| unsafe { rota.assume_init_mut() }.list_rota());
     let mut rotas = found[..count].iter().map(|rota| unsafe { rota.assume_init_read() }).collect::<Vec<_>>();
     rotas.sort_by_key(|rota| rota.id);
     Ok(rotas)
@@ -28,6 +29,7 @@ pub(crate) async fn post_list_rota(db_service: &(impl DbService + IdService), us
     rota.user_id = user_id;
     db_service.create_with_id(unsafe { std::slice::from_raw_parts((&rota as *const CareListRota) as *const u8, std::mem::size_of::<CareListRota>()) }).await.map_err(|error| format!("{error:?}"))?;
     next_id.commit();
+    rota.post_list_rota();
     Ok(rota)
 }
 
@@ -36,6 +38,7 @@ pub(crate) async fn put_list_rota(db_service: &impl DbService, body: CareListRot
         Some(_) => {
             let mut rota = body;
             rota.kind = u16::from(KIND_CARE_LIST_ROTA);
+            rota.put_list_rota();
             db_service.update_with_id(rota.id, unsafe { std::slice::from_raw_parts((&rota as *const CareListRota) as *const u8, std::mem::size_of::<CareListRota>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -47,6 +50,7 @@ pub(crate) async fn patch_list_rota_user_id(db_service: &impl DbService, id: u64
     match db_service.id::<CareListRota>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut rota) => {
             rota.user_id = user_id;
+            rota.patch_list_rota_user_id();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&rota as *const CareListRota) as *const u8, std::mem::size_of::<CareListRota>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -58,6 +62,7 @@ pub(crate) async fn patch_list_rota_second3(db_service: &impl DbService, id: u64
     match db_service.id::<CareListRota>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut rota) => {
             rota.second3 = second3;
+            rota.patch_list_rota_second3();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&rota as *const CareListRota) as *const u8, std::mem::size_of::<CareListRota>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -69,6 +74,7 @@ pub(crate) async fn patch_list_rota_note(db_service: &impl DbService, id: u64, n
     match db_service.id::<CareListRota>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut rota) => {
             rota.note = note;
+            rota.patch_list_rota_note();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&rota as *const CareListRota) as *const u8, std::mem::size_of::<CareListRota>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }

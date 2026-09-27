@@ -41,6 +41,16 @@ impl MusicListLyrics {
             && Self::passes(ops, Self::FIELD_ASSET_ID, self.asset_id, wanted.asset_id)
             && Self::passes(ops, Self::FIELD_LYRICS_ID, self.lyrics_id, wanted.lyrics_id)
     }
+
+    pub fn list_lyrics(&mut self) {}
+
+    pub fn post_list_lyrics(&mut self) {}
+
+    pub fn put_list_lyrics(&mut self) {}
+
+    pub fn patch_list_lyrics_asset_id(&mut self) {}
+
+    pub fn patch_list_lyrics_lyrics_id(&mut self) {}
 }
 
 pub const KIND_MUSIC_LIST_LYRICS: u8 = 9;

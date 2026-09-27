@@ -2,10 +2,10 @@ use crate::db_service::DbService;
 
 use crate::care::list_holiday::CareListHoliday;
 use crate::care::list_holiday::KIND_CARE_LIST_HOLIDAY;
-use crate::care::list_rota_shift::CareListRotaShift;
-use crate::care::list_rota_shift::KIND_CARE_LIST_ROTA_SHIFT;
 use crate::care::list_shift::CareListShift;
 use crate::care::list_shift::KIND_CARE_LIST_SHIFT;
+use crate::care::list_slot::CareListSlot;
+use crate::care::list_slot::KIND_CARE_LIST_SLOT;
 use crate::care::list_weight::CareListWeight;
 use crate::care::list_weight::KIND_CARE_LIST_WEIGHT;
 use crate::care::list_whitelist::CareListWhitelist;
@@ -40,10 +40,10 @@ pub async fn args(
     availability: u64,
 ) -> Result<
     (
-        Vec<CareListShift>,
+        Vec<CareListSlot>,
         Vec<CareListWhitelist>,
         Vec<CareListHoliday>,
-        Vec<CareListRotaShift>,
+        Vec<CareListShift>,
         Vec<UserListAddress>,
         Vec<UserListPersonal>,
         Vec<UserListMeta>,
@@ -62,13 +62,13 @@ pub async fn args(
         .await
         .map_err(|error| format!("{error:?}"))?;
     let org_links = found_org_links[..org_link_count].iter().map(|org_link| unsafe { org_link.assume_init_read() }).collect::<Vec<_>>();
-    let mut found_shifts = unsafe { Box::<[std::mem::MaybeUninit<CareListShift>; 1000]>::new_uninit().assume_init() };
+    let mut found_shifts = unsafe { Box::<[std::mem::MaybeUninit<CareListSlot>; 1000]>::new_uninit().assume_init() };
     let shift_count = shift_db_service
         .filter1000(
-            KIND_CARE_LIST_SHIFT,
-            |shift: &CareListShift| {
+            KIND_CARE_LIST_SLOT,
+            |shift: &CareListSlot| {
                 org_links.iter().any(|org_link| org_link.b_kind == UserListOrgLink::B_KIND_SHIFT && org_link.b_id == shift.id)
-                    && shift.availability != CareListShift::AVAILABILITY_NOT_AVAILABLE
+                    && shift.availability != CareListSlot::AVAILABILITY_NOT_AVAILABLE
                     && availability & (1 << shift.availability) != 0
             },
             &mut found_shifts,
@@ -100,11 +100,11 @@ pub async fn args(
                 && availability & (1 << holiday.availability) != 0
         })
         .collect();
-    let mut found_rota_shifts = unsafe { Box::<[std::mem::MaybeUninit<CareListRotaShift>; 1000]>::new_uninit().assume_init() };
+    let mut found_rota_shifts = unsafe { Box::<[std::mem::MaybeUninit<CareListShift>; 1000]>::new_uninit().assume_init() };
     let rota_shift_count = rota_shift_db_service
         .filter1000(
-            KIND_CARE_LIST_ROTA_SHIFT,
-            |rota_shift: &CareListRotaShift| rota_shift.rota_id == rota_id && shifts.iter().any(|shift| shift.id == rota_shift.shift_id),
+            KIND_CARE_LIST_SHIFT,
+            |rota_shift: &CareListShift| rota_shift.rota_id == rota_id && shifts.iter().any(|shift| shift.id == rota_shift.slot_id),
             &mut found_rota_shifts,
         )
         .await

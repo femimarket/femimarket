@@ -103,6 +103,20 @@ impl CareListHoliday {
             && Self::passes(ops, Self::FIELD_IS_ON, self.is_on, wanted.is_on)
             && Self::passes_text(ops, Self::FIELD_REASON, &self.reason, &wanted.reason)
     }
+
+    pub fn list_holiday(&mut self) {}
+
+    pub fn post_list_holiday(&mut self) {}
+
+    pub fn put_list_holiday(&mut self) {}
+
+    pub fn patch_list_holiday_staff_id(&mut self) {}
+
+    pub fn patch_list_holiday_availability(&mut self) {}
+
+    pub fn patch_list_holiday_is_on(&mut self) {}
+
+    pub fn patch_list_holiday_reason(&mut self) {}
 }
 
 pub const KIND_CARE_LIST_HOLIDAY: u8 = 10;

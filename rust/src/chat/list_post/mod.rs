@@ -41,6 +41,16 @@ impl ChatListPost {
             && Self::passes(ops, Self::FIELD_USER_ID, self.user_id, wanted.user_id)
             && Self::passes(ops, Self::FIELD_BODY_ID, self.body_id, wanted.body_id)
     }
+
+    pub fn list_post(&mut self) {}
+
+    pub fn post_list_post(&mut self) {}
+
+    pub fn put_list_post(&mut self) {}
+
+    pub fn patch_list_post_user_id(&mut self) {}
+
+    pub fn patch_list_post_body_id(&mut self) {}
 }
 
 pub const KIND_CHAT_LIST_POST: u8 = 5;

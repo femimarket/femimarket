@@ -72,6 +72,24 @@ impl UserListAddress {
             && Self::passes_text(ops, Self::FIELD_POSTCODE, &self.postcode, &wanted.postcode)
             && Self::passes_text(ops, Self::FIELD_COUNTRY, &self.country, &wanted.country)
     }
+
+    pub fn list_address(&mut self) {}
+
+    pub fn post_list_address(&mut self) {}
+
+    pub fn put_list_address(&mut self) {}
+
+    pub fn patch_list_address_user_id(&mut self) {}
+
+    pub fn patch_list_address_address1(&mut self) {}
+
+    pub fn patch_list_address_address2(&mut self) {}
+
+    pub fn patch_list_address_town(&mut self) {}
+
+    pub fn patch_list_address_postcode(&mut self) {}
+
+    pub fn patch_list_address_country(&mut self) {}
 }
 
 pub const KIND_USER_LIST_ADDRESS: u8 = 23;

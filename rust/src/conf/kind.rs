@@ -1,7 +1,7 @@
-pub const KIND_CARE_LIST_SHIFT: u16 = 1;
+pub const KIND_CARE_LIST_SLOT: u16 = 1;
 pub const KIND_CARE_LIST_ROTA: u16 = 2;
 pub const KIND_CARE_LIST_WHITELIST: u16 = 3;
-pub const KIND_CARE_LIST_ROTA_SHIFT: u16 = 4;
+pub const KIND_CARE_LIST_SHIFT: u16 = 4;
 pub const KIND_CHAT_LIST_POST: u16 = 5;
 pub const KIND_CHAT_LIST_REPLY: u16 = 6;
 pub const KIND_GEO_LIST_GEO: u16 = 7;
@@ -18,5 +18,6 @@ pub const KIND_USER_LIST_ORG: u16 = 17;
 pub const KIND_USER_LIST_ID: u16 = 18;
 pub const KIND_USER_LIST_ORG_LINK: u16 = 19;
 pub const KIND_USER_LIST_PERSONAL: u16 = 20;
+pub const KIND_CARE_LIST_DOC: u16 = 21;
 pub const KIND_USER_LIST_META: u16 = 22;
 pub const KIND_USER_LIST_ADDRESS: u16 = 23;

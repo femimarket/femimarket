@@ -15,6 +15,7 @@ pub(crate) async fn list_address(db_service: &impl DbService, wanted: &UserListA
         )
         .await
         .map_err(|error| format!("{error:?}"))?;
+    found[..count].iter_mut().for_each(|address| unsafe { address.assume_init_mut() }.list_address());
     Ok(found[..count].iter().map(|address| unsafe { address.assume_init_read() }).collect())
 }
 
@@ -25,6 +26,7 @@ pub(crate) async fn post_list_address(db_service: &(impl DbService + IdService),
     address.kind = u16::from(KIND_USER_LIST_ADDRESS);
     db_service.create_with_id(unsafe { std::slice::from_raw_parts((&address as *const UserListAddress) as *const u8, std::mem::size_of::<UserListAddress>()) }).await.map_err(|error| format!("{error:?}"))?;
     next_id.commit();
+    address.post_list_address();
     Ok(address)
 }
 
@@ -33,6 +35,7 @@ pub(crate) async fn put_list_address(db_service: &impl DbService, body: UserList
         Some(_) => {
             let mut address = body;
             address.kind = u16::from(KIND_USER_LIST_ADDRESS);
+            address.put_list_address();
             db_service.update_with_id(address.id, unsafe { std::slice::from_raw_parts((&address as *const UserListAddress) as *const u8, std::mem::size_of::<UserListAddress>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -44,6 +47,7 @@ pub(crate) async fn patch_list_address_user_id(db_service: &impl DbService, id: 
     match db_service.id::<UserListAddress>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut address) => {
             address.user_id = user_id;
+            address.patch_list_address_user_id();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&address as *const UserListAddress) as *const u8, std::mem::size_of::<UserListAddress>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -55,6 +59,7 @@ pub(crate) async fn patch_list_address_address1(db_service: &impl DbService, id:
     match db_service.id::<UserListAddress>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut address) => {
             address.address1 = address1;
+            address.patch_list_address_address1();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&address as *const UserListAddress) as *const u8, std::mem::size_of::<UserListAddress>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -66,6 +71,7 @@ pub(crate) async fn patch_list_address_address2(db_service: &impl DbService, id:
     match db_service.id::<UserListAddress>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut address) => {
             address.address2 = address2;
+            address.patch_list_address_address2();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&address as *const UserListAddress) as *const u8, std::mem::size_of::<UserListAddress>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -77,6 +83,7 @@ pub(crate) async fn patch_list_address_town(db_service: &impl DbService, id: u64
     match db_service.id::<UserListAddress>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut address) => {
             address.town = town;
+            address.patch_list_address_town();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&address as *const UserListAddress) as *const u8, std::mem::size_of::<UserListAddress>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -88,6 +95,7 @@ pub(crate) async fn patch_list_address_postcode(db_service: &impl DbService, id:
     match db_service.id::<UserListAddress>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut address) => {
             address.postcode = postcode;
+            address.patch_list_address_postcode();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&address as *const UserListAddress) as *const u8, std::mem::size_of::<UserListAddress>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
@@ -99,6 +107,7 @@ pub(crate) async fn patch_list_address_country(db_service: &impl DbService, id: 
     match db_service.id::<UserListAddress>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut address) => {
             address.country = country;
+            address.patch_list_address_country();
             db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&address as *const UserListAddress) as *const u8, std::mem::size_of::<UserListAddress>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }

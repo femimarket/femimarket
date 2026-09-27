@@ -64,6 +64,18 @@ impl CareListRota {
             && Self::passes(ops, Self::FIELD_SECOND3, self.second3, wanted.second3)
             && Self::passes_text(ops, Self::FIELD_NOTE, &self.note, &wanted.note)
     }
+
+    pub fn list_rota(&mut self) {}
+
+    pub fn post_list_rota(&mut self) {}
+
+    pub fn put_list_rota(&mut self) {}
+
+    pub fn patch_list_rota_user_id(&mut self) {}
+
+    pub fn patch_list_rota_second3(&mut self) {}
+
+    pub fn patch_list_rota_note(&mut self) {}
 }
 
 pub const KIND_CARE_LIST_ROTA: u8 = 2;

@@ -1,7 +1,7 @@
 use crate::care::list_holiday::CareListHoliday;
-use crate::care::list_rota_shift::CareListRotaShift;
-use crate::care::list_rota_shift::KIND_CARE_LIST_ROTA_SHIFT;
 use crate::care::list_shift::CareListShift;
+use crate::care::list_shift::KIND_CARE_LIST_SHIFT;
+use crate::care::list_slot::CareListSlot;
 use crate::care::list_weight::CareListWeight;
 use crate::care::list_whitelist::CareListWhitelist;
 use crate::geo::list_geo::GeoListGeo;
@@ -12,12 +12,12 @@ use crate::user::list_personal::UserListPersonal;
 
 pub async fn solver(
     rota_id: u64,
-    shifts: &[CareListShift],
+    shifts: &[CareListSlot],
     staffs: &[u64],
     service_users: &[u64],
     whitelists: &[CareListWhitelist],
     holidays: &[CareListHoliday],
-    rota_shifts: &[CareListRotaShift],
+    rota_shifts: &[CareListShift],
     addresses: &[UserListAddress],
     personals: &[UserListPersonal],
     metas: &[UserListMeta],
@@ -26,7 +26,7 @@ pub async fn solver(
     weights: &[CareListWeight],
     weight_solver_max_seconds: i32,
     weight_solver_workers: i32,
-) -> Result<Vec<CareListRotaShift>, Box<dyn std::error::Error + Send + Sync>> {
+) -> Result<Vec<CareListShift>, Box<dyn std::error::Error + Send + Sync>> {
     let weight = weights.first().ok_or("weights has no row")?;
     let time = |value: u16| (value != u16::MAX).then(|| i64::from(value));
     let rule = |value: u8| (value != u8::MAX).then(|| i64::from(value));
@@ -51,10 +51,10 @@ pub async fn solver(
             .map(Some)
             .ok_or_else(|| format!("user {user_id} has no postcode in coords"))
     };
-    let pinned = |shift: &CareListShift, nth: usize| {
+    let pinned = |shift: &CareListSlot, nth: usize| {
         rota_shifts
             .iter()
-            .filter(|rota_shift| rota_shift.shift_id == shift.id && rota_shift.status == CareListRotaShift::STATUS_TRUE)
+            .filter(|rota_shift| rota_shift.slot_id == shift.id && rota_shift.status == CareListShift::STATUS_TRUE)
             .nth(nth)
             .map(|rota_shift| staff_position(rota_shift.staff_id).ok_or_else(|| format!("shift {} pins staff {} who is not whitelisted", shift.id, rota_shift.staff_id)))
             .transpose()
@@ -293,18 +293,18 @@ pub async fn solver(
             let duration_mins = time(shift.duration_mins).ok_or_else(|| format!("shift {} has no duration_mins", shift.id))?;
             Ok(match rota_shifts
                 .iter()
-                .find(|rota_shift| rota_shift.shift_id == shift.id && rota_shift.staff_id == *staff && rota_shift.status == CareListRotaShift::STATUS_TRUE)
+                .find(|rota_shift| rota_shift.slot_id == shift.id && rota_shift.staff_id == *staff && rota_shift.status == CareListShift::STATUS_TRUE)
             {
                 Some(pinned_rota_shift) => *pinned_rota_shift,
                 None => {
-                    let mut rota_shift: CareListRotaShift = unsafe { std::mem::zeroed() };
-                    rota_shift.kind = u16::from(KIND_CARE_LIST_ROTA_SHIFT);
+                    let mut rota_shift: CareListShift = unsafe { std::mem::zeroed() };
+                    rota_shift.kind = u16::from(KIND_CARE_LIST_SHIFT);
                     rota_shift.rota_id = rota_id;
                     rota_shift.staff_id = *staff;
-                    rota_shift.shift_id = shift.id;
+                    rota_shift.slot_id = shift.id;
                     rota_shift.start_time = minute * 60;
                     rota_shift.end_time = (minute + u32::try_from(duration_mins)?) * 60 % (24 * 60 * 60);
-                    rota_shift.status = CareListRotaShift::STATUS_FALSE;
+                    rota_shift.status = CareListShift::STATUS_FALSE;
                     rota_shift
                 }
             })

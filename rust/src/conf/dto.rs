@@ -9,7 +9,7 @@ pub mod care {
 
     #[repr(C, align(64))]
     #[derive(Clone, Copy)]
-    pub struct ListNearbyShift {
+    pub struct ComputeNearbyShift {
         pub id: u64,                  // Offset 0..8   (8 bytes - Physical Slot ID)
         pub min: u32,                 // Offset 8..12  (4 bytes)
         pub max: u32,                 // Offset 12..16 (4 bytes)
