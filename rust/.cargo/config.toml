@@ -19,6 +19,9 @@ WEB_DIR = { value = "../app/webApp/build/dist/wasmJs/productionExecutable", rela
 ROOT_DIR = { value = "..", relative = true }
 MEDIA_DIR = "/Users/u/dbapps/femi/dufs"
 DATABASE_PATH = "/Users/u/dbapps/femi/rust/graph.json"
+GEN_CRATE_DIR = { value = ".", relative = true }
+GEN_DB_FILE = { value = "src/conf/db.rs", relative = true }
+GEN_KIND_FILE = { value = "src/conf/kind.rs", relative = true }
 
 SERVICE_SPRINGCARERECRUITMENT_COM = '{"run":"cd $HOME/htmlapps/springcarerecruitment.com && npm start","addr":"localhost:9001","ssldir":"/Users/u/sslapps/femi/","color":"bright magenta"}'
 SERVICE_FEMI_MARKET = '{"ssldir":"/Users/u/sslapps/femi/"}'

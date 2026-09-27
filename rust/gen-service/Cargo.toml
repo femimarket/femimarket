@@ -1,0 +1,14 @@
+[package]
+name = "gen-service"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+clap = { workspace = true }
+syn = { version = "2.0.119", features = ["full"] }
+quote = "1.0.47"
+proc-macro2 = "1.0.107"
+prettyplease = "=0.2.37"
+ra_ap_hir = "=0.0.328"
+ra_ap_load-cargo = "=0.0.328"
+ra_ap_project_model = "=0.0.328"

@@ -3671,7 +3671,1056 @@ pub mod file {
 }
 
 pub mod commands {
+    pub mod solve_rota {
+        use super::super::db_service::DbService;
+        use super::super::care::CareListHoliday;
+        use super::super::care::CareListShift;
+        use super::super::care::CareListSlot;
+        use super::super::care::CareListWeight;
+        use super::super::care::CareListWhitelist;
+        use super::super::geo::GeoListGeo;
+        use super::super::travel::TravelComputeJourneyDto;
+        use super::super::user::UserListAddress;
+        use super::super::user::UserListMeta;
+        use super::super::user::UserListOrgLink;
+        use super::super::user::UserListPersonal;
+        use super::super::super::kind::KIND_CARE_LIST_HOLIDAY;
+        use super::super::super::kind::KIND_CARE_LIST_SHIFT;
+        use super::super::super::kind::KIND_CARE_LIST_SLOT;
+        use super::super::super::kind::KIND_CARE_LIST_WEIGHT;
+        use super::super::super::kind::KIND_CARE_LIST_WHITELIST;
+        use super::super::super::kind::KIND_GEO_LIST_GEO;
+        use super::super::super::kind::KIND_USER_LIST_ADDRESS;
+        use super::super::super::kind::KIND_USER_LIST_META;
+        use super::super::super::kind::KIND_USER_LIST_ORG_LINK;
+        use super::super::super::kind::KIND_USER_LIST_PERSONAL;
+
+        pub async fn command(
+            rota_id: u64,
+            shifts: Vec<CareListSlot>,
+            whitelists: Vec<CareListWhitelist>,
+            holidays: Vec<CareListHoliday>,
+            rota_shifts: Vec<CareListShift>,
+            addresses: Vec<UserListAddress>,
+            personals: Vec<UserListPersonal>,
+            metas: Vec<UserListMeta>,
+            travels: Vec<TravelComputeJourneyDto>,
+            coords: Vec<GeoListGeo>,
+            weights: Vec<CareListWeight>,
+            weight_solver_max_seconds: i32,
+            weight_solver_workers: i32,
+        ) -> Result<Vec<CareListShift>, Box<dyn std::error::Error + Send + Sync>> {
+            let staffs = whitelists
+                .iter()
+                .filter(|whitelist| whitelist.b_kind == CareListWhitelist::B_KIND_SHIFT)
+                .map(|whitelist| whitelist.staff_id)
+                .collect::<std::collections::BTreeSet<u64>>()
+                .into_iter()
+                .collect::<Vec<_>>();
+            let service_users = shifts.iter().map(|shift| shift.user_id).collect::<std::collections::BTreeSet<u64>>().into_iter().collect::<Vec<_>>();
+            let solved = solver(
+                rota_id,
+                &shifts,
+                &staffs,
+                &service_users,
+                &whitelists,
+                &holidays,
+                &rota_shifts,
+                &addresses,
+                &personals,
+                &metas,
+                &travels,
+                &coords,
+                &weights,
+                weight_solver_max_seconds,
+                weight_solver_workers,
+            )
+            .await?;
+            solved.iter().for_each(|rota_shift| {
+                tracing::info!(
+                    shift = rota_shift.slot_id,
+                    staff = rota_shift.staff_id,
+                    start_time = rota_shift.start_time,
+                    end_time = rota_shift.end_time,
+                    status = rota_shift.status
+                )
+            });
+            Ok(solved)
+        }
+
+        pub async fn args(
+            shift_db_service: &impl DbService,
+            whitelist_db_service: &impl DbService,
+            holiday_db_service: &impl DbService,
+            rota_shift_db_service: &impl DbService,
+            org_link_db_service: &impl DbService,
+            address_db_service: &impl DbService,
+            personal_db_service: &impl DbService,
+            meta_db_service: &impl DbService,
+            weight_db_service: &impl DbService,
+            geo_db_service: &impl DbService,
+            motis_url: &str,
+            org_id: u64,
+            rota_id: u64,
+            availability: u64,
+        ) -> Result<
+            (
+                Vec<CareListSlot>,
+                Vec<CareListWhitelist>,
+                Vec<CareListHoliday>,
+                Vec<CareListShift>,
+                Vec<UserListAddress>,
+                Vec<UserListPersonal>,
+                Vec<UserListMeta>,
+                Vec<TravelComputeJourneyDto>,
+                Vec<GeoListGeo>,
+                Vec<CareListWeight>,
+            ),
+            Box<dyn std::error::Error + Send + Sync>,
+        > {
+            let same_postcode = |country: [u8; 2], postcode: [u8; 8], geo: &GeoListGeo| {
+                geo.country == country && geo.postcode.iter().filter(|byte| **byte != 0).eq(postcode.iter().filter(|byte| **byte != 0 && !byte.is_ascii_whitespace()))
+            };
+            let mut found_org_links = unsafe { Box::<[std::mem::MaybeUninit<UserListOrgLink>; 1000]>::new_uninit().assume_init() };
+            let org_link_count = org_link_db_service
+                .filter1000(KIND_USER_LIST_ORG_LINK, |org_link: &UserListOrgLink| org_link.org_id == org_id, &mut found_org_links)
+                .await
+                .map_err(|error| format!("{error:?}"))?;
+            let org_links = found_org_links[..org_link_count].iter().map(|org_link| unsafe { org_link.assume_init_read() }).collect::<Vec<_>>();
+            let mut found_shifts = unsafe { Box::<[std::mem::MaybeUninit<CareListSlot>; 1000]>::new_uninit().assume_init() };
+            let shift_count = shift_db_service
+                .filter1000(
+                    KIND_CARE_LIST_SLOT,
+                    |shift: &CareListSlot| {
+                        org_links.iter().any(|org_link| org_link.b_kind == UserListOrgLink::B_KIND_SHIFT && org_link.b_id == shift.id)
+                            && shift.availability != CareListSlot::AVAILABILITY_NOT_AVAILABLE
+                            && availability & (1 << shift.availability) != 0
+                    },
+                    &mut found_shifts,
+                )
+                .await
+                .map_err(|error| format!("{error:?}"))?;
+            let shifts = found_shifts[..shift_count].iter().map(|shift| unsafe { shift.assume_init_read() }).collect::<Vec<_>>();
+            let mut found_whitelists = unsafe { Box::<[std::mem::MaybeUninit<CareListWhitelist>; 1000]>::new_uninit().assume_init() };
+            let whitelist_count = whitelist_db_service
+                .filter1000(
+                    KIND_CARE_LIST_WHITELIST,
+                    |whitelist: &CareListWhitelist| {
+                        org_links.iter().any(|org_link| org_link.b_kind == UserListOrgLink::B_KIND_WHITELIST && org_link.b_id == whitelist.id)
+                            && (whitelist.b_kind == CareListWhitelist::B_KIND_SHIFT && shifts.iter().any(|shift| shift.id == whitelist.b_id)
+                                || whitelist.b_kind == CareListWhitelist::B_KIND_STAFF)
+                    },
+                    &mut found_whitelists,
+                )
+                .await
+                .map_err(|error| format!("{error:?}"))?;
+            let whitelists = found_whitelists[..whitelist_count].iter().map(|whitelist| unsafe { whitelist.assume_init_read() }).collect::<Vec<_>>();
+            let mut found_holidays = unsafe { Box::<[std::mem::MaybeUninit<CareListHoliday>; 1000]>::new_uninit().assume_init() };
+            let holiday_count = holiday_db_service.limit1000(KIND_CARE_LIST_HOLIDAY, &mut found_holidays).await.map_err(|error| format!("{error:?}"))?;
+            let holidays: Vec<CareListHoliday> = found_holidays[..holiday_count]
+                .iter()
+                .map(|holiday| unsafe { holiday.assume_init_read() })
+                .filter(|holiday| {
+                    whitelists.iter().any(|whitelist| whitelist.staff_id == holiday.staff_id)
+                        && availability & (1 << holiday.availability) != 0
+                })
+                .collect();
+            let mut found_rota_shifts = unsafe { Box::<[std::mem::MaybeUninit<CareListShift>; 1000]>::new_uninit().assume_init() };
+            let rota_shift_count = rota_shift_db_service
+                .filter1000(
+                    KIND_CARE_LIST_SHIFT,
+                    |rota_shift: &CareListShift| rota_shift.rota_id == rota_id && shifts.iter().any(|shift| shift.id == rota_shift.slot_id),
+                    &mut found_rota_shifts,
+                )
+                .await
+                .map_err(|error| format!("{error:?}"))?;
+            let rota_shifts = found_rota_shifts[..rota_shift_count].iter().map(|rota_shift| unsafe { rota_shift.assume_init_read() }).collect::<Vec<_>>();
+            let users = whitelists
+                .iter()
+                .filter(|whitelist| whitelist.b_kind == CareListWhitelist::B_KIND_SHIFT)
+                .map(|whitelist| whitelist.staff_id)
+                .chain(shifts.iter().map(|shift| shift.user_id))
+                .collect::<std::collections::BTreeSet<u64>>();
+            let mut found_addresses = unsafe { Box::<[std::mem::MaybeUninit<UserListAddress>; 1000]>::new_uninit().assume_init() };
+            let address_count = address_db_service
+                .filter1000(KIND_USER_LIST_ADDRESS, |address: &UserListAddress| users.contains(&address.user_id), &mut found_addresses)
+                .await
+                .map_err(|error| format!("{error:?}"))?;
+            let addresses = found_addresses[..address_count].iter().map(|address| unsafe { address.assume_init_read() }).collect::<Vec<_>>();
+            let mut found_personals = unsafe { Box::<[std::mem::MaybeUninit<UserListPersonal>; 1000]>::new_uninit().assume_init() };
+            let personal_count = personal_db_service
+                .filter1000(KIND_USER_LIST_PERSONAL, |personal: &UserListPersonal| users.contains(&personal.user_id), &mut found_personals)
+                .await
+                .map_err(|error| format!("{error:?}"))?;
+            let personals = found_personals[..personal_count].iter().map(|personal| unsafe { personal.assume_init_read() }).collect::<Vec<_>>();
+            let mut found_metas = unsafe { Box::<[std::mem::MaybeUninit<UserListMeta>; 1000]>::new_uninit().assume_init() };
+            let meta_count = meta_db_service
+                .filter1000(KIND_USER_LIST_META, |meta: &UserListMeta| users.contains(&meta.user_id), &mut found_metas)
+                .await
+                .map_err(|error| format!("{error:?}"))?;
+            let metas = found_metas[..meta_count].iter().map(|meta| unsafe { meta.assume_init_read() }).collect::<Vec<_>>();
+            let place = |user_id: u64| {
+                addresses
+                    .iter()
+                    .find(|address| address.user_id == user_id && address.postcode[0] != 0)
+                    .map(|address| (address.country, address.postcode))
+            };
+            let postcodes: std::collections::BTreeSet<(([u8; 2], [u8; 8]), ([u8; 2], [u8; 8]))> = whitelists
+                .iter()
+                .filter(|whitelist| whitelist.b_kind == CareListWhitelist::B_KIND_SHIFT)
+                .filter_map(|whitelist| {
+                    let from = place(whitelist.staff_id)?;
+                    let to = place(shifts.iter().find(|shift| shift.id == whitelist.b_id)?.user_id)?;
+                    (from != to).then_some((from, to))
+                })
+                .chain(
+                    whitelists
+                        .iter()
+                        .filter(|whitelist_a| whitelist_a.b_kind == CareListWhitelist::B_KIND_SHIFT)
+                        .flat_map(|whitelist_a| {
+                            whitelists
+                                .iter()
+                                .filter(move |whitelist_b| whitelist_b.b_kind == CareListWhitelist::B_KIND_SHIFT && whitelist_b.staff_id == whitelist_a.staff_id)
+                                .map(move |whitelist_b| (whitelist_a, whitelist_b))
+                        })
+                        .filter_map(|(whitelist_a, whitelist_b)| {
+                            let shift_a = shifts.iter().find(|shift| shift.id == whitelist_a.b_id)?;
+                            let shift_b = shifts.iter().find(|shift| shift.id == whitelist_b.b_id)?;
+                            let from = place(shift_a.user_id)?;
+                            let to = place(shift_b.user_id)?;
+                            (from != to
+                                && shift_a.earliest_start != u16::MAX
+                                && shift_a.duration_mins != u16::MAX
+                                && shift_b.latest_start != u16::MAX
+                                && i64::from(shift_a.earliest_start) + i64::from(shift_a.duration_mins) <= i64::from(shift_b.latest_start))
+                            .then_some((from, to))
+                        }),
+                )
+                .collect();
+            let mut found_weights = unsafe { Box::<[std::mem::MaybeUninit<CareListWeight>; 1000]>::new_uninit().assume_init() };
+            let weight_count = weight_db_service.limit1000(KIND_CARE_LIST_WEIGHT, &mut found_weights).await.map_err(|error| format!("{error:?}"))?;
+            let weights = found_weights[..weight_count].iter().map(|weight| unsafe { weight.assume_init_read() }).collect::<Vec<_>>();
+            let mut found_geos = unsafe { Box::<[std::mem::MaybeUninit<GeoListGeo>; 1000]>::new_uninit().assume_init() };
+            let geo_count = geo_db_service
+                .filter1000(
+                    KIND_GEO_LIST_GEO,
+                    |geo: &GeoListGeo| addresses.iter().any(|address| same_postcode(address.country, address.postcode, geo)),
+                    &mut found_geos,
+                )
+                .await
+                .map_err(|error| format!("{error:?}"))?;
+            let coords = found_geos[..geo_count].iter().map(|geo| unsafe { geo.assume_init_read() }).collect::<Vec<_>>();
+            if let Some(address) = addresses
+                .iter()
+                .find(|address| address.postcode[0] != 0 && !coords.iter().any(|geo| same_postcode(address.country, address.postcode, geo)))
+            {
+                return Err(format!("no postcode {} in {}", String::from_utf8_lossy(&address.postcode).trim_end_matches('\0'), String::from_utf8_lossy(&address.country)).into());
+            }
+            let travels = {
+                let coords = &coords;
+                futures::future::try_join_all(postcodes.iter().map(|(from, to)| async move {
+                    let from = coords
+                        .iter()
+                        .find(|geo| same_postcode(from.0, from.1, geo))
+                        .ok_or_else(|| format!("no coords for postcode {}", String::from_utf8_lossy(&from.1)))?;
+                    let to = coords
+                        .iter()
+                        .find(|geo| same_postcode(to.0, to.1, geo))
+                        .ok_or_else(|| format!("no coords for postcode {}", String::from_utf8_lossy(&to.1)))?;
+                    let mut travel_compute_journey: TravelComputeJourneyDto = unsafe { std::mem::zeroed() };
+                    travel_compute_journey.from_lat = from.lat;
+                    travel_compute_journey.from_long = from.long;
+                    travel_compute_journey.to_lat = to.lat;
+                    travel_compute_journey.to_long = to.long;
+                    TravelComputeJourneyDto::handle_compute_journey(motis_url, travel_compute_journey)
+                        .await
+                        .map_err(Box::<dyn std::error::Error + Send + Sync>::from)
+                }))
+                .await?
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+            };
+            tracing::info!(
+                org_links = org_links.len(),
+                shifts = shifts.len(),
+                whitelists = whitelists.len(),
+                holidays = holidays.len(),
+                rota_shifts = rota_shifts.len(),
+                users = users.len(),
+                addresses = addresses.len(),
+                personals = personals.len(),
+                metas = metas.len(),
+                weights = weights.len(),
+                postcodes = postcodes.len(),
+                coords = coords.len(),
+                travels = travels.len()
+            );
+            Ok((shifts, whitelists, holidays, rota_shifts, addresses, personals, metas, travels, coords, weights))
+        }
+
+        pub async fn solver(
+            rota_id: u64,
+            shifts: &[CareListSlot],
+            staffs: &[u64],
+            service_users: &[u64],
+            whitelists: &[CareListWhitelist],
+            holidays: &[CareListHoliday],
+            rota_shifts: &[CareListShift],
+            addresses: &[UserListAddress],
+            personals: &[UserListPersonal],
+            metas: &[UserListMeta],
+            travels: &[TravelComputeJourneyDto],
+            coords: &[GeoListGeo],
+            weights: &[CareListWeight],
+            weight_solver_max_seconds: i32,
+            weight_solver_workers: i32,
+        ) -> Result<Vec<CareListShift>, Box<dyn std::error::Error + Send + Sync>> {
+            let weight = weights.first().ok_or("weights has no row")?;
+            let time = |value: u16| (value != u16::MAX).then(|| i64::from(value));
+            let rule = |value: u8| (value != u8::MAX).then(|| i64::from(value));
+            let staff_position = |id: u64| staffs.iter().position(|staff| *staff == id).map(|position| position as i64 + 1);
+            let shift_position = |id: u64| shifts.iter().position(|shift| shift.id == id).map(|position| position as i64 + 1);
+            let point = |lat: f64, long: f64| {
+                coords
+                    .iter()
+                    .position(|geo| geo.lat == lat && geo.long == long)
+                    .map(|position| position as i64 + 1)
+            };
+            let home = |user_id: u64| {
+                addresses
+                    .iter()
+                    .find(|address| address.user_id == user_id && address.postcode[0] != 0)
+                    .and_then(|address| {
+                        coords.iter().find(|geo| {
+                            geo.country == address.country && geo.postcode.iter().filter(|byte| **byte != 0).eq(address.postcode.iter().filter(|byte| **byte != 0 && !byte.is_ascii_whitespace()))
+                        })
+                    })
+                    .and_then(|geo| point(geo.lat, geo.long))
+                    .map(Some)
+                    .ok_or_else(|| format!("user {user_id} has no postcode in coords"))
+            };
+            let pinned = |shift: &CareListSlot, nth: usize| {
+                rota_shifts
+                    .iter()
+                    .filter(|rota_shift| rota_shift.slot_id == shift.id && rota_shift.status == CareListShift::STATUS_TRUE)
+                    .nth(nth)
+                    .map(|rota_shift| staff_position(rota_shift.staff_id).ok_or_else(|| format!("shift {} pins staff {} who is not whitelisted", shift.id, rota_shift.staff_id)))
+                    .transpose()
+            };
+            let whitelisted = whitelists
+                .iter()
+                .filter(|whitelist| whitelist.b_kind == CareListWhitelist::B_KIND_SHIFT)
+                .filter_map(|whitelist| Some((staff_position(whitelist.staff_id)?, shift_position(whitelist.b_id)?, i64::from(whitelist.b_kind) + 1)))
+                .chain(
+                    whitelists
+                        .iter()
+                        .filter(|whitelist| whitelist.b_kind == CareListWhitelist::B_KIND_STAFF)
+                        .filter_map(|whitelist| Some((staff_position(whitelist.staff_id)?, staff_position(whitelist.b_id)?, i64::from(whitelist.b_kind) + 1))),
+                )
+                .collect::<Vec<_>>();
+            let away = holidays
+                .iter()
+                .filter_map(|holiday| Some((staff_position(holiday.staff_id)?, i64::from(holiday.availability) + 1, i64::from(holiday.is_on != 0))))
+                .collect::<Vec<_>>();
+            let routes = travels
+                .iter()
+                .map(|travel| {
+                    Ok((
+                        point(travel.from_lat, travel.from_long).ok_or("a travel starts at no postcode in coords")?,
+                        point(travel.to_lat, travel.to_long).ok_or("a travel ends at no postcode in coords")?,
+                    ))
+                })
+                .collect::<Result<Vec<_>, &str>>()?;
+            let lists = std::collections::BTreeMap::from([
+                (
+                    "shifts_service_user_id",
+                    shifts
+                        .iter()
+                        .map(|shift| {
+                            service_users
+                                .iter()
+                                .position(|service_user| *service_user == shift.user_id)
+                                .map(|position| Some(position as i64 + 1))
+                                .ok_or_else(|| format!("shift {} has no service user", shift.id))
+                        })
+                        .collect::<Result<Vec<_>, String>>()?,
+                ),
+                ("shifts_availability", shifts.iter().map(|shift| Some(i64::from(shift.availability) + 1)).collect()),
+                (
+                    "shifts_earliest_start",
+                    shifts
+                        .iter()
+                        .map(|shift| time(shift.earliest_start).map(Some).ok_or_else(|| format!("shift {} has no earliest_start", shift.id)))
+                        .collect::<Result<Vec<_>, String>>()?,
+                ),
+                (
+                    "shifts_latest_start",
+                    shifts
+                        .iter()
+                        .map(|shift| time(shift.latest_start).map(Some).ok_or_else(|| format!("shift {} has no latest_start", shift.id)))
+                        .collect::<Result<Vec<_>, String>>()?,
+                ),
+                ("shifts_ideal_start", shifts.iter().map(|shift| time(shift.ideal_start)).collect()),
+                ("shifts_permissioned_from", shifts.iter().map(|shift| time(shift.permissioned_from)).collect()),
+                ("shifts_permissioned_to", shifts.iter().map(|shift| time(shift.permissioned_to)).collect()),
+                (
+                    "shifts_duration_mins",
+                    shifts
+                        .iter()
+                        .map(|shift| time(shift.duration_mins).map(Some).ok_or_else(|| format!("shift {} has no duration_mins", shift.id)))
+                        .collect::<Result<Vec<_>, String>>()?,
+                ),
+                (
+                    "shifts_max_late_mins",
+                    shifts
+                        .iter()
+                        .map(|shift| rule(shift.max_late_mins).map(Some).ok_or_else(|| format!("shift {} has no max_late_mins", shift.id)))
+                        .collect::<Result<Vec<_>, String>>()?,
+                ),
+                ("shifts_start_time", shifts.iter().map(|shift| time(shift.start_time)).collect()),
+                (
+                    "shifts_weight",
+                    shifts
+                        .iter()
+                        .map(|shift| rule(shift.weight).map(Some).ok_or_else(|| format!("shift {} has no weight", shift.id)))
+                        .collect::<Result<Vec<_>, String>>()?,
+                ),
+                (
+                    "shifts_max_early_leave_min",
+                    shifts
+                        .iter()
+                        .map(|shift| rule(shift.max_early_leave_min).map(Some).ok_or_else(|| format!("shift {} has no max_early_leave_min", shift.id)))
+                        .collect::<Result<Vec<_>, String>>()?,
+                ),
+                (
+                    "shifts_staffs_early_leave_count",
+                    shifts
+                        .iter()
+                        .map(|shift| rule(shift.staffs_early_leave_count).map(Some).ok_or_else(|| format!("shift {} has no staffs_early_leave_count", shift.id)))
+                        .collect::<Result<Vec<_>, String>>()?,
+                ),
+                ("shifts_gender", shifts.iter().map(|shift| rule(shift.gender).map(|gender| gender + 1)).collect()),
+                ("shifts_staff1_id", shifts.iter().map(|shift| pinned(shift, 0)).collect::<Result<Vec<_>, String>>()?),
+                ("shifts_staff2_id", shifts.iter().map(|shift| pinned(shift, 1)).collect::<Result<Vec<_>, String>>()?),
+                (
+                    "shifts_staffs_required",
+                    shifts
+                        .iter()
+                        .map(|shift| rule(shift.staffs_required).map(Some).ok_or_else(|| format!("shift {} has no staffs_required", shift.id)))
+                        .collect::<Result<Vec<_>, String>>()?,
+                ),
+                ("staffs_postcode", staffs.iter().map(|staff| home(*staff)).collect::<Result<Vec<_>, String>>()?),
+                (
+                    "staffs_gender",
+                    staffs
+                        .iter()
+                        .map(|staff| personals.iter().find(|personal| personal.user_id == *staff).and_then(|personal| rule(personal.gender)).map(|gender| gender + 1))
+                        .collect(),
+                ),
+                (
+                    "staffs_transport",
+                    staffs
+                        .iter()
+                        .map(|staff| {
+                            metas
+                                .iter()
+                                .find(|meta| meta.user_id == *staff)
+                                .and_then(|meta| rule(meta.transport))
+                                .map(|transport| Some(transport + 1))
+                                .ok_or_else(|| format!("staff {staff} has no transport"))
+                        })
+                        .collect::<Result<Vec<_>, String>>()?,
+                ),
+                ("staffs_break_mins", staffs.iter().map(|staff| metas.iter().find(|meta| meta.user_id == *staff).and_then(|meta| time(meta.break_mins))).collect()),
+                (
+                    "staffs_break_required_after_mins",
+                    staffs
+                        .iter()
+                        .map(|staff| metas.iter().find(|meta| meta.user_id == *staff).and_then(|meta| time(meta.break_required_after_mins)))
+                        .collect(),
+                ),
+                (
+                    "staffs_availability",
+                    staffs
+                        .iter()
+                        .map(|staff| {
+                            metas
+                                .iter()
+                                .find(|meta| meta.user_id == *staff)
+                                .map(|meta| Some(meta.availability as i64))
+                                .ok_or_else(|| format!("staff {staff} has no availability"))
+                        })
+                        .collect::<Result<Vec<_>, String>>()?,
+                ),
+                ("service_users_postcode", service_users.iter().map(|service_user| home(*service_user)).collect::<Result<Vec<_>, String>>()?),
+                (
+                    "service_users_distinct_staff_per_day",
+                    service_users
+                        .iter()
+                        .map(|service_user| metas.iter().find(|meta| meta.user_id == *service_user).and_then(|meta| rule(meta.distinct_staff_per_day)))
+                        .collect(),
+                ),
+                (
+                    "service_users_staff_call_per_day",
+                    service_users
+                        .iter()
+                        .map(|service_user| metas.iter().find(|meta| meta.user_id == *service_user).and_then(|meta| rule(meta.staff_call_per_day)))
+                        .collect(),
+                ),
+                ("whitelists_staff_id", whitelisted.iter().map(|(staff, _, _)| Some(*staff)).collect()),
+                ("whitelists_b_id", whitelisted.iter().map(|(_, b, _)| Some(*b)).collect()),
+                ("whitelists_b_kind", whitelisted.iter().map(|(_, _, b_kind)| Some(*b_kind)).collect()),
+                ("holidays_staff_id", away.iter().map(|(staff, _, _)| Some(*staff)).collect()),
+                ("holidays_availability", away.iter().map(|(_, availability, _)| Some(*availability)).collect()),
+                ("holidays_is_on", away.iter().map(|(_, _, is_on)| Some(*is_on)).collect()),
+                ("travels_from", routes.iter().map(|(from, _)| Some(*from)).collect()),
+                ("travels_to", routes.iter().map(|(_, to)| Some(*to)).collect()),
+                ("travels_transport", travels.iter().map(|travel| Some(i64::from(travel.transport) + 1)).collect()),
+                ("travels_travel_mins", travels.iter().map(|travel| Some(i64::from(travel.travel_mins))).collect()),
+                ("travels_departure_time", travels.iter().map(|travel| travel.departure_time().map(|time| time.rem_euclid(24 * 60 * 60) / 60)).collect()),
+            ]);
+            let scalars = std::collections::BTreeMap::from([
+                ("weight_min_same_client_gap_mins", weight.weight_min_same_client_gap_mins),
+                ("weight_penalty_partial_double_up", weight.weight_penalty_partial_double_up),
+                ("weight_penalty_per_minute_early_leave", weight.weight_penalty_per_minute_early_leave),
+                ("weight_penalty_per_minute_late", weight.weight_penalty_per_minute_late),
+                ("weight_penalty_per_minute_permissioned_stretch", weight.weight_penalty_per_minute_permissioned_stretch),
+                ("weight_penalty_per_minute_start_moved", weight.weight_penalty_per_minute_start_moved),
+                ("weight_penalty_per_minute_travel", weight.weight_penalty_per_minute_travel),
+                ("weight_penalty_per_taxi_journey", weight.weight_penalty_per_taxi_journey),
+                ("weight_penalty_uncovered_visit", weight.weight_penalty_uncovered_visit),
+            ]);
+            let model = std::env::temp_dir().join("solve.mzn");
+            std::fs::write(&model, include_str!("solve.mzn"))?;
+            let data = std::env::temp_dir().join("solve.dzn");
+            std::fs::write(
+                &data,
+                lists
+                    .iter()
+                    .map(|(name, values)| format!("{name} = [{}];\n", values.iter().map(|value| value.as_ref().map_or("<>".to_string(), i64::to_string)).collect::<Vec<_>>().join(", ")))
+                    .chain(scalars.iter().map(|(name, value)| format!("{name} = {value};\n")))
+                    .collect::<String>(),
+            )?;
+            let solved = tokio::process::Command::new("minizinc")
+                .args(["--solver", "cp-sat"])
+                .arg("--time-limit")
+                .arg((i64::from(weight_solver_max_seconds) * 1000).to_string())
+                .arg("--parallel")
+                .arg(weight_solver_workers.to_string())
+                .arg(&model)
+                .arg(&data)
+                .output()
+                .await?;
+            if !solved.status.success() {
+                return Err(format!(
+                    "minizinc exited {}: {}",
+                    solved.status,
+                    String::from_utf8_lossy(&solved.stderr)
+                )
+                .into());
+            }
+            let stdout = String::from_utf8(solved.stdout)?;
+            let numbers = stdout
+                .rsplit("----------")
+                .nth(1)
+                .ok_or_else(|| format!("minizinc found no rota: {stdout}"))?
+                .split_whitespace()
+                .map(str::parse::<i64>)
+                .collect::<Result<Vec<_>, _>>()?;
+            let penalty = numbers.first().ok_or_else(|| format!("minizinc found no rota: {stdout}"))?;
+            tracing::info!(penalty);
+            let placements = numbers[1..]
+                .chunks_exact(3)
+                .map(|placement| Ok((usize::try_from(placement[0])?, usize::try_from(placement[1])?, u32::try_from(placement[2])?)))
+                .collect::<Result<Vec<(usize, usize, u32)>, std::num::TryFromIntError>>()?;
+            placements
+                .iter()
+                .map(|(placed, staff, minute)| {
+                    let shift = shifts.get(placed - 1).ok_or_else(|| format!("minizinc placed shift {placed} which is not in the list"))?;
+                    let staff = staffs.get(staff - 1).ok_or_else(|| format!("minizinc placed staff {staff} who is not in the list"))?;
+                    let duration_mins = time(shift.duration_mins).ok_or_else(|| format!("shift {} has no duration_mins", shift.id))?;
+                    Ok(match rota_shifts
+                        .iter()
+                        .find(|rota_shift| rota_shift.slot_id == shift.id && rota_shift.staff_id == *staff && rota_shift.status == CareListShift::STATUS_TRUE)
+                    {
+                        Some(pinned_rota_shift) => *pinned_rota_shift,
+                        None => {
+                            let mut rota_shift: CareListShift = unsafe { std::mem::zeroed() };
+                            rota_shift.kind = u16::from(KIND_CARE_LIST_SHIFT);
+                            rota_shift.rota_id = rota_id;
+                            rota_shift.staff_id = *staff;
+                            rota_shift.slot_id = shift.id;
+                            rota_shift.start_time = minute * 60;
+                            rota_shift.end_time = (minute + u32::try_from(duration_mins)?) * 60 % (24 * 60 * 60);
+                            rota_shift.status = CareListShift::STATUS_FALSE;
+                            rota_shift
+                        }
+                    })
+                })
+                .collect()
+        }
+    }
+    
     pub mod serve {
+
+        use axum::extract::Request;
+        use axum::middleware::Next;
+        use axum::response::Response;
+        use std::sync::OnceLock;
+        use std::time::Instant;
+        use axum::http::{HeaderName, HeaderValue};
+        use axum::Router;
+        use tokio::io::AsyncBufReadExt;
+        use tower_http::services::{ServeDir, ServeFile};
+        use tower_http::set_header::SetResponseHeaderLayer;
+        use axum::body::Body;
+        use axum::extract::{DefaultBodyLimit, OriginalUri};
+        use axum::http::header::{CONNECTION, CONTENT_LENGTH, HOST, TRANSFER_ENCODING};
+        use axum::http::StatusCode;
+        use axum::response::Redirect;
+        use axum::routing::{get, post};
+        use tower_http::cors::{Any, CorsLayer};
+        use owo_colors::{AnsiColors, OwoColorize};
+        use rustls::pki_types::pem::PemObject;
+        use rustls::pki_types::{CertificateDer, PrivateKeyDer};
+        use tower::ServiceExt;
+
+        #[derive(serde::Deserialize)]
+        pub struct Service {
+            #[serde(skip)]
+            pub host: Option<String>,
+            pub run: Option<String>,
+            pub path: Option<String>,
+            pub addr: Option<String>,
+            pub ssldir: Option<std::path::PathBuf>,
+            pub color: Option<String>,
+            #[serde(default)]
+            pub strip_prefix: bool,
+        }
+
+        pub async fn command(
+            database: crate::file::FileDbService,
+            motis_url: &str,
+            ui_database_url: &str,
+            localisation_database_url: &str,
+            geo_database_url: &str,
+            user_url: &str,
+            web_dir: &std::path::Path,
+            media_dir: &std::path::Path,
+            wp_dir: &std::path::Path,
+            php_fpm: &str,
+            pg_dir: &std::path::Path,
+            frpc_dir: &std::path::Path,
+            weight_solver_max_seconds: i32,
+            weight_solver_workers: i32,
+        ) -> Result<(), Box<dyn std::error::Error>> {
+            let services = std::env::vars()
+                .filter(|(name, _)| name.starts_with("SERVICE_"))
+                .map(|(name, value)| {
+                    let host = name["SERVICE_".len()..].to_ascii_lowercase().replace('_', ".");
+                    let service: Service =
+                        serde_path_to_error::deserialize(&mut serde_json::Deserializer::from_str(&value)).map_err(|error| format!("{host}: {error}"))?;
+                    Ok::<_, Box<dyn std::error::Error>>(Service {
+                        host: Some(host),
+                        addr: service.addr.map(|addr| match addr.contains("://") {
+                            true => addr,
+                            false => format!("http://{addr}"),
+                        }),
+                        ..service
+                    })
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            let width = services.iter().filter_map(|service| service.host.as_deref()).map(str::len).max().ok_or("no SERVICE_ variable set")?;
+            let provider = rustls::crypto::ring::default_provider();
+            let mut resolver = rustls::server::ResolvesServerCertUsingSni::new();
+            for service in &services {
+                let (Some(host), Some(dir)) = (&service.host, &service.ssldir) else { continue };
+                for served in [host.clone(), format!("www.{host}")] {
+                    let cert_file = dir.join(format!("{served}.crt"));
+                    let key_file = dir.join(format!("{served}.key"));
+                    let chain = CertificateDer::pem_file_iter(&cert_file)
+                        .map_err(|error| format!("{}: {error}", cert_file.display()))?
+                        .collect::<Result<Vec<_>, _>>()
+                        .map_err(|error| format!("{}: {error}", cert_file.display()))?;
+                    let key = PrivateKeyDer::from_pem_file(&key_file).map_err(|error| format!("{}: {error}", key_file.display()))?;
+                    resolver
+                        .add(&served, rustls::sign::CertifiedKey::from_der(chain, key, &provider)?)
+                        .map_err(|error| format!("{served}: {error}"))?;
+                    tracing::info!("{served} certificate from {}", cert_file.display());
+                }
+            }
+            let childs = services
+                .iter()
+                .filter_map(|service| match (&service.host, &service.run) {
+                    (Some(host), Some(run)) => Some((host, run, &service.color)),
+                    _ => None,
+                })
+                .map(|(host, run, color)| {
+                    let colour = match color {
+                        Some(color) => color
+                            .parse::<owo_colors::DynColors>()
+                            .map_err(|_| format!("{host}: color `{color}` is not one owo-colors knows"))?,
+                        None => owo_colors::DynColors::Ansi(
+                            [AnsiColors::BrightRed, AnsiColors::BrightGreen, AnsiColors::BrightYellow, AnsiColors::BrightBlue, AnsiColors::BrightMagenta, AnsiColors::BrightCyan]
+                                [host.bytes().map(usize::from).sum::<usize>() % 6],
+                        ),
+                    };
+                    let mut child = tokio::process::Command::new("sh")
+                        .args(["-c", run])
+                        .process_group(0)
+                        .stdout(std::process::Stdio::piped())
+                        .stderr(std::process::Stdio::piped())
+                        .kill_on_drop(true)
+                        .spawn()
+                        .map_err(|error| format!("{host}: {error}"))?;
+                    let prefix = format!("{host:width$} |");
+                    let stdout = child.stdout.take().ok_or(format!("{host}: no stdout"))?;
+                    let out = prefix.clone();
+                    tokio::spawn(async move {
+                        let mut lines = tokio::io::BufReader::new(stdout).lines();
+                        while let Ok(Some(line)) = lines.next_line().await {
+                            println!("{} {line}", out.color(colour));
+                        }
+                    });
+                    let stderr = child.stderr.take().ok_or(format!("{host}: no stderr"))?;
+                    tokio::spawn(async move {
+                        let mut lines = tokio::io::BufReader::new(stderr).lines();
+                        while let Ok(Some(line)) = lines.next_line().await {
+                            println!("{} {line}", prefix.color(colour));
+                        }
+                    });
+                    tracing::info!("{host} started `{run}`, pid {:?}", child.id());
+                    Ok::<_, Box<dyn std::error::Error>>(child)
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            let mut config = rustls::ServerConfig::builder_with_provider(std::sync::Arc::new(provider))
+                .with_safe_default_protocol_versions()?
+                .with_no_client_auth()
+                .with_cert_resolver(std::sync::Arc::new(resolver));
+            config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
+            let tls = axum_server::tls_rustls::RustlsConfig::from_config(std::sync::Arc::new(config));
+
+            let mut phpfm = phpfm(wp_dir)?;
+            let mut frpc = frpc(frpc_dir)?;
+            let client = reqwest::Client::new();
+
+            let apps = Router::new()
+                .nest(
+                    "/api/care",
+                    Router::new()
+                        .merge(crate::care::list_doc::route::route())
+                        .merge(crate::care::list_shift::route::route())
+                        .merge(crate::care::list_holiday::route::route())
+                        .merge(crate::care::list_nearby_shift::route::route())
+                        .merge(crate::care::list_rota::route::route())
+                        .merge(crate::care::list_slot::route::route())
+                        .merge(crate::care::list_weight::route::route())
+                        .merge(crate::care::list_whitelist::route::route())
+                        .merge(crate::care::solve_rota::route::route()),
+                )
+                .nest("/api/user", Router::new().merge(crate::user::route::route()))
+                .nest("/api/chat", Router::new().merge(crate::chat::route::route()))
+                .nest("/api/travel", Router::new().merge(crate::travel::compute_journey::route::route()))
+                .nest("/api/geo", Router::new().merge(crate::geo::route::route()))
+                .nest(
+                    "/api/music",
+                    Router::new()
+                        .merge(crate::music::upload_song::route::route())
+                        .merge(crate::music::upload_image::route::route())
+                        .merge(crate::music::extract_genre::route::route())
+                        .merge(crate::music::extract_image::route::route())
+                        .merge(crate::music::extract_lyrics::route::route())
+                        .merge(crate::music::list_asset::route::route())
+                        .merge(crate::music::list_asset_link::route::route())
+                        .merge(crate::music::list_line::route::route())
+                        .merge(crate::music::list_lyrics::route::route())
+                        .route("/", post(crate::music::api::handler::api)),
+                )
+                .layer(DefaultBodyLimit::max((1024 * 1024) * 30))
+                .layer(
+                    CorsLayer::new()
+                        .allow_origin(Any)
+                        .allow_methods(Any)
+                        .allow_headers(Any),
+                )
+                .layer(axum::middleware::from_fn(log_requests))
+                .with_state(crate::commands::serve::AppState {
+                    database: std::sync::Arc::new(database),
+                    geo_database_url: geo_database_url.to_string(),
+                    motis_url: motis_url.to_string(),
+                    fs_url: media_dir.to_string_lossy().into_owned(),
+                    weight_solver_max_seconds,
+                    weight_solver_workers,
+                });
+
+            let root = Router::new()
+                .merge(apps)
+                .nest("/api/ui", ui_service::commands::serve::start_server(ui_database_url).await?)
+                .nest("/api/localisation", localisation_service::commands::serve::start_server(localisation_database_url).await?)
+                .route("/blog", get(|| async { Redirect::temporary("/blog/") }))
+                .nest("/blog/", wordpress_service::commands::serve::start_server(wp_dir, php_fpm).await?)
+                .merge(web(web_dir, media_dir).await?);
+
+            let root = services.iter().fold(root, |root, service| {
+                let (Some(path), Some(addr)) = (&service.path, &service.addr) else { return root };
+                let proxy = client.clone();
+                let slash = format!("{path}/");
+                let target = slash.clone();
+                let addr = addr.clone();
+                let strip_prefix = service.strip_prefix;
+                root.route(path, get(move || async move { Redirect::temporary(&target) }))
+                    .nest(&slash, Router::new().fallback(move |request| forward(proxy.clone(), addr.clone(), strip_prefix, request)))
+            });
+
+            let services = std::sync::Arc::new(services);
+            let router = Router::new().fallback(move |request: Request| {
+                let root = root.clone();
+                let client = client.clone();
+                let services = services.clone();
+                async move {
+                    let host = match request.uri().authority() {
+                        Some(authority) => authority.host().to_string(),
+                        None => request
+                            .headers()
+                            .get(HOST)
+                            .ok_or(StatusCode::BAD_REQUEST)?
+                            .to_str()
+                            .map_err(|_| StatusCode::BAD_REQUEST)?
+                            .split(':')
+                            .next()
+                            .ok_or(StatusCode::BAD_REQUEST)?
+                            .to_string(),
+                    };
+                    match services.iter().find(|service| service.host.as_deref() == Some(host.as_str()) || service.host.as_deref() == host.strip_prefix("www.")) {
+                        Some(Service { addr: Some(addr), path: None, .. }) => forward(client, addr.clone(), false, request).await,
+                        _ => {
+                            let Ok(response) = root.oneshot(request).await;
+                            Ok(response)
+                        }
+                    }
+                }
+            });
+
+            tokio::spawn(
+                axum_server::bind("0.0.0.0:80".parse::<std::net::SocketAddr>()?).serve(
+                    Router::new()
+                        .fallback(|request: Request| async move {
+                            let host = request.headers().get(HOST).ok_or(StatusCode::BAD_REQUEST)?.to_str().map_err(|_| StatusCode::BAD_REQUEST)?;
+                            Ok::<_, StatusCode>(Redirect::permanent(&format!("https://{host}{}", request.uri())))
+                        })
+                        .into_make_service(),
+                ),
+            );
+
+            let mut terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
+            tokio::select! {
+                served = axum_server::bind_rustls("0.0.0.0:443".parse::<std::net::SocketAddr>()?, tls).serve(router.into_make_service_with_connect_info::<std::net::SocketAddr>()) => served?,
+                interrupted = tokio::signal::ctrl_c() => interrupted?,
+                _ = terminate.recv() => {}
+            }
+
+            tracing::info!("interrupting php-fpm, frpc and every service");
+            for pid in [phpfm.id(), frpc.id()].into_iter().flatten() {
+                unsafe { libc::kill(pid as libc::pid_t, libc::SIGINT) };
+            }
+            for pid in childs.iter().filter_map(|child| child.id()) {
+                unsafe { libc::kill(-(pid as libc::pid_t), libc::SIGINT) };
+            }
+            let stopped = async {
+                phpfm.wait().await?;
+                frpc.wait().await?;
+                for mut child in childs {
+                    child.wait().await?;
+                }
+                Ok::<_, std::io::Error>(())
+            };
+            if tokio::time::timeout(std::time::Duration::from_secs(5), stopped).await.is_err() {
+                tracing::warn!("a child is still running after 5 s, killing");
+            }
+            Ok(())
+        }
+
+        async fn forward(client: reqwest::Client, upstream: String, strip_prefix: bool, request: Request) -> Result<Response, StatusCode> {
+            let path = match strip_prefix {
+                true => request.uri().path_and_query(),
+                false => request.extensions().get::<OriginalUri>().and_then(|uri| uri.path_and_query()),
+            }
+            .map(|path| path.as_str().to_string())
+            .ok_or(StatusCode::BAD_REQUEST)?;
+            let (parts, body) = request.into_parts();
+            let mut upstream_request = client.request(parts.method, format!("{upstream}{path}"));
+            for (name, value) in &parts.headers {
+                if name != HOST && name != CONTENT_LENGTH && name != TRANSFER_ENCODING && name != CONNECTION {
+                    upstream_request = upstream_request.header(name, value);
+                }
+            }
+            let upstream_response = upstream_request
+                .body(reqwest::Body::wrap_stream(body.into_data_stream()))
+                .send()
+                .await
+                .map_err(|_| StatusCode::BAD_GATEWAY)?;
+            let mut response = Response::builder().status(upstream_response.status());
+            for (name, value) in upstream_response.headers() {
+                if name != TRANSFER_ENCODING && name != CONNECTION {
+                    response = response.header(name, value);
+                }
+            }
+            response.body(Body::from_stream(upstream_response.bytes_stream())).map_err(|_| StatusCode::BAD_GATEWAY)
+        }
+
+        async fn log_requests(request: Request, next: Next) -> Response {
+            let method = request.method().clone();
+            let uri = request.uri().clone();
+            let ip = match request.headers().get("x-forwarded-for").map(|value| value.to_str()) {
+                Some(Ok(forwarded)) => match forwarded.split(',').next() {
+                    Some(first) => first.trim().to_string(),
+                    None => "?".to_string(),
+                },
+                _ => "?".to_string(),
+            };
+            let host = match request
+                .headers()
+                .get("x-forwarded-host")
+                .or_else(|| request.headers().get(axum::http::header::HOST))
+                .map(|value| value.to_str())
+            {
+                Some(Ok(forwarded)) => match forwarded.split(':').next() {
+                    Some(first) => first.trim().to_string(),
+                    None => "?".to_string(),
+                },
+                _ => "?".to_string(),
+            };
+
+            let start = Instant::now();
+            let response = next.run(request).await;
+            let duration_ms = start.elapsed().as_millis();
+            let status = response.status();
+
+            match status.is_client_error() || status.is_server_error() {
+                true => {
+                    let (parts, body) = response.into_parts();
+                    let bytes = match axum::body::to_bytes(body, usize::MAX).await {
+                        Ok(bytes) => bytes,
+                        Err(_) => axum::body::Bytes::new(),
+                    };
+                    let error = String::from_utf8_lossy(&bytes);
+                    match status.is_server_error() {
+                        true => tracing::event!(
+                            tracing::Level::ERROR,
+                            path = %uri, host = %host, method = %method,
+                            status = status.as_u16(), duration_ms, ip = %ip,
+                            error = %error,
+                        ),
+                        false => tracing::event!(
+                            tracing::Level::WARN,
+                            path = %uri, host = %host, method = %method,
+                            status = status.as_u16(), duration_ms, ip = %ip,
+                            error = %error,
+                        ),
+                    }
+                    Response::from_parts(parts, axum::body::Body::from(bytes))
+                }
+                false => {
+                    tracing::event!(
+                        tracing::Level::INFO,
+                        path = %uri, host = %host, method = %method,
+                        status = status.as_u16(), duration_ms, ip = %ip,
+                    );
+                    response
+                }
+            }
+        }
+
+        pub fn frpc(dir: &std::path::Path) -> Result<tokio::process::Child, Box<dyn std::error::Error>> {
+            let mut frpc = tokio::process::Command::new("frpc")
+                .args(["-c", "femi.toml"])
+                .current_dir(dir)
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::piped())
+                .kill_on_drop(true)
+                .spawn()
+                .map_err(|error| format!("frpc: {error}"))?;
+            let stdout = frpc.stdout.take().ok_or("frpc: no stdout")?;
+            tokio::spawn(async move {
+                let mut lines = tokio::io::BufReader::new(stdout).lines();
+                while let Ok(Some(line)) = lines.next_line().await {
+                    println!("{} {line}", "frpc     |".white());
+                }
+            });
+            let stderr = frpc.stderr.take().ok_or("frpc: no stderr")?;
+            tokio::spawn(async move {
+                let mut lines = tokio::io::BufReader::new(stderr).lines();
+                while let Ok(Some(line)) = lines.next_line().await {
+                    println!("{} {line}", "frpc     |".white());
+                }
+            });
+            Ok(frpc)
+        }
+
+        pub fn phpfm(wordpress: &std::path::Path) -> Result<tokio::process::Child, Box<dyn std::error::Error>> {
+            let mut phpfm = tokio::process::Command::new("/opt/homebrew/opt/php/sbin/php-fpm")
+                .arg("-F")
+                .current_dir(wordpress)
+                .stderr(std::process::Stdio::piped())
+                .kill_on_drop(true)
+                .spawn()
+                .map_err(|error| format!("php-fpm: {error}"))?;
+            let stderr = phpfm.stderr.take().ok_or("php-fpm: no stderr")?;
+            tokio::spawn(async move {
+                let mut lines = tokio::io::BufReader::new(stderr).lines();
+                while let Ok(Some(line)) = lines.next_line().await {
+                    println!("{} {line}", "php-fpm  |".blue());
+                }
+            });
+            Ok(phpfm)
+        }
+
+        pub fn spring(dir: &std::path::Path) -> Result<tokio::process::Child, Box<dyn std::error::Error>> {
+            let mut spring = tokio::process::Command::new("npm")
+                .args(["start"])
+                .current_dir(dir)
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::piped())
+                .kill_on_drop(true)
+                .spawn()
+                .map_err(|error| format!("spring: {error}"))?;
+            let stdout = spring.stdout.take().ok_or("spring: no stdout")?;
+            tokio::spawn(async move {
+                let mut lines = tokio::io::BufReader::new(stdout).lines();
+                while let Ok(Some(line)) = lines.next_line().await {
+                    println!("{} {line}", "spring   |".bright_magenta());
+                }
+            });
+            let stderr = spring.stderr.take().ok_or("spring: no stderr")?;
+            tokio::spawn(async move {
+                let mut lines = tokio::io::BufReader::new(stderr).lines();
+                while let Ok(Some(line)) = lines.next_line().await {
+                    println!("{} {line}", "spring   |".bright_magenta());
+                }
+            });
+            Ok(spring)
+        }
+
+        pub async fn web(web_dir: &std::path::Path, media_dir: &std::path::Path) -> Result<Router, Box<dyn std::error::Error>> {
+            let metadata = tokio::fs::metadata(web_dir).await.map_err(|error| format!("{}: {error}", web_dir.display()))?;
+            if !metadata.is_dir() {
+                return Err(format!("{}: not a directory", web_dir.display()).into());
+            }
+            let metadata = tokio::fs::metadata(media_dir).await.map_err(|error| format!("{}: {error}", media_dir.display()))?;
+            if !metadata.is_dir() {
+                return Err(format!("{}: not a directory", media_dir.display()).into());
+            }
+            Ok(Router::new()
+                .fallback_service(ServeDir::new(web_dir).fallback(ServeDir::new(media_dir).fallback(ServeFile::new(web_dir.join("index.html")))))
+                .layer(SetResponseHeaderLayer::overriding(
+                    HeaderName::from_static("document-isolation-policy"),
+                    HeaderValue::from_static("isolate-and-credentialless"),
+                )))
+        }
+
+
+
         #[derive(Clone)]
         pub struct AppState {
             pub database: std::sync::Arc<super::super::file::FileDbService>,
@@ -3681,6 +4730,76 @@ pub mod commands {
             pub weight_solver_max_seconds: i32,
             pub weight_solver_workers: i32,
         }
+
+
+        pub static ALIBABA_STUDIO_API_LOCK: OnceLock<String> = OnceLock::new();
+        pub static ALIBABA_STUDIO_BASE_LOCK: OnceLock<String> = OnceLock::new();
+        pub static FAL_KEY_LOCK: OnceLock<String> = OnceLock::new();
+        pub static COMFY_KEY_LOCK: OnceLock<String> = OnceLock::new();
+        pub static NGROK_AI_LOCK: OnceLock<String> = OnceLock::new();
+        pub static NGROK_AI_URL_LOCK: OnceLock<String> = OnceLock::new();
+        pub static QWEN_ASR_0_6B_DIR_LOCK: OnceLock<String> = OnceLock::new();
+
+        pub static COMFY_FLUX2_KLEIN_I2I_WORKFLOW_LOCK: OnceLock<String> = OnceLock::new();
+        pub static COMFY_FLUX2_DEV_I2I_WORKFLOW_LOCK: OnceLock<String> = OnceLock::new();
+        pub static COMFY_LTX2_3A2V_WORKFLOW_LOCK: OnceLock<String> = OnceLock::new();
+        pub static SSLPUB_LOCK: OnceLock<String> = OnceLock::new();
+        pub static SSLPRIV_LOCK: OnceLock<String> = OnceLock::new();
+    }
+
+    pub mod init_geo {
+        use super::super::db_service::DbService;
+        use super::super::geo::GeoListGeo;
+        use super::super::id_service::IdService;
+        use super::super::super::kind::KIND_GEO_LIST_GEO;
+
+        pub async fn command(
+            db_service: &(impl DbService + IdService),
+            files: &[std::path::PathBuf],
+            postcode: &str,
+            lat: &str,
+            long: &str,
+            country: [u8; 2],
+        ) -> Result<(), Box<dyn std::error::Error>> {
+            let mut written = 0;
+            let mut skipped = 0;
+            for file in files {
+                let mut reader = csv::Reader::from_path(file)?;
+                let headers = reader.headers()?.clone();
+                let postcode_index = headers.iter().position(|header| header == postcode).ok_or(format!("{}: no field {postcode}", file.display()))?;
+                let lat_index = headers.iter().position(|header| header == lat).ok_or(format!("{}: no field {lat}", file.display()))?;
+                let long_index = headers.iter().position(|header| header == long).ok_or(format!("{}: no field {long}", file.display()))?;
+                for record in reader.records() {
+                    let record = record?;
+                    let latitude: f64 = record[lat_index].parse().map_err(|error| format!("{}: {lat} {:?}: {error}", file.display(), &record[lat_index]))?;
+                    let longitude: f64 = record[long_index].parse().map_err(|error| format!("{}: {long} {:?}: {error}", file.display(), &record[long_index]))?;
+                    if !(-90.0..=90.0).contains(&latitude) || !(-180.0..=180.0).contains(&longitude) {
+                        skipped += 1;
+                        continue;
+                    }
+                    let key = record[postcode_index].chars().filter(|character| !character.is_whitespace()).collect::<String>();
+                    let mut postcode_bytes = [0u8; 10];
+                    postcode_bytes
+                        .get_mut(..key.len())
+                        .ok_or(format!("{}: {postcode} {key:?} is longer than 10 bytes", file.display()))?
+                        .copy_from_slice(key.as_bytes());
+                    let next_id = db_service.next_id().await;
+                    let mut geo: GeoListGeo = unsafe { std::mem::zeroed() };
+                    geo.id = next_id.id();
+                    geo.kind = u16::from(KIND_GEO_LIST_GEO);
+                    geo.lat = latitude;
+                    geo.long = longitude;
+                    geo.country = country;
+                    geo.postcode = postcode_bytes;
+                    db_service.create_with_id(unsafe { std::slice::from_raw_parts((&geo as *const GeoListGeo) as *const u8, std::mem::size_of::<GeoListGeo>()) }).await.map_err(|error| format!("{}: {error:?}", file.display()))?;
+                    next_id.commit();
+                    written += 1;
+                }
+            }
+            println!("{written} postcodes written, {skipped} rows without a coordinate skipped");
+            Ok(())
+        }
+
     }
 }
 
