@@ -11,8 +11,8 @@ pub(crate) async fn upload_image(
     name: String,
     mut reader: impl AsyncRead + Unpin,
 ) -> Result<Option<MusicListAsset>, Box<dyn std::error::Error + Send + Sync>> {
-    let mut name_bytes = [0u8; 39];
-    name_bytes.get_mut(..name.len()).ok_or("name is longer than 39 bytes")?.copy_from_slice(name.as_bytes());
+    let mut name_bytes = [0u8; 16];
+    name_bytes.get_mut(..name.len()).ok_or("name is longer than 16 bytes")?.copy_from_slice(name.as_bytes());
     let mut found = unsafe { Box::<[std::mem::MaybeUninit<MusicListAsset>; 1000]>::new_uninit().assume_init() };
     if state
         .database
@@ -32,7 +32,7 @@ pub(crate) async fn upload_image(
     asset.id = next_id.id();
     asset.kind = u16::from(KIND_MUSIC_LIST_ASSET);
     asset.user_id = user_id;
-    asset.asset_type = MusicListAsset::ASSET_TYPE_FRONT_COVER;
+    asset.asset_type = MusicListAsset::ASSET_TYPE_IMAGE;
     asset.name = name_bytes;
     state.database.create_with_id(unsafe { std::slice::from_raw_parts((&asset as *const MusicListAsset) as *const u8, std::mem::size_of::<MusicListAsset>()) }).await.map_err(|error| format!("{error:?}"))?;
     next_id.commit();

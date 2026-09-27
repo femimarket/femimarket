@@ -34,32 +34,32 @@ pub(crate) async fn solve_rota(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
     body: Bytes,
-) -> Result<axum::response::Response, (StatusCode, String)> {
+) -> Result<axum::response::Response, (StatusCode, &'static str)> {
     let span = tracing::Span::current();
-    let expected_stride = std::mem::size_of::<CareSolveRota>();
-    if body.len() != expected_stride {
-        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
-        span.record("status", 400).record("message", tracing::field::display(&message));
-        return Err((StatusCode::BAD_REQUEST, message));
+    if body.len() != std::mem::size_of::<CareSolveRota>() {
+        span.record("status", 400).record("message", tracing::field::display(format_args!("PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride, got {}", body.len())));
+        return Err((StatusCode::BAD_REQUEST, "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride"));
     }
     let care_solve_rota: CareSolveRota = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const CareSolveRota) };
     let user = crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may solve a rota").await?;
     let mut wanted: UserListOrgLink = unsafe { std::mem::zeroed() };
     wanted.b_id = user.id;
     wanted.b_kind = UserListOrgLink::B_KIND_USER;
-    let org_links = crate::user::list_org_link::handle::list_org_link(
+    let mut found: [std::mem::MaybeUninit<UserListOrgLink>; 1000] = unsafe { std::mem::MaybeUninit::uninit().assume_init() };
+    let count = crate::user::list_org_link::handle::list_org_link(
         state.database.as_ref(),
         &wanted,
         (UserListOrgLink::OP_EQ as u64) << (3 * UserListOrgLink::FIELD_B_ID) | (UserListOrgLink::OP_EQ as u64) << (3 * UserListOrgLink::FIELD_B_KIND),
+        &mut found,
     )
     .await
     .map_err(|error| {
-        span.record("status", 500).record("message", tracing::field::display(&error));
-        (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
     })?;
-    let org_id = org_links.first().map(|org_link| org_link.org_id).ok_or_else(|| {
+    let org_id = found[..count].first().map(|org_link| unsafe { org_link.assume_init_read() }.org_id).ok_or_else(|| {
         span.record("status", 403).record("message", "only management may solve a rota");
-        (StatusCode::FORBIDDEN, "only management may solve a rota".to_string())
+        (StatusCode::FORBIDDEN, "only management may solve a rota")
     })?;
     let rota_shifts = super::handle::solve_rota(
         state.database.as_ref(),
@@ -82,7 +82,7 @@ pub(crate) async fn solve_rota(
     .await
     .map_err(|error| {
         span.record("status", 500).record("message", tracing::field::display(&error));
-        (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        (StatusCode::INTERNAL_SERVER_ERROR, "the rota could not be solved")
     })?;
     span.record("status", 200);
     let bytes = unsafe { std::slice::from_raw_parts(rota_shifts.as_ptr() as *const u8, rota_shifts.len() * std::mem::size_of::<CareListShift>()) };

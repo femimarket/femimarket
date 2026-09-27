@@ -33,13 +33,11 @@ pub(crate) async fn extract_genre(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
     body: Bytes,
-) -> Result<axum::response::Response, (StatusCode, String)> {
+) -> Result<axum::response::Response, (StatusCode, &'static str)> {
     let span = tracing::Span::current();
-    let expected_stride = std::mem::size_of::<u64>();
-    if body.len() != expected_stride {
-        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
-        span.record("status", 400).record("message", tracing::field::display(&message));
-        return Err((StatusCode::BAD_REQUEST, message));
+    if body.len() != std::mem::size_of::<u64>() {
+        span.record("status", 400).record("message", tracing::field::display(format_args!("PAYLOAD_SIZE_MISMATCH: Expected exact 8 byte stride, got {}", body.len())));
+        return Err((StatusCode::BAD_REQUEST, "PAYLOAD_SIZE_MISMATCH: Expected exact 8 byte stride"));
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     span.record("id", id);
@@ -49,11 +47,11 @@ pub(crate) async fn extract_genre(
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", tracing::field::display(&error));
-            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+            (StatusCode::INTERNAL_SERVER_ERROR, "the genre could not be extracted")
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(format!("no genre to extract from song {id}")));
-            (StatusCode::NOT_FOUND, format!("no genre to extract from song {id}"))
+            span.record("status", 404).record("message", "no genre to extract from this song");
+            (StatusCode::NOT_FOUND, "no genre to extract from this song")
         })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::from(genre)))

@@ -17,11 +17,11 @@ const MAX_TRIP_SECONDS: i64 = 90 * 60;
 const ACCESS_MAX_SECONDS: i32 = 30 * 60;
 
 pub async fn compute_journey(motis_url: &str, travel_compute_journey: TravelComputeJourney) -> Result<Vec<Travel>, String> {
-    let date = match travel_compute_journey.date() {
-        Some(days) => chrono::DateTime::from_timestamp(i64::from(days) * 86_400, 0)
+    let date = match travel_compute_journey.date {
+        0 => Utc::now().date_naive(),
+        days => chrono::DateTime::from_timestamp(i64::from(days) * 86_400, 0)
             .ok_or_else(|| format!("date {days} is out of range"))?
             .date_naive(),
-        None => Utc::now().date_naive(),
     };
     let mut travel: Travel = unsafe { std::mem::zeroed() };
     travel.from_lat = travel_compute_journey.from_lat;

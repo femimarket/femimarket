@@ -5,26 +5,19 @@ use axum::Router;
 use axum_extra::headers::authorization::Bearer;
 use axum_extra::headers::Authorization;
 use axum_extra::TypedHeader;
-
 use crate::commands::serve::AppState;
 use crate::geo::list_geo::GeoListGeo;
-
 pub(crate) fn route() -> Router<AppState> {
     Router::new()
-        .route("/list-geo", axum::routing::get(list_geo).post(post_list_geo).put(put_list_geo))
+        .route(
+            "/list-geo",
+            axum::routing::get(list_geo).post(post_list_geo).put(put_list_geo),
+        )
         .route("/list-geo/lat", axum::routing::patch(patch_list_geo_lat))
         .route("/list-geo/long", axum::routing::patch(patch_list_geo_long))
         .route("/list-geo/country", axum::routing::patch(patch_list_geo_country))
         .route("/list-geo/postcode", axum::routing::patch(patch_list_geo_postcode))
 }
-
-#[utoipa::path(
-    get,
-    path = "/list-geo",
-    tag = "geo",
-    security(("bearer" = [])),
-    responses((status = OK, body = Vec<u8>, content_type = "application/octet-stream"), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String)),
-)]
 #[tracing::instrument(
     skip_all,
     fields(
@@ -37,42 +30,78 @@ pub(crate) async fn list_geo(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
     headers: HeaderMap,
-) -> Result<axum::response::Response, (StatusCode, String)> {
+) -> Result<axum::response::Response, (StatusCode, &'static str)> {
     let span = tracing::Span::current();
     let mut wanted: GeoListGeo = unsafe { std::mem::zeroed() };
     if let Some(filter) = headers.get("filter") {
         if filter.len() != 128 {
-            let message = format!("FILTER_SIZE_MISMATCH: Expected exact 128 hex characters, got {}", filter.len());
-            span.record("status", 400).record("message", tracing::field::display(&message));
-            return Err((StatusCode::BAD_REQUEST, message));
+            span.record("status", 400)
+                .record(
+                    "message",
+                    tracing::field::display(
+                        format_args!(
+                            "{} got {}",
+                            "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
+                            filter.len()
+                        ),
+                    ),
+                );
+            return Err((
+                StatusCode::BAD_REQUEST,
+                "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
+            ));
         }
-        hex::decode_to_slice(filter.as_bytes(), unsafe { std::slice::from_raw_parts_mut(&mut wanted as *mut GeoListGeo as *mut u8, 64) }).map_err(|error| {
-            let message = format!("filter: {error}");
-            span.record("status", 400).record("message", tracing::field::display(&message));
-            (StatusCode::BAD_REQUEST, message)
-        })?;
+        hex::decode_to_slice(
+                filter.as_bytes(),
+                unsafe {
+                    std::slice::from_raw_parts_mut(
+                        &mut wanted as *mut GeoListGeo as *mut u8,
+                        64,
+                    )
+                },
+            )
+            .map_err(|error| {
+                span.record("status", 400)
+                    .record("message", tracing::field::display(&error));
+                (StatusCode::BAD_REQUEST, "FILTER_NOT_HEX")
+            })?;
     }
-    let ops: u64 = unsafe { std::ptr::read_unaligned((&wanted as *const GeoListGeo as *const u8).add(8) as *const u64) };
-    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may list postcodes").await?;
-    let geos = super::handle::list_geo(state.database.as_ref(), &wanted, ops)
+    let ops: u64 = unsafe {
+        std::ptr::read_unaligned(
+            (&wanted as *const GeoListGeo as *const u8).add(8) as *const u64,
+        )
+    };
+    crate::user::middleware::require(
+            state.database.as_ref(),
+            bearer.token(),
+            &span,
+            crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
+            "only management may list geos",
+        )
+        .await?;
+    let mut found: [std::mem::MaybeUninit<GeoListGeo>; 1000] = unsafe {
+        std::mem::MaybeUninit::uninit().assume_init()
+    };
+    let count = super::handle::list_geo(
+            state.database.as_ref(),
+            &wanted,
+            ops,
+            &mut found,
+        )
         .await
         .map_err(|error| {
-            span.record("status", 500).record("message", tracing::field::display(&error));
-            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+            span.record("status", 500).record("message", error);
+            (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?;
     span.record("status", 200);
-    let bytes = unsafe { std::slice::from_raw_parts(geos.as_ptr() as *const u8, geos.len() * std::mem::size_of::<GeoListGeo>()) };
+    let bytes = unsafe {
+        std::slice::from_raw_parts(
+            found.as_ptr() as *const u8,
+            count * std::mem::size_of::<GeoListGeo>(),
+        )
+    };
     Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
 }
-
-#[utoipa::path(
-    post,
-    path = "/list-geo",
-    tag = "geo",
-    security(("bearer" = [])),
-    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
-    responses((status = OK, body = Vec<u8>, content_type = "application/octet-stream"), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String)),
-)]
 #[tracing::instrument(
     skip_all,
     fields(
@@ -85,35 +114,52 @@ pub(crate) async fn post_list_geo(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
     body: Bytes,
-) -> Result<axum::response::Response, (StatusCode, String)> {
+) -> Result<axum::response::Response, (StatusCode, &'static str)> {
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<GeoListGeo>();
     if body.len() != expected_stride {
-        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
-        span.record("status", 400).record("message", tracing::field::display(&message));
-        return Err((StatusCode::BAD_REQUEST, message));
+        span.record("status", 400)
+            .record(
+                "message",
+                tracing::field::display(
+                    format_args!(
+                        "{} got {}",
+                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride", body
+                        .len()
+                    ),
+                ),
+            );
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
+        ));
     }
-    let geo_list_geo: GeoListGeo = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const GeoListGeo) };
-    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may create postcodes").await?;
+    let geo_list_geo: GeoListGeo = unsafe {
+        std::ptr::read_unaligned(body.as_ptr() as *const GeoListGeo)
+    };
+    crate::user::middleware::require(
+            state.database.as_ref(),
+            bearer.token(),
+            &span,
+            crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
+            "only management may create geos",
+        )
+        .await?;
     let geo = super::handle::post_list_geo(state.database.as_ref(), geo_list_geo)
         .await
         .map_err(|error| {
-            span.record("status", 500).record("message", tracing::field::display(&error));
-            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+            span.record("status", 500).record("message", error);
+            (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?;
     span.record("status", 200);
-    let bytes = unsafe { std::slice::from_raw_parts(&geo as *const GeoListGeo as *const u8, std::mem::size_of::<GeoListGeo>()) };
+    let bytes = unsafe {
+        std::slice::from_raw_parts(
+            &geo as *const GeoListGeo as *const u8,
+            std::mem::size_of::<GeoListGeo>(),
+        )
+    };
     Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
 }
-
-#[utoipa::path(
-    put,
-    path = "/list-geo",
-    tag = "geo",
-    security(("bearer" = [])),
-    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
-    responses((status = OK), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
-)]
 #[tracing::instrument(
     skip_all,
     fields(
@@ -126,38 +172,51 @@ pub(crate) async fn put_list_geo(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
     body: Bytes,
-) -> Result<axum::response::Response, (StatusCode, String)> {
+) -> Result<axum::response::Response, (StatusCode, &'static str)> {
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<GeoListGeo>();
     if body.len() != expected_stride {
-        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
-        span.record("status", 400).record("message", tracing::field::display(&message));
-        return Err((StatusCode::BAD_REQUEST, message));
+        span.record("status", 400)
+            .record(
+                "message",
+                tracing::field::display(
+                    format_args!(
+                        "{} got {}",
+                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride", body
+                        .len()
+                    ),
+                ),
+            );
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
+        ));
     }
-    let geo_list_geo: GeoListGeo = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const GeoListGeo) };
-    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may update postcodes").await?;
+    let geo_list_geo: GeoListGeo = unsafe {
+        std::ptr::read_unaligned(body.as_ptr() as *const GeoListGeo)
+    };
+    crate::user::middleware::require(
+            state.database.as_ref(),
+            bearer.token(),
+            &span,
+            crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
+            "only management may update geos",
+        )
+        .await?;
     super::handle::put_list_geo(state.database.as_ref(), geo_list_geo)
         .await
         .map_err(|error| {
-            span.record("status", 500).record("message", tracing::field::display(&error));
-            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+            span.record("status", 500).record("message", error);
+            (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&geo_list_geo.id));
-            (StatusCode::NOT_FOUND, format!("no geo {}", geo_list_geo.id))
+            span.record("status", 404)
+                .record("message", tracing::field::display(&geo_list_geo.id));
+            (StatusCode::NOT_FOUND, "no geo")
         })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))
 }
-
-#[utoipa::path(
-    patch,
-    path = "/list-geo/lat",
-    tag = "geo",
-    security(("bearer" = [])),
-    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
-    responses((status = OK), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
-)]
 #[tracing::instrument(
     skip_all,
     fields(
@@ -170,39 +229,53 @@ pub(crate) async fn patch_list_geo_lat(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
     body: Bytes,
-) -> Result<axum::response::Response, (StatusCode, String)> {
+) -> Result<axum::response::Response, (StatusCode, &'static str)> {
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<f64>();
     if body.len() != expected_stride {
-        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
-        span.record("status", 400).record("message", tracing::field::display(&message));
-        return Err((StatusCode::BAD_REQUEST, message));
+        span.record("status", 400)
+            .record(
+                "message",
+                tracing::field::display(
+                    format_args!(
+                        "{} got {}",
+                        "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride", body
+                        .len()
+                    ),
+                ),
+            );
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
+        ));
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
-    let lat: f64 = unsafe { std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const f64) };
-    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may patch postcodes").await?;
+    let lat: f64 = unsafe {
+        std::ptr::read_unaligned(
+            body.as_ptr().add(std::mem::size_of::<u64>()) as *const f64,
+        )
+    };
+    crate::user::middleware::require(
+            state.database.as_ref(),
+            bearer.token(),
+            &span,
+            crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
+            "only management may patch geos",
+        )
+        .await?;
     super::handle::patch_list_geo_lat(state.database.as_ref(), id, lat)
         .await
         .map_err(|error| {
-            span.record("status", 500).record("message", tracing::field::display(&error));
-            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+            span.record("status", 500).record("message", error);
+            (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
             span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, format!("no geo {id}"))
+            (StatusCode::NOT_FOUND, "no geo")
         })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))
 }
-
-#[utoipa::path(
-    patch,
-    path = "/list-geo/long",
-    tag = "geo",
-    security(("bearer" = [])),
-    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
-    responses((status = OK), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
-)]
 #[tracing::instrument(
     skip_all,
     fields(
@@ -215,39 +288,53 @@ pub(crate) async fn patch_list_geo_long(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
     body: Bytes,
-) -> Result<axum::response::Response, (StatusCode, String)> {
+) -> Result<axum::response::Response, (StatusCode, &'static str)> {
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<f64>();
     if body.len() != expected_stride {
-        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
-        span.record("status", 400).record("message", tracing::field::display(&message));
-        return Err((StatusCode::BAD_REQUEST, message));
+        span.record("status", 400)
+            .record(
+                "message",
+                tracing::field::display(
+                    format_args!(
+                        "{} got {}",
+                        "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride", body
+                        .len()
+                    ),
+                ),
+            );
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
+        ));
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
-    let long: f64 = unsafe { std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const f64) };
-    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may patch postcodes").await?;
+    let long: f64 = unsafe {
+        std::ptr::read_unaligned(
+            body.as_ptr().add(std::mem::size_of::<u64>()) as *const f64,
+        )
+    };
+    crate::user::middleware::require(
+            state.database.as_ref(),
+            bearer.token(),
+            &span,
+            crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
+            "only management may patch geos",
+        )
+        .await?;
     super::handle::patch_list_geo_long(state.database.as_ref(), id, long)
         .await
         .map_err(|error| {
-            span.record("status", 500).record("message", tracing::field::display(&error));
-            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+            span.record("status", 500).record("message", error);
+            (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
             span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, format!("no geo {id}"))
+            (StatusCode::NOT_FOUND, "no geo")
         })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))
 }
-
-#[utoipa::path(
-    patch,
-    path = "/list-geo/country",
-    tag = "geo",
-    security(("bearer" = [])),
-    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
-    responses((status = OK), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
-)]
 #[tracing::instrument(
     skip_all,
     fields(
@@ -260,39 +347,53 @@ pub(crate) async fn patch_list_geo_country(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
     body: Bytes,
-) -> Result<axum::response::Response, (StatusCode, String)> {
+) -> Result<axum::response::Response, (StatusCode, &'static str)> {
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<[u8; 2]>();
     if body.len() != expected_stride {
-        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
-        span.record("status", 400).record("message", tracing::field::display(&message));
-        return Err((StatusCode::BAD_REQUEST, message));
+        span.record("status", 400)
+            .record(
+                "message",
+                tracing::field::display(
+                    format_args!(
+                        "{} got {}",
+                        "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride", body
+                        .len()
+                    ),
+                ),
+            );
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride",
+        ));
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
-    let country: [u8; 2] = unsafe { std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const [u8; 2]) };
-    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may patch postcodes").await?;
+    let country: [u8; 2] = unsafe {
+        std::ptr::read_unaligned(
+            body.as_ptr().add(std::mem::size_of::<u64>()) as *const [u8; 2],
+        )
+    };
+    crate::user::middleware::require(
+            state.database.as_ref(),
+            bearer.token(),
+            &span,
+            crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
+            "only management may patch geos",
+        )
+        .await?;
     super::handle::patch_list_geo_country(state.database.as_ref(), id, country)
         .await
         .map_err(|error| {
-            span.record("status", 500).record("message", tracing::field::display(&error));
-            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+            span.record("status", 500).record("message", error);
+            (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
             span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, format!("no geo {id}"))
+            (StatusCode::NOT_FOUND, "no geo")
         })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))
 }
-
-#[utoipa::path(
-    patch,
-    path = "/list-geo/postcode",
-    tag = "geo",
-    security(("bearer" = [])),
-    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
-    responses((status = OK), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String), (status = NOT_FOUND, body = String)),
-)]
 #[tracing::instrument(
     skip_all,
     fields(
@@ -305,26 +406,49 @@ pub(crate) async fn patch_list_geo_postcode(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
     body: Bytes,
-) -> Result<axum::response::Response, (StatusCode, String)> {
+) -> Result<axum::response::Response, (StatusCode, &'static str)> {
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<[u8; 10]>();
     if body.len() != expected_stride {
-        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
-        span.record("status", 400).record("message", tracing::field::display(&message));
-        return Err((StatusCode::BAD_REQUEST, message));
+        span.record("status", 400)
+            .record(
+                "message",
+                tracing::field::display(
+                    format_args!(
+                        "{} got {}",
+                        "PAYLOAD_SIZE_MISMATCH: Expected exact 18 byte stride", body
+                        .len()
+                    ),
+                ),
+            );
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "PAYLOAD_SIZE_MISMATCH: Expected exact 18 byte stride",
+        ));
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
-    let postcode: [u8; 10] = unsafe { std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const [u8; 10]) };
-    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may patch postcodes").await?;
+    let postcode: [u8; 10] = unsafe {
+        std::ptr::read_unaligned(
+            body.as_ptr().add(std::mem::size_of::<u64>()) as *const [u8; 10],
+        )
+    };
+    crate::user::middleware::require(
+            state.database.as_ref(),
+            bearer.token(),
+            &span,
+            crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
+            "only management may patch geos",
+        )
+        .await?;
     super::handle::patch_list_geo_postcode(state.database.as_ref(), id, postcode)
         .await
         .map_err(|error| {
-            span.record("status", 500).record("message", tracing::field::display(&error));
-            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+            span.record("status", 500).record("message", error);
+            (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
             span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, format!("no geo {id}"))
+            (StatusCode::NOT_FOUND, "no geo")
         })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))

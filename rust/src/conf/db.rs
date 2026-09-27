@@ -1,4 +1,15 @@
 pub mod care {
+    use axum::body::Bytes;
+    use axum::extract::State;
+    use axum::http::StatusCode;
+    use axum_extra::headers::authorization::Bearer;
+    use axum_extra::headers::Authorization;
+    use axum_extra::TypedHeader;
+
+    use super::commands::serve::AppState;
+    use super::db_service::DbService;
+    use super::user::UserListOrgLink;
+    use super::super::kind::KIND_USER_LIST_ORG_LINK;
 
     #[repr(C, align(64))]
     #[derive(Clone, Copy)]
@@ -816,6 +827,890 @@ pub mod care {
 
         pub fn patch_list_shift_status(&mut self) {}
     }
+
+    #[repr(C, align(64))]
+    #[derive(Clone, Copy)]
+    pub struct CareSolveRotaDto {
+        pub id: u64,
+        pub availability: u64,
+        _pad: [u8; 48],
+    }
+
+    impl CareSolveRotaDto {
+        #[tracing::instrument(
+            skip_all,
+            fields(
+                user = tracing::field::Empty,
+                status = tracing::field::Empty,
+                message = tracing::field::Empty,
+            ),
+        )]
+        pub async fn endpoint_solve_rota(
+            State(state): State<AppState>,
+            TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
+            body: Bytes,
+        ) -> Result<axum::response::Response, (StatusCode, &'static str)> {
+            let span = tracing::Span::current();
+            if body.len() != 64 {
+                span.record("status", 400).record("message", tracing::field::display(format_args!("PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride, got {}", body.len())));
+                return Err((StatusCode::BAD_REQUEST, "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride"));
+            }
+            let care_solve_rota_dto: CareSolveRotaDto = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const CareSolveRotaDto) };
+            let user = super::user::middleware::require(state.database.as_ref(), bearer.token(), &span, super::user::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may solve a rota").await?;
+            let mut wanted: UserListOrgLink = unsafe { std::mem::zeroed() };
+            wanted.b_id = user.id;
+            wanted.b_kind = UserListOrgLink::B_KIND_USER;
+            let mut found: [std::mem::MaybeUninit<UserListOrgLink>; 1000] = unsafe { std::mem::MaybeUninit::uninit().assume_init() };
+            let count = state
+                .database
+                .filter1000(
+                    KIND_USER_LIST_ORG_LINK,
+                    |org_link: &UserListOrgLink| org_link.passes_filter(&wanted, (UserListOrgLink::OP_EQ as u64) << (3 * UserListOrgLink::FIELD_B_ID) | (UserListOrgLink::OP_EQ as u64) << (3 * UserListOrgLink::FIELD_B_KIND)),
+                    &mut found,
+                )
+                .await
+                .map_err(|error| {
+                    span.record("status", 500).record("message", error);
+                    (StatusCode::INTERNAL_SERVER_ERROR, error)
+                })?;
+            let org_id = found[..count].first().map(|org_link| unsafe { org_link.assume_init_read() }.org_id).ok_or_else(|| {
+                span.record("status", 403).record("message", "only management may solve a rota");
+                (StatusCode::FORBIDDEN, "only management may solve a rota")
+            })?;
+            let rota_shifts = Self::handle_solve_rota(
+                state.database.as_ref(),
+                state.database.as_ref(),
+                state.database.as_ref(),
+                state.database.as_ref(),
+                state.database.as_ref(),
+                state.database.as_ref(),
+                state.database.as_ref(),
+                state.database.as_ref(),
+                state.database.as_ref(),
+                state.database.as_ref(),
+                &state.motis_url,
+                org_id,
+                care_solve_rota_dto.id,
+                care_solve_rota_dto.availability,
+                state.weight_solver_max_seconds,
+                state.weight_solver_workers,
+            )
+            .await
+            .map_err(|error| {
+                span.record("status", 500).record("message", error);
+                (StatusCode::INTERNAL_SERVER_ERROR, error)
+            })?;
+            span.record("status", 200);
+            let bytes = unsafe { std::slice::from_raw_parts(rota_shifts.as_ptr() as *const u8, rota_shifts.len() * 64) };
+            Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+        }
+
+        pub async fn handle_solve_rota(
+            shift_db_service: &impl DbService,
+            whitelist_db_service: &impl DbService,
+            holiday_db_service: &impl DbService,
+            rota_shift_db_service: &impl DbService,
+            org_link_db_service: &impl DbService,
+            address_db_service: &impl DbService,
+            personal_db_service: &impl DbService,
+            meta_db_service: &impl DbService,
+            weight_db_service: &impl DbService,
+            geo_db_service: &impl DbService,
+            motis_url: &str,
+            org_id: u64,
+            rota_id: u64,
+            availability: u64,
+            weight_solver_max_seconds: i32,
+            weight_solver_workers: i32,
+        ) -> Result<Vec<CareListShift>, &'static str> {
+            let (shifts, whitelists, holidays, rota_shifts, addresses, personals, metas, travels, coords, weights) = Self::args(
+                shift_db_service,
+                whitelist_db_service,
+                holiday_db_service,
+                rota_shift_db_service,
+                org_link_db_service,
+                address_db_service,
+                personal_db_service,
+                meta_db_service,
+                weight_db_service,
+                geo_db_service,
+                motis_url,
+                org_id,
+                rota_id,
+                availability,
+            )
+            .await?;
+            Self::rota(
+                rota_id,
+                shifts,
+                whitelists,
+                holidays,
+                rota_shifts,
+                addresses,
+                personals,
+                metas,
+                travels,
+                coords,
+                weights,
+                weight_solver_max_seconds,
+                weight_solver_workers,
+            )
+            .await
+        }
+    }
+
+    mod command {
+        use super::CareListHoliday;
+        use super::CareListShift;
+        use super::CareListSlot;
+        use super::CareListWeight;
+        use super::CareListWhitelist;
+        use super::CareSolveRotaDto;
+        use super::super::db_service::DbService;
+        use super::super::geo::GeoListGeo;
+        use super::super::travel::TravelComputeJourneyDto;
+        use super::super::user::UserListAddress;
+        use super::super::user::UserListMeta;
+        use super::super::user::UserListOrgLink;
+        use super::super::user::UserListPersonal;
+        use super::super::super::kind::KIND_CARE_LIST_HOLIDAY;
+        use super::super::super::kind::KIND_CARE_LIST_SHIFT;
+        use super::super::super::kind::KIND_CARE_LIST_SLOT;
+        use super::super::super::kind::KIND_CARE_LIST_WEIGHT;
+        use super::super::super::kind::KIND_CARE_LIST_WHITELIST;
+        use super::super::super::kind::KIND_GEO_LIST_GEO;
+        use super::super::super::kind::KIND_USER_LIST_ADDRESS;
+        use super::super::super::kind::KIND_USER_LIST_META;
+        use super::super::super::kind::KIND_USER_LIST_ORG_LINK;
+        use super::super::super::kind::KIND_USER_LIST_PERSONAL;
+
+        impl CareSolveRotaDto {
+            pub async fn rota(
+                rota_id: u64,
+                shifts: Vec<CareListSlot>,
+                whitelists: Vec<CareListWhitelist>,
+                holidays: Vec<CareListHoliday>,
+                rota_shifts: Vec<CareListShift>,
+                addresses: Vec<UserListAddress>,
+                personals: Vec<UserListPersonal>,
+                metas: Vec<UserListMeta>,
+                travels: Vec<TravelComputeJourneyDto>,
+                coords: Vec<GeoListGeo>,
+                weights: Vec<CareListWeight>,
+                weight_solver_max_seconds: i32,
+                weight_solver_workers: i32,
+            ) -> Result<Vec<CareListShift>, &'static str> {
+                let staffs = whitelists
+                    .iter()
+                    .filter(|whitelist| whitelist.b_kind == CareListWhitelist::B_KIND_SHIFT)
+                    .map(|whitelist| whitelist.staff_id)
+                    .collect::<std::collections::BTreeSet<u64>>()
+                    .into_iter()
+                    .collect::<Vec<_>>();
+                let service_users = shifts.iter().map(|shift| shift.user_id).collect::<std::collections::BTreeSet<u64>>().into_iter().collect::<Vec<_>>();
+                let solved = Self::solver(
+                    rota_id,
+                    &shifts,
+                    &staffs,
+                    &service_users,
+                    &whitelists,
+                    &holidays,
+                    &rota_shifts,
+                    &addresses,
+                    &personals,
+                    &metas,
+                    &travels,
+                    &coords,
+                    &weights,
+                    weight_solver_max_seconds,
+                    weight_solver_workers,
+                )
+                .await?;
+                solved.iter().for_each(|rota_shift| {
+                    tracing::info!(
+                        shift = rota_shift.slot_id,
+                        staff = rota_shift.staff_id,
+                        start_time = rota_shift.start_time,
+                        end_time = rota_shift.end_time,
+                        status = rota_shift.status
+                    )
+                });
+                Ok(solved)
+            }
+
+            pub async fn args(
+                shift_db_service: &impl DbService,
+                whitelist_db_service: &impl DbService,
+                holiday_db_service: &impl DbService,
+                rota_shift_db_service: &impl DbService,
+                org_link_db_service: &impl DbService,
+                address_db_service: &impl DbService,
+                personal_db_service: &impl DbService,
+                meta_db_service: &impl DbService,
+                weight_db_service: &impl DbService,
+                geo_db_service: &impl DbService,
+                motis_url: &str,
+                org_id: u64,
+                rota_id: u64,
+                availability: u64,
+            ) -> Result<
+                (
+                    Vec<CareListSlot>,
+                    Vec<CareListWhitelist>,
+                    Vec<CareListHoliday>,
+                    Vec<CareListShift>,
+                    Vec<UserListAddress>,
+                    Vec<UserListPersonal>,
+                    Vec<UserListMeta>,
+                    Vec<TravelComputeJourneyDto>,
+                    Vec<GeoListGeo>,
+                    Vec<CareListWeight>,
+                ),
+                &'static str,
+            > {
+                let same_postcode = |country: [u8; 2], postcode: [u8; 8], geo: &GeoListGeo| {
+                    geo.country == country && geo.postcode.iter().filter(|byte| **byte != 0).eq(postcode.iter().filter(|byte| **byte != 0 && !byte.is_ascii_whitespace()))
+                };
+                let mut found_org_links = unsafe { Box::<[std::mem::MaybeUninit<UserListOrgLink>; 1000]>::new_uninit().assume_init() };
+                let org_link_count = org_link_db_service
+                    .filter1000(KIND_USER_LIST_ORG_LINK, |org_link: &UserListOrgLink| org_link.org_id == org_id, &mut found_org_links)
+                    .await
+                    ?;
+                let org_links = found_org_links[..org_link_count].iter().map(|org_link| unsafe { org_link.assume_init_read() }).collect::<Vec<_>>();
+                let mut found_shifts = unsafe { Box::<[std::mem::MaybeUninit<CareListSlot>; 1000]>::new_uninit().assume_init() };
+                let shift_count = shift_db_service
+                    .filter1000(
+                        KIND_CARE_LIST_SLOT,
+                        |shift: &CareListSlot| {
+                            org_links.iter().any(|org_link| org_link.b_kind == UserListOrgLink::B_KIND_SHIFT && org_link.b_id == shift.id)
+                                && shift.availability != CareListSlot::AVAILABILITY_NOT_AVAILABLE
+                                && availability & (1 << shift.availability) != 0
+                        },
+                        &mut found_shifts,
+                    )
+                    .await
+                    ?;
+                let shifts = found_shifts[..shift_count].iter().map(|shift| unsafe { shift.assume_init_read() }).collect::<Vec<_>>();
+                let mut found_whitelists = unsafe { Box::<[std::mem::MaybeUninit<CareListWhitelist>; 1000]>::new_uninit().assume_init() };
+                let whitelist_count = whitelist_db_service
+                    .filter1000(
+                        KIND_CARE_LIST_WHITELIST,
+                        |whitelist: &CareListWhitelist| {
+                            org_links.iter().any(|org_link| org_link.b_kind == UserListOrgLink::B_KIND_WHITELIST && org_link.b_id == whitelist.id)
+                                && (whitelist.b_kind == CareListWhitelist::B_KIND_SHIFT && shifts.iter().any(|shift| shift.id == whitelist.b_id)
+                                    || whitelist.b_kind == CareListWhitelist::B_KIND_STAFF)
+                        },
+                        &mut found_whitelists,
+                    )
+                    .await
+                    ?;
+                let whitelists = found_whitelists[..whitelist_count].iter().map(|whitelist| unsafe { whitelist.assume_init_read() }).collect::<Vec<_>>();
+                let mut found_holidays = unsafe { Box::<[std::mem::MaybeUninit<CareListHoliday>; 1000]>::new_uninit().assume_init() };
+                let holiday_count = holiday_db_service.limit1000(KIND_CARE_LIST_HOLIDAY, &mut found_holidays).await?;
+                let holidays: Vec<CareListHoliday> = found_holidays[..holiday_count]
+                    .iter()
+                    .map(|holiday| unsafe { holiday.assume_init_read() })
+                    .filter(|holiday| {
+                        whitelists.iter().any(|whitelist| whitelist.staff_id == holiday.staff_id)
+                            && availability & (1 << holiday.availability) != 0
+                    })
+                    .collect();
+                let mut found_rota_shifts = unsafe { Box::<[std::mem::MaybeUninit<CareListShift>; 1000]>::new_uninit().assume_init() };
+                let rota_shift_count = rota_shift_db_service
+                    .filter1000(
+                        KIND_CARE_LIST_SHIFT,
+                        |rota_shift: &CareListShift| rota_shift.rota_id == rota_id && shifts.iter().any(|shift| shift.id == rota_shift.slot_id),
+                        &mut found_rota_shifts,
+                    )
+                    .await
+                    ?;
+                let rota_shifts = found_rota_shifts[..rota_shift_count].iter().map(|rota_shift| unsafe { rota_shift.assume_init_read() }).collect::<Vec<_>>();
+                let users = whitelists
+                    .iter()
+                    .filter(|whitelist| whitelist.b_kind == CareListWhitelist::B_KIND_SHIFT)
+                    .map(|whitelist| whitelist.staff_id)
+                    .chain(shifts.iter().map(|shift| shift.user_id))
+                    .collect::<std::collections::BTreeSet<u64>>();
+                let mut found_addresses = unsafe { Box::<[std::mem::MaybeUninit<UserListAddress>; 1000]>::new_uninit().assume_init() };
+                let address_count = address_db_service
+                    .filter1000(KIND_USER_LIST_ADDRESS, |address: &UserListAddress| users.contains(&address.user_id), &mut found_addresses)
+                    .await
+                    ?;
+                let addresses = found_addresses[..address_count].iter().map(|address| unsafe { address.assume_init_read() }).collect::<Vec<_>>();
+                let mut found_personals = unsafe { Box::<[std::mem::MaybeUninit<UserListPersonal>; 1000]>::new_uninit().assume_init() };
+                let personal_count = personal_db_service
+                    .filter1000(KIND_USER_LIST_PERSONAL, |personal: &UserListPersonal| users.contains(&personal.user_id), &mut found_personals)
+                    .await
+                    ?;
+                let personals = found_personals[..personal_count].iter().map(|personal| unsafe { personal.assume_init_read() }).collect::<Vec<_>>();
+                let mut found_metas = unsafe { Box::<[std::mem::MaybeUninit<UserListMeta>; 1000]>::new_uninit().assume_init() };
+                let meta_count = meta_db_service
+                    .filter1000(KIND_USER_LIST_META, |meta: &UserListMeta| users.contains(&meta.user_id), &mut found_metas)
+                    .await
+                    ?;
+                let metas = found_metas[..meta_count].iter().map(|meta| unsafe { meta.assume_init_read() }).collect::<Vec<_>>();
+                let place = |user_id: u64| {
+                    addresses
+                        .iter()
+                        .find(|address| address.user_id == user_id && address.postcode[0] != 0)
+                        .map(|address| (address.country, address.postcode))
+                };
+                let postcodes: std::collections::BTreeSet<(([u8; 2], [u8; 8]), ([u8; 2], [u8; 8]))> = whitelists
+                    .iter()
+                    .filter(|whitelist| whitelist.b_kind == CareListWhitelist::B_KIND_SHIFT)
+                    .filter_map(|whitelist| {
+                        let from = place(whitelist.staff_id)?;
+                        let to = place(shifts.iter().find(|shift| shift.id == whitelist.b_id)?.user_id)?;
+                        (from != to).then_some((from, to))
+                    })
+                    .chain(
+                        whitelists
+                            .iter()
+                            .filter(|whitelist_a| whitelist_a.b_kind == CareListWhitelist::B_KIND_SHIFT)
+                            .flat_map(|whitelist_a| {
+                                whitelists
+                                    .iter()
+                                    .filter(move |whitelist_b| whitelist_b.b_kind == CareListWhitelist::B_KIND_SHIFT && whitelist_b.staff_id == whitelist_a.staff_id)
+                                    .map(move |whitelist_b| (whitelist_a, whitelist_b))
+                            })
+                            .filter_map(|(whitelist_a, whitelist_b)| {
+                                let shift_a = shifts.iter().find(|shift| shift.id == whitelist_a.b_id)?;
+                                let shift_b = shifts.iter().find(|shift| shift.id == whitelist_b.b_id)?;
+                                let from = place(shift_a.user_id)?;
+                                let to = place(shift_b.user_id)?;
+                                (from != to
+                                    && shift_a.earliest_start != u16::MAX
+                                    && shift_a.duration_mins != u16::MAX
+                                    && shift_b.latest_start != u16::MAX
+                                    && i64::from(shift_a.earliest_start) + i64::from(shift_a.duration_mins) <= i64::from(shift_b.latest_start))
+                                .then_some((from, to))
+                            }),
+                    )
+                    .collect();
+                let mut found_weights = unsafe { Box::<[std::mem::MaybeUninit<CareListWeight>; 1000]>::new_uninit().assume_init() };
+                let weight_count = weight_db_service.limit1000(KIND_CARE_LIST_WEIGHT, &mut found_weights).await?;
+                let weights = found_weights[..weight_count].iter().map(|weight| unsafe { weight.assume_init_read() }).collect::<Vec<_>>();
+                let mut found_geos = unsafe { Box::<[std::mem::MaybeUninit<GeoListGeo>; 1000]>::new_uninit().assume_init() };
+                let geo_count = geo_db_service
+                    .filter1000(
+                        KIND_GEO_LIST_GEO,
+                        |geo: &GeoListGeo| addresses.iter().any(|address| same_postcode(address.country, address.postcode, geo)),
+                        &mut found_geos,
+                    )
+                    .await
+                    ?;
+                let coords = found_geos[..geo_count].iter().map(|geo| unsafe { geo.assume_init_read() }).collect::<Vec<_>>();
+                if let Some(address) = addresses
+                    .iter()
+                    .find(|address| address.postcode[0] != 0 && !coords.iter().any(|geo| same_postcode(address.country, address.postcode, geo)))
+                {
+                    tracing::Span::current().record("message", tracing::field::display(format_args!("no postcode {} in {}", String::from_utf8_lossy(&address.postcode).trim_end_matches('\0'), String::from_utf8_lossy(&address.country))));
+                    return Err("an address has a postcode geo does not have");
+                }
+                let travels = {
+                    let coords = &coords;
+                    futures::future::try_join_all(postcodes.iter().map(|(from, to)| async move {
+                        let from = coords
+                            .iter()
+                            .find(|geo| same_postcode(from.0, from.1, geo))
+                            .ok_or_else(|| {
+                                tracing::Span::current().record("message", tracing::field::display(format_args!("no coords for postcode {}", String::from_utf8_lossy(&from.1))));
+                                "a postcode has no coords"
+                            })?;
+                        let to = coords
+                            .iter()
+                            .find(|geo| same_postcode(to.0, to.1, geo))
+                            .ok_or_else(|| {
+                                tracing::Span::current().record("message", tracing::field::display(format_args!("no coords for postcode {}", String::from_utf8_lossy(&to.1))));
+                                "a postcode has no coords"
+                            })?;
+                        let mut travel_compute_journey_dto: TravelComputeJourneyDto = unsafe { std::mem::zeroed() };
+                        travel_compute_journey_dto.from_lat = from.lat;
+                        travel_compute_journey_dto.from_long = from.long;
+                        travel_compute_journey_dto.to_lat = to.lat;
+                        travel_compute_journey_dto.to_long = to.long;
+                        TravelComputeJourneyDto::handle_compute_journey(motis_url, travel_compute_journey_dto).await
+                    }))
+                    .await?
+                    .into_iter()
+                    .flatten()
+                    .collect::<Vec<_>>()
+                };
+                tracing::info!(
+                    org_links = org_links.len(),
+                    shifts = shifts.len(),
+                    whitelists = whitelists.len(),
+                    holidays = holidays.len(),
+                    rota_shifts = rota_shifts.len(),
+                    users = users.len(),
+                    addresses = addresses.len(),
+                    personals = personals.len(),
+                    metas = metas.len(),
+                    weights = weights.len(),
+                    postcodes = postcodes.len(),
+                    coords = coords.len(),
+                    travels = travels.len()
+                );
+                Ok((shifts, whitelists, holidays, rota_shifts, addresses, personals, metas, travels, coords, weights))
+            }
+
+            async fn solver(
+                rota_id: u64,
+                shifts: &[CareListSlot],
+                staffs: &[u64],
+                service_users: &[u64],
+                whitelists: &[CareListWhitelist],
+                holidays: &[CareListHoliday],
+                rota_shifts: &[CareListShift],
+                addresses: &[UserListAddress],
+                personals: &[UserListPersonal],
+                metas: &[UserListMeta],
+                travels: &[TravelComputeJourneyDto],
+                coords: &[GeoListGeo],
+                weights: &[CareListWeight],
+                weight_solver_max_seconds: i32,
+                weight_solver_workers: i32,
+            ) -> Result<Vec<CareListShift>, &'static str> {
+                let weight = weights.first().ok_or("weights has no row")?;
+                let time = |value: u16| (value != u16::MAX).then(|| i64::from(value));
+                let rule = |value: u8| (value != u8::MAX).then(|| i64::from(value));
+                let staff_position = |id: u64| staffs.iter().position(|staff| *staff == id).map(|position| position as i64 + 1);
+                let shift_position = |id: u64| shifts.iter().position(|shift| shift.id == id).map(|position| position as i64 + 1);
+                let point = |lat: f64, long: f64| {
+                    coords
+                        .iter()
+                        .position(|geo| geo.lat == lat && geo.long == long)
+                        .map(|position| position as i64 + 1)
+                };
+                let home = |user_id: u64| {
+                    addresses
+                        .iter()
+                        .find(|address| address.user_id == user_id && address.postcode[0] != 0)
+                        .and_then(|address| {
+                            coords.iter().find(|geo| {
+                                geo.country == address.country && geo.postcode.iter().filter(|byte| **byte != 0).eq(address.postcode.iter().filter(|byte| **byte != 0 && !byte.is_ascii_whitespace()))
+                            })
+                        })
+                        .and_then(|geo| point(geo.lat, geo.long))
+                        .map(Some)
+                        .ok_or_else(|| {
+                            tracing::Span::current().record("message", tracing::field::display(format_args!("user {user_id} has no postcode in coords")));
+                            "a user has no postcode in coords"
+                        })
+                };
+                let pinned = |shift: &CareListSlot, nth: usize| {
+                    rota_shifts
+                        .iter()
+                        .filter(|rota_shift| rota_shift.slot_id == shift.id && rota_shift.status == CareListShift::STATUS_TRUE)
+                        .nth(nth)
+                        .map(|rota_shift| {
+                            staff_position(rota_shift.staff_id).ok_or_else(|| {
+                                tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} pins staff {} who is not whitelisted", shift.id, rota_shift.staff_id)));
+                                "a shift pins a staff who is not whitelisted"
+                            })
+                        })
+                        .transpose()
+                };
+                let whitelisted = whitelists
+                    .iter()
+                    .filter(|whitelist| whitelist.b_kind == CareListWhitelist::B_KIND_SHIFT)
+                    .filter_map(|whitelist| Some((staff_position(whitelist.staff_id)?, shift_position(whitelist.b_id)?, i64::from(whitelist.b_kind) + 1)))
+                    .chain(
+                        whitelists
+                            .iter()
+                            .filter(|whitelist| whitelist.b_kind == CareListWhitelist::B_KIND_STAFF)
+                            .filter_map(|whitelist| Some((staff_position(whitelist.staff_id)?, staff_position(whitelist.b_id)?, i64::from(whitelist.b_kind) + 1))),
+                    )
+                    .collect::<Vec<_>>();
+                let away = holidays
+                    .iter()
+                    .filter_map(|holiday| Some((staff_position(holiday.staff_id)?, i64::from(holiday.availability) + 1, i64::from(holiday.is_on != 0))))
+                    .collect::<Vec<_>>();
+                let routes = travels
+                    .iter()
+                    .map(|travel| {
+                        Ok((
+                            point(travel.from_lat, travel.from_long).ok_or("a travel starts at no postcode in coords")?,
+                            point(travel.to_lat, travel.to_long).ok_or("a travel ends at no postcode in coords")?,
+                        ))
+                    })
+                    .collect::<Result<Vec<_>, &str>>()?;
+                let lists = std::collections::BTreeMap::from([
+                    (
+                        "shifts_service_user_id",
+                        shifts
+                            .iter()
+                            .map(|shift| {
+                                service_users
+                                    .iter()
+                                    .position(|service_user| *service_user == shift.user_id)
+                                    .map(|position| Some(position as i64 + 1))
+                                    .ok_or_else(|| {
+                                        tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no service user", shift.id)));
+                                        "a shift has no service user"
+                                    })
+                            })
+                            .collect::<Result<Vec<_>, &str>>()?,
+                    ),
+                    ("shifts_availability", shifts.iter().map(|shift| Some(i64::from(shift.availability) + 1)).collect()),
+                    (
+                        "shifts_earliest_start",
+                        shifts
+                            .iter()
+                            .map(|shift| {
+                                time(shift.earliest_start).map(Some).ok_or_else(|| {
+                                    tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no earliest_start", shift.id)));
+                                    "a shift has no earliest_start"
+                                })
+                            })
+                            .collect::<Result<Vec<_>, &str>>()?,
+                    ),
+                    (
+                        "shifts_latest_start",
+                        shifts
+                            .iter()
+                            .map(|shift| {
+                                time(shift.latest_start).map(Some).ok_or_else(|| {
+                                    tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no latest_start", shift.id)));
+                                    "a shift has no latest_start"
+                                })
+                            })
+                            .collect::<Result<Vec<_>, &str>>()?,
+                    ),
+                    ("shifts_ideal_start", shifts.iter().map(|shift| time(shift.ideal_start)).collect()),
+                    ("shifts_permissioned_from", shifts.iter().map(|shift| time(shift.permissioned_from)).collect()),
+                    ("shifts_permissioned_to", shifts.iter().map(|shift| time(shift.permissioned_to)).collect()),
+                    (
+                        "shifts_duration_mins",
+                        shifts
+                            .iter()
+                            .map(|shift| {
+                                time(shift.duration_mins).map(Some).ok_or_else(|| {
+                                    tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no duration_mins", shift.id)));
+                                    "a shift has no duration_mins"
+                                })
+                            })
+                            .collect::<Result<Vec<_>, &str>>()?,
+                    ),
+                    (
+                        "shifts_max_late_mins",
+                        shifts
+                            .iter()
+                            .map(|shift| {
+                                rule(shift.max_late_mins).map(Some).ok_or_else(|| {
+                                    tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no max_late_mins", shift.id)));
+                                    "a shift has no max_late_mins"
+                                })
+                            })
+                            .collect::<Result<Vec<_>, &str>>()?,
+                    ),
+                    ("shifts_start_time", shifts.iter().map(|shift| time(shift.start_time)).collect()),
+                    (
+                        "shifts_weight",
+                        shifts
+                            .iter()
+                            .map(|shift| {
+                                rule(shift.weight).map(Some).ok_or_else(|| {
+                                    tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no weight", shift.id)));
+                                    "a shift has no weight"
+                                })
+                            })
+                            .collect::<Result<Vec<_>, &str>>()?,
+                    ),
+                    (
+                        "shifts_max_early_leave_min",
+                        shifts
+                            .iter()
+                            .map(|shift| {
+                                rule(shift.max_early_leave_min).map(Some).ok_or_else(|| {
+                                    tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no max_early_leave_min", shift.id)));
+                                    "a shift has no max_early_leave_min"
+                                })
+                            })
+                            .collect::<Result<Vec<_>, &str>>()?,
+                    ),
+                    (
+                        "shifts_staffs_early_leave_count",
+                        shifts
+                            .iter()
+                            .map(|shift| {
+                                rule(shift.staffs_early_leave_count).map(Some).ok_or_else(|| {
+                                    tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no staffs_early_leave_count", shift.id)));
+                                    "a shift has no staffs_early_leave_count"
+                                })
+                            })
+                            .collect::<Result<Vec<_>, &str>>()?,
+                    ),
+                    ("shifts_gender", shifts.iter().map(|shift| rule(shift.gender).map(|gender| gender + 1)).collect()),
+                    ("shifts_staff1_id", shifts.iter().map(|shift| pinned(shift, 0)).collect::<Result<Vec<_>, &str>>()?),
+                    ("shifts_staff2_id", shifts.iter().map(|shift| pinned(shift, 1)).collect::<Result<Vec<_>, &str>>()?),
+                    (
+                        "shifts_staffs_required",
+                        shifts
+                            .iter()
+                            .map(|shift| {
+                                rule(shift.staffs_required).map(Some).ok_or_else(|| {
+                                    tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no staffs_required", shift.id)));
+                                    "a shift has no staffs_required"
+                                })
+                            })
+                            .collect::<Result<Vec<_>, &str>>()?,
+                    ),
+                    ("staffs_postcode", staffs.iter().map(|staff| home(*staff)).collect::<Result<Vec<_>, &str>>()?),
+                    (
+                        "staffs_gender",
+                        staffs
+                            .iter()
+                            .map(|staff| personals.iter().find(|personal| personal.user_id == *staff).and_then(|personal| rule(personal.gender)).map(|gender| gender + 1))
+                            .collect(),
+                    ),
+                    (
+                        "staffs_transport",
+                        staffs
+                            .iter()
+                            .map(|staff| {
+                                metas
+                                    .iter()
+                                    .find(|meta| meta.user_id == *staff)
+                                    .and_then(|meta| rule(meta.transport))
+                                    .map(|transport| Some(transport + 1))
+                                    .ok_or_else(|| {
+                                        tracing::Span::current().record("message", tracing::field::display(format_args!("staff {staff} has no transport")));
+                                        "a staff has no transport"
+                                    })
+                            })
+                            .collect::<Result<Vec<_>, &str>>()?,
+                    ),
+                    ("staffs_break_mins", staffs.iter().map(|staff| metas.iter().find(|meta| meta.user_id == *staff).and_then(|meta| time(meta.break_mins))).collect()),
+                    (
+                        "staffs_break_required_after_mins",
+                        staffs
+                            .iter()
+                            .map(|staff| metas.iter().find(|meta| meta.user_id == *staff).and_then(|meta| time(meta.break_required_after_mins)))
+                            .collect(),
+                    ),
+                    (
+                        "staffs_availability",
+                        staffs
+                            .iter()
+                            .map(|staff| {
+                                metas
+                                    .iter()
+                                    .find(|meta| meta.user_id == *staff)
+                                    .map(|meta| Some(meta.availability as i64))
+                                    .ok_or_else(|| {
+                                        tracing::Span::current().record("message", tracing::field::display(format_args!("staff {staff} has no availability")));
+                                        "a staff has no availability"
+                                    })
+                            })
+                            .collect::<Result<Vec<_>, &str>>()?,
+                    ),
+                    ("service_users_postcode", service_users.iter().map(|service_user| home(*service_user)).collect::<Result<Vec<_>, &str>>()?),
+                    (
+                        "service_users_distinct_staff_per_day",
+                        service_users
+                            .iter()
+                            .map(|service_user| metas.iter().find(|meta| meta.user_id == *service_user).and_then(|meta| rule(meta.distinct_staff_per_day)))
+                            .collect(),
+                    ),
+                    (
+                        "service_users_staff_call_per_day",
+                        service_users
+                            .iter()
+                            .map(|service_user| metas.iter().find(|meta| meta.user_id == *service_user).and_then(|meta| rule(meta.staff_call_per_day)))
+                            .collect(),
+                    ),
+                    ("whitelists_staff_id", whitelisted.iter().map(|(staff, _, _)| Some(*staff)).collect()),
+                    ("whitelists_b_id", whitelisted.iter().map(|(_, b, _)| Some(*b)).collect()),
+                    ("whitelists_b_kind", whitelisted.iter().map(|(_, _, b_kind)| Some(*b_kind)).collect()),
+                    ("holidays_staff_id", away.iter().map(|(staff, _, _)| Some(*staff)).collect()),
+                    ("holidays_availability", away.iter().map(|(_, availability, _)| Some(*availability)).collect()),
+                    ("holidays_is_on", away.iter().map(|(_, _, is_on)| Some(*is_on)).collect()),
+                    ("travels_from", routes.iter().map(|(from, _)| Some(*from)).collect()),
+                    ("travels_to", routes.iter().map(|(_, to)| Some(*to)).collect()),
+                    ("travels_transport", travels.iter().map(|travel| Some(i64::from(travel.transport) + 1)).collect()),
+                    ("travels_travel_mins", travels.iter().map(|travel| Some(i64::from(travel.travel_mins))).collect()),
+                    ("travels_departure_time", travels.iter().map(|travel| travel.departure_time().map(|time| time.rem_euclid(24 * 60 * 60) / 60)).collect()),
+                ]);
+                let scalars = std::collections::BTreeMap::from([
+                    ("weight_min_same_client_gap_mins", weight.weight_min_same_client_gap_mins),
+                    ("weight_penalty_partial_double_up", weight.weight_penalty_partial_double_up),
+                    ("weight_penalty_per_minute_early_leave", weight.weight_penalty_per_minute_early_leave),
+                    ("weight_penalty_per_minute_late", weight.weight_penalty_per_minute_late),
+                    ("weight_penalty_per_minute_permissioned_stretch", weight.weight_penalty_per_minute_permissioned_stretch),
+                    ("weight_penalty_per_minute_start_moved", weight.weight_penalty_per_minute_start_moved),
+                    ("weight_penalty_per_minute_travel", weight.weight_penalty_per_minute_travel),
+                    ("weight_penalty_per_taxi_journey", weight.weight_penalty_per_taxi_journey),
+                    ("weight_penalty_uncovered_visit", weight.weight_penalty_uncovered_visit),
+                ]);
+                let model = std::env::temp_dir().join("solve.mzn");
+                std::fs::write(&model, include_str!("solve.mzn")).map_err(|error| {
+                    tracing::Span::current().record("message", tracing::field::display(&error));
+                    "solve.mzn could not be written"
+                })?;
+                let data = std::env::temp_dir().join("solve.dzn");
+                std::fs::write(
+                    &data,
+                    lists
+                        .iter()
+                        .map(|(name, values)| format!("{name} = [{}];\n", values.iter().map(|value| value.as_ref().map_or("<>".to_string(), i64::to_string)).collect::<Vec<_>>().join(", ")))
+                        .chain(scalars.iter().map(|(name, value)| format!("{name} = {value};\n")))
+                        .collect::<String>(),
+                )
+                .map_err(|error| {
+                    tracing::Span::current().record("message", tracing::field::display(&error));
+                    "solve.dzn could not be written"
+                })?;
+                let solved = tokio::process::Command::new("minizinc")
+                    .args(["--solver", "cp-sat"])
+                    .arg("--time-limit")
+                    .arg((i64::from(weight_solver_max_seconds) * 1000).to_string())
+                    .arg("--parallel")
+                    .arg(weight_solver_workers.to_string())
+                    .arg(&model)
+                    .arg(&data)
+                    .output()
+                    .await
+                    .map_err(|error| {
+                        tracing::Span::current().record("message", tracing::field::display(&error));
+                        "minizinc could not be run"
+                    })?;
+                if !solved.status.success() {
+                    tracing::Span::current().record("message", tracing::field::display(format_args!("minizinc exited {}: {}", solved.status, String::from_utf8_lossy(&solved.stderr))));
+                    return Err("minizinc failed");
+                }
+                let stdout = String::from_utf8(solved.stdout).map_err(|error| {
+                    tracing::Span::current().record("message", tracing::field::display(&error));
+                    "minizinc wrote output that is not utf8"
+                })?;
+                let numbers = stdout
+                    .rsplit("----------")
+                    .nth(1)
+                    .ok_or_else(|| {
+                        tracing::Span::current().record("message", tracing::field::display(format_args!("minizinc found no rota: {stdout}")));
+                        "minizinc found no rota"
+                    })?
+                    .split_whitespace()
+                    .map(str::parse::<i64>)
+                    .collect::<Result<Vec<_>, _>>()
+                    .map_err(|error| {
+                        tracing::Span::current().record("message", tracing::field::display(&error));
+                        "minizinc wrote a rota that is not numbers"
+                    })?;
+                let penalty = numbers.first().ok_or_else(|| {
+                    tracing::Span::current().record("message", tracing::field::display(format_args!("minizinc found no rota: {stdout}")));
+                    "minizinc found no rota"
+                })?;
+                tracing::info!(penalty);
+                let placements = numbers[1..]
+                    .chunks_exact(3)
+                    .map(|placement| Ok((usize::try_from(placement[0])?, usize::try_from(placement[1])?, u32::try_from(placement[2])?)))
+                    .collect::<Result<Vec<(usize, usize, u32)>, std::num::TryFromIntError>>()
+                    .map_err(|error| {
+                        tracing::Span::current().record("message", tracing::field::display(&error));
+                        "minizinc placed a number out of range"
+                    })?;
+                placements
+                    .iter()
+                    .map(|(placed, staff, minute)| {
+                        let shift = shifts.get(placed - 1).ok_or_else(|| {
+                            tracing::Span::current().record("message", tracing::field::display(format_args!("minizinc placed shift {placed} which is not in the list")));
+                            "minizinc placed a shift which is not in the list"
+                        })?;
+                        let staff = staffs.get(staff - 1).ok_or_else(|| {
+                            tracing::Span::current().record("message", tracing::field::display(format_args!("minizinc placed staff {staff} who is not in the list")));
+                            "minizinc placed a staff who is not in the list"
+                        })?;
+                        let duration_mins = time(shift.duration_mins).ok_or_else(|| {
+                            tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no duration_mins", shift.id)));
+                            "a shift has no duration_mins"
+                        })?;
+                        Ok(match rota_shifts
+                            .iter()
+                            .find(|rota_shift| rota_shift.slot_id == shift.id && rota_shift.staff_id == *staff && rota_shift.status == CareListShift::STATUS_TRUE)
+                        {
+                            Some(pinned_rota_shift) => *pinned_rota_shift,
+                            None => {
+                                let mut rota_shift: CareListShift = unsafe { std::mem::zeroed() };
+                                rota_shift.kind = u16::from(KIND_CARE_LIST_SHIFT);
+                                rota_shift.rota_id = rota_id;
+                                rota_shift.staff_id = *staff;
+                                rota_shift.slot_id = shift.id;
+                                rota_shift.start_time = minute * 60;
+                                rota_shift.end_time = (minute
+                                    + u32::try_from(duration_mins).map_err(|error| {
+                                        tracing::Span::current().record("message", tracing::field::display(&error));
+                                        "a shift's duration_mins is out of range"
+                                    })?)
+                                    * 60
+                                    % (24 * 60 * 60);
+                                rota_shift.status = CareListShift::STATUS_FALSE;
+                                rota_shift
+                            }
+                        })
+                    })
+                    .collect()
+            }
+        }
+    }
+
+    #[repr(C, align(64))]
+    #[derive(Clone, Copy)]
+    pub struct CareListNearbyShiftDto {
+        pub id: u64,
+        pub min: u32,
+        pub max: u32,
+        pub postcode: [u8; 10],
+        _pad: [u8; 38],
+    }
+
+    impl CareListNearbyShiftDto {
+        #[tracing::instrument(
+            skip_all,
+            fields(
+                status = tracing::field::Empty,
+                message = tracing::field::Empty,
+            ),
+        )]
+        pub async fn endpoint_list_nearby_shift(
+            State(state): State<AppState>,
+            body: Bytes,
+        ) -> Result<String, (StatusCode, &'static str)> {
+            let span = tracing::Span::current();
+            if body.len() != 64 {
+                span.record("status", 400).record("message", tracing::field::display(format_args!("PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride, got {}", body.len())));
+                return Err((StatusCode::BAD_REQUEST, "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride"));
+            }
+            let care_list_nearby_shift_dto: CareListNearbyShiftDto = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const CareListNearbyShiftDto) };
+            let postcode = String::from_utf8_lossy(&care_list_nearby_shift_dto.postcode).trim_end_matches('\0').to_string();
+            let travel_url = std::env::var("TRAVEL_URL").map_err(|error| {
+                span.record("status", 500).record("message", tracing::field::display(&error));
+                (StatusCode::INTERNAL_SERVER_ERROR, "TRAVEL_URL is not set")
+            })?;
+            Self::handle_list_nearby_shift(
+                state.database.as_ref(),
+                &travel_url,
+                &postcode,
+                care_list_nearby_shift_dto.min as i32,
+                care_list_nearby_shift_dto.max as i32,
+            )
+            .await
+            .map_err(|error| {
+                span.record("status", 500).record("message", error);
+                (StatusCode::INTERNAL_SERVER_ERROR, error)
+            })
+        }
+
+        pub async fn handle_list_nearby_shift(
+            db_service: &impl super::db_service::DbService,
+            travel_url: &str,
+            postcode: &str,
+            min: i32,
+            max: i32,
+        ) -> Result<String, &'static str> {
+            Ok("".to_string())
+        }
+    }
 }
 
 pub mod chat {
@@ -1101,10 +1996,10 @@ pub mod geo {
 }
 
 pub mod music {
-    use crate::commands::serve::AppState;
-    use crate::db_service::DbService;
-    use crate::id_service::IdService;
-    use crate::music::list_asset::KIND_MUSIC_LIST_ASSET;
+    use super::commands::serve::AppState;
+    use super::db_service::DbService;
+    use super::id_service::IdService;
+    use super::super::kind::KIND_MUSIC_LIST_ASSET;
     use axum::extract::{Multipart, State};
     use axum::http::StatusCode;
     use axum_extra::TypedHeader;
@@ -1112,7 +2007,7 @@ pub mod music {
     use axum_extra::headers::authorization::Bearer;
     use tokio::io::AsyncRead;
 
-    
+
 
     #[repr(C, align(64))]
     #[derive(Clone, Copy)]
@@ -1218,7 +2113,7 @@ pub mod music {
             use futures::TryStreamExt;
             use tokio::io::AsyncReadExt;
             let span = tracing::Span::current();
-            let user_list_id = crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT, "only management may create assets").await?;
+            let user_list_id = super::user::middleware::require(state.database.as_ref(), bearer.token(), &span, super::user::UserListId::MASK_USER_TYPE_MANAGEMENT, "only management may create assets").await?;
             while let Ok(Some(field)) = multipart.next_field().await {
                 if field.name() == Some("file") {
                     let file_name = field.file_name().ok_or_else(|| {
@@ -1255,7 +2150,7 @@ pub mod music {
                             (StatusCode::INTERNAL_SERVER_ERROR, error)
                         })?;
                     span.record("status", 200);
-                    let bytes = unsafe { std::slice::from_raw_parts(&asset as *const MusicListAsset as *const u8, std::mem::size_of::<MusicListAsset>()) };
+                    let bytes = unsafe { std::slice::from_raw_parts(&asset as *const MusicListAsset as *const u8, 64) };
                     return Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())));
                 }
             }
@@ -1310,7 +2205,7 @@ pub mod music {
                 .create_with_id(unsafe {
                     std::slice::from_raw_parts(
                         (&asset as *const MusicListAsset) as *const u8,
-                        std::mem::size_of::<MusicListAsset>(),
+                        64,
                     )
                 })
                 .await?;
@@ -2126,4 +3021,666 @@ pub mod user {
 
         pub fn patch_list_address_country(&mut self) {}
     }
+
+    pub mod middleware {
+        use axum::http::StatusCode;
+
+        use super::super::db_service::DbService;
+        use super::UserListId;
+        use super::super::super::kind::KIND_USER_LIST_ID;
+
+        pub(crate) async fn require(
+            db_service: &impl DbService,
+            token: &str,
+            span: &tracing::Span,
+            user_type_mask: u8,
+            message: &'static str,
+        ) -> Result<UserListId, (StatusCode, &'static str)> {
+            let mut me: UserListId = unsafe { std::mem::zeroed() };
+            me.password
+                .get_mut(..token.len())
+                .ok_or_else(|| {
+                    span.record("status", 401).record("message", "no user with this password");
+                    (StatusCode::UNAUTHORIZED, "no user with this password")
+                })?
+                .copy_from_slice(token.as_bytes());
+            let mut found: [std::mem::MaybeUninit<UserListId>; 1000] = unsafe { std::mem::MaybeUninit::uninit().assume_init() };
+            let count = db_service
+                .filter1000(KIND_USER_LIST_ID, |user_list_id: &UserListId| user_list_id.passes_filter(&me, (UserListId::OP_EQ as u64) << (3 * UserListId::FIELD_PASSWORD)), &mut found)
+                .await
+                .map_err(|error| {
+                    span.record("status", 500).record("message", error);
+                    (StatusCode::INTERNAL_SERVER_ERROR, error)
+                })?;
+            if count == 0 {
+                span.record("status", 401).record("message", "no user with this password");
+                return Err((StatusCode::UNAUTHORIZED, "no user with this password"));
+            }
+            let mut user = unsafe { found[0].assume_init_read() };
+            user.list_id();
+            span.record("user", tracing::field::display(&user.id));
+            if user_type_mask & (1 << user.user_type) == 0 {
+                span.record("status", 403).record("message", message);
+                return Err((StatusCode::FORBIDDEN, message));
+            }
+            Ok(user)
+        }
+    }
 }
+
+pub mod travel {
+    use axum::body::Bytes;
+    use axum::extract::State;
+    use axum::http::StatusCode;
+    use chrono::NaiveTime;
+    use chrono::TimeDelta;
+    use chrono::Utc;
+    use motis_service::apis::configuration::Configuration;
+    use motis_service::apis::routing_api;
+    use motis_service::models::Mode;
+    use std::sync::Arc;
+    use tokio::task::JoinSet;
+
+    use super::commands::serve::AppState;
+
+    const FIRST_DEPARTURE_MINUTES: u32 = 5 * 60;
+    const LAST_DEPARTURE_MINUTES: u32 = 23 * 60;
+    const STEP_MINUTES: u32 = 15;
+    const WALK_SPEED_METERS_PER_SECOND: f64 = 1.0;
+    const BIKE_SPEED_METERS_PER_SECOND: f64 = 12.0 / 3.6;
+    const MAX_TRIP_SECONDS: i64 = 90 * 60;
+    const ACCESS_MAX_SECONDS: i32 = 30 * 60;
+
+    #[repr(C, align(64))]
+    #[derive(Clone, Copy)]
+    pub struct TravelComputeJourneyDto {
+        presence_mask: u64,
+        pub from_lat: f64,
+        pub from_long: f64,
+        pub to_lat: f64,
+        pub to_long: f64,
+        departure_time: i64,
+        pub date: i32,
+        pub travel_mins: i32,
+        pub transport: u8,
+        _pad: [u8; 7],
+    }
+
+    impl TravelComputeJourneyDto {
+        pub const TRANSPORT_PUBLIC: u8 = 0;
+        pub const TRANSPORT_CAR1: u8 = 1;
+        pub const TRANSPORT_SCOOTER0: u8 = 2;
+        pub const TRANSPORT_BIKE0: u8 = 3;
+
+        pub const MASK_DEPARTURE_TIME: u64 = 1 << 0;
+
+        #[inline(always)]
+        pub fn departure_time(&self) -> Option<i64> {
+            if (self.presence_mask & Self::MASK_DEPARTURE_TIME) != 0 {
+                Some(self.departure_time)
+            } else {
+                None
+            }
+        }
+
+        #[inline(always)]
+        pub fn set_departure_time(&mut self, departure_time: Option<i64>) {
+            match departure_time {
+                Some(value) => {
+                    self.departure_time = value;
+                    self.presence_mask |= Self::MASK_DEPARTURE_TIME;
+                }
+                None => {
+                    self.departure_time = 0;
+                    self.presence_mask &= !Self::MASK_DEPARTURE_TIME;
+                }
+            }
+        }
+
+        #[tracing::instrument(
+            skip_all,
+            fields(
+                status = tracing::field::Empty,
+                message = tracing::field::Empty,
+            ),
+        )]
+        pub async fn endpoint_compute_journey(
+            State(state): State<AppState>,
+            body: Bytes,
+        ) -> Result<axum::response::Response, (StatusCode, &'static str)> {
+            let span = tracing::Span::current();
+            if body.len() != 64 {
+                span.record("status", 400).record("message", tracing::field::display(format_args!("PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride, got {}", body.len())));
+                return Err((StatusCode::BAD_REQUEST, "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride"));
+            }
+            let travel_compute_journey_dto: TravelComputeJourneyDto = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const TravelComputeJourneyDto) };
+            let travels = Self::handle_compute_journey(&state.motis_url, travel_compute_journey_dto)
+                .await
+                .map_err(|error| {
+                    span.record("status", 502).record("message", error);
+                    (StatusCode::BAD_GATEWAY, error)
+                })?;
+            let bytes = unsafe { std::slice::from_raw_parts(travels.as_ptr() as *const u8, travels.len() * 64) };
+            Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+        }
+
+        pub async fn handle_compute_journey(motis_url: &str, travel_compute_journey_dto: TravelComputeJourneyDto) -> Result<Vec<TravelComputeJourneyDto>, &'static str> {
+            use chrono::TimeZone;
+            let date = match travel_compute_journey_dto.date {
+                0 => Utc::now().date_naive(),
+                days => chrono::DateTime::from_timestamp(i64::from(days) * 86_400, 0)
+                    .ok_or_else(|| {
+                        tracing::Span::current().record("message", tracing::field::display(format_args!("date {days} is out of range")));
+                        "a date is out of range"
+                    })?
+                    .date_naive(),
+            };
+            let mut travel: TravelComputeJourneyDto = unsafe { std::mem::zeroed() };
+            travel.from_lat = travel_compute_journey_dto.from_lat;
+            travel.from_long = travel_compute_journey_dto.from_long;
+            travel.to_lat = travel_compute_journey_dto.to_lat;
+            travel.to_long = travel_compute_journey_dto.to_long;
+            let configuration = Arc::new({
+                let mut c = Configuration::new();
+                c.base_path = motis_url.trim_end_matches('/').to_string();
+                c
+            });
+
+            let direct = [
+                (TravelComputeJourneyDto::TRANSPORT_PUBLIC, Mode::Walk, Some(WALK_SPEED_METERS_PER_SECOND), None),
+                (TravelComputeJourneyDto::TRANSPORT_CAR1, Mode::Car, None, None),
+                (TravelComputeJourneyDto::TRANSPORT_SCOOTER0, Mode::Car, None, None),
+                (TravelComputeJourneyDto::TRANSPORT_BIKE0, Mode::Bike, None, Some(BIKE_SPEED_METERS_PER_SECOND)),
+            ]
+            .into_iter()
+            .map(|(transport, mode, pedestrian_speed, cycling_speed)| {
+                let configuration = configuration.clone();
+                async move {
+                    let from_place = format!("{},{}", travel.from_lat, travel.from_long);
+                    let to_place = format!("{},{}", travel.to_lat, travel.to_long);
+                    let response = routing_api::plan(
+                        &configuration,
+                        &from_place,
+                        &to_place,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        pedestrian_speed,
+                        cycling_speed,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        Some(false),
+                        None,
+                        None,
+                        Some(vec![mode]),
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        Some(MAX_TRIP_SECONDS as i32),
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                    )
+                    .await?;
+                    Ok::<Option<TravelComputeJourneyDto>, motis_service::apis::Error<routing_api::PlanError>>(
+                        response
+                            .direct
+                            .iter()
+                            .map(|i| i.duration as i64)
+                            .min()
+                            .filter(|secs| *secs > 0 && *secs <= MAX_TRIP_SECONDS)
+                            .map(|secs| TravelComputeJourneyDto {
+                                transport,
+                                travel_mins: ((secs + 30) / 60) as i32,
+                                ..travel
+                            }),
+                    )
+                }
+            })
+            .collect::<JoinSet<_>>()
+            .join_all()
+            .await;
+
+            let transit = (FIRST_DEPARTURE_MINUTES..=LAST_DEPARTURE_MINUTES)
+                .step_by(STEP_MINUTES as usize)
+                .map(|minutes| {
+                    let departure = Utc.from_utc_datetime(
+                        &(date.and_time(NaiveTime::MIN) + TimeDelta::minutes(minutes as i64)),
+                    );
+                    let configuration = configuration.clone();
+                    async move {
+                        let from_place = format!("{},{}", travel.from_lat, travel.from_long);
+                        let to_place = format!("{},{}", travel.to_lat, travel.to_long);
+                        let response = routing_api::plan(
+                            &configuration,
+                            &from_place,
+                            &to_place,
+                            None,
+                            None,
+                            None,
+                            Some(departure.fixed_offset()),
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            Some(WALK_SPEED_METERS_PER_SECOND),
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            Some(false),
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            Some(ACCESS_MAX_SECONDS),
+                            Some(ACCESS_MAX_SECONDS),
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                        )
+                        .await?;
+                        Ok::<Option<TravelComputeJourneyDto>, motis_service::apis::Error<routing_api::PlanError>>(
+                            response
+                                .itineraries
+                                .iter()
+                                .min_by_key(|i| i.end_time)
+                                .map(|i| (i.start_time.with_timezone(&Utc), (i.end_time - i.start_time).num_seconds()))
+                                .filter(|(_, secs)| *secs > 0 && *secs <= MAX_TRIP_SECONDS)
+                                .map(|(start_time, secs)| {
+                                    let mut transit = TravelComputeJourneyDto {
+                                        transport: TravelComputeJourneyDto::TRANSPORT_PUBLIC,
+                                        travel_mins: ((secs + 30) / 60) as i32,
+                                        ..travel
+                                    };
+                                    transit.set_departure_time(Some(start_time.timestamp()));
+                                    transit
+                                }),
+                        )
+                    }
+                })
+                .collect::<JoinSet<_>>()
+                .join_all()
+                .await;
+
+            direct
+                .into_iter()
+                .chain(transit)
+                .collect::<Result<Vec<Option<TravelComputeJourneyDto>>, motis_service::apis::Error<routing_api::PlanError>>>()
+                .map(|travels| travels.into_iter().flatten().collect())
+                .map_err(|error| {
+                    tracing::Span::current().record("message", tracing::field::display(&error));
+                    "motis could not plan a journey"
+                })
+        }
+    }
+}
+
+pub mod db_service {
+    pub const KIND_OFFSET: usize = 8;
+
+    pub unsafe trait FixedNativeRecord: Copy + Send + Sync + 'static {}
+
+    unsafe impl<T: Copy + Send + Sync + 'static> FixedNativeRecord for T {}
+
+    pub trait DbService {
+        /// Save a record by reference. Returns assigned numeric ID.
+        async fn create_with_id(&self, record: &[u8]) -> Result<(), &'static str>;
+
+        /// Overwrite a record at an exact ID via O(1) memory offset arithmetic.
+        async fn update_with_id(&self, id: u64, record: &[u8]) -> Result<(), &'static str>;
+
+        /// Zero-copy fetch pointing straight into memory (`base_ptr + id * size`).
+        async fn id<'a, T: FixedNativeRecord>(&'a self, id: u64) -> Result<Option<T>, &'static str>;
+
+        /// Read up to 1000 contiguous records into a caller-provided output slice.
+        async fn limit1000<'a, T: FixedNativeRecord>(
+            &'a self,
+            kind: u8,
+            out_buffer: &mut [std::mem::MaybeUninit<T>; 1000],
+        ) -> Result<usize, &'static str>;
+
+        /// Filter records natively using a closure predicate evaluated directly in L1 cache.
+        async fn filter1000<'a, T: FixedNativeRecord, F>(
+            &'a self,
+            kind: u8,
+            predicate: F,
+            out_buffer: &mut [std::mem::MaybeUninit<T>; 1000],
+        ) -> Result<usize, &'static str>
+        where
+            F: Fn(&T) -> bool + Send + Sync;
+    }
+}
+
+pub mod id_service {
+    pub trait IdService {
+        type Error: std::error::Error + Send + Sync + 'static;
+        /// Reads current highest sequence ID for entity and returns the next one, 1 if not initialized
+        async fn next_id(&self) -> NextId<'_>;
+    }
+
+    pub struct NextId<'a> {
+        id: tokio::sync::MutexGuard<'a, u64>,
+    }
+
+    impl<'a> NextId<'a> {
+        pub fn new(current_id: tokio::sync::MutexGuard<'a, u64>) -> Self {
+            Self { id: current_id }
+        }
+
+        pub fn id(&self) -> u64 {
+            *self.id
+        }
+
+        pub fn commit(mut self) {
+            *self.id += 1;
+        }
+    }
+}
+
+pub mod file {
+    use std::convert::Infallible;
+    use std::mem;
+    use std::path::PathBuf;
+    use tokio::fs::{File, OpenOptions};
+    use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt, SeekFrom};
+    use tokio::sync::Mutex;
+
+    pub struct FileDbService {
+        file: Mutex<File>,
+        current_id: Mutex<u64>,
+    }
+
+    impl FileDbService {
+        pub async fn new(base_dir: &str) -> Result<Self, std::io::Error> {
+            let path = PathBuf::from(base_dir).join("64");
+            if let Some(parent) = path.parent() {
+                if !parent.exists() && !parent.as_os_str().is_empty() {
+                    tokio::fs::create_dir_all(parent).await?;
+                }
+            }
+
+            let mut file = OpenOptions::new()
+                .read(true)
+                .write(true)
+                .create(true)
+                .open(path)
+                .await?;
+
+            let file_len = file.seek(SeekFrom::End(0)).await?;
+            let current_id = file_len / 64;
+
+            Ok(Self {
+                file: Mutex::new(file),
+                current_id: Mutex::new(current_id),
+            })
+        }
+    }
+
+    impl super::db_service::DbService for FileDbService {
+        /// Async O(1) Stride Write: Seeks asynchronously to `id * size_of::<T>()`
+        /// and writes the raw byte slice directly from stack memory.
+        async fn create_with_id(&self, record: &[u8]) -> Result<(), &'static str> {
+            let mut file = self.file.lock().await;
+
+            if record.len() != 64 {
+                return Err("Unexpected");
+            }
+
+            let file_len = file.seek(SeekFrom::End(0)).await.map_err(|_| "Unexpected")?;
+            let assigned_id = file_len / 64;
+
+            file.write_all(record).await.map_err(|_| "Unexpected")?;
+            file.flush().await.map_err(|_| "Unexpected")?;
+
+            Ok(())
+        }
+
+        async fn update_with_id(&self, id:u64, record: &[u8]) -> Result<(), &'static str> {
+            let mut file = self.file.lock().await;
+
+            if record.len() != 64 {
+                return Err("Unexpected");
+            }
+
+            let offset = id * 64;
+
+            let file_len = file.seek(SeekFrom::End(0)).await.map_err(|_| "Unexpected")?;
+            if offset + 64 > file_len {
+                return Err("NotFound");
+            }
+
+            file.seek(SeekFrom::Start(offset)).await.map_err(|_| "Unexpected")?;
+
+            file.write_all(record).await.map_err(|_| "Unexpected")?;
+            file.flush().await.map_err(|_| "Unexpected")?;
+
+            Ok(())
+        }
+
+        /// Async Fetch by ID: Seeks to `id * size_of::<T>()` and copies raw bytes
+        /// into a value on the stack.
+        async fn id<'a, T: super::db_service::FixedNativeRecord>(&'a self, id: u64) -> Result<Option<T>, &'static str> {
+            let mut file = self.file.lock().await;
+
+            let stride = mem::size_of::<T>() as u64;
+            let offset = id * stride;
+
+            let file_len = file.seek(SeekFrom::End(0)).await.map_err(|_| "Unexpected")?;
+            if offset + stride > file_len {
+                return Ok(None);
+            }
+
+            file.seek(SeekFrom::Start(offset)).await.map_err(|_| "Unexpected")?;
+
+            let mut record = mem::MaybeUninit::<T>::uninit();
+            let bytes = unsafe {
+                std::slice::from_raw_parts_mut(record.as_mut_ptr() as *mut u8, mem::size_of::<T>())
+            };
+
+            file.read_exact(bytes).await.map_err(|_| "Unexpected")?;
+
+            Ok(Some(unsafe { record.assume_init() }))
+        }
+
+        /// Async Cache-Line Scan: Sweeps the file and keeps up to 1000 rows of this kind.
+        async fn limit1000<'a, T: super::db_service::FixedNativeRecord>(
+            &'a self,
+            kind: u8,
+            out_buffer: &mut [std::mem::MaybeUninit<T>; 1000],
+        ) -> Result<usize, &'static str> {
+            let mut file = self.file.lock().await;
+            let stride = mem::size_of::<T>();
+            let file_len = file.seek(SeekFrom::End(0)).await.map_err(|_| "Unexpected")? as usize;
+            file.seek(SeekFrom::Start(0)).await.map_err(|_| "Unexpected")?;
+
+            let records_per_chunk = ((1 << 20) / stride).max(1);
+            let mut chunk = vec![0u8; records_per_chunk * stride];
+            let mut remaining = file_len / stride;
+            let mut count = 0;
+
+            while remaining > 0 && count < 1000 {
+                let records = records_per_chunk.min(remaining);
+                file.read_exact(&mut chunk[..records * stride]).await.map_err(|_| "Unexpected")?;
+                remaining -= records;
+                for bytes in chunk[..records * stride].chunks_exact(stride) {
+                    if bytes[super::db_service::KIND_OFFSET] != kind {
+                        continue;
+                    }
+                    out_buffer[count].write(unsafe { std::ptr::read_unaligned(bytes.as_ptr() as *const T) });
+                    count += 1;
+                    if count == 1000 {
+                        break;
+                    }
+                }
+            }
+
+            Ok(count)
+        }
+
+        /// Async Cache-Line Filter: Sweeps binary file asynchronously and evaluates closure.
+        async fn filter1000<'a, T: super::db_service::FixedNativeRecord, F:Fn(&T) -> bool + Send + Sync>(
+            &'a self,
+            kind: u8,
+            predicate: F,
+            out_buffer: &mut [std::mem::MaybeUninit<T>; 1000],
+        ) -> Result<usize, &'static str> {
+            let mut file = self.file.lock().await;
+            let stride = mem::size_of::<T>();
+            let file_len = file.seek(SeekFrom::End(0)).await.map_err(|_| "Unexpected")? as usize;
+            file.seek(SeekFrom::Start(0)).await.map_err(|_| "Unexpected")?;
+
+            let records_per_chunk = ((1 << 20) / stride).max(1);
+            let mut chunk = vec![0u8; records_per_chunk * stride];
+            let mut remaining = file_len / stride;
+            let mut count = 0;
+
+            while remaining > 0 && count < 1000 {
+                let records = records_per_chunk.min(remaining);
+                file.read_exact(&mut chunk[..records * stride]).await.map_err(|_| "Unexpected")?;
+                remaining -= records;
+                for bytes in chunk[..records * stride].chunks_exact(stride) {
+                    if bytes[super::db_service::KIND_OFFSET] != kind {
+                        continue;
+                    }
+                    let record =unsafe { std::ptr::read_unaligned(bytes.as_ptr() as *const T) };
+                    if predicate(&record) {
+                        out_buffer[count].write(record);
+                        count += 1;
+                        if count == 1000 {
+                            break;
+                        }
+                    }
+                }
+            }
+
+            Ok(count)
+        }
+    }
+
+    impl super::id_service::IdService for FileDbService {
+        type Error = Infallible;
+
+        async fn next_id(&self) -> super::id_service::NextId<'_> {
+            super::id_service::NextId::new(self.current_id.lock().await)
+        }
+    }
+}
+
+pub mod commands {
+    pub mod serve {
+        #[derive(Clone)]
+        pub struct AppState {
+            pub database: std::sync::Arc<super::super::file::FileDbService>,
+            pub geo_database_url: String,
+            pub motis_url: String,
+            pub fs_url: String,
+            pub weight_solver_max_seconds: i32,
+            pub weight_solver_workers: i32,
+        }
+    }
+}
+

@@ -1,102 +1,189 @@
 use crate::db_service::DbService;
 use crate::id_service::IdService;
-
 use crate::user::list_personal::{UserListPersonal, KIND_USER_LIST_PERSONAL};
-
-pub(crate) async fn list_personal(db_service: &impl DbService, wanted: &UserListPersonal, ops: u64) -> Result<Vec<UserListPersonal>, Box<dyn std::error::Error + Send + Sync>> {
-    let mut found = unsafe { Box::<[std::mem::MaybeUninit<UserListPersonal>; 1000]>::new_uninit().assume_init() };
+pub(crate) async fn list_personal(
+    db_service: &impl DbService,
+    wanted: &UserListPersonal,
+    ops: u64,
+    found: &mut [std::mem::MaybeUninit<UserListPersonal>; 1000],
+) -> Result<usize, &'static str> {
     let count = db_service
         .filter1000(
             KIND_USER_LIST_PERSONAL,
-            |personal: &UserListPersonal| {
-                personal.passes_filter(wanted, ops)
-            },
-            &mut found,
+            |personal: &UserListPersonal| { personal.passes_filter(wanted, ops) },
+            found,
         )
-        .await
-        .map_err(|error| format!("{error:?}"))?;
-    found[..count].iter_mut().for_each(|personal| unsafe { personal.assume_init_mut() }.list_personal());
-    Ok(found[..count].iter().map(|personal| unsafe { personal.assume_init_read() }).collect())
+        .await?;
+    found[..count]
+        .iter_mut()
+        .for_each(|personal| unsafe { personal.assume_init_mut() }.list_personal());
+    Ok(count)
 }
-
-pub(crate) async fn post_list_personal(db_service: &(impl DbService + IdService), body: UserListPersonal) -> Result<UserListPersonal, Box<dyn std::error::Error + Send + Sync>> {
+pub(crate) async fn post_list_personal(
+    db_service: &(impl DbService + IdService),
+    body: UserListPersonal,
+) -> Result<UserListPersonal, &'static str> {
     let next_id = db_service.next_id().await;
     let mut personal = body;
     personal.id = next_id.id();
     personal.kind = u16::from(KIND_USER_LIST_PERSONAL);
-    db_service.create_with_id(unsafe { std::slice::from_raw_parts((&personal as *const UserListPersonal) as *const u8, std::mem::size_of::<UserListPersonal>()) }).await.map_err(|error| format!("{error:?}"))?;
+    db_service
+        .create_with_id(unsafe {
+            std::slice::from_raw_parts(
+                (&personal as *const UserListPersonal) as *const u8,
+                std::mem::size_of::<UserListPersonal>(),
+            )
+        })
+        .await?;
     next_id.commit();
     personal.post_list_personal();
     Ok(personal)
 }
-
-pub(crate) async fn put_list_personal(db_service: &impl DbService, body: UserListPersonal) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<UserListPersonal>(body.id).await.map_err(|error| format!("{error:?}"))? {
+pub(crate) async fn put_list_personal(
+    db_service: &impl DbService,
+    body: UserListPersonal,
+) -> Result<Option<()>, &'static str> {
+    match db_service.id::<UserListPersonal>(body.id).await? {
         Some(_) => {
             let mut personal = body;
             personal.kind = u16::from(KIND_USER_LIST_PERSONAL);
             personal.put_list_personal();
-            db_service.update_with_id(personal.id, unsafe { std::slice::from_raw_parts((&personal as *const UserListPersonal) as *const u8, std::mem::size_of::<UserListPersonal>()) }).await.map_err(|error| format!("{error:?}"))?;
+            db_service
+                .update_with_id(
+                    personal.id,
+                    unsafe {
+                        std::slice::from_raw_parts(
+                            (&personal as *const UserListPersonal) as *const u8,
+                            std::mem::size_of::<UserListPersonal>(),
+                        )
+                    },
+                )
+                .await?;
             Ok(Some(()))
         }
         None => Ok(None),
     }
 }
-
-pub(crate) async fn patch_list_personal_user_id(db_service: &impl DbService, id: u64, user_id: u64) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<UserListPersonal>(id).await.map_err(|error| format!("{error:?}"))? {
+pub(crate) async fn patch_list_personal_user_id(
+    db_service: &impl DbService,
+    id: u64,
+    user_id: u64,
+) -> Result<Option<()>, &'static str> {
+    match db_service.id::<UserListPersonal>(id).await? {
         Some(mut personal) => {
             personal.user_id = user_id;
             personal.patch_list_personal_user_id();
-            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&personal as *const UserListPersonal) as *const u8, std::mem::size_of::<UserListPersonal>()) }).await.map_err(|error| format!("{error:?}"))?;
+            db_service
+                .update_with_id(
+                    id,
+                    unsafe {
+                        std::slice::from_raw_parts(
+                            (&personal as *const UserListPersonal) as *const u8,
+                            std::mem::size_of::<UserListPersonal>(),
+                        )
+                    },
+                )
+                .await?;
             Ok(Some(()))
         }
         None => Ok(None),
     }
 }
-
-pub(crate) async fn patch_list_personal_date_of_birth(db_service: &impl DbService, id: u64, date_of_birth: u16) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<UserListPersonal>(id).await.map_err(|error| format!("{error:?}"))? {
+pub(crate) async fn patch_list_personal_date_of_birth(
+    db_service: &impl DbService,
+    id: u64,
+    date_of_birth: u16,
+) -> Result<Option<()>, &'static str> {
+    match db_service.id::<UserListPersonal>(id).await? {
         Some(mut personal) => {
             personal.date_of_birth = date_of_birth;
             personal.patch_list_personal_date_of_birth();
-            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&personal as *const UserListPersonal) as *const u8, std::mem::size_of::<UserListPersonal>()) }).await.map_err(|error| format!("{error:?}"))?;
+            db_service
+                .update_with_id(
+                    id,
+                    unsafe {
+                        std::slice::from_raw_parts(
+                            (&personal as *const UserListPersonal) as *const u8,
+                            std::mem::size_of::<UserListPersonal>(),
+                        )
+                    },
+                )
+                .await?;
             Ok(Some(()))
         }
         None => Ok(None),
     }
 }
-
-pub(crate) async fn patch_list_personal_gender(db_service: &impl DbService, id: u64, gender: u8) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<UserListPersonal>(id).await.map_err(|error| format!("{error:?}"))? {
+pub(crate) async fn patch_list_personal_gender(
+    db_service: &impl DbService,
+    id: u64,
+    gender: u8,
+) -> Result<Option<()>, &'static str> {
+    match db_service.id::<UserListPersonal>(id).await? {
         Some(mut personal) => {
             personal.gender = gender;
             personal.patch_list_personal_gender();
-            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&personal as *const UserListPersonal) as *const u8, std::mem::size_of::<UserListPersonal>()) }).await.map_err(|error| format!("{error:?}"))?;
+            db_service
+                .update_with_id(
+                    id,
+                    unsafe {
+                        std::slice::from_raw_parts(
+                            (&personal as *const UserListPersonal) as *const u8,
+                            std::mem::size_of::<UserListPersonal>(),
+                        )
+                    },
+                )
+                .await?;
             Ok(Some(()))
         }
         None => Ok(None),
     }
 }
-
-pub(crate) async fn patch_list_personal_first_name(db_service: &impl DbService, id: u64, first_name: [u8; 12]) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<UserListPersonal>(id).await.map_err(|error| format!("{error:?}"))? {
+pub(crate) async fn patch_list_personal_first_name(
+    db_service: &impl DbService,
+    id: u64,
+    first_name: [u8; 12],
+) -> Result<Option<()>, &'static str> {
+    match db_service.id::<UserListPersonal>(id).await? {
         Some(mut personal) => {
             personal.first_name = first_name;
             personal.patch_list_personal_first_name();
-            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&personal as *const UserListPersonal) as *const u8, std::mem::size_of::<UserListPersonal>()) }).await.map_err(|error| format!("{error:?}"))?;
+            db_service
+                .update_with_id(
+                    id,
+                    unsafe {
+                        std::slice::from_raw_parts(
+                            (&personal as *const UserListPersonal) as *const u8,
+                            std::mem::size_of::<UserListPersonal>(),
+                        )
+                    },
+                )
+                .await?;
             Ok(Some(()))
         }
         None => Ok(None),
     }
 }
-
-pub(crate) async fn patch_list_personal_last_name(db_service: &impl DbService, id: u64, last_name: [u8; 12]) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<UserListPersonal>(id).await.map_err(|error| format!("{error:?}"))? {
+pub(crate) async fn patch_list_personal_last_name(
+    db_service: &impl DbService,
+    id: u64,
+    last_name: [u8; 12],
+) -> Result<Option<()>, &'static str> {
+    match db_service.id::<UserListPersonal>(id).await? {
         Some(mut personal) => {
             personal.last_name = last_name;
             personal.patch_list_personal_last_name();
-            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&personal as *const UserListPersonal) as *const u8, std::mem::size_of::<UserListPersonal>()) }).await.map_err(|error| format!("{error:?}"))?;
+            db_service
+                .update_with_id(
+                    id,
+                    unsafe {
+                        std::slice::from_raw_parts(
+                            (&personal as *const UserListPersonal) as *const u8,
+                            std::mem::size_of::<UserListPersonal>(),
+                        )
+                    },
+                )
+                .await?;
             Ok(Some(()))
         }
         None => Ok(None),
