@@ -149,9 +149,6 @@ pub(crate) async fn post_list_personal(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let user_list_personal: UserListPersonal = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const UserListPersonal)
-    };
     crate::user::middleware::require(
             state.database.as_ref(),
             bearer.token(),
@@ -160,9 +157,9 @@ pub(crate) async fn post_list_personal(
             "only management may create personals",
         )
         .await?;
-    let personal = super::handle::post_list_personal(
+    let user_list_personal = super::handle::post_list_personal(
             state.database.as_ref(),
-            user_list_personal,
+            unsafe { std::ptr::read_unaligned(body.as_ptr() as *const UserListPersonal) },
         )
         .await
         .map_err(|error| {
@@ -172,7 +169,7 @@ pub(crate) async fn post_list_personal(
     span.record("status", 200);
     let bytes = unsafe {
         std::slice::from_raw_parts(
-            &personal as *const UserListPersonal as *const u8,
+            &user_list_personal as *const UserListPersonal as *const u8,
             std::mem::size_of::<UserListPersonal>(),
         )
     };

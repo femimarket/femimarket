@@ -10,13 +10,13 @@ pub(crate) async fn list_doc(
     let count = db_service
         .filter1000(
             KIND_CARE_LIST_DOC,
-            |doc: &CareListDoc| { doc.passes_filter(wanted, ops) },
+            |care_list_doc: &CareListDoc| { care_list_doc.passes_filter(wanted, ops) },
             found,
         )
         .await?;
     found[..count]
         .iter_mut()
-        .for_each(|doc| unsafe { doc.assume_init_mut() }.list_doc());
+        .for_each(|care_list_doc| unsafe { care_list_doc.assume_init_mut() }.list_doc());
     Ok(count)
 }
 pub(crate) async fn post_list_doc(
@@ -24,20 +24,20 @@ pub(crate) async fn post_list_doc(
     body: CareListDoc,
 ) -> Result<CareListDoc, &'static str> {
     let next_id = db_service.next_id().await;
-    let mut doc = body;
-    doc.id = next_id.id();
-    doc.kind = u16::from(KIND_CARE_LIST_DOC);
+    let mut care_list_doc = body;
+    care_list_doc.id = next_id.id();
+    care_list_doc.kind = u16::from(KIND_CARE_LIST_DOC);
     db_service
         .create_with_id(unsafe {
             std::slice::from_raw_parts(
-                (&doc as *const CareListDoc) as *const u8,
+                (&care_list_doc as *const CareListDoc) as *const u8,
                 std::mem::size_of::<CareListDoc>(),
             )
         })
         .await?;
     next_id.commit();
-    doc.post_list_doc();
-    Ok(doc)
+    care_list_doc.post_list_doc();
+    Ok(care_list_doc)
 }
 pub(crate) async fn put_list_doc(
     db_service: &impl DbService,
@@ -45,15 +45,15 @@ pub(crate) async fn put_list_doc(
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<CareListDoc>(body.id).await? {
         Some(_) => {
-            let mut doc = body;
-            doc.kind = u16::from(KIND_CARE_LIST_DOC);
-            doc.put_list_doc();
+            let mut care_list_doc = body;
+            care_list_doc.kind = u16::from(KIND_CARE_LIST_DOC);
+            care_list_doc.put_list_doc();
             db_service
                 .update_with_id(
-                    doc.id,
+                    care_list_doc.id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&doc as *const CareListDoc) as *const u8,
+                            (&care_list_doc as *const CareListDoc) as *const u8,
                             std::mem::size_of::<CareListDoc>(),
                         )
                     },
@@ -70,15 +70,15 @@ pub(crate) async fn patch_list_doc_user_id(
     user_id: u64,
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<CareListDoc>(id).await? {
-        Some(mut doc) => {
-            doc.user_id = user_id;
-            doc.patch_list_doc_user_id();
+        Some(mut care_list_doc) => {
+            care_list_doc.user_id = user_id;
+            care_list_doc.patch_list_doc_user_id();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&doc as *const CareListDoc) as *const u8,
+                            (&care_list_doc as *const CareListDoc) as *const u8,
                             std::mem::size_of::<CareListDoc>(),
                         )
                     },
@@ -95,15 +95,15 @@ pub(crate) async fn patch_list_doc_b_id(
     b_id: u64,
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<CareListDoc>(id).await? {
-        Some(mut doc) => {
-            doc.b_id = b_id;
-            doc.patch_list_doc_b_id();
+        Some(mut care_list_doc) => {
+            care_list_doc.b_id = b_id;
+            care_list_doc.patch_list_doc_b_id();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&doc as *const CareListDoc) as *const u8,
+                            (&care_list_doc as *const CareListDoc) as *const u8,
                             std::mem::size_of::<CareListDoc>(),
                         )
                     },
@@ -120,15 +120,15 @@ pub(crate) async fn patch_list_doc_doc_type(
     doc_type: u8,
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<CareListDoc>(id).await? {
-        Some(mut doc) => {
-            doc.doc_type = doc_type;
-            doc.patch_list_doc_doc_type();
+        Some(mut care_list_doc) => {
+            care_list_doc.doc_type = doc_type;
+            care_list_doc.patch_list_doc_doc_type();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&doc as *const CareListDoc) as *const u8,
+                            (&care_list_doc as *const CareListDoc) as *const u8,
                             std::mem::size_of::<CareListDoc>(),
                         )
                     },

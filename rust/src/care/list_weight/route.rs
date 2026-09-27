@@ -178,9 +178,6 @@ pub(crate) async fn post_list_weight(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let care_list_weight: CareListWeight = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const CareListWeight)
-    };
     crate::user::middleware::require(
             state.database.as_ref(),
             bearer.token(),
@@ -189,9 +186,9 @@ pub(crate) async fn post_list_weight(
             "only management may create weights",
         )
         .await?;
-    let weight = super::handle::post_list_weight(
+    let care_list_weight = super::handle::post_list_weight(
             state.database.as_ref(),
-            care_list_weight,
+            unsafe { std::ptr::read_unaligned(body.as_ptr() as *const CareListWeight) },
         )
         .await
         .map_err(|error| {
@@ -201,7 +198,7 @@ pub(crate) async fn post_list_weight(
     span.record("status", 200);
     let bytes = unsafe {
         std::slice::from_raw_parts(
-            &weight as *const CareListWeight as *const u8,
+            &care_list_weight as *const CareListWeight as *const u8,
             std::mem::size_of::<CareListWeight>(),
         )
     };

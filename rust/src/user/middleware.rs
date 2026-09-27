@@ -1,6 +1,7 @@
 use axum::http::StatusCode;
 use crate::db_service::DbService;
 use crate::user::list_id::UserListId;
+use crate::user::list_id::KIND_USER_LIST_ID;
 pub(crate) async fn require(
     db_service: &impl DbService,
     token: &str,
@@ -19,10 +20,16 @@ pub(crate) async fn require(
     let mut found: [std::mem::MaybeUninit<UserListId>; 1000] = unsafe {
         std::mem::MaybeUninit::uninit().assume_init()
     };
-    let count = crate::user::list_id::handle::list_id(
-            db_service,
-            &me,
-            (UserListId::OP_EQ as u64) << (3 * UserListId::FIELD_PASSWORD),
+    let count = db_service
+        .filter1000(
+            KIND_USER_LIST_ID,
+            |user_list_id: &UserListId| {
+                user_list_id
+                    .passes_filter(
+                        &me,
+                        (UserListId::OP_EQ as u64) << (3 * UserListId::FIELD_PASSWORD),
+                    )
+            },
             &mut found,
         )
         .await
@@ -34,7 +41,8 @@ pub(crate) async fn require(
         span.record("status", 401).record("message", "no user with this password");
         return Err((StatusCode::UNAUTHORIZED, "no user with this password"));
     }
-    let user = unsafe { found[0].assume_init_read() };
+    let mut user = unsafe { found[0].assume_init_read() };
+    user.list_id();
     span.record("user", tracing::field::display(&user.id));
     if user_type_mask & (1 << user.user_type) == 0 {
         span.record("status", 403).record("message", message);

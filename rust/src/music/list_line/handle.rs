@@ -10,13 +10,17 @@ pub(crate) async fn list_line(
     let count = db_service
         .filter1000(
             KIND_MUSIC_LIST_LINE,
-            |line: &MusicListLine| { line.passes_filter(wanted, ops) },
+            |music_list_line: &MusicListLine| {
+                music_list_line.passes_filter(wanted, ops)
+            },
             found,
         )
         .await?;
     found[..count]
         .iter_mut()
-        .for_each(|line| unsafe { line.assume_init_mut() }.list_line());
+        .for_each(|music_list_line| {
+            unsafe { music_list_line.assume_init_mut() }.list_line()
+        });
     Ok(count)
 }
 pub(crate) async fn post_list_line(
@@ -24,20 +28,20 @@ pub(crate) async fn post_list_line(
     body: MusicListLine,
 ) -> Result<MusicListLine, &'static str> {
     let next_id = db_service.next_id().await;
-    let mut line = body;
-    line.id = next_id.id();
-    line.kind = u16::from(KIND_MUSIC_LIST_LINE);
+    let mut music_list_line = body;
+    music_list_line.id = next_id.id();
+    music_list_line.kind = u16::from(KIND_MUSIC_LIST_LINE);
     db_service
         .create_with_id(unsafe {
             std::slice::from_raw_parts(
-                (&line as *const MusicListLine) as *const u8,
+                (&music_list_line as *const MusicListLine) as *const u8,
                 std::mem::size_of::<MusicListLine>(),
             )
         })
         .await?;
     next_id.commit();
-    line.post_list_line();
-    Ok(line)
+    music_list_line.post_list_line();
+    Ok(music_list_line)
 }
 pub(crate) async fn put_list_line(
     db_service: &impl DbService,
@@ -45,15 +49,15 @@ pub(crate) async fn put_list_line(
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<MusicListLine>(body.id).await? {
         Some(_) => {
-            let mut line = body;
-            line.kind = u16::from(KIND_MUSIC_LIST_LINE);
-            line.put_list_line();
+            let mut music_list_line = body;
+            music_list_line.kind = u16::from(KIND_MUSIC_LIST_LINE);
+            music_list_line.put_list_line();
             db_service
                 .update_with_id(
-                    line.id,
+                    music_list_line.id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&line as *const MusicListLine) as *const u8,
+                            (&music_list_line as *const MusicListLine) as *const u8,
                             std::mem::size_of::<MusicListLine>(),
                         )
                     },
@@ -70,15 +74,15 @@ pub(crate) async fn patch_list_line_lyrics_id(
     lyrics_id: u64,
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<MusicListLine>(id).await? {
-        Some(mut line) => {
-            line.lyrics_id = lyrics_id;
-            line.patch_list_line_lyrics_id();
+        Some(mut music_list_line) => {
+            music_list_line.lyrics_id = lyrics_id;
+            music_list_line.patch_list_line_lyrics_id();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&line as *const MusicListLine) as *const u8,
+                            (&music_list_line as *const MusicListLine) as *const u8,
                             std::mem::size_of::<MusicListLine>(),
                         )
                     },
@@ -95,15 +99,15 @@ pub(crate) async fn patch_list_line_text(
     text: [u8; 16],
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<MusicListLine>(id).await? {
-        Some(mut line) => {
-            line.text = text;
-            line.patch_list_line_text();
+        Some(mut music_list_line) => {
+            music_list_line.text = text;
+            music_list_line.patch_list_line_text();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&line as *const MusicListLine) as *const u8,
+                            (&music_list_line as *const MusicListLine) as *const u8,
                             std::mem::size_of::<MusicListLine>(),
                         )
                     },

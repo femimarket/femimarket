@@ -1,10 +1,10 @@
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub enum VideoModel {
     Veo31,
     Unknown,
 }
 
-#[derive(Clone, Debug, PartialEq, serde::Serialize, utoipa::ToSchema)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub struct Video {
     pub id: i32,
     pub line_id: i32,
@@ -28,6 +28,5 @@ pub struct Video {
     pub lane: i32,
     pub timeline_disabled: bool,
     pub timeline_duration_ms: f64,
-    #[schema(value_type = String)]
     pub created_at: chrono::NaiveDateTime,
 }

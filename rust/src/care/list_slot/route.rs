@@ -180,9 +180,6 @@ pub(crate) async fn post_list_slot(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let care_list_slot: CareListSlot = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const CareListSlot)
-    };
     crate::user::middleware::require(
             state.database.as_ref(),
             bearer.token(),
@@ -191,7 +188,10 @@ pub(crate) async fn post_list_slot(
             "only management may create slots",
         )
         .await?;
-    let slot = super::handle::post_list_slot(state.database.as_ref(), care_list_slot)
+    let care_list_slot = super::handle::post_list_slot(
+            state.database.as_ref(),
+            unsafe { std::ptr::read_unaligned(body.as_ptr() as *const CareListSlot) },
+        )
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
@@ -200,7 +200,7 @@ pub(crate) async fn post_list_slot(
     span.record("status", 200);
     let bytes = unsafe {
         std::slice::from_raw_parts(
-            &slot as *const CareListSlot as *const u8,
+            &care_list_slot as *const CareListSlot as *const u8,
             std::mem::size_of::<CareListSlot>(),
         )
     };

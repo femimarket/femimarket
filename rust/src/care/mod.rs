@@ -253,9 +253,4 @@ pub async fn retime_shift(
     }
 }
 
-#[derive(utoipa::OpenApi)]
-#[openapi(info(title = "care-service"), paths(
-    list_nearby_shift::route::list_nearby_shift,
-    solve_rota::route::solve_rota,
-))]
-pub struct ApiDoc;
+mod command ;

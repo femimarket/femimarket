@@ -9,13 +9,3 @@ pub mod list_org_link;
 pub mod list_personal;
 pub mod route;
 pub mod middleware;
-
-use crate::commands::serve::SecurityAddon;
-
-#[derive(utoipa::OpenApi)]
-#[openapi(
-    info(title = "user-service"),
-    servers((url = "https://femi.market/api/user")),
-    modifiers(&SecurityAddon),
-)]
-pub struct ApiDoc;

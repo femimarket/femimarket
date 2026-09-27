@@ -1,3 +1,4 @@
+use crate::db_service::DbService;
 use axum::extract::Multipart;
 use axum::body::Bytes;
 use axum::extract::State;
@@ -191,7 +192,7 @@ pub(crate) async fn post_list_asset(
             let bytes = unsafe {
                 std::slice::from_raw_parts(
                     &asset as *const MusicListAsset as *const u8,
-                    std::mem::size_of::<MusicListAsset>(),
+                    64,
                 )
             };
             return Ok(

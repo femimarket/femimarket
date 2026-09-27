@@ -32,7 +32,7 @@ impl FileDbService {
         })
     }
 }
-impl DbService for FileDbService {
+impl crate::db_service::DbService for FileDbService {
     /// Async O(1) Stride Write: Seeks asynchronously to `id * size_of::<T>()`
     /// and writes the raw byte slice directly from stack memory.
     async fn create_with_id(&self, record: &[u8]) -> Result<(), &'static str> {
@@ -63,7 +63,7 @@ impl DbService for FileDbService {
     }
     /// Async Fetch by ID: Seeks to `id * size_of::<T>()` and copies raw bytes
     /// into a value on the stack.
-    async fn id<'a, T: FixedNativeRecord>(
+    async fn id<'a, T: crate::db_service::FixedNativeRecord>(
         &'a self,
         id: u64,
     ) -> Result<Option<T>, &'static str> {
@@ -86,7 +86,7 @@ impl DbService for FileDbService {
         Ok(Some(unsafe { record.assume_init() }))
     }
     /// Async Cache-Line Scan: Sweeps the file and keeps up to 1000 rows of this kind.
-    async fn limit1000<'a, T: FixedNativeRecord>(
+    async fn limit1000<'a, T: crate::db_service::FixedNativeRecord>(
         &'a self,
         kind: u8,
         out_buffer: &mut [std::mem::MaybeUninit<T>; 1000],
@@ -107,7 +107,7 @@ impl DbService for FileDbService {
                 .map_err(|_| "Unexpected")?;
             remaining -= records;
             for bytes in chunk[..records * stride].chunks_exact(stride) {
-                if bytes[KIND_OFFSET] != kind {
+                if bytes[crate::db_service::KIND_OFFSET] != kind {
                     continue;
                 }
                 out_buffer[count]
@@ -123,7 +123,11 @@ impl DbService for FileDbService {
         Ok(count)
     }
     /// Async Cache-Line Filter: Sweeps binary file asynchronously and evaluates closure.
-    async fn filter1000<'a, T: FixedNativeRecord, F: Fn(&T) -> bool + Send + Sync>(
+    async fn filter1000<
+        'a,
+        T: crate::db_service::FixedNativeRecord,
+        F: Fn(&T) -> bool + Send + Sync,
+    >(
         &'a self,
         kind: u8,
         predicate: F,
@@ -145,7 +149,7 @@ impl DbService for FileDbService {
                 .map_err(|_| "Unexpected")?;
             remaining -= records;
             for bytes in chunk[..records * stride].chunks_exact(stride) {
-                if bytes[KIND_OFFSET] != kind {
+                if bytes[crate::db_service::KIND_OFFSET] != kind {
                     continue;
                 }
                 let record = unsafe {
@@ -163,9 +167,9 @@ impl DbService for FileDbService {
         Ok(count)
     }
 }
-impl IdService for FileDbService {
+impl crate::id_service::IdService for FileDbService {
     type Error = Infallible;
-    async fn next_id(&self) -> NextId<'_> {
-        NextId::new(self.current_id.lock().await)
+    async fn next_id(&self) -> crate::id_service::NextId<'_> {
+        crate::id_service::NextId::new(self.current_id.lock().await)
     }
 }

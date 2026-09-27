@@ -5,15 +5,8 @@ edition = "2024"
 
 [dependencies]
 motis-service = { path = "motis-service" }
-geo-client = { path = "geo-service/client" }
-travel-client = { path = "travel-service/client" }
-ui-service = { path = "ui-service" }
-localisation-service = { path = "localisation-service" }
 wordpress-service = { path = "wordpress-service" }
-match-service = { path = "match-service" }
 futures = { workspace = true }
-utoipa = { workspace = true }
-mysql_async = { workspace = true }
 tokio = { workspace = true }
 clap = { workspace = true }
 clap-verbosity-flag = { workspace = true }
@@ -35,7 +28,6 @@ tower = { workspace = true }
 tower-http = { workspace = true, features = ["fs", "set-header"] }
 tracing = { version = "0.1.41" }
 tracing-subscriber = { version = "0.3.20", features = ["env-filter", "json"] }
-petgraph = { workspace = true }
 libc = "0.2"
 owo-colors = "4"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
@@ -44,16 +36,14 @@ mime_guess = "2"
 infer = "0.19.0"
 id3 = { workspace = true }
 qwen-asr = { git = "https://github.com/huanglizhuo/QwenASR" }
-serde_qs = { version = "0.15.0" }
 url = { version = "2.5.8" }
 hex = "0.4.3"
 strum = { version = "0.28", features = ["derive"] }
-matrix-sdk = { workspace = true }
 tokio-util = { version = "0.7", features = ["io"] }
 
 [workspace]
 resolver = "3"
-members = ["id3-write-protagonist", "id3-extract-image", "id3-extract-protagonist", "id3-write-sylt", "id3-read", "fal-z-image-turbo", "music-service", "meta-service", "travel-service", "travel-service/client", "motis-service", "match-service", "ui-service", "user-service","localisation-service", "geo-service", "geo-service/client", "wordpress-service", "zinc-service", "id-service", "db-service", "gen-service"]
+members = ["id3-write-protagonist", "id3-extract-image", "id3-extract-protagonist", "id3-write-sylt", "id3-read", "fal-z-image-turbo", "meta-service", "motis-service",  "wordpress-service", "zinc-service",  "gen-service"]
 
 
 [workspace.dependencies]
@@ -72,15 +62,12 @@ axum-server = { version = "0.8", features = ["tls-rustls-no-provider"] }
 axum-extra = { version = "0.10", features = ["typed-header"] }
 url = "2.5.8"
 mysql_async = { version = "0.37.1", features = ["chrono"] }
-tokio-postgres = "0.7"
 uuid = { version = "1", features = ["v4"] }
 tower-http = { version = "0.6", features = ["cors"] }
 utoipa = { version = "5", features = ["axum_extras", "chrono"] }
 utoipa-swagger-ui = { version = "9", features = ["axum"] }
 tower = { version = "0.5", features = ["limit"] }
 matrix-sdk = "0.18"
-surrealdb = { version = "=3.2.4",default-features = false, features = ["kv-surrealkv"] }
-petgraph = { version = "0.8.3", features = ["serde-1"] }
 sea-orm = { version = "2", features = ["sqlx-mysql", "runtime-tokio-rustls", "macros", "with-chrono", "schema-sync", "entity-registry"] }
 chrono = "0.4"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }

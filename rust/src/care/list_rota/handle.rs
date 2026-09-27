@@ -10,13 +10,17 @@ pub(crate) async fn list_rota(
     let count = db_service
         .filter1000(
             KIND_CARE_LIST_ROTA,
-            |rota: &CareListRota| { rota.passes_filter(wanted, ops) },
+            |care_list_rota: &CareListRota| {
+                care_list_rota.passes_filter(wanted, ops)
+            },
             found,
         )
         .await?;
     found[..count]
         .iter_mut()
-        .for_each(|rota| unsafe { rota.assume_init_mut() }.list_rota());
+        .for_each(|care_list_rota| {
+            unsafe { care_list_rota.assume_init_mut() }.list_rota()
+        });
     Ok(count)
 }
 pub(crate) async fn post_list_rota(
@@ -24,20 +28,20 @@ pub(crate) async fn post_list_rota(
     body: CareListRota,
 ) -> Result<CareListRota, &'static str> {
     let next_id = db_service.next_id().await;
-    let mut rota = body;
-    rota.id = next_id.id();
-    rota.kind = u16::from(KIND_CARE_LIST_ROTA);
+    let mut care_list_rota = body;
+    care_list_rota.id = next_id.id();
+    care_list_rota.kind = u16::from(KIND_CARE_LIST_ROTA);
     db_service
         .create_with_id(unsafe {
             std::slice::from_raw_parts(
-                (&rota as *const CareListRota) as *const u8,
+                (&care_list_rota as *const CareListRota) as *const u8,
                 std::mem::size_of::<CareListRota>(),
             )
         })
         .await?;
     next_id.commit();
-    rota.post_list_rota();
-    Ok(rota)
+    care_list_rota.post_list_rota();
+    Ok(care_list_rota)
 }
 pub(crate) async fn put_list_rota(
     db_service: &impl DbService,
@@ -45,15 +49,15 @@ pub(crate) async fn put_list_rota(
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<CareListRota>(body.id).await? {
         Some(_) => {
-            let mut rota = body;
-            rota.kind = u16::from(KIND_CARE_LIST_ROTA);
-            rota.put_list_rota();
+            let mut care_list_rota = body;
+            care_list_rota.kind = u16::from(KIND_CARE_LIST_ROTA);
+            care_list_rota.put_list_rota();
             db_service
                 .update_with_id(
-                    rota.id,
+                    care_list_rota.id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&rota as *const CareListRota) as *const u8,
+                            (&care_list_rota as *const CareListRota) as *const u8,
                             std::mem::size_of::<CareListRota>(),
                         )
                     },
@@ -70,15 +74,15 @@ pub(crate) async fn patch_list_rota_user_id(
     user_id: u64,
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<CareListRota>(id).await? {
-        Some(mut rota) => {
-            rota.user_id = user_id;
-            rota.patch_list_rota_user_id();
+        Some(mut care_list_rota) => {
+            care_list_rota.user_id = user_id;
+            care_list_rota.patch_list_rota_user_id();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&rota as *const CareListRota) as *const u8,
+                            (&care_list_rota as *const CareListRota) as *const u8,
                             std::mem::size_of::<CareListRota>(),
                         )
                     },
@@ -95,15 +99,15 @@ pub(crate) async fn patch_list_rota_second3(
     second3: u8,
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<CareListRota>(id).await? {
-        Some(mut rota) => {
-            rota.second3 = second3;
-            rota.patch_list_rota_second3();
+        Some(mut care_list_rota) => {
+            care_list_rota.second3 = second3;
+            care_list_rota.patch_list_rota_second3();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&rota as *const CareListRota) as *const u8,
+                            (&care_list_rota as *const CareListRota) as *const u8,
                             std::mem::size_of::<CareListRota>(),
                         )
                     },
@@ -120,15 +124,15 @@ pub(crate) async fn patch_list_rota_note(
     note: [u8; 32],
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<CareListRota>(id).await? {
-        Some(mut rota) => {
-            rota.note = note;
-            rota.patch_list_rota_note();
+        Some(mut care_list_rota) => {
+            care_list_rota.note = note;
+            care_list_rota.patch_list_rota_note();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&rota as *const CareListRota) as *const u8,
+                            (&care_list_rota as *const CareListRota) as *const u8,
                             std::mem::size_of::<CareListRota>(),
                         )
                     },

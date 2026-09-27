@@ -44,7 +44,3 @@ impl Travel {
         }
     }
 }
-
-#[derive(utoipa::OpenApi)]
-#[openapi(info(title = "travel-service"), paths(compute_journey::route::compute_journey))]
-pub struct ApiDoc;

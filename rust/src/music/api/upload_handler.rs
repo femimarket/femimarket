@@ -17,15 +17,6 @@ macro_rules! upload_handler {
         [$($form_file:literal),* $(,)?]
         $(, $sub_route:expr)?
     ) => {
-        #[utoipa::path(
-            post,
-            path = concat!("/", stringify!($handler_name)),
-            request_body(content_type = "multipart/form-data", content = $struct_in),
-            responses(
-                (status = 200, description = "Upload successful", body = $struct_out),
-                (status = 500, description = "Internal server error", body = String)
-            )
-        )]
         pub async fn $handler_name(
             _headers: axum::http::HeaderMap,
             multipart: axum::extract::Multipart,

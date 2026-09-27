@@ -150,9 +150,6 @@ pub(crate) async fn post_list_meta(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let user_list_meta: UserListMeta = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const UserListMeta)
-    };
     crate::user::middleware::require(
             state.database.as_ref(),
             bearer.token(),
@@ -161,7 +158,10 @@ pub(crate) async fn post_list_meta(
             "only management may create metas",
         )
         .await?;
-    let meta = super::handle::post_list_meta(state.database.as_ref(), user_list_meta)
+    let user_list_meta = super::handle::post_list_meta(
+            state.database.as_ref(),
+            unsafe { std::ptr::read_unaligned(body.as_ptr() as *const UserListMeta) },
+        )
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
@@ -170,7 +170,7 @@ pub(crate) async fn post_list_meta(
     span.record("status", 200);
     let bytes = unsafe {
         std::slice::from_raw_parts(
-            &meta as *const UserListMeta as *const u8,
+            &user_list_meta as *const UserListMeta as *const u8,
             std::mem::size_of::<UserListMeta>(),
         )
     };

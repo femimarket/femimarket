@@ -1,9 +1,8 @@
 pub mod handle;
 pub mod route;
-
 #[repr(C, align(64))]
 #[derive(Debug, Clone, Copy)]
-pub struct CareListNearbyShift {
+pub struct CareListNearbyShiftDto {
     pub id: u64,
     pub min: u32,
     pub max: u32,

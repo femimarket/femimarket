@@ -10,13 +10,17 @@ pub(crate) async fn list_reply(
     let count = db_service
         .filter1000(
             KIND_CHAT_LIST_REPLY,
-            |reply: &ChatListReply| { reply.passes_filter(wanted, ops) },
+            |chat_list_reply: &ChatListReply| {
+                chat_list_reply.passes_filter(wanted, ops)
+            },
             found,
         )
         .await?;
     found[..count]
         .iter_mut()
-        .for_each(|reply| unsafe { reply.assume_init_mut() }.list_reply());
+        .for_each(|chat_list_reply| {
+            unsafe { chat_list_reply.assume_init_mut() }.list_reply()
+        });
     Ok(count)
 }
 pub(crate) async fn post_list_reply(
@@ -24,20 +28,20 @@ pub(crate) async fn post_list_reply(
     body: ChatListReply,
 ) -> Result<ChatListReply, &'static str> {
     let next_id = db_service.next_id().await;
-    let mut reply = body;
-    reply.id = next_id.id();
-    reply.kind = u16::from(KIND_CHAT_LIST_REPLY);
+    let mut chat_list_reply = body;
+    chat_list_reply.id = next_id.id();
+    chat_list_reply.kind = u16::from(KIND_CHAT_LIST_REPLY);
     db_service
         .create_with_id(unsafe {
             std::slice::from_raw_parts(
-                (&reply as *const ChatListReply) as *const u8,
+                (&chat_list_reply as *const ChatListReply) as *const u8,
                 std::mem::size_of::<ChatListReply>(),
             )
         })
         .await?;
     next_id.commit();
-    reply.post_list_reply();
-    Ok(reply)
+    chat_list_reply.post_list_reply();
+    Ok(chat_list_reply)
 }
 pub(crate) async fn put_list_reply(
     db_service: &impl DbService,
@@ -45,15 +49,15 @@ pub(crate) async fn put_list_reply(
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<ChatListReply>(body.id).await? {
         Some(_) => {
-            let mut reply = body;
-            reply.kind = u16::from(KIND_CHAT_LIST_REPLY);
-            reply.put_list_reply();
+            let mut chat_list_reply = body;
+            chat_list_reply.kind = u16::from(KIND_CHAT_LIST_REPLY);
+            chat_list_reply.put_list_reply();
             db_service
                 .update_with_id(
-                    reply.id,
+                    chat_list_reply.id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&reply as *const ChatListReply) as *const u8,
+                            (&chat_list_reply as *const ChatListReply) as *const u8,
                             std::mem::size_of::<ChatListReply>(),
                         )
                     },
@@ -70,15 +74,15 @@ pub(crate) async fn patch_list_reply_post_id(
     post_id: u64,
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<ChatListReply>(id).await? {
-        Some(mut reply) => {
-            reply.post_id = post_id;
-            reply.patch_list_reply_post_id();
+        Some(mut chat_list_reply) => {
+            chat_list_reply.post_id = post_id;
+            chat_list_reply.patch_list_reply_post_id();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&reply as *const ChatListReply) as *const u8,
+                            (&chat_list_reply as *const ChatListReply) as *const u8,
                             std::mem::size_of::<ChatListReply>(),
                         )
                     },
@@ -95,15 +99,15 @@ pub(crate) async fn patch_list_reply_user_id(
     user_id: u64,
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<ChatListReply>(id).await? {
-        Some(mut reply) => {
-            reply.user_id = user_id;
-            reply.patch_list_reply_user_id();
+        Some(mut chat_list_reply) => {
+            chat_list_reply.user_id = user_id;
+            chat_list_reply.patch_list_reply_user_id();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&reply as *const ChatListReply) as *const u8,
+                            (&chat_list_reply as *const ChatListReply) as *const u8,
                             std::mem::size_of::<ChatListReply>(),
                         )
                     },
@@ -120,15 +124,15 @@ pub(crate) async fn patch_list_reply_body_id(
     body_id: u64,
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<ChatListReply>(id).await? {
-        Some(mut reply) => {
-            reply.body_id = body_id;
-            reply.patch_list_reply_body_id();
+        Some(mut chat_list_reply) => {
+            chat_list_reply.body_id = body_id;
+            chat_list_reply.patch_list_reply_body_id();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&reply as *const ChatListReply) as *const u8,
+                            (&chat_list_reply as *const ChatListReply) as *const u8,
                             std::mem::size_of::<ChatListReply>(),
                         )
                     },

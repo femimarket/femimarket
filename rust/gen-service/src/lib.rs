@@ -17,7 +17,7 @@ pub fn layouts(crate_dir: &str, conf_module: &str) -> Result<Vec<(String, String
         num_worker_threads: 1,
         proc_macro_processes: 0,
     };
-    let (db, _vfs, _proc_macro) = ra_ap_load_cargo::load_workspace_at(std::path::Path::new(crate_dir), &ra_ap_project_model::CargoConfig::default(), &load_config, &|_| {})?;
+    let (db, _vfs, _proc_macro) = ra_ap_load_cargo::load_workspace_at(std::path::Path::new(crate_dir), &ra_ap_project_model::CargoConfig::default(), &load_config, &|progress| println!("{progress}"))?;
     hir::attach_db(&db, || {
         let conf = hir::Crate::all(&db)
             .into_iter()
@@ -114,6 +114,8 @@ pub fn included_files(tokens: proc_macro2::TokenStream, out: &mut Vec<String>) -
 }
 
 pub fn write_code(src: &std::path::Path, conf_dir: &std::path::Path, out: &str, path: &[String], items: &[syn::Item], records: &[(String, String, String)], names: (&str, &str, &str)) -> Result<(), Failure> {
+    let relative = path.join("/");
+    let mut files = Vec::new();
     let mut file_items = Vec::new();
     for item in items {
         match item {
@@ -123,38 +125,47 @@ pub fn write_code(src: &std::path::Path, conf_dir: &std::path::Path, out: &str, 
                 write_code(src, conf_dir, out, &child_path, child_items, records, names)?;
                 file_items.push(syn::parse2::<syn::Item>(quote! { #(#attrs)* #vis mod #ident; })?);
             }
+            syn::Item::Fn(function) => {
+                let ident = &function.sig.ident;
+                let vis = &function.vis;
+                let mut moved = function.clone();
+                if matches!(moved.vis, syn::Visibility::Inherited) {
+                    moved.vis = syn::parse2(quote! { pub(super) })?;
+                }
+                files.push((
+                    format!("{relative}/{ident}.rs"),
+                    vec![
+                        syn::parse2::<syn::Item>(quote! { use super::*; })?,
+                        syn::parse2::<syn::Item>(crate_paths(quote! { #moved }, path, records, names)?)?,
+                    ],
+                ));
+                file_items.push(syn::parse2::<syn::Item>(quote! { #vis mod #ident; })?);
+                file_items.push(syn::parse2::<syn::Item>(quote! { #vis use self::#ident::#ident; })?);
+            }
             item => file_items.push(syn::parse2::<syn::Item>(crate_paths(quote! { #item }, path, records, names)?)?),
         }
     }
-    let relative = path.join("/");
-    let declares_children = file_items.iter().any(|item| matches!(item, syn::Item::Mod(_)));
-    let target = match (src.join(format!("{relative}.rs")).exists(), src.join(&relative).join("mod.rs").exists() || declares_children) {
-        (true, _) => format!("{relative}.rs"),
-        (false, true) => format!("{relative}/mod.rs"),
-        (false, false) => format!("{relative}.rs"),
+    let target = match src.join(format!("{relative}.rs")).exists() {
+        true => format!("{relative}.rs"),
+        false => format!("{relative}/mod.rs"),
     };
-    if items.iter().all(|item| matches!(item, syn::Item::Mod(syn::ItemMod { content: Some(_), .. }))) && src.join(&target).exists() {
-        return write_entity_mod(src, out, &relative, &file_items);
+    files.push((target, file_items));
+    for (target, file_items) in files {
+        let written = std::path::Path::new(out).join(&target);
+        let folder = written.parent().ok_or("a code file without a folder")?;
+        std::fs::create_dir_all(folder)?;
+        let mut included = Vec::new();
+        included_files(quote! { #(#file_items)* }, &mut included)?;
+        for file in included {
+            std::fs::copy(conf_dir.join(&file), folder.join(&file))?;
+            println!("{} included", std::path::Path::new(&target).with_file_name(&file).display());
+        }
+        std::fs::write(&written, prettyplease::unparse(&syn::File { shebang: None, attrs: Vec::new(), items: file_items }))?;
+        println!("{target} code, {}", match src.join(&target).exists() {
+            true => "overwrites the repo file",
+            false => "new",
+        });
     }
-    let written = std::path::Path::new(out).join(&target);
-    let folder = written.parent().ok_or("a code file without a folder")?;
-    std::fs::create_dir_all(folder)?;
-    let mut included = Vec::new();
-    included_files(quote! { #(#file_items)* }, &mut included)?;
-    for file in included {
-        std::fs::copy(conf_dir.join(&file), folder.join(&file))?;
-        println!("{} included", std::path::Path::new(&target).with_file_name(&file).display());
-    }
-    let repo_file = src.join(&target);
-    let file_items = match repo_file.exists() {
-        true => merge_items(syn::parse_file(&std::fs::read_to_string(&repo_file)?)?.items, file_items),
-        false => file_items,
-    };
-    std::fs::write(&written, prettyplease::unparse(&syn::File { shebang: None, attrs: Vec::new(), items: file_items }))?;
-    println!("{target} code, {}", match repo_file.exists() {
-        true => "merged into the repo file",
-        false => "new",
-    });
     Ok(())
 }
 

@@ -14,14 +14,6 @@ pub(crate) fn route() -> Router<AppState> {
     Router::new().route("/upload-song", axum::routing::post(upload_song))
 }
 
-#[utoipa::path(
-    post,
-    path = "/upload-song",
-    tag = "music",
-    security(("bearer" = [])),
-    request_body(content = super::MusicUploadSong, content_type = "multipart/form-data"),
-    responses((status = OK, body = Vec<u8>, content_type = "application/octet-stream"), (status = UNAUTHORIZED, body = String), (status = BAD_REQUEST, body = String)),
-)]
 #[tracing::instrument(
     skip_all,
     fields(

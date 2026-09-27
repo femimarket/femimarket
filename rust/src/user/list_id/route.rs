@@ -127,9 +127,6 @@ pub(crate) async fn post_list_id(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let user_list_id: UserListId = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const UserListId)
-    };
     crate::user::middleware::require(
             state.database.as_ref(),
             bearer.token(),
@@ -138,7 +135,10 @@ pub(crate) async fn post_list_id(
             "only management may create ids",
         )
         .await?;
-    let list_id = super::handle::post_list_id(state.database.as_ref(), user_list_id)
+    let user_list_id = super::handle::post_list_id(
+            state.database.as_ref(),
+            unsafe { std::ptr::read_unaligned(body.as_ptr() as *const UserListId) },
+        )
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
@@ -147,7 +147,7 @@ pub(crate) async fn post_list_id(
     span.record("status", 200);
     let bytes = unsafe {
         std::slice::from_raw_parts(
-            &list_id as *const UserListId as *const u8,
+            &user_list_id as *const UserListId as *const u8,
             std::mem::size_of::<UserListId>(),
         )
     };

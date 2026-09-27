@@ -135,9 +135,6 @@ pub(crate) async fn post_list_org_link(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let user_list_org_link: UserListOrgLink = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const UserListOrgLink)
-    };
     crate::user::middleware::require(
             state.database.as_ref(),
             bearer.token(),
@@ -146,9 +143,9 @@ pub(crate) async fn post_list_org_link(
             "only management may create org links",
         )
         .await?;
-    let org_link = super::handle::post_list_org_link(
+    let user_list_org_link = super::handle::post_list_org_link(
             state.database.as_ref(),
-            user_list_org_link,
+            unsafe { std::ptr::read_unaligned(body.as_ptr() as *const UserListOrgLink) },
         )
         .await
         .map_err(|error| {
@@ -158,7 +155,7 @@ pub(crate) async fn post_list_org_link(
     span.record("status", 200);
     let bytes = unsafe {
         std::slice::from_raw_parts(
-            &org_link as *const UserListOrgLink as *const u8,
+            &user_list_org_link as *const UserListOrgLink as *const u8,
             std::mem::size_of::<UserListOrgLink>(),
         )
     };

@@ -135,9 +135,6 @@ pub(crate) async fn post_list_lyrics(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let music_list_lyrics: MusicListLyrics = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const MusicListLyrics)
-    };
     crate::user::middleware::require(
             state.database.as_ref(),
             bearer.token(),
@@ -146,9 +143,9 @@ pub(crate) async fn post_list_lyrics(
             "only management may create lyrics",
         )
         .await?;
-    let lyrics = super::handle::post_list_lyrics(
+    let music_list_lyrics = super::handle::post_list_lyrics(
             state.database.as_ref(),
-            music_list_lyrics,
+            unsafe { std::ptr::read_unaligned(body.as_ptr() as *const MusicListLyrics) },
         )
         .await
         .map_err(|error| {
@@ -158,7 +155,7 @@ pub(crate) async fn post_list_lyrics(
     span.record("status", 200);
     let bytes = unsafe {
         std::slice::from_raw_parts(
-            &lyrics as *const MusicListLyrics as *const u8,
+            &music_list_lyrics as *const MusicListLyrics as *const u8,
             std::mem::size_of::<MusicListLyrics>(),
         )
     };

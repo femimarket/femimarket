@@ -24,12 +24,11 @@ mod handle_qwen3_6_35b_a3b_1gen_3_variants_from_xmp_prompt_as_jsonarray;
 mod upload_handler;
 
 use serde::*;
-use utoipa::ToSchema;
 use uuid::Uuid;
 use crate::music::api::handle_qwen3_asr_0_6b::WordAlignment;
 
 
-#[derive(Clone, PartialEq, Deserialize, Serialize, ToSchema)]
+#[derive(Clone, PartialEq, Deserialize, Serialize)]
 pub enum Model {
     ZImageTurbo {
         prompt: String,
@@ -145,13 +144,13 @@ impl Default for Model {
 }
 
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum ApiChatRole {
     User,
     Assistant,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ApiChatMessage {
     pub role: ApiChatRole,
     pub content: String,

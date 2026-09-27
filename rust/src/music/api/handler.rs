@@ -89,15 +89,6 @@ pub async fn api_handler(
 }
 
 
-#[utoipa::path(
-    post,
-    path = "/",
-    request_body(content_type = "multipart/form-data", content = Model),
-    responses(
-        (status = 200, description = "Upload successful", body = Model),
-        (status = 500, description = "Internal server error", body = String)
-    )
-)]
 pub async fn api(
     _headers: axum::http::HeaderMap,
     multipart: axum::extract::Multipart,

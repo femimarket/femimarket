@@ -4456,8 +4456,8 @@ pub mod commands {
 
             let root = Router::new()
                 .merge(apps)
-                .nest("/api/ui", ui_service::commands::serve::start_server(ui_database_url).await?)
-                .nest("/api/localisation", localisation_service::commands::serve::start_server(localisation_database_url).await?)
+                // .nest("/api/ui", ui_service::commands::serve::start_server(ui_database_url).await?)
+                // .nest("/api/localisation", localisation_service::commands::serve::start_server(localisation_database_url).await?)
                 .route("/blog", get(|| async { Redirect::temporary("/blog/") }))
                 .nest("/blog/", wordpress_service::commands::serve::start_server(wp_dir, php_fpm).await?)
                 .merge(web(web_dir, media_dir).await?);
@@ -4718,7 +4718,6 @@ pub mod commands {
                     HeaderValue::from_static("isolate-and-credentialless"),
                 )))
         }
-
 
 
         #[derive(Clone)]

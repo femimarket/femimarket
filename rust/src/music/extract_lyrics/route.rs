@@ -12,14 +12,6 @@ pub(crate) fn route() -> Router<AppState> {
     Router::new().route("/extract-lyrics", axum::routing::post(extract_lyrics))
 }
 
-#[utoipa::path(
-    post,
-    path = "/extract-lyrics",
-    tag = "music",
-    security(("bearer" = [])),
-    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
-    responses((status = OK, body = Vec<u8>, content_type = "application/octet-stream"), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = NOT_FOUND, body = String)),
-)]
 #[tracing::instrument(
     skip_all,
     fields(

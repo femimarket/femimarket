@@ -134,9 +134,6 @@ pub(crate) async fn post_list_geo(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let geo_list_geo: GeoListGeo = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const GeoListGeo)
-    };
     crate::user::middleware::require(
             state.database.as_ref(),
             bearer.token(),
@@ -145,7 +142,10 @@ pub(crate) async fn post_list_geo(
             "only management may create geos",
         )
         .await?;
-    let geo = super::handle::post_list_geo(state.database.as_ref(), geo_list_geo)
+    let geo_list_geo = super::handle::post_list_geo(
+            state.database.as_ref(),
+            unsafe { std::ptr::read_unaligned(body.as_ptr() as *const GeoListGeo) },
+        )
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
@@ -154,7 +154,7 @@ pub(crate) async fn post_list_geo(
     span.record("status", 200);
     let bytes = unsafe {
         std::slice::from_raw_parts(
-            &geo as *const GeoListGeo as *const u8,
+            &geo_list_geo as *const GeoListGeo as *const u8,
             std::mem::size_of::<GeoListGeo>(),
         )
     };

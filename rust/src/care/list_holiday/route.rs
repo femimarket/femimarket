@@ -142,9 +142,6 @@ pub(crate) async fn post_list_holiday(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let care_list_holiday: CareListHoliday = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const CareListHoliday)
-    };
     crate::user::middleware::require(
             state.database.as_ref(),
             bearer.token(),
@@ -153,9 +150,9 @@ pub(crate) async fn post_list_holiday(
             "only management may create holidays",
         )
         .await?;
-    let holiday = super::handle::post_list_holiday(
+    let care_list_holiday = super::handle::post_list_holiday(
             state.database.as_ref(),
-            care_list_holiday,
+            unsafe { std::ptr::read_unaligned(body.as_ptr() as *const CareListHoliday) },
         )
         .await
         .map_err(|error| {
@@ -165,7 +162,7 @@ pub(crate) async fn post_list_holiday(
     span.record("status", 200);
     let bytes = unsafe {
         std::slice::from_raw_parts(
-            &holiday as *const CareListHoliday as *const u8,
+            &care_list_holiday as *const CareListHoliday as *const u8,
             std::mem::size_of::<CareListHoliday>(),
         )
     };

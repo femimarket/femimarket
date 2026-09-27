@@ -131,9 +131,6 @@ pub(crate) async fn post_list_body(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let chat_list_body: ChatListBody = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const ChatListBody)
-    };
     crate::user::middleware::require(
             state.database.as_ref(),
             bearer.token(),
@@ -142,9 +139,9 @@ pub(crate) async fn post_list_body(
             "only management may create bodies",
         )
         .await?;
-    let list_body = super::handle::post_list_body(
+    let chat_list_body = super::handle::post_list_body(
             state.database.as_ref(),
-            chat_list_body,
+            unsafe { std::ptr::read_unaligned(body.as_ptr() as *const ChatListBody) },
         )
         .await
         .map_err(|error| {
@@ -154,7 +151,7 @@ pub(crate) async fn post_list_body(
     span.record("status", 200);
     let bytes = unsafe {
         std::slice::from_raw_parts(
-            &list_body as *const ChatListBody as *const u8,
+            &chat_list_body as *const ChatListBody as *const u8,
             std::mem::size_of::<ChatListBody>(),
         )
     };

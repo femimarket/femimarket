@@ -10,13 +10,17 @@ pub(crate) async fn list_shift(
     let count = db_service
         .filter1000(
             KIND_CARE_LIST_SHIFT,
-            |shift: &CareListShift| { shift.passes_filter(wanted, ops) },
+            |care_list_shift: &CareListShift| {
+                care_list_shift.passes_filter(wanted, ops)
+            },
             found,
         )
         .await?;
     found[..count]
         .iter_mut()
-        .for_each(|shift| unsafe { shift.assume_init_mut() }.list_shift());
+        .for_each(|care_list_shift| {
+            unsafe { care_list_shift.assume_init_mut() }.list_shift()
+        });
     Ok(count)
 }
 pub(crate) async fn get_list_shift(
@@ -24,9 +28,9 @@ pub(crate) async fn get_list_shift(
     id: u64,
 ) -> Result<Option<CareListShift>, &'static str> {
     match db_service.id::<CareListShift>(id).await? {
-        Some(mut shift) => {
-            shift.get_list_shift();
-            Ok(Some(shift))
+        Some(mut care_list_shift) => {
+            care_list_shift.get_list_shift();
+            Ok(Some(care_list_shift))
         }
         None => Ok(None),
     }
@@ -36,20 +40,20 @@ pub(crate) async fn post_list_shift(
     body: CareListShift,
 ) -> Result<CareListShift, &'static str> {
     let next_id = db_service.next_id().await;
-    let mut shift = body;
-    shift.id = next_id.id();
-    shift.kind = u16::from(KIND_CARE_LIST_SHIFT);
+    let mut care_list_shift = body;
+    care_list_shift.id = next_id.id();
+    care_list_shift.kind = u16::from(KIND_CARE_LIST_SHIFT);
     db_service
         .create_with_id(unsafe {
             std::slice::from_raw_parts(
-                (&shift as *const CareListShift) as *const u8,
+                (&care_list_shift as *const CareListShift) as *const u8,
                 std::mem::size_of::<CareListShift>(),
             )
         })
         .await?;
     next_id.commit();
-    shift.post_list_shift();
-    Ok(shift)
+    care_list_shift.post_list_shift();
+    Ok(care_list_shift)
 }
 pub(crate) async fn put_list_shift(
     db_service: &impl DbService,
@@ -57,15 +61,15 @@ pub(crate) async fn put_list_shift(
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<CareListShift>(body.id).await? {
         Some(_) => {
-            let mut shift = body;
-            shift.kind = u16::from(KIND_CARE_LIST_SHIFT);
-            shift.put_list_shift();
+            let mut care_list_shift = body;
+            care_list_shift.kind = u16::from(KIND_CARE_LIST_SHIFT);
+            care_list_shift.put_list_shift();
             db_service
                 .update_with_id(
-                    shift.id,
+                    care_list_shift.id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&shift as *const CareListShift) as *const u8,
+                            (&care_list_shift as *const CareListShift) as *const u8,
                             std::mem::size_of::<CareListShift>(),
                         )
                     },
@@ -82,15 +86,15 @@ pub(crate) async fn patch_list_shift_rota_id(
     rota_id: u64,
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<CareListShift>(id).await? {
-        Some(mut shift) => {
-            shift.rota_id = rota_id;
-            shift.patch_list_shift_rota_id();
+        Some(mut care_list_shift) => {
+            care_list_shift.rota_id = rota_id;
+            care_list_shift.patch_list_shift_rota_id();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&shift as *const CareListShift) as *const u8,
+                            (&care_list_shift as *const CareListShift) as *const u8,
                             std::mem::size_of::<CareListShift>(),
                         )
                     },
@@ -107,15 +111,15 @@ pub(crate) async fn patch_list_shift_staff_id(
     staff_id: u64,
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<CareListShift>(id).await? {
-        Some(mut shift) => {
-            shift.staff_id = staff_id;
-            shift.patch_list_shift_staff_id();
+        Some(mut care_list_shift) => {
+            care_list_shift.staff_id = staff_id;
+            care_list_shift.patch_list_shift_staff_id();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&shift as *const CareListShift) as *const u8,
+                            (&care_list_shift as *const CareListShift) as *const u8,
                             std::mem::size_of::<CareListShift>(),
                         )
                     },
@@ -132,15 +136,15 @@ pub(crate) async fn patch_list_shift_slot_id(
     slot_id: u64,
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<CareListShift>(id).await? {
-        Some(mut shift) => {
-            shift.slot_id = slot_id;
-            shift.patch_list_shift_slot_id();
+        Some(mut care_list_shift) => {
+            care_list_shift.slot_id = slot_id;
+            care_list_shift.patch_list_shift_slot_id();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&shift as *const CareListShift) as *const u8,
+                            (&care_list_shift as *const CareListShift) as *const u8,
                             std::mem::size_of::<CareListShift>(),
                         )
                     },
@@ -157,15 +161,15 @@ pub(crate) async fn patch_list_shift_start_time(
     start_time: u32,
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<CareListShift>(id).await? {
-        Some(mut shift) => {
-            shift.start_time = start_time;
-            shift.patch_list_shift_start_time();
+        Some(mut care_list_shift) => {
+            care_list_shift.start_time = start_time;
+            care_list_shift.patch_list_shift_start_time();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&shift as *const CareListShift) as *const u8,
+                            (&care_list_shift as *const CareListShift) as *const u8,
                             std::mem::size_of::<CareListShift>(),
                         )
                     },
@@ -182,15 +186,15 @@ pub(crate) async fn patch_list_shift_end_time(
     end_time: u32,
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<CareListShift>(id).await? {
-        Some(mut shift) => {
-            shift.end_time = end_time;
-            shift.patch_list_shift_end_time();
+        Some(mut care_list_shift) => {
+            care_list_shift.end_time = end_time;
+            care_list_shift.patch_list_shift_end_time();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&shift as *const CareListShift) as *const u8,
+                            (&care_list_shift as *const CareListShift) as *const u8,
                             std::mem::size_of::<CareListShift>(),
                         )
                     },
@@ -207,15 +211,15 @@ pub(crate) async fn patch_list_shift_status(
     status: u8,
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<CareListShift>(id).await? {
-        Some(mut shift) => {
-            shift.status = status;
-            shift.patch_list_shift_status();
+        Some(mut care_list_shift) => {
+            care_list_shift.status = status;
+            care_list_shift.patch_list_shift_status();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&shift as *const CareListShift) as *const u8,
+                            (&care_list_shift as *const CareListShift) as *const u8,
                             std::mem::size_of::<CareListShift>(),
                         )
                     },

@@ -10,13 +10,17 @@ pub(crate) async fn list_meta(
     let count = db_service
         .filter1000(
             KIND_USER_LIST_META,
-            |meta: &UserListMeta| { meta.passes_filter(wanted, ops) },
+            |user_list_meta: &UserListMeta| {
+                user_list_meta.passes_filter(wanted, ops)
+            },
             found,
         )
         .await?;
     found[..count]
         .iter_mut()
-        .for_each(|meta| unsafe { meta.assume_init_mut() }.list_meta());
+        .for_each(|user_list_meta| {
+            unsafe { user_list_meta.assume_init_mut() }.list_meta()
+        });
     Ok(count)
 }
 pub(crate) async fn post_list_meta(
@@ -24,20 +28,20 @@ pub(crate) async fn post_list_meta(
     body: UserListMeta,
 ) -> Result<UserListMeta, &'static str> {
     let next_id = db_service.next_id().await;
-    let mut meta = body;
-    meta.id = next_id.id();
-    meta.kind = u16::from(KIND_USER_LIST_META);
+    let mut user_list_meta = body;
+    user_list_meta.id = next_id.id();
+    user_list_meta.kind = u16::from(KIND_USER_LIST_META);
     db_service
         .create_with_id(unsafe {
             std::slice::from_raw_parts(
-                (&meta as *const UserListMeta) as *const u8,
+                (&user_list_meta as *const UserListMeta) as *const u8,
                 std::mem::size_of::<UserListMeta>(),
             )
         })
         .await?;
     next_id.commit();
-    meta.post_list_meta();
-    Ok(meta)
+    user_list_meta.post_list_meta();
+    Ok(user_list_meta)
 }
 pub(crate) async fn put_list_meta(
     db_service: &impl DbService,
@@ -45,15 +49,15 @@ pub(crate) async fn put_list_meta(
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<UserListMeta>(body.id).await? {
         Some(_) => {
-            let mut meta = body;
-            meta.kind = u16::from(KIND_USER_LIST_META);
-            meta.put_list_meta();
+            let mut user_list_meta = body;
+            user_list_meta.kind = u16::from(KIND_USER_LIST_META);
+            user_list_meta.put_list_meta();
             db_service
                 .update_with_id(
-                    meta.id,
+                    user_list_meta.id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&meta as *const UserListMeta) as *const u8,
+                            (&user_list_meta as *const UserListMeta) as *const u8,
                             std::mem::size_of::<UserListMeta>(),
                         )
                     },
@@ -70,15 +74,15 @@ pub(crate) async fn patch_list_meta_user_id(
     user_id: u64,
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<UserListMeta>(id).await? {
-        Some(mut meta) => {
-            meta.user_id = user_id;
-            meta.patch_list_meta_user_id();
+        Some(mut user_list_meta) => {
+            user_list_meta.user_id = user_id;
+            user_list_meta.patch_list_meta_user_id();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&meta as *const UserListMeta) as *const u8,
+                            (&user_list_meta as *const UserListMeta) as *const u8,
                             std::mem::size_of::<UserListMeta>(),
                         )
                     },
@@ -95,15 +99,15 @@ pub(crate) async fn patch_list_meta_availability(
     availability: u64,
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<UserListMeta>(id).await? {
-        Some(mut meta) => {
-            meta.availability = availability;
-            meta.patch_list_meta_availability();
+        Some(mut user_list_meta) => {
+            user_list_meta.availability = availability;
+            user_list_meta.patch_list_meta_availability();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&meta as *const UserListMeta) as *const u8,
+                            (&user_list_meta as *const UserListMeta) as *const u8,
                             std::mem::size_of::<UserListMeta>(),
                         )
                     },
@@ -120,15 +124,15 @@ pub(crate) async fn patch_list_meta_break_mins(
     break_mins: u16,
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<UserListMeta>(id).await? {
-        Some(mut meta) => {
-            meta.break_mins = break_mins;
-            meta.patch_list_meta_break_mins();
+        Some(mut user_list_meta) => {
+            user_list_meta.break_mins = break_mins;
+            user_list_meta.patch_list_meta_break_mins();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&meta as *const UserListMeta) as *const u8,
+                            (&user_list_meta as *const UserListMeta) as *const u8,
                             std::mem::size_of::<UserListMeta>(),
                         )
                     },
@@ -145,15 +149,15 @@ pub(crate) async fn patch_list_meta_break_required_after_mins(
     break_required_after_mins: u16,
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<UserListMeta>(id).await? {
-        Some(mut meta) => {
-            meta.break_required_after_mins = break_required_after_mins;
-            meta.patch_list_meta_break_required_after_mins();
+        Some(mut user_list_meta) => {
+            user_list_meta.break_required_after_mins = break_required_after_mins;
+            user_list_meta.patch_list_meta_break_required_after_mins();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&meta as *const UserListMeta) as *const u8,
+                            (&user_list_meta as *const UserListMeta) as *const u8,
                             std::mem::size_of::<UserListMeta>(),
                         )
                     },
@@ -170,15 +174,15 @@ pub(crate) async fn patch_list_meta_transport(
     transport: u8,
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<UserListMeta>(id).await? {
-        Some(mut meta) => {
-            meta.transport = transport;
-            meta.patch_list_meta_transport();
+        Some(mut user_list_meta) => {
+            user_list_meta.transport = transport;
+            user_list_meta.patch_list_meta_transport();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&meta as *const UserListMeta) as *const u8,
+                            (&user_list_meta as *const UserListMeta) as *const u8,
                             std::mem::size_of::<UserListMeta>(),
                         )
                     },
@@ -195,15 +199,15 @@ pub(crate) async fn patch_list_meta_distinct_staff_per_day(
     distinct_staff_per_day: u8,
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<UserListMeta>(id).await? {
-        Some(mut meta) => {
-            meta.distinct_staff_per_day = distinct_staff_per_day;
-            meta.patch_list_meta_distinct_staff_per_day();
+        Some(mut user_list_meta) => {
+            user_list_meta.distinct_staff_per_day = distinct_staff_per_day;
+            user_list_meta.patch_list_meta_distinct_staff_per_day();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&meta as *const UserListMeta) as *const u8,
+                            (&user_list_meta as *const UserListMeta) as *const u8,
                             std::mem::size_of::<UserListMeta>(),
                         )
                     },
@@ -220,15 +224,15 @@ pub(crate) async fn patch_list_meta_staff_call_per_day(
     staff_call_per_day: u8,
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<UserListMeta>(id).await? {
-        Some(mut meta) => {
-            meta.staff_call_per_day = staff_call_per_day;
-            meta.patch_list_meta_staff_call_per_day();
+        Some(mut user_list_meta) => {
+            user_list_meta.staff_call_per_day = staff_call_per_day;
+            user_list_meta.patch_list_meta_staff_call_per_day();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&meta as *const UserListMeta) as *const u8,
+                            (&user_list_meta as *const UserListMeta) as *const u8,
                             std::mem::size_of::<UserListMeta>(),
                         )
                     },
@@ -245,15 +249,15 @@ pub(crate) async fn patch_list_meta_username(
     username: [u8; 12],
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<UserListMeta>(id).await? {
-        Some(mut meta) => {
-            meta.username = username;
-            meta.patch_list_meta_username();
+        Some(mut user_list_meta) => {
+            user_list_meta.username = username;
+            user_list_meta.patch_list_meta_username();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&meta as *const UserListMeta) as *const u8,
+                            (&user_list_meta as *const UserListMeta) as *const u8,
                             std::mem::size_of::<UserListMeta>(),
                         )
                     },

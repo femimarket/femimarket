@@ -139,9 +139,6 @@ pub(crate) async fn post_list_shift(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let care_list_shift: CareListShift = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const CareListShift)
-    };
     crate::user::middleware::require(
             state.database.as_ref(),
             bearer.token(),
@@ -150,7 +147,10 @@ pub(crate) async fn post_list_shift(
             "only management may create shifts",
         )
         .await?;
-    let shift = super::handle::post_list_shift(state.database.as_ref(), care_list_shift)
+    let care_list_shift = super::handle::post_list_shift(
+            state.database.as_ref(),
+            unsafe { std::ptr::read_unaligned(body.as_ptr() as *const CareListShift) },
+        )
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
@@ -159,7 +159,7 @@ pub(crate) async fn post_list_shift(
     span.record("status", 200);
     let bytes = unsafe {
         std::slice::from_raw_parts(
-            &shift as *const CareListShift as *const u8,
+            &care_list_shift as *const CareListShift as *const u8,
             std::mem::size_of::<CareListShift>(),
         )
     };

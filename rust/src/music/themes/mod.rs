@@ -1,4 +1,4 @@
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Theme {
     pub id: i32,
     pub line_id: i32,

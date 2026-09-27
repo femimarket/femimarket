@@ -133,9 +133,6 @@ pub(crate) async fn post_list_reply(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let chat_list_reply: ChatListReply = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const ChatListReply)
-    };
     crate::user::middleware::require(
             state.database.as_ref(),
             bearer.token(),
@@ -144,7 +141,10 @@ pub(crate) async fn post_list_reply(
             "only management may create replies",
         )
         .await?;
-    let reply = super::handle::post_list_reply(state.database.as_ref(), chat_list_reply)
+    let chat_list_reply = super::handle::post_list_reply(
+            state.database.as_ref(),
+            unsafe { std::ptr::read_unaligned(body.as_ptr() as *const ChatListReply) },
+        )
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
@@ -153,7 +153,7 @@ pub(crate) async fn post_list_reply(
     span.record("status", 200);
     let bytes = unsafe {
         std::slice::from_raw_parts(
-            &reply as *const ChatListReply as *const u8,
+            &chat_list_reply as *const ChatListReply as *const u8,
             std::mem::size_of::<ChatListReply>(),
         )
     };

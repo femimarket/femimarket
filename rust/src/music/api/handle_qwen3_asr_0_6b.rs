@@ -9,7 +9,6 @@ use serde::{Deserialize, Serialize};
 use std::env::temp_dir;
 use std::sync::{LazyLock, Mutex};
 use axum::Json;
-use utoipa::ToSchema;
 
 // The local Qwen3-ASR-0.6B model (dir of *.safetensors + vocab.json, set via
 // `--qwen-asr-0-6b-dir`). Loaded once on first use and reused — the local,
@@ -22,14 +21,14 @@ static ASR: LazyLock<Mutex<QwenCtx>> = LazyLock::new(|| {
 });
 
 /// One word with its start/end timestamps (seconds), from forced alignment.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct WordAlignment {
     pub text: String,
     pub start: f64,
     pub end: f64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct DtoIn {
     /// input audio — 16 kHz mono f32, raw little-endian samples; data URI (web) or raw base64 (android/ios)
     audio: String,
@@ -37,7 +36,7 @@ pub struct DtoIn {
     lyrics: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct DtoOut {
     words: Vec<WordAlignment>,
 }

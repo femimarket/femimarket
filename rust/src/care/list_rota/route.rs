@@ -133,9 +133,6 @@ pub(crate) async fn post_list_rota(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let care_list_rota: CareListRota = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const CareListRota)
-    };
     crate::user::middleware::require(
             state.database.as_ref(),
             bearer.token(),
@@ -144,7 +141,10 @@ pub(crate) async fn post_list_rota(
             "only management may create rotas",
         )
         .await?;
-    let rota = super::handle::post_list_rota(state.database.as_ref(), care_list_rota)
+    let care_list_rota = super::handle::post_list_rota(
+            state.database.as_ref(),
+            unsafe { std::ptr::read_unaligned(body.as_ptr() as *const CareListRota) },
+        )
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
@@ -153,7 +153,7 @@ pub(crate) async fn post_list_rota(
     span.record("status", 200);
     let bytes = unsafe {
         std::slice::from_raw_parts(
-            &rota as *const CareListRota as *const u8,
+            &care_list_rota as *const CareListRota as *const u8,
             std::mem::size_of::<CareListRota>(),
         )
     };

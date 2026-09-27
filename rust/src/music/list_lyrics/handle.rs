@@ -10,13 +10,17 @@ pub(crate) async fn list_lyrics(
     let count = db_service
         .filter1000(
             KIND_MUSIC_LIST_LYRICS,
-            |lyrics: &MusicListLyrics| { lyrics.passes_filter(wanted, ops) },
+            |music_list_lyrics: &MusicListLyrics| {
+                music_list_lyrics.passes_filter(wanted, ops)
+            },
             found,
         )
         .await?;
     found[..count]
         .iter_mut()
-        .for_each(|lyrics| unsafe { lyrics.assume_init_mut() }.list_lyrics());
+        .for_each(|music_list_lyrics| {
+            unsafe { music_list_lyrics.assume_init_mut() }.list_lyrics()
+        });
     Ok(count)
 }
 pub(crate) async fn post_list_lyrics(
@@ -24,20 +28,20 @@ pub(crate) async fn post_list_lyrics(
     body: MusicListLyrics,
 ) -> Result<MusicListLyrics, &'static str> {
     let next_id = db_service.next_id().await;
-    let mut lyrics = body;
-    lyrics.id = next_id.id();
-    lyrics.kind = u16::from(KIND_MUSIC_LIST_LYRICS);
+    let mut music_list_lyrics = body;
+    music_list_lyrics.id = next_id.id();
+    music_list_lyrics.kind = u16::from(KIND_MUSIC_LIST_LYRICS);
     db_service
         .create_with_id(unsafe {
             std::slice::from_raw_parts(
-                (&lyrics as *const MusicListLyrics) as *const u8,
+                (&music_list_lyrics as *const MusicListLyrics) as *const u8,
                 std::mem::size_of::<MusicListLyrics>(),
             )
         })
         .await?;
     next_id.commit();
-    lyrics.post_list_lyrics();
-    Ok(lyrics)
+    music_list_lyrics.post_list_lyrics();
+    Ok(music_list_lyrics)
 }
 pub(crate) async fn put_list_lyrics(
     db_service: &impl DbService,
@@ -45,15 +49,15 @@ pub(crate) async fn put_list_lyrics(
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<MusicListLyrics>(body.id).await? {
         Some(_) => {
-            let mut lyrics = body;
-            lyrics.kind = u16::from(KIND_MUSIC_LIST_LYRICS);
-            lyrics.put_list_lyrics();
+            let mut music_list_lyrics = body;
+            music_list_lyrics.kind = u16::from(KIND_MUSIC_LIST_LYRICS);
+            music_list_lyrics.put_list_lyrics();
             db_service
                 .update_with_id(
-                    lyrics.id,
+                    music_list_lyrics.id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&lyrics as *const MusicListLyrics) as *const u8,
+                            (&music_list_lyrics as *const MusicListLyrics) as *const u8,
                             std::mem::size_of::<MusicListLyrics>(),
                         )
                     },
@@ -70,15 +74,15 @@ pub(crate) async fn patch_list_lyrics_asset_id(
     asset_id: u64,
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<MusicListLyrics>(id).await? {
-        Some(mut lyrics) => {
-            lyrics.asset_id = asset_id;
-            lyrics.patch_list_lyrics_asset_id();
+        Some(mut music_list_lyrics) => {
+            music_list_lyrics.asset_id = asset_id;
+            music_list_lyrics.patch_list_lyrics_asset_id();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&lyrics as *const MusicListLyrics) as *const u8,
+                            (&music_list_lyrics as *const MusicListLyrics) as *const u8,
                             std::mem::size_of::<MusicListLyrics>(),
                         )
                     },
@@ -95,15 +99,15 @@ pub(crate) async fn patch_list_lyrics_lyrics_id(
     lyrics_id: u64,
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<MusicListLyrics>(id).await? {
-        Some(mut lyrics) => {
-            lyrics.lyrics_id = lyrics_id;
-            lyrics.patch_list_lyrics_lyrics_id();
+        Some(mut music_list_lyrics) => {
+            music_list_lyrics.lyrics_id = lyrics_id;
+            music_list_lyrics.patch_list_lyrics_lyrics_id();
             db_service
                 .update_with_id(
                     id,
                     unsafe {
                         std::slice::from_raw_parts(
-                            (&lyrics as *const MusicListLyrics) as *const u8,
+                            (&music_list_lyrics as *const MusicListLyrics) as *const u8,
                             std::mem::size_of::<MusicListLyrics>(),
                         )
                     },

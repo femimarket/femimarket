@@ -147,9 +147,6 @@ pub(crate) async fn post_list_address(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let user_list_address: UserListAddress = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const UserListAddress)
-    };
     crate::user::middleware::require(
             state.database.as_ref(),
             bearer.token(),
@@ -158,9 +155,9 @@ pub(crate) async fn post_list_address(
             "only management may create addresses",
         )
         .await?;
-    let address = super::handle::post_list_address(
+    let user_list_address = super::handle::post_list_address(
             state.database.as_ref(),
-            user_list_address,
+            unsafe { std::ptr::read_unaligned(body.as_ptr() as *const UserListAddress) },
         )
         .await
         .map_err(|error| {
@@ -170,7 +167,7 @@ pub(crate) async fn post_list_address(
     span.record("status", 200);
     let bytes = unsafe {
         std::slice::from_raw_parts(
-            &address as *const UserListAddress as *const u8,
+            &user_list_address as *const UserListAddress as *const u8,
             std::mem::size_of::<UserListAddress>(),
         )
     };

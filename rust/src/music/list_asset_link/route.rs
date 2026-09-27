@@ -134,9 +134,6 @@ pub(crate) async fn post_list_asset_link(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let music_list_asset_link: MusicListAssetLink = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const MusicListAssetLink)
-    };
     crate::user::middleware::require(
             state.database.as_ref(),
             bearer.token(),
@@ -145,9 +142,11 @@ pub(crate) async fn post_list_asset_link(
             "only management may create asset links",
         )
         .await?;
-    let asset_link = super::handle::post_list_asset_link(
+    let music_list_asset_link = super::handle::post_list_asset_link(
             state.database.as_ref(),
-            music_list_asset_link,
+            unsafe {
+                std::ptr::read_unaligned(body.as_ptr() as *const MusicListAssetLink)
+            },
         )
         .await
         .map_err(|error| {
@@ -157,7 +156,7 @@ pub(crate) async fn post_list_asset_link(
     span.record("status", 200);
     let bytes = unsafe {
         std::slice::from_raw_parts(
-            &asset_link as *const MusicListAssetLink as *const u8,
+            &music_list_asset_link as *const MusicListAssetLink as *const u8,
             std::mem::size_of::<MusicListAssetLink>(),
         )
     };

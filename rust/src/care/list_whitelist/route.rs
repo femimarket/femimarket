@@ -141,9 +141,6 @@ pub(crate) async fn post_list_whitelist(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let care_list_whitelist: CareListWhitelist = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const CareListWhitelist)
-    };
     crate::user::middleware::require(
             state.database.as_ref(),
             bearer.token(),
@@ -152,9 +149,11 @@ pub(crate) async fn post_list_whitelist(
             "only management may create whitelists",
         )
         .await?;
-    let whitelist = super::handle::post_list_whitelist(
+    let care_list_whitelist = super::handle::post_list_whitelist(
             state.database.as_ref(),
-            care_list_whitelist,
+            unsafe {
+                std::ptr::read_unaligned(body.as_ptr() as *const CareListWhitelist)
+            },
         )
         .await
         .map_err(|error| {
@@ -164,7 +163,7 @@ pub(crate) async fn post_list_whitelist(
     span.record("status", 200);
     let bytes = unsafe {
         std::slice::from_raw_parts(
-            &whitelist as *const CareListWhitelist as *const u8,
+            &care_list_whitelist as *const CareListWhitelist as *const u8,
             std::mem::size_of::<CareListWhitelist>(),
         )
     };
