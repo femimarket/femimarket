@@ -1,7 +1,7 @@
 pub mod care {
     #[repr(C, align(64))]
     #[derive(Clone, Copy)]
-    pub struct SolveRota {
+    pub struct CareSolveRota {
         pub id: u64,                  // Offset 0..8   (8 bytes)
         pub availability: u64,        // Offset 8..16  (8 bytes)
         _pad: [u8; 48],               // Offset 16..64 (48 bytes)
@@ -9,7 +9,7 @@ pub mod care {
 
     #[repr(C, align(64))]
     #[derive(Clone, Copy)]
-    pub struct ComputeNearbyShift {
+    pub struct CareComputeNearbyShift {
         pub id: u64,                  // Offset 0..8   (8 bytes - Physical Slot ID)
         pub min: u32,                 // Offset 8..12  (4 bytes)
         pub max: u32,                 // Offset 12..16 (4 bytes)
@@ -32,7 +32,7 @@ pub mod music {
 pub mod travel {
     #[repr(C, align(64))]
     #[derive(Clone, Copy)]
-    pub struct ComputeJourney {
+    pub struct TravelComputeJourney {
         pub id: u64,                  // Offset 0..8   (8 bytes - Physical Slot ID)
         pub from_lat: f64,            // Offset 8..16  (8 bytes)
         pub from_long: f64,           // Offset 16..24 (8 bytes)

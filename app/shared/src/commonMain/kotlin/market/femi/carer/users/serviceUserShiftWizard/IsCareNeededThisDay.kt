@@ -40,7 +40,7 @@ import market.femi.CareUserServiceUserAvailabilityRoute
 import market.femi.IsCareNeededThisTimeRoute
 import market.femi.IsSameAsDayBeforeRoute
 import market.femi.State
-import market.femi.models.CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE
+import market.femi.models.CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE
 import market.femi.models.dayLabel
 import market.femi.services.CareService
 
@@ -54,12 +54,12 @@ fun IsCareNeededThisDay(state: State, id: Long, slot: Int) {
     LaunchedEffect(id, slot) {
         if (state.user.user.size == 0) return@LaunchedEffect
         try {
-            val rows = state.care.listShift(userId = id, ops = CareService.ListShift.OPS_USER_ID_EQ)
+            val rows = state.care.listSlot(userId = id, ops = CareService.ListSlot.OPS_USER_ID_EQ)
             if (rows.size != 35) {
                 coroutineScope {
                     for (availability in 0 until 35) {
                         launch {
-                            state.care.createListShift(
+                            state.care.createListSlot(
                                 userId = id,
                                 startTime = 0u,
                                 endTime = 0u,
@@ -74,8 +74,8 @@ fun IsCareNeededThisDay(state: State, id: Long, slot: Int) {
                                 maxEarlyLeaveMin = 0u,
                                 staffsEarlyLeaveCount = 0u,
                                 staffsRequired = 0u,
-                                availability = availability.toUByte() or CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE,
-                                shiftType = 1u,
+                                availability = availability.toUByte() or CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE,
+                                slotType = 1u,
                                 gender = 1u,
                             )
                         }
@@ -84,7 +84,7 @@ fun IsCareNeededThisDay(state: State, id: Long, slot: Int) {
             }
             var any = false
             for (row in 0 until rows.size) {
-                if ((rows.availability(row) and CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE).toInt() == 0 && rows.availability(row).toInt() / 5 == slot / 5) any = true
+                if ((rows.availability(row) and CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE).toInt() == 0 && rows.availability(row).toInt() / 5 == slot / 5) any = true
             }
             needed = any
             loaded = true
@@ -159,16 +159,16 @@ fun IsCareNeededThisDay(state: State, id: Long, slot: Int) {
                         working = true
                         error = null
                         try {
-                            val rows = state.care.listShift(userId = id, ops = CareService.ListShift.OPS_USER_ID_EQ)
+                            val rows = state.care.listSlot(userId = id, ops = CareService.ListSlot.OPS_USER_ID_EQ)
                             for (meal in 0 until 5) {
                                 var at = 0
                                 for (row in 0 until rows.size) {
-                                    if ((rows.availability(row) and CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot + meal) {
+                                    if ((rows.availability(row) and CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot + meal) {
                                         at = row
                                         break
                                     }
                                 }
-                                state.care.patchListShiftAvailability(id = rows.id(at).toLong(), availability = (slot + meal).toUByte() or CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE)
+                                state.care.patchListSlotAvailability(id = rows.id(at).toLong(), availability = (slot + meal).toUByte() or CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE)
                             }
                             state.nav.navigateTo(
                                 if (slot / 5 < 6) IsSameAsDayBeforeRoute(id, slot + 5)

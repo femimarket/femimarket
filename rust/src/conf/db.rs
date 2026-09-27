@@ -1104,12 +1104,15 @@ pub mod music {
     use crate::commands::serve::AppState;
     use crate::db_service::DbService;
     use crate::id_service::IdService;
-    use crate::music::list_asset::{KIND_MUSIC_LIST_ASSET, MusicListAsset};
+    use crate::music::list_asset::KIND_MUSIC_LIST_ASSET;
     use axum::extract::{Multipart, State};
+    use axum::http::StatusCode;
     use axum_extra::TypedHeader;
     use axum_extra::headers::Authorization;
     use axum_extra::headers::authorization::Bearer;
     use tokio::io::AsyncRead;
+
+    
 
     #[repr(C, align(64))]
     #[derive(Clone, Copy)]
@@ -1123,12 +1126,10 @@ pub mod music {
     }
 
     impl MusicListAsset {
-        pub const ASSET_TYPE_SONG: u8 = 0;
-        pub const ASSET_TYPE_INSTRUMENTAL: u8 = 1;
-        pub const ASSET_TYPE_FRONT_COVER: u8 = 2;
+        pub const ASSET_TYPE_AUDIO: u8 = 0;
+        pub const ASSET_TYPE_IMAGE: u8 = 1;
+        pub const ASSET_TYPE_VIDEO: u8 = 2;
         pub const ASSET_TYPE_PROTAGONIST: u8 = 3;
-        pub const ASSET_TYPE_SCENE: u8 = 4;
-        pub const ASSET_TYPE_VIDEO: u8 = 5;
 
         pub const OP_NONE: u8 = 0;
         pub const OP_EQ: u8 = 1;
@@ -1213,46 +1214,98 @@ pub mod music {
             State(state): State<AppState>,
             TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
             mut multipart: Multipart,
-        ) {
+        ) -> Result<axum::response::Response, (StatusCode, &'static str)> {
+            use futures::TryStreamExt;
+            use tokio::io::AsyncReadExt;
+            let span = tracing::Span::current();
+            let user_list_id = crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT, "only management may create assets").await?;
+            while let Ok(Some(field)) = multipart.next_field().await {
+                if field.name() == Some("file") {
+                    let file_name = field.file_name().ok_or_else(|| {
+                        span.record("status", 400).record("message", "the 'file' part has no filename");
+                        (StatusCode::BAD_REQUEST, "the 'file' part has no filename")
+                    })?;
+                    span.record("file", tracing::field::display(file_name));
+                    let mut name = [0u8; 16];
+                    name.get_mut(..file_name.len())
+                        .ok_or_else(|| {
+                            span.record("status", 400).record("message", "the filename is longer than 16 bytes");
+                            (StatusCode::BAD_REQUEST, "the filename is longer than 16 bytes")
+                        })?
+                        .copy_from_slice(file_name.as_bytes());
+                    let mut reader = tokio_util::io::StreamReader::new(field.map_err(std::io::Error::other));
+                    let mut head = Vec::new();
+                    (&mut reader).take(8192).read_to_end(&mut head).await.map_err(|error| {
+                        span.record("status", 400).record("message", tracing::field::display(&error));
+                        (StatusCode::BAD_REQUEST, "the 'file' part could not be read")
+                    })?;
+                    let asset_type = match infer::get(&head).map(|kind| kind.matcher_type()) {
+                        Some(infer::MatcherType::Audio) => MusicListAsset::ASSET_TYPE_AUDIO,
+                        Some(infer::MatcherType::Image) => MusicListAsset::ASSET_TYPE_IMAGE,
+                        Some(infer::MatcherType::Video) => MusicListAsset::ASSET_TYPE_VIDEO,
+                        _ => {
+                            span.record("status", 400).record("message", "the file is not audio, image or video");
+                            return Err((StatusCode::BAD_REQUEST, "the file is not audio, image or video"));
+                        }
+                    };
+                    let asset = Self::handle_post_list_asset(state.database.as_ref(), &state.fs_url, user_list_id.id, asset_type, name, head.as_slice().chain(reader))
+                        .await
+                        .map_err(|error| {
+                            span.record("status", 500).record("message", error);
+                            (StatusCode::INTERNAL_SERVER_ERROR, error)
+                        })?;
+                    span.record("status", 200);
+                    let bytes = unsafe { std::slice::from_raw_parts(&asset as *const MusicListAsset as *const u8, std::mem::size_of::<MusicListAsset>()) };
+                    return Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())));
+                }
+            }
+            span.record("status", 400).record("message", "no 'file' field in the form");
+            Err((StatusCode::BAD_REQUEST, "no 'file' field in the form"))
         }
 
         pub async fn handle_post_list_asset(
             db_service: &(impl DbService + IdService),
             fs_url: &str,
-            body: ListAsset,
+            user_id: u64,
+            asset_type: u8,
             name: [u8; 16],
             mut reader: impl AsyncRead + Unpin,
-        ) -> Result<MusicListAsset, Box<dyn std::error::Error + Send + Sync>> {
-            let mut name_bytes = [0u8; 39];
-            name_bytes
-                .get_mut(..name.len())
-                .ok_or("name is longer than 39 bytes")?
-                .copy_from_slice(name.as_bytes());
-            let mut found = unsafe {
-                Box::<[std::mem::MaybeUninit<MusicListAsset>; 1000]>::new_uninit().assume_init()
+        ) -> Result<MusicListAsset, &'static str> {
+            let name_len = match name.iter().position(|byte| *byte == 0) {
+                Some(len) => len,
+                None => name.len(),
             };
+            let file_name = std::str::from_utf8(&name[..name_len]).map_err(|_| "asset name is not utf-8")?;
+            let mut found: [std::mem::MaybeUninit<MusicListAsset>; 1000] = unsafe { std::mem::MaybeUninit::uninit().assume_init() };
             if db_service
                 .filter1000(
                     KIND_MUSIC_LIST_ASSET,
-                    |asset: &MusicListAsset| asset.name == name_bytes,
+                    |asset: &MusicListAsset| asset.name == name,
                     &mut found,
                 )
-                .await
-                .map_err(|error| format!("{error:?}"))?
+                .await?
                 != 0
             {
-                return Err(format!("asset '{name}' already exists").into());
+                tracing::Span::current().record("message", tracing::field::display(file_name));
+                return Err("asset name already exists");
             }
 
-            let mut file =
-                tokio::fs::File::create(std::path::Path::new(fs_url).join(&name)).await?;
-            tokio::io::copy(&mut reader, &mut file).await?;
+            let mut file = tokio::fs::File::create(std::path::Path::new(fs_url).join(file_name)).await.map_err(|error| {
+                tracing::Span::current().record("message", tracing::field::display(&error));
+                "asset file could not be created"
+            })?;
+            tokio::io::copy(&mut reader, &mut file).await.map_err(|error| {
+                tracing::Span::current().record("message", tracing::field::display(&error));
+                "asset file could not be written"
+            })?;
 
             let next_id = db_service.next_id().await;
-            let mut asset = body;
+            let mut asset: MusicListAsset = unsafe { std::mem::zeroed() };
             asset.id = next_id.id();
             asset.kind = u16::from(KIND_MUSIC_LIST_ASSET);
-            asset.name = name_bytes;
+            asset.user_id = user_id;
+            asset.asset_type = asset_type;
+            asset.name = name;
             db_service
                 .create_with_id(unsafe {
                     std::slice::from_raw_parts(
@@ -1260,8 +1313,7 @@ pub mod music {
                         std::mem::size_of::<MusicListAsset>(),
                     )
                 })
-                .await
-                .map_err(|error| format!("{error:?}"))?;
+                .await?;
             next_id.commit();
             asset.post_list_asset();
             Ok(asset)

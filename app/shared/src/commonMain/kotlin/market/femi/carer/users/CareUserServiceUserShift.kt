@@ -66,38 +66,39 @@ import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalTime
 import market.femi.State
-import market.femi.models.CARE_LIST_SHIFT_GENDER_FEMALE
-import market.femi.models.CARE_LIST_SHIFT_GENDER_MALE
-import market.femi.models.CARE_LIST_SHIFT_TYPE_BEDTIME30
-import market.femi.models.CARE_LIST_SHIFT_TYPE_BEDTIME45
-import market.femi.models.CARE_LIST_SHIFT_TYPE_BEDTIME60
-import market.femi.models.CARE_LIST_SHIFT_TYPE_BREAKFAST30
-import market.femi.models.CARE_LIST_SHIFT_TYPE_BREAKFAST45
-import market.femi.models.CARE_LIST_SHIFT_TYPE_BREAKFAST60
-import market.femi.models.CARE_LIST_SHIFT_TYPE_LIVE_IN
-import market.femi.models.CARE_LIST_SHIFT_TYPE_LONG_HOURS
-import market.femi.models.CARE_LIST_SHIFT_TYPE_LUNCH30
-import market.femi.models.CARE_LIST_SHIFT_TYPE_LUNCH45
-import market.femi.models.CARE_LIST_SHIFT_TYPE_LUNCH60
-import market.femi.models.CARE_LIST_SHIFT_TYPE_TEA30
-import market.femi.models.CARE_LIST_SHIFT_TYPE_TEA45
-import market.femi.models.CARE_LIST_SHIFT_TYPE_TEA60
-import market.femi.models.CARE_LIST_SHIFT_TYPE_WAKING_NIGHT
-import market.femi.models.CareListShiftRef
+import market.femi.models.CARE_LIST_DOC_DOC_TYPE_SLOT
+import market.femi.models.CARE_LIST_SLOT_GENDER_FEMALE
+import market.femi.models.CARE_LIST_SLOT_GENDER_MALE
+import market.femi.models.CARE_LIST_SLOT_TYPE_BEDTIME30
+import market.femi.models.CARE_LIST_SLOT_TYPE_BEDTIME45
+import market.femi.models.CARE_LIST_SLOT_TYPE_BEDTIME60
+import market.femi.models.CARE_LIST_SLOT_TYPE_BREAKFAST30
+import market.femi.models.CARE_LIST_SLOT_TYPE_BREAKFAST45
+import market.femi.models.CARE_LIST_SLOT_TYPE_BREAKFAST60
+import market.femi.models.CARE_LIST_SLOT_TYPE_LIVE_IN
+import market.femi.models.CARE_LIST_SLOT_TYPE_LONG_HOURS
+import market.femi.models.CARE_LIST_SLOT_TYPE_LUNCH30
+import market.femi.models.CARE_LIST_SLOT_TYPE_LUNCH45
+import market.femi.models.CARE_LIST_SLOT_TYPE_LUNCH60
+import market.femi.models.CARE_LIST_SLOT_TYPE_TEA30
+import market.femi.models.CARE_LIST_SLOT_TYPE_TEA45
+import market.femi.models.CARE_LIST_SLOT_TYPE_TEA60
+import market.femi.models.CARE_LIST_SLOT_TYPE_WAKING_NIGHT
+import market.femi.models.CareListSlotRef
 import market.femi.models.availabilityLabel
 import market.femi.models.genderLabel
-import market.femi.models.shiftTypeLabel
+import market.femi.models.slotTypeLabel
 import market.femi.services.CareService
 
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CareUserServiceUserShift(state: State, id: Long) {
-    var shift by remember { mutableStateOf(CareListShiftRef(ByteArray(0))) }
-    var draftShift by remember { mutableStateOf(CareListShiftRef(ByteArray(0))) }
+    var shift by remember { mutableStateOf(CareListSlotRef(ByteArray(0))) }
+    var draftShift by remember { mutableStateOf(CareListSlotRef(ByteArray(0))) }
     var reason by remember { mutableStateOf("") }
     var reasonDialog by remember { mutableStateOf(false) }
-    var shiftTypeExpanded by remember { mutableStateOf(false) }
+    var slotTypeExpanded by remember { mutableStateOf(false) }
     var genderExpanded by remember { mutableStateOf(false) }
     var earliestStartDialog by remember { mutableStateOf(false) }
     var latestStartDialog by remember { mutableStateOf(false) }
@@ -106,9 +107,9 @@ fun CareUserServiceUserShift(state: State, id: Long) {
     var permissionedToDialog by remember { mutableStateOf(false) }
     var rev by remember { mutableIntStateOf(0) }
     LaunchedEffect(id) {
-        val shiftRef = state.care.listShift(id = id, ops = CareService.ListShift.OPS_ID_EQ)
+        val shiftRef = state.care.listSlot(id = id, ops = CareService.ListSlot.OPS_ID_EQ)
         shift = shiftRef
-        draftShift = CareListShiftRef(shiftRef.bytes.copyOf())
+        draftShift = CareListSlotRef(shiftRef.bytes.copyOf())
     }
     Scaffold(
         topBar = {
@@ -175,40 +176,40 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     ExposedDropdownMenuBox(
-                        expanded = shiftTypeExpanded,
-                        onExpandedChange = { shiftTypeExpanded = it },
+                        expanded = slotTypeExpanded,
+                        onExpandedChange = { slotTypeExpanded = it },
                     ) {
                         OutlinedTextField(
-                            value = draft.shiftType()?.let { shiftTypeLabel(it) } ?: "",
+                            value = draft.slotType()?.let { slotTypeLabel(it) } ?: "",
                             onValueChange = {},
                             readOnly = true,
                             label = { Text("Shift type") },
                             supportingText = { Text("Choose one.") },
                             placeholder = { Text("Not set") },
                             leadingIcon = { Icon(Icons.Filled.Category, contentDescription = null) },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = shiftTypeExpanded) },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = slotTypeExpanded) },
                             singleLine = true,
                             modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable),
                         )
                         ExposedDropdownMenu(
-                            expanded = shiftTypeExpanded,
-                            onDismissRequest = { shiftTypeExpanded = false },
+                            expanded = slotTypeExpanded,
+                            onDismissRequest = { slotTypeExpanded = false },
                         ) {
                             DropdownMenuItem(
                                 text = { Text("Not set") },
                                 onClick = {
-                                    draft.write(shiftType = 1u)
+                                    draft.write(slotType = 1u)
                                     rev++
-                                    shiftTypeExpanded = false
+                                    slotTypeExpanded = false
                                 },
                             )
-                            shiftTypes.forEach { shiftType ->
+                            slotTypes.forEach { slotType ->
                                 DropdownMenuItem(
-                                    text = { Text(shiftTypeLabel(shiftType)) },
+                                    text = { Text(slotTypeLabel(slotType)) },
                                     onClick = {
-                                        draft.write(shiftType = shiftType)
+                                        draft.write(slotType = slotType)
                                         rev++
-                                        shiftTypeExpanded = false
+                                        slotTypeExpanded = false
                                     },
                                 )
                             }
@@ -849,23 +850,24 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                         state.scope.launch {
                             if (draftShift.size > 0) {
                                 val draft = draftShift
-                                state.care.patchListShiftShiftType(id = draft.id().toLong(), shiftType = draft.shiftType())
-                                state.care.patchListShiftEarliestStart(id = draft.id().toLong(), earliestStart = draft.earliestStart())
-                                state.care.patchListShiftLatestStart(id = draft.id().toLong(), latestStart = draft.latestStart())
-                                state.care.patchListShiftIdealStart(id = draft.id().toLong(), idealStart = draft.idealStart())
-                                state.care.patchListShiftPermissionedFrom(id = draft.id().toLong(), permissionedFrom = draft.permissionedFrom())
-                                state.care.patchListShiftPermissionedTo(id = draft.id().toLong(), permissionedTo = draft.permissionedTo())
-                                state.care.patchListShiftDurationMins(id = draft.id().toLong(), durationMins = draft.durationMins())
-                                state.care.patchListShiftMaxLateMins(id = draft.id().toLong(), maxLateMins = draft.maxLateMins())
-                                state.care.patchListShiftWeight(id = draft.id().toLong(), weight = draft.weight())
-                                state.care.patchListShiftMaxEarlyLeaveMin(id = draft.id().toLong(), maxEarlyLeaveMin = draft.maxEarlyLeaveMin())
-                                state.care.patchListShiftStaffsEarlyLeaveCount(id = draft.id().toLong(), staffsEarlyLeaveCount = draft.staffsEarlyLeaveCount())
-                                state.care.patchListShiftGender(id = draft.id().toLong(), gender = draft.gender())
-                                state.care.patchListShiftStaffsRequired(id = draft.id().toLong(), staffsRequired = draft.staffsRequired())
+                                state.care.patchListSlotSlotType(id = draft.id().toLong(), slotType = draft.slotType())
+                                state.care.patchListSlotEarliestStart(id = draft.id().toLong(), earliestStart = draft.earliestStart())
+                                state.care.patchListSlotLatestStart(id = draft.id().toLong(), latestStart = draft.latestStart())
+                                state.care.patchListSlotIdealStart(id = draft.id().toLong(), idealStart = draft.idealStart())
+                                state.care.patchListSlotPermissionedFrom(id = draft.id().toLong(), permissionedFrom = draft.permissionedFrom())
+                                state.care.patchListSlotPermissionedTo(id = draft.id().toLong(), permissionedTo = draft.permissionedTo())
+                                state.care.patchListSlotDurationMins(id = draft.id().toLong(), durationMins = draft.durationMins())
+                                state.care.patchListSlotMaxLateMins(id = draft.id().toLong(), maxLateMins = draft.maxLateMins())
+                                state.care.patchListSlotWeight(id = draft.id().toLong(), weight = draft.weight())
+                                state.care.patchListSlotMaxEarlyLeaveMin(id = draft.id().toLong(), maxEarlyLeaveMin = draft.maxEarlyLeaveMin())
+                                state.care.patchListSlotStaffsEarlyLeaveCount(id = draft.id().toLong(), staffsEarlyLeaveCount = draft.staffsEarlyLeaveCount())
+                                state.care.patchListSlotGender(id = draft.id().toLong(), gender = draft.gender())
+                                state.care.patchListSlotStaffsRequired(id = draft.id().toLong(), staffsRequired = draft.staffsRequired())
+                                state.care.createListDoc(userId = state.user.user.id().toLong(), bId = draft.id().toLong(), docType = CARE_LIST_DOC_DOC_TYPE_SLOT)
                             }
-                            val shiftRef = state.care.listShift(id = id, ops = CareService.ListShift.OPS_ID_EQ)
+                            val shiftRef = state.care.listSlot(id = id, ops = CareService.ListSlot.OPS_ID_EQ)
                             shift = shiftRef
-                            draftShift = CareListShiftRef(shiftRef.bytes.copyOf())
+                            draftShift = CareListSlotRef(shiftRef.bytes.copyOf())
                             rev = 0
                             reason = ""
                         }
@@ -883,12 +885,12 @@ fun CareUserServiceUserShift(state: State, id: Long) {
     }
 }
 
-private val shiftTypes = listOf(
-    CARE_LIST_SHIFT_TYPE_BREAKFAST30, CARE_LIST_SHIFT_TYPE_BREAKFAST45, CARE_LIST_SHIFT_TYPE_BREAKFAST60,
-    CARE_LIST_SHIFT_TYPE_LUNCH30, CARE_LIST_SHIFT_TYPE_LUNCH45, CARE_LIST_SHIFT_TYPE_LUNCH60,
-    CARE_LIST_SHIFT_TYPE_TEA30, CARE_LIST_SHIFT_TYPE_TEA45, CARE_LIST_SHIFT_TYPE_TEA60,
-    CARE_LIST_SHIFT_TYPE_BEDTIME30, CARE_LIST_SHIFT_TYPE_BEDTIME45, CARE_LIST_SHIFT_TYPE_BEDTIME60,
-    CARE_LIST_SHIFT_TYPE_LONG_HOURS, CARE_LIST_SHIFT_TYPE_WAKING_NIGHT, CARE_LIST_SHIFT_TYPE_LIVE_IN,
+private val slotTypes = listOf(
+    CARE_LIST_SLOT_TYPE_BREAKFAST30, CARE_LIST_SLOT_TYPE_BREAKFAST45, CARE_LIST_SLOT_TYPE_BREAKFAST60,
+    CARE_LIST_SLOT_TYPE_LUNCH30, CARE_LIST_SLOT_TYPE_LUNCH45, CARE_LIST_SLOT_TYPE_LUNCH60,
+    CARE_LIST_SLOT_TYPE_TEA30, CARE_LIST_SLOT_TYPE_TEA45, CARE_LIST_SLOT_TYPE_TEA60,
+    CARE_LIST_SLOT_TYPE_BEDTIME30, CARE_LIST_SLOT_TYPE_BEDTIME45, CARE_LIST_SLOT_TYPE_BEDTIME60,
+    CARE_LIST_SLOT_TYPE_LONG_HOURS, CARE_LIST_SLOT_TYPE_WAKING_NIGHT, CARE_LIST_SLOT_TYPE_LIVE_IN,
 )
 
-private val genders = listOf(CARE_LIST_SHIFT_GENDER_FEMALE, CARE_LIST_SHIFT_GENDER_MALE)
+private val genders = listOf(CARE_LIST_SLOT_GENDER_FEMALE, CARE_LIST_SLOT_GENDER_MALE)

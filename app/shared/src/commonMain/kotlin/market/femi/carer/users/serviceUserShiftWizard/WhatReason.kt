@@ -39,7 +39,9 @@ import market.femi.CareUserServiceUserAvailabilityRoute
 import market.femi.IsCareNeededThisTimeRoute
 import market.femi.IsSameAsDayBeforeRoute
 import market.femi.State
-import market.femi.models.CareListShiftRef
+import market.femi.models.CARE_LIST_DOC_DOC_TYPE_SLOT
+import market.femi.models.CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE
+import market.femi.models.CareListSlotRef
 import market.femi.models.dayLabel
 import market.femi.models.mealLabel
 import market.femi.services.CareService
@@ -47,7 +49,7 @@ import market.femi.services.CareService
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun WhatReason(state: State, id: Long, slot: Int) {
-    var shift by remember { mutableStateOf(CareListShiftRef(ByteArray(0))) }
+    var shift by remember { mutableStateOf(CareListSlotRef(ByteArray(0))) }
     var index by remember { mutableIntStateOf(0) }
     var answer by remember { mutableStateOf("") }
     var working by remember { mutableStateOf(false) }
@@ -55,17 +57,16 @@ fun WhatReason(state: State, id: Long, slot: Int) {
     LaunchedEffect(id, slot) {
         if (state.user.user.size == 0) return@LaunchedEffect
         try {
-            val rows = state.care.listShift(userId = id, ops = CareService.ListShift.OPS_USER_ID_EQ)
+            val rows = state.care.listSlot(userId = id, ops = CareService.ListSlot.OPS_USER_ID_EQ)
             var at = 0
             for (row in 0 until rows.size) {
-                if (rows.availability(row).toInt() == slot) {
+                if ((rows.availability(row) and CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot) {
                     at = row
                     break
                 }
             }
             shift = rows
             index = at
-            answer = rows.reason(at)
         } catch (e: Exception) {
             error = e.toString()
         }
@@ -126,22 +127,10 @@ fun WhatReason(state: State, id: Long, slot: Int) {
                             working = true
                             error = null
                             try {
-                                state.care.updateShiftRule(
-                                    id = shift.id(index).toLong(),
-                                    status = shift.status(index),
-                                    shiftType = shift.shiftType(index),
-                                    earliestStart = shift.earliestStart(index),
-                                    latestStart = shift.latestStart(index),
-                                    idealStart = shift.idealStart(index),
-                                    permissionedFrom = shift.permissionedFrom(index),
-                                    permissionedTo = shift.permissionedTo(index),
-                                    durationMins = shift.durationMins(index),
-                                    maxLateMins = shift.maxLateMins(index),
-                                    weight = shift.weight(index),
-                                    maxEarlyLeaveMin = shift.maxEarlyLeaveMin(index),
-                                    staffsEarlyLeaveCount = shift.staffsEarlyLeaveCount(index),
-                                    gender = shift.gender(index),
-                                    staffsRequired = shift.staffsRequired(index),
+                                state.care.createListDoc(
+                                    userId = state.user.user.id().toLong(),
+                                    bId = shift.id(index).toLong(),
+                                    docType = CARE_LIST_DOC_DOC_TYPE_SLOT,
                                 )
                                 state.nav.navigateTo(
                                     if (slot % 5 < 4) IsCareNeededThisTimeRoute(id, slot + 1)
@@ -155,7 +144,7 @@ fun WhatReason(state: State, id: Long, slot: Int) {
                             }
                         }
                     },
-                    enabled = shift.size > 0 && !working,
+                    enabled = shift.size > 0 && !working && answer.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Next")

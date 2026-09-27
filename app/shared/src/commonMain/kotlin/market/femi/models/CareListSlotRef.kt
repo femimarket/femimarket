@@ -20,69 +20,69 @@ private const val OFF_MAX_EARLY_LEAVE_MIN = 42
 private const val OFF_STAFFS_EARLY_LEAVE_COUNT = 43
 private const val OFF_STAFFS_REQUIRED = 44
 private const val OFF_AVAILABILITY = 45
-private const val OFF_SHIFT_TYPE = 46
+private const val OFF_SLOT_TYPE = 46
 private const val OFF_GENDER = 47
 private const val OFF_PAD = 48
 
-const val CARE_LIST_SHIFT_RECORD_STRIDE = 64
+const val CARE_LIST_SLOT_RECORD_STRIDE = 64
 
-const val CARE_LIST_SHIFT_OP_NONE: UByte = 0u
-const val CARE_LIST_SHIFT_OP_EQ: UByte = 1u
-const val CARE_LIST_SHIFT_OP_GT: UByte = 2u
-const val CARE_LIST_SHIFT_OP_GTE: UByte = 3u
-const val CARE_LIST_SHIFT_OP_LT: UByte = 4u
-const val CARE_LIST_SHIFT_OP_LTE: UByte = 5u
+const val CARE_LIST_SLOT_OP_NONE: UByte = 0u
+const val CARE_LIST_SLOT_OP_EQ: UByte = 1u
+const val CARE_LIST_SLOT_OP_GT: UByte = 2u
+const val CARE_LIST_SLOT_OP_GTE: UByte = 3u
+const val CARE_LIST_SLOT_OP_LT: UByte = 4u
+const val CARE_LIST_SLOT_OP_LTE: UByte = 5u
 
-const val CARE_LIST_SHIFT_FIELD_ID: UInt = 0u
-const val CARE_LIST_SHIFT_FIELD_USER_ID: UInt = 1u
-const val CARE_LIST_SHIFT_FIELD_START_TIME: UInt = 2u
-const val CARE_LIST_SHIFT_FIELD_END_TIME: UInt = 3u
-const val CARE_LIST_SHIFT_FIELD_DURATION_MINS: UInt = 4u
-const val CARE_LIST_SHIFT_FIELD_EARLIEST_START: UInt = 5u
-const val CARE_LIST_SHIFT_FIELD_LATEST_START: UInt = 6u
-const val CARE_LIST_SHIFT_FIELD_IDEAL_START: UInt = 7u
-const val CARE_LIST_SHIFT_FIELD_PERMISSIONED_FROM: UInt = 8u
-const val CARE_LIST_SHIFT_FIELD_PERMISSIONED_TO: UInt = 9u
-const val CARE_LIST_SHIFT_FIELD_WEIGHT: UInt = 10u
-const val CARE_LIST_SHIFT_FIELD_MAX_LATE_MINS: UInt = 11u
-const val CARE_LIST_SHIFT_FIELD_MAX_EARLY_LEAVE_MIN: UInt = 12u
-const val CARE_LIST_SHIFT_FIELD_STAFFS_EARLY_LEAVE_COUNT: UInt = 13u
-const val CARE_LIST_SHIFT_FIELD_STAFFS_REQUIRED: UInt = 14u
-const val CARE_LIST_SHIFT_FIELD_AVAILABILITY: UInt = 15u
-const val CARE_LIST_SHIFT_FIELD_SHIFT_TYPE: UInt = 16u
-const val CARE_LIST_SHIFT_FIELD_GENDER: UInt = 17u
+const val CARE_LIST_SLOT_FIELD_ID: UInt = 0u
+const val CARE_LIST_SLOT_FIELD_USER_ID: UInt = 1u
+const val CARE_LIST_SLOT_FIELD_START_TIME: UInt = 2u
+const val CARE_LIST_SLOT_FIELD_END_TIME: UInt = 3u
+const val CARE_LIST_SLOT_FIELD_DURATION_MINS: UInt = 4u
+const val CARE_LIST_SLOT_FIELD_EARLIEST_START: UInt = 5u
+const val CARE_LIST_SLOT_FIELD_LATEST_START: UInt = 6u
+const val CARE_LIST_SLOT_FIELD_IDEAL_START: UInt = 7u
+const val CARE_LIST_SLOT_FIELD_PERMISSIONED_FROM: UInt = 8u
+const val CARE_LIST_SLOT_FIELD_PERMISSIONED_TO: UInt = 9u
+const val CARE_LIST_SLOT_FIELD_WEIGHT: UInt = 10u
+const val CARE_LIST_SLOT_FIELD_MAX_LATE_MINS: UInt = 11u
+const val CARE_LIST_SLOT_FIELD_MAX_EARLY_LEAVE_MIN: UInt = 12u
+const val CARE_LIST_SLOT_FIELD_STAFFS_EARLY_LEAVE_COUNT: UInt = 13u
+const val CARE_LIST_SLOT_FIELD_STAFFS_REQUIRED: UInt = 14u
+const val CARE_LIST_SLOT_FIELD_AVAILABILITY: UInt = 15u
+const val CARE_LIST_SLOT_FIELD_SLOT_TYPE: UInt = 16u
+const val CARE_LIST_SLOT_FIELD_GENDER: UInt = 17u
 
 
-const val CARE_LIST_SHIFT_AVAILABILITY_NOT_AVAILABLE: UByte = 35u
-const val CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE: UByte = 0x80u
+const val CARE_LIST_SLOT_AVAILABILITY_NOT_AVAILABLE: UByte = 35u
+const val CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE: UByte = 0x80u
 
-const val CARE_LIST_SHIFT_TYPE_BREAKFAST30: UByte = 0u
-const val CARE_LIST_SHIFT_TYPE_BREAKFAST45: UByte = 1u
-const val CARE_LIST_SHIFT_TYPE_BREAKFAST60: UByte = 2u
-const val CARE_LIST_SHIFT_TYPE_LUNCH30: UByte = 3u
-const val CARE_LIST_SHIFT_TYPE_LUNCH45: UByte = 4u
-const val CARE_LIST_SHIFT_TYPE_LUNCH60: UByte = 5u
-const val CARE_LIST_SHIFT_TYPE_TEA30: UByte = 6u
-const val CARE_LIST_SHIFT_TYPE_TEA45: UByte = 7u
-const val CARE_LIST_SHIFT_TYPE_TEA60: UByte = 8u
-const val CARE_LIST_SHIFT_TYPE_BEDTIME30: UByte = 9u
-const val CARE_LIST_SHIFT_TYPE_BEDTIME45: UByte = 10u
-const val CARE_LIST_SHIFT_TYPE_BEDTIME60: UByte = 11u
-const val CARE_LIST_SHIFT_TYPE_LONG_HOURS: UByte = 12u
-const val CARE_LIST_SHIFT_TYPE_WAKING_NIGHT: UByte = 13u
-const val CARE_LIST_SHIFT_TYPE_LIVE_IN: UByte = 14u
+const val CARE_LIST_SLOT_TYPE_BREAKFAST30: UByte = 0u
+const val CARE_LIST_SLOT_TYPE_BREAKFAST45: UByte = 1u
+const val CARE_LIST_SLOT_TYPE_BREAKFAST60: UByte = 2u
+const val CARE_LIST_SLOT_TYPE_LUNCH30: UByte = 3u
+const val CARE_LIST_SLOT_TYPE_LUNCH45: UByte = 4u
+const val CARE_LIST_SLOT_TYPE_LUNCH60: UByte = 5u
+const val CARE_LIST_SLOT_TYPE_TEA30: UByte = 6u
+const val CARE_LIST_SLOT_TYPE_TEA45: UByte = 7u
+const val CARE_LIST_SLOT_TYPE_TEA60: UByte = 8u
+const val CARE_LIST_SLOT_TYPE_BEDTIME30: UByte = 9u
+const val CARE_LIST_SLOT_TYPE_BEDTIME45: UByte = 10u
+const val CARE_LIST_SLOT_TYPE_BEDTIME60: UByte = 11u
+const val CARE_LIST_SLOT_TYPE_LONG_HOURS: UByte = 12u
+const val CARE_LIST_SLOT_TYPE_WAKING_NIGHT: UByte = 13u
+const val CARE_LIST_SLOT_TYPE_LIVE_IN: UByte = 14u
 
-const val CARE_LIST_SHIFT_GENDER_FEMALE: UByte = 0u
-const val CARE_LIST_SHIFT_GENDER_MALE: UByte = 1u
+const val CARE_LIST_SLOT_GENDER_FEMALE: UByte = 0u
+const val CARE_LIST_SLOT_GENDER_MALE: UByte = 1u
 
 @JvmInline
-value class CareListShiftRef(val bytes: ByteArray) {
+value class CareListSlotRef(val bytes: ByteArray) {
 
-    val size: Int get() = bytes.size / CARE_LIST_SHIFT_RECORD_STRIDE
+    val size: Int get() = bytes.size / CARE_LIST_SLOT_RECORD_STRIDE
 
     private fun offsetOf(index: Int, baseOffset: Int): Int {
         require(index in 0 until size) { "Index out of bounds: $index" }
-        return baseOffset + index * CARE_LIST_SHIFT_RECORD_STRIDE
+        return baseOffset + index * CARE_LIST_SLOT_RECORD_STRIDE
     }
 
     fun id(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_ID).toULong()
@@ -121,7 +121,7 @@ value class CareListShiftRef(val bytes: ByteArray) {
 
     fun availability(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_AVAILABILITY].toUByte()
 
-    fun shiftType(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_SHIFT_TYPE].toUByte()
+    fun slotType(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_SLOT_TYPE].toUByte()
 
     fun gender(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_GENDER].toUByte()
 
@@ -147,7 +147,7 @@ value class CareListShiftRef(val bytes: ByteArray) {
         staffsEarlyLeaveCount: UByte = staffsEarlyLeaveCount(index, baseOffset),
         staffsRequired: UByte = staffsRequired(index, baseOffset),
         availability: UByte = availability(index, baseOffset),
-        shiftType: UByte = shiftType(index, baseOffset),
+        slotType: UByte = slotType(index, baseOffset),
         gender: UByte = gender(index, baseOffset),
     ) {
         val offset = offsetOf(index, baseOffset)
@@ -168,37 +168,37 @@ value class CareListShiftRef(val bytes: ByteArray) {
         bytes[offset + OFF_STAFFS_EARLY_LEAVE_COUNT] = staffsEarlyLeaveCount.toByte()
         bytes[offset + OFF_STAFFS_REQUIRED] = staffsRequired.toByte()
         bytes[offset + OFF_AVAILABILITY] = availability.toByte()
-        bytes[offset + OFF_SHIFT_TYPE] = shiftType.toByte()
+        bytes[offset + OFF_SLOT_TYPE] = slotType.toByte()
         bytes[offset + OFF_GENDER] = gender.toByte()
     }
 }
 
-fun shiftTypeLabel(shiftType: UByte): String = when (shiftType) {
-    CARE_LIST_SHIFT_TYPE_BREAKFAST30 -> "Breakfast30"
-    CARE_LIST_SHIFT_TYPE_BREAKFAST45 -> "Breakfast45"
-    CARE_LIST_SHIFT_TYPE_BREAKFAST60 -> "Breakfast60"
-    CARE_LIST_SHIFT_TYPE_LUNCH30 -> "Lunch30"
-    CARE_LIST_SHIFT_TYPE_LUNCH45 -> "Lunch45"
-    CARE_LIST_SHIFT_TYPE_LUNCH60 -> "Lunch60"
-    CARE_LIST_SHIFT_TYPE_TEA30 -> "Tea30"
-    CARE_LIST_SHIFT_TYPE_TEA45 -> "Tea45"
-    CARE_LIST_SHIFT_TYPE_TEA60 -> "Tea60"
-    CARE_LIST_SHIFT_TYPE_BEDTIME30 -> "Bedtime30"
-    CARE_LIST_SHIFT_TYPE_BEDTIME45 -> "Bedtime45"
-    CARE_LIST_SHIFT_TYPE_BEDTIME60 -> "Bedtime60"
-    CARE_LIST_SHIFT_TYPE_LONG_HOURS -> "LongHours"
-    CARE_LIST_SHIFT_TYPE_WAKING_NIGHT -> "WakingNight"
-    CARE_LIST_SHIFT_TYPE_LIVE_IN -> "LiveIn"
+fun slotTypeLabel(slotType: UByte): String = when (slotType) {
+    CARE_LIST_SLOT_TYPE_BREAKFAST30 -> "Breakfast30"
+    CARE_LIST_SLOT_TYPE_BREAKFAST45 -> "Breakfast45"
+    CARE_LIST_SLOT_TYPE_BREAKFAST60 -> "Breakfast60"
+    CARE_LIST_SLOT_TYPE_LUNCH30 -> "Lunch30"
+    CARE_LIST_SLOT_TYPE_LUNCH45 -> "Lunch45"
+    CARE_LIST_SLOT_TYPE_LUNCH60 -> "Lunch60"
+    CARE_LIST_SLOT_TYPE_TEA30 -> "Tea30"
+    CARE_LIST_SLOT_TYPE_TEA45 -> "Tea45"
+    CARE_LIST_SLOT_TYPE_TEA60 -> "Tea60"
+    CARE_LIST_SLOT_TYPE_BEDTIME30 -> "Bedtime30"
+    CARE_LIST_SLOT_TYPE_BEDTIME45 -> "Bedtime45"
+    CARE_LIST_SLOT_TYPE_BEDTIME60 -> "Bedtime60"
+    CARE_LIST_SLOT_TYPE_LONG_HOURS -> "LongHours"
+    CARE_LIST_SLOT_TYPE_WAKING_NIGHT -> "WakingNight"
+    CARE_LIST_SLOT_TYPE_LIVE_IN -> "LiveIn"
     else -> ""
 }
 
 fun genderLabel(gender: UByte): String = when (gender) {
-    CARE_LIST_SHIFT_GENDER_FEMALE -> "Female"
-    CARE_LIST_SHIFT_GENDER_MALE -> "Male"
+    CARE_LIST_SLOT_GENDER_FEMALE -> "Female"
+    CARE_LIST_SLOT_GENDER_MALE -> "Male"
     else -> ""
 }
 
-fun CareListShiftRef.availabilityLabel(index: Int = 0, baseOffset: Int = 0): String = when ((availability(index, baseOffset) and CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt()) {
+fun CareListSlotRef.availabilityLabel(index: Int = 0, baseOffset: Int = 0): String = when ((availability(index, baseOffset) and CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt()) {
     0 -> "MondayMorning"
     1 -> "MondayLunch"
     2 -> "MondayTea"

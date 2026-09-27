@@ -13,12 +13,13 @@ pub struct MusicListAsset {
 }
 
 impl MusicListAsset {
-    pub const ASSET_TYPE_SONG: u8 = 0;
+    pub const ASSET_TYPE_AUDIO: u8 = 0;
+    pub const ASSET_TYPE_IMAGE: u8 = 1;
+    pub const ASSET_TYPE_VIDEO: u8 = 2;
     pub const ASSET_TYPE_INSTRUMENTAL: u8 = 1;
     pub const ASSET_TYPE_FRONT_COVER: u8 = 2;
     pub const ASSET_TYPE_PROTAGONIST: u8 = 3;
     pub const ASSET_TYPE_SCENE: u8 = 4;
-    pub const ASSET_TYPE_VIDEO: u8 = 5;
 
     pub const OP_NONE: u8 = 0;
     pub const OP_EQ: u8 = 1;

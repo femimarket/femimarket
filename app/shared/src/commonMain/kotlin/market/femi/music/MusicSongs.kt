@@ -112,6 +112,7 @@ import market.femi.ActiveFieldState
 import market.femi.ActiveObjectState
 import market.femi.ActiveShowState
 import market.femi.models.Audio
+import market.femi.models.MUSIC_LIST_ASSET_TYPE_SONG
 import market.femi.models.Image
 import market.femi.models.Video
 import market.femi.services.LogService
@@ -190,7 +191,7 @@ class MusicSongsState(
         state.isWorking = true
         try {
             val file = FileKit.openFilePicker(type = FileKitType.File("mp3")) ?: return@launch
-            state.musicService.uploadSong(file.name, file.readBytes())
+            state.musicService.createListAsset(userId = state.user.user.id().toLong(), assetType = MUSIC_LIST_ASSET_TYPE_SONG, name = file.name)
         } catch (e: Exception) {
             state.log.e(e) { "[addSong]" }
             state.errorMessage = e.toString()

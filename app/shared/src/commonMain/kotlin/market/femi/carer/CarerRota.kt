@@ -55,8 +55,8 @@ import market.femi.ActiveShowState
 import market.femi.State
 import market.femi.Timeline
 import market.femi.TimelineData
-import market.femi.models.CareListRotaShiftRef
 import market.femi.models.CareListShiftRef
+import market.femi.models.CareListSlotRef
 import market.femi.services.CareService
 import market.femi.services.LogService
 import market.femi.services.UserService
@@ -70,8 +70,8 @@ fun clockOf(minute: Int): String =
 
 class CareRotaState(private val state: State) : ActiveShowState(load = { state.isWorking = it }) {
     private val log: LogService = createRealLogService("CareRotaState")
-    var careGetRotas by mutableStateOf(CareListRotaShiftRef(ByteArray(0)))
-    var careListShift by mutableStateOf(CareListShiftRef(ByteArray(0)))
+    var careGetRotas by mutableStateOf(CareListShiftRef(ByteArray(0)))
+    var careListSlot by mutableStateOf(CareListSlotRef(ByteArray(0)))
     var rows by mutableStateOf(0)
     val timelineDatas = mutableStateMapOf<Pair<Int, Int>, TimelineData>()
     var chosen by mutableStateOf<Pair<Int, Int>?>(null)
@@ -81,8 +81,8 @@ class CareRotaState(private val state: State) : ActiveShowState(load = { state.i
     fun getRota() {
         working(state.scope, log, ::getRota.name, requireShown = false, setWorking = { state.isWorking = it }) {
             val careListRota = state.care.listRota()
-            careGetRotas = state.care.listRotaShift(rotaId = careListRota.id(careListRota.size - 1).toLong(), ops = CareService.ListRotaShift.OPS_ROTA_ID_EQ)
-            careListShift = state.care.listShift()
+            careGetRotas = state.care.listShift(rotaId = careListRota.id(careListRota.size - 1).toLong(), ops = CareService.ListShift.OPS_ROTA_ID_EQ)
+            careListSlot = state.care.listSlot()
             timelineDatas.clear()
             val rowUserIds = LongArray(careGetRotas.size)
             var rowCount = 0
@@ -96,11 +96,11 @@ class CareRotaState(private val state: State) : ActiveShowState(load = { state.i
                     val userListPersonal = state.user.listPersonal(userId = userId.toLong(), ops = UserService.ListPersonal.OPS_USER_ID_EQ)
                     timelineDatas[row to 0] = TimelineData(id = "carer-$userId", endMs = 0, label = if (userListPersonal.size > 0) userListPersonal.firstName() else "")
                 }
-                val shift = (0 until careListShift.size).indexOfFirst { careListShift.id(it) == careGetRotas.shiftId(index) }
+                val shift = (0 until careListSlot.size).indexOfFirst { careListSlot.id(it) == careGetRotas.slotId(index) }
                 timelineDatas[row to minuteOf(careGetRotas.startTime(index)) * 60_000] = TimelineData(
-                    id = "$userId-${careGetRotas.shiftId(index)}",
+                    id = "$userId-${careGetRotas.slotId(index)}",
                     endMs = minuteOf(careGetRotas.endTime(index)) * 60_000,
-                    label = "${careListShift.userId(shift)}",
+                    label = "${careListSlot.userId(shift)}",
                 )
             }
             rows = rowCount
@@ -169,11 +169,11 @@ fun CarerRota(state: State) {
                     val careGetRotas = state.careApp.careRotaState.careGetRotas
                     var staffsRequired = 0
                     for (index in 0 until careGetRotas.size) {
-                        if ("${careGetRotas.staffId(index)}-${careGetRotas.shiftId(index)}" == data.id) {
-                            val careListShift = state.careApp.careRotaState.careListShift
-                            for (shift in 0 until careListShift.size) {
-                                if (careListShift.id(shift) == careGetRotas.shiftId(index)) {
-                                    staffsRequired = careListShift.staffsRequired(shift).toInt()
+                        if ("${careGetRotas.staffId(index)}-${careGetRotas.slotId(index)}" == data.id) {
+                            val careListSlot = state.careApp.careRotaState.careListSlot
+                            for (shift in 0 until careListSlot.size) {
+                                if (careListSlot.id(shift) == careGetRotas.slotId(index)) {
+                                    staffsRequired = careListSlot.staffsRequired(shift).toInt()
                                     break
                                 }
                             }

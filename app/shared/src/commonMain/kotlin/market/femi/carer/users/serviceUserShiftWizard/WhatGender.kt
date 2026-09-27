@@ -42,24 +42,24 @@ import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
 import market.femi.State
 import market.femi.WhatMaxLateMinsRoute
-import market.femi.models.CARE_LIST_SHIFT_GENDER_FEMALE
-import market.femi.models.CARE_LIST_SHIFT_GENDER_MALE
-import market.femi.models.CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE
-import market.femi.models.CareListShiftRef
+import market.femi.models.CARE_LIST_SLOT_GENDER_FEMALE
+import market.femi.models.CARE_LIST_SLOT_GENDER_MALE
+import market.femi.models.CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE
+import market.femi.models.CareListSlotRef
 import market.femi.models.dayLabel
 import market.femi.models.genderLabel
 import market.femi.models.mealLabel
 import market.femi.services.CareService
 
 private val genders = listOf(
-    CARE_LIST_SHIFT_GENDER_FEMALE,
-    CARE_LIST_SHIFT_GENDER_MALE,
+    CARE_LIST_SLOT_GENDER_FEMALE,
+    CARE_LIST_SLOT_GENDER_MALE,
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun WhatGender(state: State, id: Long, slot: Int) {
-    var shift by remember { mutableStateOf(CareListShiftRef(ByteArray(0))) }
+    var shift by remember { mutableStateOf(CareListSlotRef(ByteArray(0))) }
     var index by remember { mutableIntStateOf(0) }
     var answer by remember { mutableStateOf<UByte>(1u) }
     var expanded by remember { mutableStateOf(false) }
@@ -68,10 +68,10 @@ fun WhatGender(state: State, id: Long, slot: Int) {
     LaunchedEffect(id, slot) {
         if (state.user.user.size == 0) return@LaunchedEffect
         try {
-            val rows = state.care.listShift(userId = id, ops = CareService.ListShift.OPS_USER_ID_EQ)
+            val rows = state.care.listSlot(userId = id, ops = CareService.ListSlot.OPS_USER_ID_EQ)
             var at = 0
             for (row in 0 until rows.size) {
-                if ((rows.availability(row) and CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot) {
+                if ((rows.availability(row) and CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot) {
                     at = row
                     break
                 }
@@ -166,7 +166,7 @@ fun WhatGender(state: State, id: Long, slot: Int) {
                             working = true
                             error = null
                             try {
-                                state.care.patchListShiftGender(id = shift.id(index).toLong(), gender = answer)
+                                state.care.patchListSlotGender(id = shift.id(index).toLong(), gender = answer)
                                 state.nav.navigateTo(WhatMaxLateMinsRoute(id, slot))
                             } catch (e: Exception) {
                                 error = e.toString()
@@ -187,7 +187,7 @@ fun WhatGender(state: State, id: Long, slot: Int) {
                             error = null
                             try {
                                 answer = 1u
-                                state.care.patchListShiftGender(id = shift.id(index).toLong(), gender = answer)
+                                state.care.patchListSlotGender(id = shift.id(index).toLong(), gender = answer)
                                 state.nav.navigateTo(WhatMaxLateMinsRoute(id, slot))
                             } catch (e: Exception) {
                                 error = e.toString()

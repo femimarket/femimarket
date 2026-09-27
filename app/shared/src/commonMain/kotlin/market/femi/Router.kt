@@ -65,7 +65,7 @@ import market.femi.carer.users.serviceUserShiftWizard.WhatMaxLateMins
 import market.femi.carer.users.serviceUserShiftWizard.WhatPermissionedFrom
 import market.femi.carer.users.serviceUserShiftWizard.WhatPermissionedTo
 import market.femi.carer.users.serviceUserShiftWizard.WhatReason
-import market.femi.carer.users.serviceUserShiftWizard.WhatShiftType
+import market.femi.carer.users.serviceUserShiftWizard.WhatSlotType
 import market.femi.carer.users.serviceUserShiftWizard.WhatStaffsEarlyLeaveCount
 import market.femi.carer.users.serviceUserShiftWizard.WhatStaffsRequired
 import market.femi.carer.users.serviceUserShiftWizard.WhatWeight
@@ -473,7 +473,7 @@ fun Router(state: State){
             entry<IsSameAsDayBeforeRoute> { route -> IsSameAsDayBefore(state, route.id, route.slot) }
             entry<IsCareNeededThisDayRoute> { route -> IsCareNeededThisDay(state, route.id, route.slot) }
             entry<IsCareNeededThisTimeRoute> { route -> IsCareNeededThisTime(state, route.id, route.slot) }
-            entry<WhatShiftTypeRoute> { route -> WhatShiftType(state, route.id, route.slot) }
+            entry<WhatSlotTypeRoute> { route -> WhatSlotType(state, route.id, route.slot) }
             entry<WhatIdealStartRoute> { route -> WhatIdealStart(state, route.id, route.slot) }
             entry<WhatEarliestStartRoute> { route -> WhatEarliestStart(state, route.id, route.slot) }
             entry<WhatLatestStartRoute> { route -> WhatLatestStart(state, route.id, route.slot) }
@@ -549,7 +549,7 @@ fun Router(state: State){
 @Serializable @SerialName("care/users/shift-wizard/is-same-as-day-before") data class IsSameAsDayBeforeRoute(val id: Long, val slot: Int) : CareRoute
 @Serializable @SerialName("care/users/shift-wizard/is-care-needed-this-day") data class IsCareNeededThisDayRoute(val id: Long, val slot: Int) : CareRoute
 @Serializable @SerialName("care/users/shift-wizard/is-care-needed-this-time") data class IsCareNeededThisTimeRoute(val id: Long, val slot: Int) : CareRoute
-@Serializable @SerialName("care/users/shift-wizard/what-shift-type") data class WhatShiftTypeRoute(val id: Long, val slot: Int) : CareRoute
+@Serializable @SerialName("care/users/shift-wizard/what-slot-type") data class WhatSlotTypeRoute(val id: Long, val slot: Int) : CareRoute
 @Serializable @SerialName("care/users/shift-wizard/what-ideal-start") data class WhatIdealStartRoute(val id: Long, val slot: Int) : CareRoute
 @Serializable @SerialName("care/users/shift-wizard/what-earliest-start") data class WhatEarliestStartRoute(val id: Long, val slot: Int) : CareRoute
 @Serializable @SerialName("care/users/shift-wizard/what-latest-start") data class WhatLatestStartRoute(val id: Long, val slot: Int) : CareRoute

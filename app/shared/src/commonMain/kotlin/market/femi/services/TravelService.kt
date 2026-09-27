@@ -10,8 +10,7 @@ import market.femi.models.TravelRef
 import market.femi.models.TravelComputeJourneyRef
 
 interface TravelService {
-    suspend fun computeJourney(fromLat: Double, fromLong: Double, toLat: Double, toLong: Double, date: Int?): TravelRef
-}
+    }
 
 fun createRealTravelService(kv: KvService, http: HttpService): TravelService = RealTravelService(kv, http)
 
@@ -22,15 +21,4 @@ class RealTravelService(
     private val url: String = "${kv.apiUrl}/api/travel",
 ) : TravelService {
 
-    override suspend fun computeJourney(fromLat: Double, fromLong: Double, toLat: Double, toLong: Double, date: Int?): TravelRef {
-        val response = http.client.post("$url/compute-journey") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(TravelComputeJourneyRef().apply { populate(fromLat, fromLong, toLat, toLong, date) }.bytes)
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[computeJourney] ${response.status}" }
-            error("[computeJourney] ${response.status}")
-        }
-        return TravelRef(response.readRawBytes())
     }
-}

@@ -39,8 +39,8 @@ import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
 import market.femi.State
 import market.femi.WhatEarliestStartRoute
-import market.femi.models.CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE
-import market.femi.models.CareListShiftRef
+import market.femi.models.CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE
+import market.femi.models.CareListSlotRef
 import market.femi.models.dayLabel
 import market.femi.models.mealLabel
 import market.femi.services.CareService
@@ -48,7 +48,7 @@ import market.femi.services.CareService
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun WhatIdealStart(state: State, id: Long, slot: Int) {
-    var shift by remember { mutableStateOf(CareListShiftRef(ByteArray(0))) }
+    var shift by remember { mutableStateOf(CareListSlotRef(ByteArray(0))) }
     var index by remember { mutableIntStateOf(0) }
     var answer by remember { mutableStateOf<UShort>(0u) }
     var working by remember { mutableStateOf(false) }
@@ -56,10 +56,10 @@ fun WhatIdealStart(state: State, id: Long, slot: Int) {
     LaunchedEffect(id, slot) {
         if (state.user.user.size == 0) return@LaunchedEffect
         try {
-            val rows = state.care.listShift(userId = id, ops = CareService.ListShift.OPS_USER_ID_EQ)
+            val rows = state.care.listSlot(userId = id, ops = CareService.ListSlot.OPS_USER_ID_EQ)
             var at = 0
             for (row in 0 until rows.size) {
-                if ((rows.availability(row) and CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot) {
+                if ((rows.availability(row) and CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot) {
                     at = row
                     break
                 }
@@ -128,7 +128,7 @@ fun WhatIdealStart(state: State, id: Long, slot: Int) {
                             error = null
                             try {
                                 answer = (picker.hour * 60 + picker.minute).toUShort()
-                                state.care.patchListShiftIdealStart(id = shift.id(index).toLong(), idealStart = answer)
+                                state.care.patchListSlotIdealStart(id = shift.id(index).toLong(), idealStart = answer)
                                 state.nav.navigateTo(WhatEarliestStartRoute(id, slot))
                             } catch (e: Exception) {
                                 error = e.toString()
@@ -149,7 +149,7 @@ fun WhatIdealStart(state: State, id: Long, slot: Int) {
                             error = null
                             try {
                                 answer = 0u
-                                state.care.patchListShiftIdealStart(id = shift.id(index).toLong(), idealStart = answer)
+                                state.care.patchListSlotIdealStart(id = shift.id(index).toLong(), idealStart = answer)
                                 state.nav.navigateTo(WhatEarliestStartRoute(id, slot))
                             } catch (e: Exception) {
                                 error = e.toString()

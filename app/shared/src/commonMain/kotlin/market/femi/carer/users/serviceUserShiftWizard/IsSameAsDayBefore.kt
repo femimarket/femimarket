@@ -37,7 +37,7 @@ import market.femi.CareUserServiceUserAvailabilityRoute
 import market.femi.IsCareNeededThisDayRoute
 import market.femi.IsSameAsDayBeforeRoute
 import market.femi.State
-import market.femi.models.CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE
+import market.femi.models.CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE
 import market.femi.models.dayLabel
 import market.femi.services.CareService
 
@@ -94,28 +94,28 @@ fun IsSameAsDayBefore(state: State, id: Long, slot: Int) {
                         working = true
                         error = null
                         try {
-                            val rows = state.care.listShift(userId = id, ops = CareService.ListShift.OPS_USER_ID_EQ)
+                            val rows = state.care.listSlot(userId = id, ops = CareService.ListSlot.OPS_USER_ID_EQ)
                             for (meal in 0 until 5) {
                                 var from = 0
                                 var into = 0
                                 for (row in 0 until rows.size) {
-                                    if ((rows.availability(row) and CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot - 5 + meal) from = row
-                                    if ((rows.availability(row) and CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot + meal) into = row
+                                    if ((rows.availability(row) and CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot - 5 + meal) from = row
+                                    if ((rows.availability(row) and CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot + meal) into = row
                                 }
-                                state.care.patchListShiftAvailability(id = rows.id(into).toLong(), availability = (slot + meal).toUByte() or (rows.availability(from) and CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE))
-                                state.care.patchListShiftShiftType(id = rows.id(into).toLong(), shiftType = rows.shiftType(from))
-                                state.care.patchListShiftEarliestStart(id = rows.id(into).toLong(), earliestStart = rows.earliestStart(from))
-                                state.care.patchListShiftLatestStart(id = rows.id(into).toLong(), latestStart = rows.latestStart(from))
-                                state.care.patchListShiftIdealStart(id = rows.id(into).toLong(), idealStart = rows.idealStart(from))
-                                state.care.patchListShiftPermissionedFrom(id = rows.id(into).toLong(), permissionedFrom = rows.permissionedFrom(from))
-                                state.care.patchListShiftPermissionedTo(id = rows.id(into).toLong(), permissionedTo = rows.permissionedTo(from))
-                                state.care.patchListShiftDurationMins(id = rows.id(into).toLong(), durationMins = rows.durationMins(from))
-                                state.care.patchListShiftMaxLateMins(id = rows.id(into).toLong(), maxLateMins = rows.maxLateMins(from))
-                                state.care.patchListShiftWeight(id = rows.id(into).toLong(), weight = rows.weight(from))
-                                state.care.patchListShiftMaxEarlyLeaveMin(id = rows.id(into).toLong(), maxEarlyLeaveMin = rows.maxEarlyLeaveMin(from))
-                                state.care.patchListShiftStaffsEarlyLeaveCount(id = rows.id(into).toLong(), staffsEarlyLeaveCount = rows.staffsEarlyLeaveCount(from))
-                                state.care.patchListShiftGender(id = rows.id(into).toLong(), gender = rows.gender(from))
-                                state.care.patchListShiftStaffsRequired(id = rows.id(into).toLong(), staffsRequired = rows.staffsRequired(from))
+                                state.care.patchListSlotAvailability(id = rows.id(into).toLong(), availability = (slot + meal).toUByte() or (rows.availability(from) and CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE))
+                                state.care.patchListSlotSlotType(id = rows.id(into).toLong(), slotType = rows.slotType(from))
+                                state.care.patchListSlotEarliestStart(id = rows.id(into).toLong(), earliestStart = rows.earliestStart(from))
+                                state.care.patchListSlotLatestStart(id = rows.id(into).toLong(), latestStart = rows.latestStart(from))
+                                state.care.patchListSlotIdealStart(id = rows.id(into).toLong(), idealStart = rows.idealStart(from))
+                                state.care.patchListSlotPermissionedFrom(id = rows.id(into).toLong(), permissionedFrom = rows.permissionedFrom(from))
+                                state.care.patchListSlotPermissionedTo(id = rows.id(into).toLong(), permissionedTo = rows.permissionedTo(from))
+                                state.care.patchListSlotDurationMins(id = rows.id(into).toLong(), durationMins = rows.durationMins(from))
+                                state.care.patchListSlotMaxLateMins(id = rows.id(into).toLong(), maxLateMins = rows.maxLateMins(from))
+                                state.care.patchListSlotWeight(id = rows.id(into).toLong(), weight = rows.weight(from))
+                                state.care.patchListSlotMaxEarlyLeaveMin(id = rows.id(into).toLong(), maxEarlyLeaveMin = rows.maxEarlyLeaveMin(from))
+                                state.care.patchListSlotStaffsEarlyLeaveCount(id = rows.id(into).toLong(), staffsEarlyLeaveCount = rows.staffsEarlyLeaveCount(from))
+                                state.care.patchListSlotGender(id = rows.id(into).toLong(), gender = rows.gender(from))
+                                state.care.patchListSlotStaffsRequired(id = rows.id(into).toLong(), staffsRequired = rows.staffsRequired(from))
                             }
                             state.nav.navigateTo(
                                 if (slot / 5 < 6) IsSameAsDayBeforeRoute(id, slot + 5)
