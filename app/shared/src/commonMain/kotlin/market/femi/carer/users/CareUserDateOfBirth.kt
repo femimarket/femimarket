@@ -41,16 +41,24 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import market.femi.State
-import market.femi.models.UserListUserRef
+import market.femi.models.USER_LIST_PERSONAL_DATE_OF_BIRTH_YEAR_FROM
+import market.femi.models.USER_LIST_PERSONAL_MASK_DATE_OF_BIRTH_DAY
+import market.femi.models.USER_LIST_PERSONAL_MASK_DATE_OF_BIRTH_MONTH
+import market.femi.models.USER_LIST_PERSONAL_MASK_DATE_OF_BIRTH_YEAR
+import market.femi.models.USER_LIST_PERSONAL_SHIFT_DATE_OF_BIRTH_MONTH
+import market.femi.models.USER_LIST_PERSONAL_SHIFT_DATE_OF_BIRTH_YEAR
+import market.femi.models.UserListPersonalRef
+import market.femi.services.UserService
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CareUserDateOfBirth(state: State, id: Long) {
-    var serviceUser by remember { mutableStateOf(UserListUserRef(ByteArray(0))) }
+    var userListPersonal by remember { mutableStateOf(UserListPersonalRef(ByteArray(0))) }
     LaunchedEffect(id) {
-        serviceUser = state.user.getUser(id)
+        userListPersonal = state.user.listPersonal(userId = id, ops = UserService.ListPersonal.OPS_USER_ID_EQ)
     }
     var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -61,7 +69,11 @@ fun CareUserDateOfBirth(state: State, id: Long) {
                 working = true
                 error = null
                 try {
-                    state.user.updateDateOfBirth(id, Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.UTC).date, "date of birth set")
+                    val date = Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.UTC).date
+                    state.user.patchListPersonalDateOfBirth(
+                        id = userListPersonal.id().toLong(),
+                        dateOfBirth = ((date.year - USER_LIST_PERSONAL_DATE_OF_BIRTH_YEAR_FROM) shl USER_LIST_PERSONAL_SHIFT_DATE_OF_BIRTH_YEAR or (date.month.number shl USER_LIST_PERSONAL_SHIFT_DATE_OF_BIRTH_MONTH) or date.day).toUShort(),
+                    )
                     state.nav.goBack()
                 } catch (e: Exception) {
                     error = e.toString()
@@ -107,10 +119,14 @@ fun CareUserDateOfBirth(state: State, id: Long) {
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (serviceUser.size > 0) {
-                val loaded = serviceUser
+            if (userListPersonal.size > 0) {
+                val dateOfBirth = userListPersonal.dateOfBirth()
                 val picker = rememberDatePickerState(
-                    initialSelectedDateMillis = loaded.dateOfBirth()?.let { LocalDate.fromEpochDays(it).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds() },
+                    initialSelectedDateMillis = if (dateOfBirth.toInt() == 0) null else LocalDate(
+                        USER_LIST_PERSONAL_DATE_OF_BIRTH_YEAR_FROM + ((dateOfBirth and USER_LIST_PERSONAL_MASK_DATE_OF_BIRTH_YEAR).toInt() shr USER_LIST_PERSONAL_SHIFT_DATE_OF_BIRTH_YEAR),
+                        (dateOfBirth and USER_LIST_PERSONAL_MASK_DATE_OF_BIRTH_MONTH).toInt() shr USER_LIST_PERSONAL_SHIFT_DATE_OF_BIRTH_MONTH,
+                        (dateOfBirth and USER_LIST_PERSONAL_MASK_DATE_OF_BIRTH_DAY).toInt(),
+                    ).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds(),
                     selectableDates = object : SelectableDates {
                         override fun isSelectableDate(utcTimeMillis: Long): Boolean =
                             utcTimeMillis <= Clock.System.now().toEpochMilliseconds()

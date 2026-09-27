@@ -39,7 +39,7 @@ import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
 import market.femi.State
 import market.femi.WhatStaffsRequiredRoute
-import market.femi.models.CARE_LIST_SHIFT_TIME_UNSET
+import market.femi.models.CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE
 import market.femi.models.CareListShiftRef
 import market.femi.models.dayLabel
 import market.femi.models.mealLabel
@@ -59,7 +59,7 @@ fun WhatDurationMins(state: State, id: Long, slot: Int) {
             val rows = state.care.listShift(userId = id, ops = CareService.ListShift.OPS_USER_ID_EQ)
             var at = 0
             for (row in 0 until rows.size) {
-                if (rows.availabilityHas(row, slot)) {
+                if ((rows.availability(row) and CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot) {
                     at = row
                     break
                 }
@@ -118,7 +118,7 @@ fun WhatDurationMins(state: State, id: Long, slot: Int) {
                 OutlinedTextField(
                     value = answer,
                     onValueChange = { answer = it.filter { character -> character.isDigit() } },
-                    label = { Text("minutes, leave blank for not set") },
+                    label = { Text("minutes") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -128,7 +128,7 @@ fun WhatDurationMins(state: State, id: Long, slot: Int) {
                             working = true
                             error = null
                             try {
-                                state.care.patchListShiftDurationMins(id = shift.id(index).toLong(), durationMins = answer.toUShortOrNull() ?: CARE_LIST_SHIFT_TIME_UNSET)
+                                state.care.patchListShiftDurationMins(id = shift.id(index).toLong(), durationMins = answer.toUShort())
                                 state.nav.navigateTo(WhatStaffsRequiredRoute(id, slot))
                             } catch (e: Exception) {
                                 error = e.toString()
@@ -137,7 +137,7 @@ fun WhatDurationMins(state: State, id: Long, slot: Int) {
                             }
                         }
                     },
-                    enabled = shift.size > 0 && !working,
+                    enabled = shift.size > 0 && !working && answer.toIntOrNull() != null,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Next")

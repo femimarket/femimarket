@@ -57,6 +57,7 @@ import market.femi.models.CARE_LIST_SHIFT_TYPE_TEA30
 import market.femi.models.CARE_LIST_SHIFT_TYPE_TEA45
 import market.femi.models.CARE_LIST_SHIFT_TYPE_TEA60
 import market.femi.models.CARE_LIST_SHIFT_TYPE_WAKING_NIGHT
+import market.femi.models.CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE
 import market.femi.models.CareListShiftRef
 import market.femi.models.dayLabel
 import market.femi.models.mealLabel
@@ -86,7 +87,7 @@ private val shiftTypes = listOf(
 fun WhatShiftType(state: State, id: Long, slot: Int) {
     var shift by remember { mutableStateOf(CareListShiftRef(ByteArray(0))) }
     var index by remember { mutableIntStateOf(0) }
-    var answer by remember { mutableStateOf<UByte?>(null) }
+    var answer by remember { mutableStateOf<UByte>(1u) }
     var expanded by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -96,7 +97,7 @@ fun WhatShiftType(state: State, id: Long, slot: Int) {
             val rows = state.care.listShift(userId = id, ops = CareService.ListShift.OPS_USER_ID_EQ)
             var at = 0
             for (row in 0 until rows.size) {
-                if (rows.availability(row).toInt() == slot) {
+                if ((rows.availability(row) and CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot) {
                     at = row
                     break
                 }
@@ -170,7 +171,7 @@ fun WhatShiftType(state: State, id: Long, slot: Int) {
                         DropdownMenuItem(
                             text = { Text("Not sure") },
                             onClick = {
-                                answer = null
+                                answer = 1u
                                 expanded = false
                             },
                         )
@@ -211,7 +212,7 @@ fun WhatShiftType(state: State, id: Long, slot: Int) {
                             working = true
                             error = null
                             try {
-                                answer = null
+                                answer = 1u
                                 state.care.patchListShiftShiftType(id = shift.id(index).toLong(), shiftType = answer)
                                 state.nav.navigateTo(WhatIdealStartRoute(id, slot))
                             } catch (e: Exception) {

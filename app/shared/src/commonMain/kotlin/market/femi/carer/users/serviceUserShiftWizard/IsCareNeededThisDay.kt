@@ -34,13 +34,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import market.femi.CareUserServiceUserAvailabilityRoute
 import market.femi.IsCareNeededThisTimeRoute
 import market.femi.IsSameAsDayBeforeRoute
 import market.femi.State
-import market.femi.models.CARE_LIST_SHIFT_STATUS_FALSE
-import market.femi.models.CARE_LIST_SHIFT_STATUS_TRUE
+import market.femi.models.CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE
 import market.femi.models.dayLabel
 import market.femi.services.CareService
 
@@ -55,9 +55,36 @@ fun IsCareNeededThisDay(state: State, id: Long, slot: Int) {
         if (state.user.user.size == 0) return@LaunchedEffect
         try {
             val rows = state.care.listShift(userId = id, ops = CareService.ListShift.OPS_USER_ID_EQ)
+            if (rows.size != 35) {
+                coroutineScope {
+                    for (availability in 0 until 35) {
+                        launch {
+                            state.care.createListShift(
+                                userId = id,
+                                startTime = 0u,
+                                endTime = 0u,
+                                durationMins = 0u,
+                                earliestStart = 0u,
+                                latestStart = 0u,
+                                idealStart = 0u,
+                                permissionedFrom = 0u,
+                                permissionedTo = 0u,
+                                weight = 0u,
+                                maxLateMins = 0u,
+                                maxEarlyLeaveMin = 0u,
+                                staffsEarlyLeaveCount = 0u,
+                                staffsRequired = 0u,
+                                availability = availability.toUByte() or CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE,
+                                shiftType = 1u,
+                                gender = 1u,
+                            )
+                        }
+                    }
+                }
+            }
             var any = false
             for (row in 0 until rows.size) {
-                if (rows.availability(row).toInt() / 5 == slot / 5 && rows.status(row) == CARE_LIST_SHIFT_STATUS_TRUE) any = true
+                if ((rows.availability(row) and CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE).toInt() == 0 && rows.availability(row).toInt() / 5 == slot / 5) any = true
             }
             needed = any
             loaded = true
@@ -136,28 +163,12 @@ fun IsCareNeededThisDay(state: State, id: Long, slot: Int) {
                             for (meal in 0 until 5) {
                                 var at = 0
                                 for (row in 0 until rows.size) {
-                                    if (rows.availability(row).toInt() == slot + meal) {
+                                    if ((rows.availability(row) and CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot + meal) {
                                         at = row
                                         break
                                     }
                                 }
-                                state.care.updateShiftRule(
-                                    id = rows.id(at).toLong(),
-                                    status = CARE_LIST_SHIFT_STATUS_FALSE,
-                                    shiftType = rows.shiftType(at),
-                                    earliestStart = rows.earliestStart(at),
-                                    latestStart = rows.latestStart(at),
-                                    idealStart = rows.idealStart(at),
-                                    permissionedFrom = rows.permissionedFrom(at),
-                                    permissionedTo = rows.permissionedTo(at),
-                                    durationMins = rows.durationMins(at),
-                                    maxLateMins = rows.maxLateMins(at),
-                                    weight = rows.weight(at),
-                                    maxEarlyLeaveMin = rows.maxEarlyLeaveMin(at),
-                                    staffsEarlyLeaveCount = rows.staffsEarlyLeaveCount(at),
-                                    gender = rows.gender(at),
-                                    staffsRequired = rows.staffsRequired(at),
-                                )
+                                state.care.patchListShiftAvailability(id = rows.id(at).toLong(), availability = (slot + meal).toUByte() or CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE)
                             }
                             state.nav.navigateTo(
                                 if (slot / 5 < 6) IsSameAsDayBeforeRoute(id, slot + 5)

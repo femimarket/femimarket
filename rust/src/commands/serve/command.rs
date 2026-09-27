@@ -38,6 +38,8 @@ pub async fn serve(
     php_fpm: &str,
     pg_dir: &std::path::Path,
     frpc_dir: &std::path::Path,
+    weight_solver_max_seconds: i32,
+    weight_solver_workers: i32,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let services = std::env::vars()
         .filter(|(name, _)| name.starts_with("SERVICE_"))
@@ -175,6 +177,8 @@ pub async fn serve(
             geo_database_url: geo_database_url.to_string(),
             motis_url: motis_url.to_string(),
             fs_url: media_dir.to_string_lossy().into_owned(),
+            weight_solver_max_seconds,
+            weight_solver_workers,
         });
 
     let root = Router::new()

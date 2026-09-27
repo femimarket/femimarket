@@ -1,4 +1,21 @@
 pub mod care {
+    use crate::conf::db::music::ListAsset;
+
+    #[repr(C, align(64))]
+    #[derive(Clone, Copy)]
+    pub struct ListDoc {
+        pub id: u64,                  // Offset 0..8   (8 bytes - Physical Slot ID)
+        pub kind: u16,                // Offset 8..10  (2 bytes - Kind Tag + History Bit)
+        _header_pad: [u8; 6],         // Offset 10..16 (6 bytes - Header Total: 16B)
+        pub user_id: u64,             // Offset 16..24 (8 bytes)
+        pub b_id: u64,            // Offset 57..64 (7 bytes)
+        pub doc_type: u8,           // Offset 24..25 (1 byte)
+    }
+
+    impl ListDoc {
+        pub const DOC_TYPE_SLOT: u8 = 0;
+    }
+
     #[repr(C, align(64))]
     #[derive(Clone, Copy)]
     pub struct ListRota {
@@ -81,7 +98,7 @@ pub mod care {
 
     #[repr(C, align(64))]
     #[derive(Clone, Copy)]
-    pub struct ListShift {
+    pub struct ListSlot {
         pub id: u64,                      // Offset 0..8   (8 bytes - Physical Slot ID)
         pub kind: u16,                    // Offset 8..10  (2 bytes - Kind Tag + History Bit)
         _header_pad: [u8; 6],             // Offset 10..16 (6 bytes - Header Total: 16B)
@@ -100,12 +117,12 @@ pub mod care {
         pub staffs_early_leave_count: u8, // Offset 43..44 (1 byte)
         pub staffs_required: u8,          // Offset 44..45 (1 byte)
         pub availability: u8,             // Offset 45..46 (1 byte)
-        pub shift_type: u8,               // Offset 46..47 (1 byte)
+        pub slot_type: u8,               // Offset 46..47 (1 byte)
         pub gender: u8,                   // Offset 47..48 (1 byte)
         _pad: [u8; 16],                   // Offset 48..64 (16 bytes)
     }
 
-    impl ListShift {
+    impl ListSlot {
         pub const AVAILABILITY_MONDAY_MORNING: u8 = 0;
         pub const AVAILABILITY_MONDAY_LUNCH: u8 = 1;
         pub const AVAILABILITY_MONDAY_TEA: u8 = 2;
@@ -142,22 +159,23 @@ pub mod care {
         pub const AVAILABILITY_SUNDAY_EVENING: u8 = 33;
         pub const AVAILABILITY_SUNDAY_NIGHT: u8 = 34;
         pub const AVAILABILITY_NOT_AVAILABLE: u8 = 35;
+        pub const MASK_AVAILABILITY_NOT_AVAILABLE: u8 = 0x80;
 
-        pub const SHIFT_TYPE_BREAKFAST30: u8 = 0;
-        pub const SHIFT_TYPE_BREAKFAST45: u8 = 1;
-        pub const SHIFT_TYPE_BREAKFAST60: u8 = 2;
-        pub const SHIFT_TYPE_LUNCH30: u8 = 3;
-        pub const SHIFT_TYPE_LUNCH45: u8 = 4;
-        pub const SHIFT_TYPE_LUNCH60: u8 = 5;
-        pub const SHIFT_TYPE_TEA30: u8 = 6;
-        pub const SHIFT_TYPE_TEA45: u8 = 7;
-        pub const SHIFT_TYPE_TEA60: u8 = 8;
-        pub const SHIFT_TYPE_BEDTIME30: u8 = 9;
-        pub const SHIFT_TYPE_BEDTIME45: u8 = 10;
-        pub const SHIFT_TYPE_BEDTIME60: u8 = 11;
-        pub const SHIFT_TYPE_LONG_HOURS: u8 = 12;
-        pub const SHIFT_TYPE_WAKING_NIGHT: u8 = 13;
-        pub const SHIFT_TYPE_LIVE_IN: u8 = 14;
+        pub const SLOT_TYPE_BREAKFAST30: u8 = 0;
+        pub const SLOT_TYPE_BREAKFAST45: u8 = 1;
+        pub const SLOT_TYPE_BREAKFAST60: u8 = 2;
+        pub const SLOT_TYPE_LUNCH30: u8 = 3;
+        pub const SLOT_TYPE_LUNCH45: u8 = 4;
+        pub const SLOT_TYPE_LUNCH60: u8 = 5;
+        pub const SLOT_TYPE_TEA30: u8 = 6;
+        pub const SLOT_TYPE_TEA45: u8 = 7;
+        pub const SLOT_TYPE_TEA60: u8 = 8;
+        pub const SLOT_TYPE_BEDTIME30: u8 = 9;
+        pub const SLOT_TYPE_BEDTIME45: u8 = 10;
+        pub const SLOT_TYPE_BEDTIME60: u8 = 11;
+        pub const SLOT_TYPE_LONG_HOURS: u8 = 12;
+        pub const SLOT_TYPE_WAKING_NIGHT: u8 = 13;
+        pub const SLOT_TYPE_LIVE_IN: u8 = 14;
 
         pub const GENDER_FEMALE: u8 = 0;
         pub const GENDER_MALE: u8 = 1;
@@ -184,20 +202,20 @@ pub mod care {
 
     #[repr(C, align(64))]
     #[derive(Clone, Copy)]
-    pub struct ListRotaShift {
+    pub struct ListShift {
         pub id: u64,                  // Offset 0..8   (8 bytes - Physical Slot ID)
         pub kind: u16,                // Offset 8..10  (2 bytes - Kind Tag + History Bit)
         _header_pad: [u8; 6],         // Offset 10..16 (6 bytes - Header Total: 16B)
         pub rota_id: u64,             // Offset 16..24 (8 bytes)
         pub staff_id: u64,            // Offset 24..32 (8 bytes)
-        pub shift_id: u64,            // Offset 32..40 (8 bytes)
+        pub slot_id: u64,            // Offset 32..40 (8 bytes)
         pub start_time: u32,          // Offset 40..44 (4 bytes)
         pub end_time: u32,            // Offset 44..48 (4 bytes)
         pub status: u8,               // Offset 48..49 (1 byte)
         _pad: [u8; 15],               // Offset 49..64 (15 bytes)
     }
 
-    impl ListRotaShift {
+    impl ListShift {
         pub const STATUS_FALSE: u8 = 0;
         pub const STATUS_TRUE: u8 = 1;
     }
@@ -365,16 +383,23 @@ pub mod user {
         pub kind: u16,                // Offset 8..10  (2 bytes - Kind Tag + History Bit)
         _header_pad: [u8; 6],         // Offset 10..16 (6 bytes - Header Total: 16B)
         pub user_id: u64,             // Offset 16..24 (8 bytes - the ListId this belongs to)
-        pub date_of_birth: u8,        // Offset 24..25 (1 byte - years since 1900, so 1900..2155)
-        pub gender: u8,               // Offset 25..26 (1 byte)
-        pub first_name: [u8; 12],     // Offset 26..38 (12 bytes)
-        pub last_name: [u8; 12],      // Offset 38..50 (12 bytes)
-        _pad: [u8; 14],               // Offset 50..64 (14 bytes)
+        pub date_of_birth: u16,       // Offset 24..26 (2 bytes - date of birth bitmask)
+        pub gender: u8,               // Offset 26..27 (1 byte)
+        pub first_name: [u8; 12],     // Offset 27..39 (12 bytes)
+        pub last_name: [u8; 12],      // Offset 39..51 (12 bytes)
+        _pad: [u8; 13],               // Offset 51..64 (13 bytes)
     }
 
     impl ListPersonal {
         pub const GENDER_FEMALE: u8 = 0;
         pub const GENDER_MALE: u8 = 1;
+
+        pub const DATE_OF_BIRTH_YEAR_FROM: u16 = 1900;
+        pub const SHIFT_DATE_OF_BIRTH_MONTH: u16 = 5;
+        pub const SHIFT_DATE_OF_BIRTH_YEAR: u16 = 9;
+        pub const MASK_DATE_OF_BIRTH_DAY: u16 = 0x1F;
+        pub const MASK_DATE_OF_BIRTH_MONTH: u16 = 0xF << Self::SHIFT_DATE_OF_BIRTH_MONTH;
+        pub const MASK_DATE_OF_BIRTH_YEAR: u16 = 0x7F << Self::SHIFT_DATE_OF_BIRTH_YEAR;
     }
 
     #[repr(C, align(64))]
@@ -457,17 +482,4 @@ pub mod user {
     }
 }
 
-pub mod history {
-    #[repr(C, align(64))]
-    #[derive(Clone, Copy)]
-    pub struct Log {
-        pub id: u64,                  // Offset 0..8   (8 bytes - Physical Slot ID)
-        pub kind: u16,                // Offset 8..10  (2 bytes - Kind Tag + History Bit)
-        _header_pad: [u8; 6],         // Offset 10..16 (6 bytes - Header Total: 16B)
-        pub target_id: u64,           // Offset 16..24 (8 bytes)
-        pub root_id: u64,             // Offset 24..32 (8 bytes)
-        pub created_at: u32,          // Offset 32..36 (4 bytes - Seconds since 2026-01-01)
-        pub target_kind: u16,         // Offset 36..38 (2 bytes)
-        pub reason: [u8; 26],         // Offset 38..64 (26 bytes)
-    }
-}
+

@@ -17,6 +17,8 @@ pub struct AppState {
     pub geo_database_url: String,
     pub motis_url: String,
     pub fs_url: String,
+    pub weight_solver_max_seconds: i32,
+    pub weight_solver_workers: i32,
 }
 
 pub struct SecurityAddon;

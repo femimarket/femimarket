@@ -20,18 +20,19 @@ import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import market.femi.Server
 import market.femi.State
-import market.femi.models.UserListUserRef
-import market.femi.models.USER_LIST_USER_TYPE_CANDIDATE
-import market.femi.models.USER_LIST_USER_TYPE_COMPANY
-import market.femi.models.USER_LIST_USER_TYPE_MANAGEMENT
-import market.femi.models.USER_LIST_USER_TYPE_SERVICE_USER
-import market.femi.models.USER_LIST_USER_TYPE_STAFF
+import market.femi.models.UserListIdRef
+import market.femi.models.USER_LIST_ID_USER_TYPE_CANDIDATE
+import market.femi.models.USER_LIST_ID_USER_TYPE_COMPANY
+import market.femi.models.USER_LIST_ID_USER_TYPE_MANAGEMENT
+import market.femi.models.USER_LIST_ID_USER_TYPE_SERVICE_USER
+import market.femi.models.USER_LIST_ID_USER_TYPE_STAFF
+import market.femi.services.UserService
 
 @Composable
 fun CareServers(state: State) {
     LaunchedEffect(Unit) {
         try {
-            state.user.user = if (state.kv.password.isEmpty()) UserListUserRef(ByteArray(0)) else state.user.getMe()
+            state.user.user = if (state.kv.password.isEmpty()) UserListIdRef(ByteArray(0)) else state.user.listId(password = state.kv.password, ops = UserService.ListId.OPS_PASSWORD_EQ)
         } catch (e: Exception) {
             state.log.e(e) { "[CareServers] care user load failed: ${e.message}" }
         }
@@ -61,11 +62,11 @@ fun CareServers(state: State) {
                             headlineContent = {
                                 Text(
                                     when (user.userType()) {
-                                        USER_LIST_USER_TYPE_SERVICE_USER -> "Service user"
-                                        USER_LIST_USER_TYPE_STAFF -> "Staff"
-                                        USER_LIST_USER_TYPE_CANDIDATE -> "Candidate"
-                                        USER_LIST_USER_TYPE_MANAGEMENT -> "Management"
-                                        USER_LIST_USER_TYPE_COMPANY -> "Company"
+                                        USER_LIST_ID_USER_TYPE_SERVICE_USER -> "Service user"
+                                        USER_LIST_ID_USER_TYPE_STAFF -> "Staff"
+                                        USER_LIST_ID_USER_TYPE_CANDIDATE -> "Candidate"
+                                        USER_LIST_ID_USER_TYPE_MANAGEMENT -> "Management"
+                                        USER_LIST_ID_USER_TYPE_COMPANY -> "Company"
                                         else -> error("user type ${user.userType()}")
                                     },
                                 )

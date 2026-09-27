@@ -2,6 +2,8 @@
 DATABASE_URL = "mysql://u:abc123@localhost"
 MATRIX_URL = "https://matrix.femi.market"
 MOTIS_URL = "http://localhost:9011"
+WEIGHT_SOLVER_MAX_SECONDS = "60"
+WEIGHT_SOLVER_WORKERS = "4"
 USER_URL = "https://femi.market/api/user"
 GEO_DATABASE_URL = "postgres://u@localhost/postgres"
 TRAVEL_DATABASE_URL = "mysql://u:abc123@localhost/care"

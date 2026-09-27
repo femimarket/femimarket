@@ -24,7 +24,6 @@ import market.femi.models.USER_LIST_META_STRIDE
 import market.femi.models.USER_LIST_ORG_LINK_STRIDE
 import market.femi.models.USER_LIST_ORG_STRIDE
 import market.femi.models.USER_LIST_PERSONAL_STRIDE
-import market.femi.models.UserListUserRef
 import market.femi.models.UserListAddressRef
 import market.femi.models.UserListIdRef
 import market.femi.models.UserListMetaRef
@@ -36,7 +35,7 @@ import market.femi.models.writeShortLe
 import market.femi.models.writeText
 
 interface UserService {
-    var user: UserListUserRef
+    var user: UserListIdRef
     object ListAddress {
         const val OPS_ID_EQ: ULong = 0x1uL
         const val OPS_ID_GT: ULong = 0x2uL
@@ -257,16 +256,16 @@ interface UserService {
     suspend fun listPersonal(
         id: Long = 0,
         userId: Long = 0,
-        dateOfBirth: UByte = 0u,
+        dateOfBirth: UShort = 0u,
         gender: UByte = 0u,
         firstName: String = "",
         lastName: String = "",
         ops: ULong = 0uL,
     ): UserListPersonalRef
-    suspend fun createListPersonal(userId: Long, dateOfBirth: UByte, gender: UByte, firstName: String, lastName: String): UserListPersonalRef
-    suspend fun updateListPersonal(id: Long, userId: Long, dateOfBirth: UByte, gender: UByte, firstName: String, lastName: String)
+    suspend fun createListPersonal(userId: Long, dateOfBirth: UShort, gender: UByte, firstName: String, lastName: String): UserListPersonalRef
+    suspend fun updateListPersonal(id: Long, userId: Long, dateOfBirth: UShort, gender: UByte, firstName: String, lastName: String)
     suspend fun patchListPersonalUserId(id: Long, userId: Long)
-    suspend fun patchListPersonalDateOfBirth(id: Long, dateOfBirth: UByte)
+    suspend fun patchListPersonalDateOfBirth(id: Long, dateOfBirth: UShort)
     suspend fun patchListPersonalGender(id: Long, gender: UByte)
     suspend fun patchListPersonalFirstName(id: Long, firstName: String)
     suspend fun patchListPersonalLastName(id: Long, lastName: String)
@@ -281,7 +280,7 @@ class RealUserService(
     private val url: String = "${kv.apiUrl}/api/user",
 ) : UserService {
 
-    override var user by mutableStateOf(UserListUserRef(ByteArray(0)))
+    override var user by mutableStateOf(UserListIdRef(ByteArray(0)))
 
     override suspend fun listAddress(
         id: Long,
@@ -721,7 +720,7 @@ class RealUserService(
     override suspend fun listPersonal(
         id: Long,
         userId: Long,
-        dateOfBirth: UByte,
+        dateOfBirth: UShort,
         gender: UByte,
         firstName: String,
         lastName: String,
@@ -739,7 +738,7 @@ class RealUserService(
         return UserListPersonalRef(response.readRawBytes())
     }
 
-    override suspend fun createListPersonal(userId: Long, dateOfBirth: UByte, gender: UByte, firstName: String, lastName: String): UserListPersonalRef {
+    override suspend fun createListPersonal(userId: Long, dateOfBirth: UShort, gender: UByte, firstName: String, lastName: String): UserListPersonalRef {
         val response = http.client.post("$url/list-personal") {
             contentType(ContentType.Application.OctetStream)
             setBody(UserListPersonalRef(ByteArray(USER_LIST_PERSONAL_STRIDE)).apply { write(userId = userId.toULong(), dateOfBirth = dateOfBirth, gender = gender, firstName = firstName, lastName = lastName) }.bytes)
@@ -751,7 +750,7 @@ class RealUserService(
         return UserListPersonalRef(response.readRawBytes())
     }
 
-    override suspend fun updateListPersonal(id: Long, userId: Long, dateOfBirth: UByte, gender: UByte, firstName: String, lastName: String) {
+    override suspend fun updateListPersonal(id: Long, userId: Long, dateOfBirth: UShort, gender: UByte, firstName: String, lastName: String) {
         val response = http.client.put("$url/list-personal") {
             contentType(ContentType.Application.OctetStream)
             setBody(UserListPersonalRef(ByteArray(USER_LIST_PERSONAL_STRIDE)).apply { write(id = id.toULong(), userId = userId.toULong(), dateOfBirth = dateOfBirth, gender = gender, firstName = firstName, lastName = lastName) }.bytes)
@@ -773,10 +772,10 @@ class RealUserService(
         }
     }
 
-    override suspend fun patchListPersonalDateOfBirth(id: Long, dateOfBirth: UByte) {
+    override suspend fun patchListPersonalDateOfBirth(id: Long, dateOfBirth: UShort) {
         val response = http.client.patch("$url/list-personal/date-of-birth") {
             contentType(ContentType.Application.OctetStream)
-            setBody(ByteArray(9).apply { writeLongLe(0, id); this[8] = dateOfBirth.toByte() })
+            setBody(ByteArray(10).apply { writeLongLe(0, id); writeShortLe(8, dateOfBirth.toShort()) })
         }
         if (!response.status.isSuccess()) {
             log.e { "[patchListPersonalDateOfBirth] ${response.status}" }

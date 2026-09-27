@@ -60,11 +60,6 @@ use crate::commands::serve::SecurityAddon;
         crate::user::list_personal::route::patch_list_personal_gender,
         crate::user::list_personal::route::patch_list_personal_first_name,
         crate::user::list_personal::route::patch_list_personal_last_name,
-        crate::user::list_user::route::list_user,
-        crate::user::list_user::route::post_list_user,
-        crate::user::list_user::route::put_list_user,
-        crate::user::list_user::route::patch_list_user_company_id,
-        crate::user::list_user::route::patch_list_user_user_type,
     ),
     modifiers(&SecurityAddon),
 )]

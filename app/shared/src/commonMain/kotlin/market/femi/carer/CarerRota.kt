@@ -56,7 +56,10 @@ import market.femi.State
 import market.femi.Timeline
 import market.femi.TimelineData
 import market.femi.models.CareListRotaShiftRef
+import market.femi.models.CareListShiftRef
+import market.femi.services.CareService
 import market.femi.services.LogService
+import market.femi.services.UserService
 import market.femi.services.createRealLogService
 import org.jetbrains.compose.resources.stringResource
 
@@ -68,6 +71,7 @@ fun clockOf(minute: Int): String =
 class CareRotaState(private val state: State) : ActiveShowState(load = { state.isWorking = it }) {
     private val log: LogService = createRealLogService("CareRotaState")
     var careGetRotas by mutableStateOf(CareListRotaShiftRef(ByteArray(0)))
+    var careListShift by mutableStateOf(CareListShiftRef(ByteArray(0)))
     var rows by mutableStateOf(0)
     val timelineDatas = mutableStateMapOf<Pair<Int, Int>, TimelineData>()
     var chosen by mutableStateOf<Pair<Int, Int>?>(null)
@@ -76,29 +80,27 @@ class CareRotaState(private val state: State) : ActiveShowState(load = { state.i
 
     fun getRota() {
         working(state.scope, log, ::getRota.name, requireShown = false, setWorking = { state.isWorking = it }) {
-            careGetRotas = state.care.listRotaShift()
+            val careListRota = state.care.listRota()
+            careGetRotas = state.care.listRotaShift(rotaId = careListRota.id(careListRota.size - 1).toLong(), ops = CareService.ListRotaShift.OPS_ROTA_ID_EQ)
+            careListShift = state.care.listShift()
             timelineDatas.clear()
             val rowUserIds = LongArray(careGetRotas.size)
             var rowCount = 0
             for (index in 0 until careGetRotas.size) {
                 val userId = careGetRotas.staffId(index)
-                var row = -1
-                for (candidate in 0 until rowCount) {
-                    if (rowUserIds[candidate] == userId.toLong()) {
-                        row = candidate
-                        break
-                    }
-                }
+                var row = (0 until rowCount).indexOfFirst { rowUserIds[it] == userId.toLong() }
                 if (row == -1) {
                     row = rowCount
                     rowUserIds[row] = userId.toLong()
                     rowCount++
-                    timelineDatas[row to 0] = TimelineData(id = "carer-$userId", endMs = 0, label = careGetRotas.userFirstName(index).orEmpty())
+                    val userListPersonal = state.user.listPersonal(userId = userId.toLong(), ops = UserService.ListPersonal.OPS_USER_ID_EQ)
+                    timelineDatas[row to 0] = TimelineData(id = "carer-$userId", endMs = 0, label = if (userListPersonal.size > 0) userListPersonal.firstName() else "")
                 }
+                val shift = (0 until careListShift.size).indexOfFirst { careListShift.id(it) == careGetRotas.shiftId(index) }
                 timelineDatas[row to minuteOf(careGetRotas.startTime(index)) * 60_000] = TimelineData(
                     id = "$userId-${careGetRotas.shiftId(index)}",
                     endMs = minuteOf(careGetRotas.endTime(index)) * 60_000,
-                    label = "${careGetRotas.shiftServiceUserId(index)}",
+                    label = "${careListShift.userId(shift)}",
                 )
             }
             rows = rowCount
@@ -168,7 +170,13 @@ fun CarerRota(state: State) {
                     var staffsRequired = 0
                     for (index in 0 until careGetRotas.size) {
                         if ("${careGetRotas.staffId(index)}-${careGetRotas.shiftId(index)}" == data.id) {
-                            staffsRequired = careGetRotas.shiftStaffsRequired(index)
+                            val careListShift = state.careApp.careRotaState.careListShift
+                            for (shift in 0 until careListShift.size) {
+                                if (careListShift.id(shift) == careGetRotas.shiftId(index)) {
+                                    staffsRequired = careListShift.staffsRequired(shift).toInt()
+                                    break
+                                }
+                            }
                             break
                         }
                     }

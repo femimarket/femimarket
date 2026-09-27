@@ -37,6 +37,7 @@ import market.femi.CareUserServiceUserAvailabilityRoute
 import market.femi.IsCareNeededThisDayRoute
 import market.femi.IsSameAsDayBeforeRoute
 import market.femi.State
+import market.femi.models.CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE
 import market.femi.models.dayLabel
 import market.femi.services.CareService
 
@@ -98,9 +99,10 @@ fun IsSameAsDayBefore(state: State, id: Long, slot: Int) {
                                 var from = 0
                                 var into = 0
                                 for (row in 0 until rows.size) {
-                                    if (rows.availability(row).toInt() == slot - 5 + meal) from = row
-                                    if (rows.availability(row).toInt() == slot + meal) into = row
+                                    if ((rows.availability(row) and CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot - 5 + meal) from = row
+                                    if ((rows.availability(row) and CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot + meal) into = row
                                 }
+                                state.care.patchListShiftAvailability(id = rows.id(into).toLong(), availability = (slot + meal).toUByte() or (rows.availability(from) and CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE))
                                 state.care.patchListShiftShiftType(id = rows.id(into).toLong(), shiftType = rows.shiftType(from))
                                 state.care.patchListShiftEarliestStart(id = rows.id(into).toLong(), earliestStart = rows.earliestStart(from))
                                 state.care.patchListShiftLatestStart(id = rows.id(into).toLong(), latestStart = rows.latestStart(from))

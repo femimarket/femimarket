@@ -51,7 +51,7 @@ pub(crate) async fn patch_list_personal_user_id(db_service: &impl DbService, id:
     }
 }
 
-pub(crate) async fn patch_list_personal_date_of_birth(db_service: &impl DbService, id: u64, date_of_birth: u8) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
+pub(crate) async fn patch_list_personal_date_of_birth(db_service: &impl DbService, id: u64, date_of_birth: u16) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
     match db_service.id::<UserListPersonal>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(mut personal) => {
             personal.date_of_birth = date_of_birth;

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalUuidApi::class)
+
 package market.femi.carer.users
 
 
@@ -44,17 +46,21 @@ import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
 import market.femi.CareUserIdRoute
 import market.femi.State
-import market.femi.models.UserListUserRef
+import market.femi.models.USER_LIST_ID_USER_TYPE_SERVICE_USER
+import market.femi.models.UserListPersonalRef
+import market.femi.services.UserService
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CareUserCreateUserName(state: State, id: Long?) {
-    var serviceUser by remember { mutableStateOf(UserListUserRef(ByteArray(0))) }
+    var userListPersonal by remember { mutableStateOf(UserListPersonalRef(ByteArray(0))) }
     LaunchedEffect(id) {
-        id?.let { serviceUser = state.user.getUser(it) }
+        id?.let { userListPersonal = state.user.listPersonal(userId = it, ops = UserService.ListPersonal.OPS_USER_ID_EQ) }
     }
-    var firstName by remember(serviceUser) { mutableStateOf(if (serviceUser.size > 0) serviceUser.firstName().orEmpty() else "") }
-    var lastName by remember(serviceUser) { mutableStateOf(if (serviceUser.size > 0) serviceUser.lastName().orEmpty() else "") }
+    var firstName by remember(userListPersonal) { mutableStateOf(if (userListPersonal.size > 0) userListPersonal.firstName() else "") }
+    var lastName by remember(userListPersonal) { mutableStateOf(if (userListPersonal.size > 0) userListPersonal.lastName() else "") }
     var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val create = {
@@ -62,7 +68,8 @@ fun CareUserCreateUserName(state: State, id: Long?) {
             working = true
             error = null
             try {
-                val user = state.user.createServiceUser(firstName, lastName)
+                val user = state.user.createListId(userType = USER_LIST_ID_USER_TYPE_SERVICE_USER, password = Uuid.random().toHexString())
+                state.user.createListPersonal(userId = user.id().toLong(), dateOfBirth = 0u, gender = 1u, firstName = firstName, lastName = lastName)
                 state.nav.backStack.add(CareUserIdRoute(user.id().toLong()))
             } catch (e: Exception) {
                 error = e.toString()

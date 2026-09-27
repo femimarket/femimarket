@@ -44,7 +44,7 @@ import market.femi.State
 import market.femi.WhatMaxLateMinsRoute
 import market.femi.models.CARE_LIST_SHIFT_GENDER_FEMALE
 import market.femi.models.CARE_LIST_SHIFT_GENDER_MALE
-import market.femi.models.CARE_LIST_SHIFT_RULE_UNSET
+import market.femi.models.CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE
 import market.femi.models.CareListShiftRef
 import market.femi.models.dayLabel
 import market.femi.models.genderLabel
@@ -61,7 +61,7 @@ private val genders = listOf(
 fun WhatGender(state: State, id: Long, slot: Int) {
     var shift by remember { mutableStateOf(CareListShiftRef(ByteArray(0))) }
     var index by remember { mutableIntStateOf(0) }
-    var answer by remember { mutableStateOf(CARE_LIST_SHIFT_RULE_UNSET) }
+    var answer by remember { mutableStateOf<UByte>(1u) }
     var expanded by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -71,7 +71,7 @@ fun WhatGender(state: State, id: Long, slot: Int) {
             val rows = state.care.listShift(userId = id, ops = CareService.ListShift.OPS_USER_ID_EQ)
             var at = 0
             for (row in 0 until rows.size) {
-                if (rows.availability(row).toInt() == slot) {
+                if ((rows.availability(row) and CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot) {
                     at = row
                     break
                 }
@@ -145,7 +145,7 @@ fun WhatGender(state: State, id: Long, slot: Int) {
                         DropdownMenuItem(
                             text = { Text("No preference") },
                             onClick = {
-                                answer = CARE_LIST_SHIFT_RULE_UNSET
+                                answer = 1u
                                 expanded = false
                             },
                         )
@@ -186,7 +186,7 @@ fun WhatGender(state: State, id: Long, slot: Int) {
                             working = true
                             error = null
                             try {
-                                answer = CARE_LIST_SHIFT_RULE_UNSET
+                                answer = 1u
                                 state.care.patchListShiftGender(id = shift.id(index).toLong(), gender = answer)
                                 state.nav.navigateTo(WhatMaxLateMinsRoute(id, slot))
                             } catch (e: Exception) {

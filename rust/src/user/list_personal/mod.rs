@@ -8,16 +8,23 @@ pub struct UserListPersonal {
     pub kind: u16,
     _header_pad: [u8; 6],
     pub user_id: u64,
-    pub date_of_birth: u8,
+    pub date_of_birth: u16,
     pub gender: u8,
     pub first_name: [u8; 12],
     pub last_name: [u8; 12],
-    _pad: [u8; 14],
+    _pad: [u8; 13],
 }
 
 impl UserListPersonal {
     pub const GENDER_FEMALE: u8 = 0;
     pub const GENDER_MALE: u8 = 1;
+
+    pub const DATE_OF_BIRTH_YEAR_FROM: u16 = 1900;
+    pub const SHIFT_DATE_OF_BIRTH_MONTH: u16 = 5;
+    pub const SHIFT_DATE_OF_BIRTH_YEAR: u16 = 9;
+    pub const MASK_DATE_OF_BIRTH_DAY: u16 = 0x1F;
+    pub const MASK_DATE_OF_BIRTH_MONTH: u16 = 0xF << Self::SHIFT_DATE_OF_BIRTH_MONTH;
+    pub const MASK_DATE_OF_BIRTH_YEAR: u16 = 0x7F << Self::SHIFT_DATE_OF_BIRTH_YEAR;
 
     pub const OP_NONE: u8 = 0;
     pub const OP_EQ: u8 = 1;

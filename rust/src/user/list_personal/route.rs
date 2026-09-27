@@ -218,14 +218,14 @@ pub(crate) async fn patch_list_personal_date_of_birth(
     body: Bytes,
 ) -> Result<axum::response::Response, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u8>();
+    let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u16>();
     if body.len() != expected_stride {
         let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
         span.record("status", 400).record("message", tracing::field::display(&message));
         return Err((StatusCode::BAD_REQUEST, message));
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
-    let date_of_birth: u8 = unsafe { std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8) };
+    let date_of_birth: u16 = unsafe { std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16) };
     crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may patch personals").await?;
     super::handle::patch_list_personal_date_of_birth(state.database.as_ref(), id, date_of_birth)
         .await

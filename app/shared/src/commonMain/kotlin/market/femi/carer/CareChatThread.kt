@@ -54,7 +54,9 @@ import femi.app.shared.generated.resources.care_chat_reply
 import femi.app.shared.generated.resources.care_chat_send
 import kotlinx.coroutines.launch
 import market.femi.State
-import market.femi.models.ChatListPostReplyRef
+import market.femi.models.ChatListBodyRef
+import market.femi.models.ChatListReplyRef
+import market.femi.services.ChatService
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -64,13 +66,15 @@ fun CareChatThread(state: State, id: Long?) {
     var error by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val loginRequestTitle = stringResource(Res.string.care_chat_login_request_title)
-    var replies by remember { mutableStateOf(ChatListPostReplyRef(ByteArray(0))) }
+    var replies by remember { mutableStateOf(ChatListReplyRef(ByteArray(0))) }
+    var chatListBody by remember { mutableStateOf(ChatListBodyRef(ByteArray(0))) }
     var replyingTo by remember { mutableStateOf<Long?>(null) }
     var reply by remember { mutableStateOf("") }
     LaunchedEffect(threadId) {
         try {
             val thread = threadId
-            replies = if (thread == null) ChatListPostReplyRef(ByteArray(0)) else state.chat.listPostReply(thread)
+            replies = if (thread == null) ChatListReplyRef(ByteArray(0)) else state.chat.listReply(postId = thread, ops = ChatService.ListReply.OPS_POST_ID_EQ)
+            chatListBody = state.chat.listBody()
         } catch (e: Exception) {
             state.log.e(e) { "[CareChatThread] ${e.message}" }
             error = e.toString()
@@ -122,7 +126,7 @@ fun CareChatThread(state: State, id: Long?) {
                         onClick = {
                             scope.launch {
                                 try {
-                                    threadId = state.chat.createPost(loginRequestTitle).id().toLong()
+                                    threadId = state.chat.createListPost(userId = state.user.user.id().toLong(), bodyId = state.chat.createListBody(loginRequestTitle).id().toLong()).id().toLong()
                                 } catch (e: Exception) {
                                     state.log.e(e) { "[CareChatThread] ${e.message}" }
                                     error = e.toString()
@@ -169,8 +173,7 @@ fun CareChatThread(state: State, id: Long?) {
                             }
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 ListItem(
-                                    headlineContent = { Text(replies.body(index)) },
-                                    supportingContent = { Text(replies.createdAt(index).toString()) },
+                                    headlineContent = { Text(chatListBody.text((0 until chatListBody.size).indexOfFirst { chatListBody.id(it) == replies.bodyId(index) })) },
                                 )
                             }
                         }
@@ -191,10 +194,11 @@ fun CareChatThread(state: State, id: Long?) {
                                         scope.launch {
                                             try {
                                                 threadId?.let { sent ->
-                                                    state.chat.createReply(sent, reply)
+                                                    state.chat.createListReply(postId = sent, userId = state.user.user.id().toLong(), bodyId = state.chat.createListBody(reply).id().toLong())
                                                     reply = ""
                                                     replyingTo = null
-                                                    replies = state.chat.listPostReply(sent)
+                                                    replies = state.chat.listReply(postId = sent, ops = ChatService.ListReply.OPS_POST_ID_EQ)
+                                                    chatListBody = state.chat.listBody()
                                                 }
                                             } catch (e: Exception) {
                                                 state.log.e(e) { "[CareChatThread] ${e.message}" }

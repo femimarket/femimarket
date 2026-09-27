@@ -39,7 +39,7 @@ import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
 import market.femi.State
 import market.femi.WhatGenderRoute
-import market.femi.models.CARE_LIST_SHIFT_RULE_UNSET
+import market.femi.models.CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE
 import market.femi.models.CareListShiftRef
 import market.femi.models.dayLabel
 import market.femi.models.mealLabel
@@ -59,7 +59,7 @@ fun WhatStaffsRequired(state: State, id: Long, slot: Int) {
             val rows = state.care.listShift(userId = id, ops = CareService.ListShift.OPS_USER_ID_EQ)
             var at = 0
             for (row in 0 until rows.size) {
-                if (rows.availability(row).toInt() == slot) {
+                if ((rows.availability(row) and CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot) {
                     at = row
                     break
                 }
@@ -128,7 +128,7 @@ fun WhatStaffsRequired(state: State, id: Long, slot: Int) {
                             working = true
                             error = null
                             try {
-                                state.care.patchListShiftStaffsRequired(id = shift.id(index).toLong(), staffsRequired = answer.toUByteOrNull() ?: CARE_LIST_SHIFT_RULE_UNSET)
+                                state.care.patchListShiftStaffsRequired(id = shift.id(index).toLong(), staffsRequired = answer.toUByte())
                                 state.nav.navigateTo(WhatGenderRoute(id, slot))
                             } catch (e: Exception) {
                                 error = e.toString()

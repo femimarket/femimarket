@@ -10,5 +10,4 @@ pub fn route() -> Router<AppState> {
         .merge(super::list_org::route::route())
         .merge(super::list_org_link::route::route())
         .merge(super::list_personal::route::route())
-        .merge(super::list_user::route::route())
 }

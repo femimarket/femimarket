@@ -39,18 +39,22 @@ import femi.app.shared.generated.resources.care_chat_start_chat
 import femi.app.shared.generated.resources.care_nav_chat
 import market.femi.Footer
 import market.femi.State
-import market.femi.models.ChatListUserPostRef
+import market.femi.models.ChatListBodyRef
+import market.femi.models.ChatListPostRef
+import market.femi.services.ChatService
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CareChatList(state: State) {
-    var posts by remember { mutableStateOf(ChatListUserPostRef(ByteArray(0))) }
+    var posts by remember { mutableStateOf(ChatListPostRef(ByteArray(0))) }
+    var chatListBody by remember { mutableStateOf(ChatListBodyRef(ByteArray(0))) }
     var error by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         try {
-            posts = state.chat.listUserPost(state.user.user.id().toLong())
+            posts = state.chat.listPost(userId = state.user.user.id().toLong(), ops = ChatService.ListPost.OPS_USER_ID_EQ)
+            chatListBody = state.chat.listBody()
         } catch (e: Exception) {
             state.log.e(e) { "[CareChatList] ${e.message}" }
             error = e.toString()
@@ -107,7 +111,7 @@ fun CareChatList(state: State) {
             else -> LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
                 items(posts.size) { index ->
                     ListItem(
-                        headlineContent = { Text(posts.body(index)) },
+                        headlineContent = { Text(chatListBody.text((0 until chatListBody.size).indexOfFirst { chatListBody.id(it) == posts.bodyId(index) })) },
                         modifier = Modifier.clickable { state.nav.openCareChatThread(posts.id(index).toLong()) },
                     )
                 }

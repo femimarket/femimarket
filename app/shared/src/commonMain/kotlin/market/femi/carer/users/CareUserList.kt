@@ -47,23 +47,34 @@ import androidx.window.core.layout.WindowSizeClass
 import market.femi.CareUserCreateUserNameRoute
 import market.femi.CareUserIdRoute
 import market.femi.State
-import market.femi.models.UserListUserRef
+import market.femi.models.USER_LIST_ID_USER_TYPE_CANDIDATE
+import market.femi.models.USER_LIST_ID_USER_TYPE_COMPANY
+import market.femi.models.USER_LIST_ID_USER_TYPE_SERVICE_USER
+import market.femi.models.USER_LIST_ID_USER_TYPE_STAFF
+import market.femi.models.UserListIdRef
+import market.femi.models.UserListPersonalRef
+import market.femi.services.UserService
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CareUserList(state: State) {
     val tabs = listOf("Service users", "Staff", "Candidates", "Companies")
     var tab by remember { mutableIntStateOf(0) }
-    var users by remember { mutableStateOf(UserListUserRef(ByteArray(0))) }
+    var users by remember { mutableStateOf(UserListIdRef(ByteArray(0))) }
+    var userListPersonal by remember { mutableStateOf(UserListPersonalRef(ByteArray(0))) }
     LaunchedEffect(tab) {
-        users = UserListUserRef(ByteArray(0))
+        users = UserListIdRef(ByteArray(0))
         try {
-            users = when (tab) {
-                0 -> state.user.listServiceUser()
-                1 -> state.user.listStaff()
-                2 -> state.user.listCandidate()
-                else -> state.user.listCompany()
-            }
+            users = state.user.listId(
+                userType = when (tab) {
+                    0 -> USER_LIST_ID_USER_TYPE_SERVICE_USER
+                    1 -> USER_LIST_ID_USER_TYPE_STAFF
+                    2 -> USER_LIST_ID_USER_TYPE_CANDIDATE
+                    else -> USER_LIST_ID_USER_TYPE_COMPANY
+                },
+                ops = UserService.ListId.OPS_USER_TYPE_EQ,
+            )
+            userListPersonal = state.user.listPersonal()
         } catch (e: Exception) {
             state.log.e(e) { "[CareUserList] ${tabs[tab].lowercase()} load failed: ${e.message}" }
         }
@@ -114,6 +125,7 @@ fun CareUserList(state: State) {
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     for (index in 0 until users.size) {
+                        val personal = (0 until userListPersonal.size).indexOfFirst { userListPersonal.userId(it) == users.id(index) }
                         ListItem(
                             overlineContent = {
                                 Text(
@@ -125,7 +137,7 @@ fun CareUserList(state: State) {
                                     },
                                 )
                             },
-                            headlineContent = { Text(listOfNotNull(users.firstName(index), users.lastName(index)).joinToString(" ")) },
+                            headlineContent = { Text(if (personal == -1) "" else "${userListPersonal.firstName(personal)} ${userListPersonal.lastName(personal)}") },
                             leadingContent = { Icon(Icons.Filled.Person, contentDescription = null) },
                             trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),

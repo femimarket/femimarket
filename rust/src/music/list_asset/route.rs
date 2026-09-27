@@ -1,10 +1,12 @@
 use axum::body::Bytes;
-use axum::extract::State;
+use axum::extract::{Multipart, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::Router;
 use axum_extra::headers::authorization::Bearer;
 use axum_extra::headers::Authorization;
 use axum_extra::TypedHeader;
+use futures::TryStreamExt;
+use tokio::io::AsyncReadExt;
 
 use crate::commands::serve::AppState;
 use crate::music::list_asset::MusicListAsset;
@@ -69,13 +71,14 @@ pub(crate) async fn list_asset(
     path = "/list-asset",
     tag = "music",
     security(("bearer" = [])),
-    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
+    request_body(content = Vec<u8>, content_type = "multipart/form-data"),
     responses((status = OK, body = Vec<u8>, content_type = "application/octet-stream"), (status = BAD_REQUEST, body = String), (status = UNAUTHORIZED, body = String), (status = FORBIDDEN, body = String)),
 )]
 #[tracing::instrument(
     skip_all,
     fields(
         user = tracing::field::Empty,
+        file = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
     ),
@@ -83,26 +86,66 @@ pub(crate) async fn list_asset(
 pub(crate) async fn post_list_asset(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
-    body: Bytes,
+    mut multipart: Multipart,
 ) -> Result<axum::response::Response, (StatusCode, String)> {
     let span = tracing::Span::current();
-    let expected_stride = std::mem::size_of::<MusicListAsset>();
-    if body.len() != expected_stride {
-        let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
-        span.record("status", 400).record("message", tracing::field::display(&message));
-        return Err((StatusCode::BAD_REQUEST, message));
-    }
-    let music_list_asset: MusicListAsset = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const MusicListAsset) };
     crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,"only management may create assets").await?;
-    let asset = super::handle::post_list_asset(state.database.as_ref(), music_list_asset)
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", tracing::field::display(&error));
-            (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
-        })?;
-    span.record("status", 200);
-    let bytes = unsafe { std::slice::from_raw_parts(&asset as *const MusicListAsset as *const u8, std::mem::size_of::<MusicListAsset>()) };
-    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+    let mut record: Option<MusicListAsset> = None;
+    while let Ok(Some(field)) = multipart.next_field().await {
+        if field.name() == Some("record") {
+            let body = field.bytes().await.map_err(|error| {
+                span.record("status", 400).record("message", tracing::field::display(&error));
+                (StatusCode::BAD_REQUEST, error.to_string())
+            })?;
+            let expected_stride = std::mem::size_of::<MusicListAsset>();
+            if body.len() != expected_stride {
+                let message = format!("PAYLOAD_SIZE_MISMATCH: Expected exact {expected_stride} byte stride, got {}", body.len());
+                span.record("status", 400).record("message", tracing::field::display(&message));
+                return Err((StatusCode::BAD_REQUEST, message));
+            }
+            record = Some(unsafe { std::ptr::read_unaligned(body.as_ptr() as *const MusicListAsset) });
+        } else if field.name() == Some("file") {
+            let music_list_asset = record.ok_or_else(|| {
+                span.record("status", 400).record("message", "the 'record' part must come before the 'file' part");
+                (StatusCode::BAD_REQUEST, "the 'record' part must come before the 'file' part".to_string())
+            })?;
+            let name = field.file_name().ok_or_else(|| {
+                span.record("status", 400).record("message", "the 'file' part has no filename");
+                (StatusCode::BAD_REQUEST, "the 'file' part has no filename".to_string())
+            })?.to_string();
+            span.record("file", tracing::field::display(&name));
+            let mut reader = tokio_util::io::StreamReader::new(field.map_err(std::io::Error::other));
+            let mut head = Vec::new();
+            (&mut reader).take(8192).read_to_end(&mut head).await.map_err(|error| {
+                span.record("status", 400).record("message", tracing::field::display(&error));
+                (StatusCode::BAD_REQUEST, error.to_string())
+            })?;
+            let kind = infer::get(&head);
+            let matches = match music_list_asset.asset_type {
+                MusicListAsset::ASSET_TYPE_SONG => kind.map(|kind| kind.mime_type()) == Some("audio/mpeg"),
+                MusicListAsset::ASSET_TYPE_INSTRUMENTAL => kind.map(|kind| kind.matcher_type()) == Some(infer::MatcherType::Audio),
+                MusicListAsset::ASSET_TYPE_FRONT_COVER | MusicListAsset::ASSET_TYPE_PROTAGONIST | MusicListAsset::ASSET_TYPE_SCENE => kind.map(|kind| kind.matcher_type()) == Some(infer::MatcherType::Image),
+                MusicListAsset::ASSET_TYPE_VIDEO => kind.map(|kind| kind.matcher_type()) == Some(infer::MatcherType::Video),
+                _ => false,
+            };
+            if !matches {
+                let message = format!("'{name}' does not match asset type {}", music_list_asset.asset_type);
+                span.record("status", 400).record("message", tracing::field::display(&message));
+                return Err((StatusCode::BAD_REQUEST, message));
+            }
+            let asset = super::handle::post_list_asset(state.database.as_ref(), &state.fs_url, music_list_asset, name.clone(), head.as_slice().chain(reader))
+                .await
+                .map_err(|error| {
+                    span.record("status", 500).record("message", tracing::field::display(&error));
+                    (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+                })?;
+            span.record("status", 200);
+            let bytes = unsafe { std::slice::from_raw_parts(&asset as *const MusicListAsset as *const u8, std::mem::size_of::<MusicListAsset>()) };
+            return Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())));
+        }
+    }
+    span.record("status", 400).record("message", "no 'file' field in the form");
+    Err((StatusCode::BAD_REQUEST, "no 'file' field in the form".to_string()))
 }
 
 #[utoipa::path(

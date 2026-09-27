@@ -40,6 +40,10 @@ enum Command {
         postgres_datadir: std::path::PathBuf,
         #[arg(long, env = "FRPC_DIR")]
         frpc_dir: std::path::PathBuf,
+        #[arg(long, env = "WEIGHT_SOLVER_MAX_SECONDS")]
+        weight_solver_max_seconds: i32,
+        #[arg(long, env = "WEIGHT_SOLVER_WORKERS")]
+        weight_solver_workers: i32,
     },
     InitGeo {
         #[arg(long, env = "DATABASE_DIR")]
@@ -88,6 +92,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             php_fpm,
             postgres_datadir,
             frpc_dir,
+            weight_solver_max_seconds,
+            weight_solver_workers,
         } => {
             rust::commands::serve::command::serve(
                 rust::file::FileDbService::new(&database_dir).await?,
@@ -102,6 +108,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 &php_fpm,
                 &postgres_datadir,
                 &frpc_dir,
+                weight_solver_max_seconds,
+                weight_solver_workers,
             )
             .await
         }

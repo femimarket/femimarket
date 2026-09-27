@@ -46,19 +46,31 @@ import market.femi.CareUserCreateUserNameRoute
 import market.femi.CareUserDateOfBirthRoute
 import market.femi.IsCareNeededThisDayRoute
 import market.femi.State
-import market.femi.models.UserListUserRef
+import kotlinx.datetime.LocalDate
+import market.femi.models.USER_LIST_PERSONAL_DATE_OF_BIRTH_YEAR_FROM
+import market.femi.models.USER_LIST_PERSONAL_MASK_DATE_OF_BIRTH_DAY
+import market.femi.models.USER_LIST_PERSONAL_MASK_DATE_OF_BIRTH_MONTH
+import market.femi.models.USER_LIST_PERSONAL_MASK_DATE_OF_BIRTH_YEAR
+import market.femi.models.USER_LIST_PERSONAL_SHIFT_DATE_OF_BIRTH_MONTH
+import market.femi.models.USER_LIST_PERSONAL_SHIFT_DATE_OF_BIRTH_YEAR
+import market.femi.models.UserListIdRef
+import market.femi.models.UserListPersonalRef
+import market.femi.services.UserService
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CareUserId(state: State, id: Long) {
-    var serviceUser by remember { mutableStateOf(UserListUserRef(ByteArray(0))) }
+    var serviceUser by remember { mutableStateOf(UserListIdRef(ByteArray(0))) }
+    var userListPersonal by remember { mutableStateOf(UserListPersonalRef(ByteArray(0))) }
     LaunchedEffect(id) {
-        serviceUser = state.user.getUser(id)
+        serviceUser = state.user.listId(id = id, ops = UserService.ListId.OPS_ID_EQ)
+        userListPersonal =
+            state.user.listPersonal(userId = id, ops = UserService.ListPersonal.OPS_USER_ID_EQ)
     }
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { if (serviceUser.size > 0) Text(listOfNotNull(serviceUser.firstName(), serviceUser.lastName()).joinToString(" ") + " - CareUserId.kt", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { if (userListPersonal.size > 0) Text("${userListPersonal.firstName()} ${userListPersonal.lastName()} - CareUserId.kt", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 subtitle = { Text("Their profile, section by section") },
                 navigationIcon = {
                     IconButton(onClick = { state.nav.goBack() }) {
@@ -87,47 +99,104 @@ fun CareUserId(state: State, id: Long) {
                 val it = serviceUser
                 ListItem(
                     overlineContent = { Text("Name") },
-                    headlineContent = { Text(listOfNotNull(it.firstName(), it.lastName()).joinToString(" ")) },
+                    headlineContent = { Text(if (userListPersonal.size > 0) "${userListPersonal.firstName()} ${userListPersonal.lastName()}" else "") },
                     leadingContent = { Icon(Icons.Filled.Person, contentDescription = null) },
-                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                    trailingContent = {
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null
+                        )
+                    },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     tonalElevation = 1.dp,
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable { state.nav.backStack.add(CareUserCreateUserNameRoute(it.id().toLong())) },
+                        .clickable {
+                            state.nav.backStack.add(
+                                CareUserCreateUserNameRoute(
+                                    it.id().toLong()
+                                )
+                            )
+                        },
                 )
                 ListItem(
                     overlineContent = { Text("Date of birth") },
-                    headlineContent = { Text(it.dateOfBirth()?.toString() ?: "Not set") },
+                    headlineContent = {
+                        Text(
+                            if (userListPersonal.size == 0 || userListPersonal.dateOfBirth().toInt() == 0) "Not set" else LocalDate(
+                                USER_LIST_PERSONAL_DATE_OF_BIRTH_YEAR_FROM + ((userListPersonal.dateOfBirth() and USER_LIST_PERSONAL_MASK_DATE_OF_BIRTH_YEAR).toInt() shr USER_LIST_PERSONAL_SHIFT_DATE_OF_BIRTH_YEAR),
+                                (userListPersonal.dateOfBirth() and USER_LIST_PERSONAL_MASK_DATE_OF_BIRTH_MONTH).toInt() shr USER_LIST_PERSONAL_SHIFT_DATE_OF_BIRTH_MONTH,
+                                (userListPersonal.dateOfBirth() and USER_LIST_PERSONAL_MASK_DATE_OF_BIRTH_DAY).toInt(),
+                            ).toString()
+                        )
+                    },
                     leadingContent = { Icon(Icons.Filled.Cake, contentDescription = null) },
-                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                    trailingContent = {
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null
+                        )
+                    },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     tonalElevation = 1.dp,
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable { state.nav.backStack.add(CareUserDateOfBirthRoute(it.id().toLong())) },
+                        .clickable {
+                            state.nav.backStack.add(
+                                CareUserDateOfBirthRoute(
+                                    it.id().toLong()
+                                )
+                            )
+                        },
                 )
                 ListItem(
                     overlineContent = { Text("Availability") },
                     headlineContent = { Text("When they can be seen") },
-                    leadingContent = { Icon(Icons.Filled.CalendarMonth, contentDescription = null) },
-                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                    leadingContent = {
+                        Icon(
+                            Icons.Filled.CalendarMonth,
+                            contentDescription = null
+                        )
+                    },
+                    trailingContent = {
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null
+                        )
+                    },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     tonalElevation = 1.dp,
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable { state.nav.backStack.add(CareUserServiceUserAvailabilityRoute(it.id().toLong())) },
+                        .clickable {
+                            state.nav.backStack.add(
+                                CareUserServiceUserAvailabilityRoute(
+                                    it.id().toLong()
+                                )
+                            )
+                        },
                 )
                 ListItem(
                     overlineContent = { Text("Shift Wizard") },
                     headlineContent = { Text("Set the week up one question at a time") },
                     leadingContent = { Icon(Icons.Filled.AutoAwesome, contentDescription = null) },
-                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                    trailingContent = {
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null
+                        )
+                    },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     tonalElevation = 1.dp,
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable { state.nav.backStack.add(IsCareNeededThisDayRoute(it.id().toLong(), 0)) },
+                        .clickable {
+                            state.nav.backStack.add(
+                                IsCareNeededThisDayRoute(
+                                    it.id().toLong(), 0
+                                )
+                            )
+                        },
                 )
             }
         }

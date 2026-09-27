@@ -39,7 +39,7 @@ import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
 import market.femi.State
 import market.femi.WhatWeightRoute
-import market.femi.models.CARE_LIST_SHIFT_TIME_UNSET
+import market.femi.models.CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE
 import market.femi.models.CareListShiftRef
 import market.femi.models.dayLabel
 import market.femi.models.mealLabel
@@ -50,7 +50,7 @@ import market.femi.services.CareService
 fun WhatPermissionedTo(state: State, id: Long, slot: Int) {
     var shift by remember { mutableStateOf(CareListShiftRef(ByteArray(0))) }
     var index by remember { mutableIntStateOf(0) }
-    var answer by remember { mutableStateOf(CARE_LIST_SHIFT_TIME_UNSET) }
+    var answer by remember { mutableStateOf<UShort>(0u) }
     var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(id, slot) {
@@ -59,7 +59,7 @@ fun WhatPermissionedTo(state: State, id: Long, slot: Int) {
             val rows = state.care.listShift(userId = id, ops = CareService.ListShift.OPS_USER_ID_EQ)
             var at = 0
             for (row in 0 until rows.size) {
-                if (rows.availabilityHas(row, slot)) {
+                if ((rows.availability(row) and CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot) {
                     at = row
                     break
                 }
@@ -148,7 +148,7 @@ fun WhatPermissionedTo(state: State, id: Long, slot: Int) {
                             working = true
                             error = null
                             try {
-                                answer = CARE_LIST_SHIFT_TIME_UNSET
+                                answer = 0u
                                 state.care.patchListShiftPermissionedTo(id = shift.id(index).toLong(), permissionedTo = answer)
                                 state.nav.navigateTo(WhatWeightRoute(id, slot))
                             } catch (e: Exception) {

@@ -17,6 +17,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import market.femi.models.CareListRotaShiftRef
+import market.femi.models.CareSolveRotaRef
 import market.femi.models.CareListMyRotaShiftRef
 import market.femi.models.CareListRotaRef
 import market.femi.models.CareListHolidayRef
@@ -56,7 +57,7 @@ data class CandidateName(
 
 interface CareService {
     suspend fun listNearbyShift(postcode: String, min: Int, max: Int): String
-    suspend fun solveRota(availability: ByteArray): CareListShiftRef
+    suspend fun solveRota(id: Long, availability: ULong): CareListRotaShiftRef
     object ListRotaShift {
         const val OPS_ID_EQ: ULong = 0x1uL
         const val OPS_ID_GT: ULong = 0x2uL
@@ -524,16 +525,16 @@ class RealCareService(
         return response.bodyAsText()
     }
 
-    override suspend fun solveRota(availability: ByteArray): CareListShiftRef {
+    override suspend fun solveRota(id: Long, availability: ULong): CareListRotaShiftRef {
         val response = http.client.post("$url/solve-rota") {
             contentType(ContentType.Application.OctetStream)
-            setBody(availability)
+            setBody(CareSolveRotaRef().apply { populate(id.toULong(), availability) }.bytes)
         }
         if (!response.status.isSuccess()) {
             log.e { "[solveRota] ${response.status}" }
             error("[solveRota] ${response.status}")
         }
-        return CareListShiftRef(response.readRawBytes())
+        return CareListRotaShiftRef(response.readRawBytes())
     }
 
     override suspend fun listRota(

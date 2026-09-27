@@ -57,18 +57,18 @@ import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
 import market.femi.CareUserServiceUserShiftRoute
 import market.femi.State
+import market.femi.models.CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE
 import market.femi.models.CARE_LIST_SHIFT_RECORD_STRIDE
-import market.femi.models.CARE_LIST_SHIFT_STATUS_FALSE
-import market.femi.models.CARE_LIST_SHIFT_STATUS_TRUE
 import market.femi.models.CareListShiftRef
-import market.femi.models.UserListUserRef
+import market.femi.models.UserListPersonalRef
 import market.femi.models.availabilityLabel
 import market.femi.services.CareService
+import market.femi.services.UserService
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun CareUserServiceUserAvailability(state: State, id: Long) {
-    var serviceUser by remember { mutableStateOf(UserListUserRef(ByteArray(0))) }
+    var userListPersonal by remember { mutableStateOf(UserListPersonalRef(ByteArray(0))) }
     var shifts by remember { mutableStateOf(CareListShiftRef(ByteArray(0))) }
     var draftShifts by remember { mutableStateOf(CareListShiftRef(ByteArray(0))) }
     var reason by remember { mutableStateOf("") }
@@ -76,7 +76,7 @@ fun CareUserServiceUserAvailability(state: State, id: Long) {
     var slotMenu by remember { mutableStateOf<UByte?>(null) }
     var rev by remember { mutableIntStateOf(0) }
     LaunchedEffect(id) {
-        serviceUser = state.user.getUser(id)
+        userListPersonal = state.user.listPersonal(userId = id, ops = UserService.ListPersonal.OPS_USER_ID_EQ)
         val shiftRef = state.care.listShift(userId = id, ops = CareService.ListShift.OPS_USER_ID_EQ)
         shifts = shiftRef
         draftShifts = CareListShiftRef(shiftRef.bytes.copyOf())
@@ -84,7 +84,7 @@ fun CareUserServiceUserAvailability(state: State, id: Long) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { if (serviceUser.size > 0) Text("${listOfNotNull(serviceUser.firstName(), serviceUser.lastName()).joinToString(" ")}'s Availability - CareUserServiceUserAvailability.kt", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { if (userListPersonal.size > 0) Text("${userListPersonal.firstName()} ${userListPersonal.lastName()}'s Availability - CareUserServiceUserAvailability.kt", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = { state.nav.goBack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -158,13 +158,13 @@ fun CareUserServiceUserAvailability(state: State, id: Long) {
                                         .height(32.dp)
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(
-                                            if (draftShifts.status(index) == CARE_LIST_SHIFT_STATUS_TRUE) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest
+                                            if ((draftShifts.availability(index) and CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE).toInt() == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest
                                         )
                                         .combinedClickable(
                                             onClick = {
                                                 draftShifts.write(
                                                     index,
-                                                    status = if (draftShifts.status(index) == CARE_LIST_SHIFT_STATUS_TRUE) CARE_LIST_SHIFT_STATUS_FALSE else CARE_LIST_SHIFT_STATUS_TRUE,
+                                                    availability = draftShifts.availability(index) xor CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE,
                                                 )
                                                 rev++
                                             },
@@ -265,6 +265,7 @@ fun CareUserServiceUserAvailability(state: State, id: Long) {
                                     }
                                 }
                                 if (!changed) continue
+                                state.care.patchListShiftAvailability(id = draftShifts.id(index).toLong(), availability = draftShifts.availability(index))
                                 state.care.patchListShiftShiftType(id = draftShifts.id(index).toLong(), shiftType = draftShifts.shiftType(index))
                                 state.care.patchListShiftEarliestStart(id = draftShifts.id(index).toLong(), earliestStart = draftShifts.earliestStart(index))
                                 state.care.patchListShiftLatestStart(id = draftShifts.id(index).toLong(), latestStart = draftShifts.latestStart(index))

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalUuidApi::class)
+
 package market.femi
 
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +33,11 @@ import femi.app.shared.generated.resources.care_login_password
 import io.ktor.client.plugins.auth.authProviders
 import io.ktor.client.plugins.auth.providers.BearerAuthProvider
 import kotlinx.coroutines.launch
-import market.femi.models.UserListUserRef
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
+import market.femi.models.USER_LIST_ID_USER_TYPE_CANDIDATE
+import market.femi.models.UserListIdRef
+import market.femi.services.UserService
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -48,10 +54,10 @@ fun Login(state: State) {
     ) {
         LaunchedEffect(Unit) {
             try {
-                state.user.user = if (state.kv.password.isEmpty()) UserListUserRef(ByteArray(0)) else state.user.getMe()
+                state.user.user = if (state.kv.password.isEmpty()) UserListIdRef(ByteArray(0)) else state.user.listId(password = state.kv.password, ops = UserService.ListId.OPS_PASSWORD_EQ)
             } catch (e: Exception) {
                 state.log.e(e) { "[Login] login check failed: ${e.message}" }
-                state.user.user = UserListUserRef(ByteArray(0))
+                state.user.user = UserListIdRef(ByteArray(0))
             }
         }
         Text(
@@ -68,7 +74,7 @@ fun Login(state: State) {
                     state.kv.username = ""
                     state.kv.password = ""
                     state.http.client.authProviders.filterIsInstance<BearerAuthProvider>().forEach { it.clearToken() }
-                    state.user.user = UserListUserRef(ByteArray(0))
+                    state.user.user = UserListIdRef(ByteArray(0))
                 }
             }) {
                 Text("Log out")
@@ -81,7 +87,9 @@ fun Login(state: State) {
                 onClick = {
                     state.scope.launch {
                         try {
-                            state.user.loginAnonymously()
+                            state.kv.password = Uuid.random().toHexString()
+                            state.http.client.authProviders.filterIsInstance<BearerAuthProvider>().forEach { it.clearToken() }
+                            state.user.user = state.user.createListId(userType = USER_LIST_ID_USER_TYPE_CANDIDATE, password = state.kv.password)
                         } catch (e: Exception) {
                             state.log.e(e) { "[Login] ${e.message}" }
                             loginError.value = e.toString()
@@ -107,7 +115,7 @@ fun Login(state: State) {
                                     try {
                                         state.kv.password = password.value
                                         state.http.client.authProviders.filterIsInstance<BearerAuthProvider>().forEach { it.clearToken() }
-                                        state.user.user = state.user.getMe()
+                                        state.user.user = state.user.listId(password = state.kv.password, ops = UserService.ListId.OPS_PASSWORD_EQ)
                                         if (state.user.user.size == 0) error("no user with this password")
                                         showLogin.value = false
                                     } catch (e: Exception) {

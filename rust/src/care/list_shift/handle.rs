@@ -1,238 +1,109 @@
 use crate::db_service::DbService;
 use crate::id_service::IdService;
 
-use crate::care::list_shift::{CareListShift, KIND_CARE_LIST_SHIFT};
-use crate::user::list_user::{UserListUser, KIND_USER_LIST_USER};
+use crate::care::list_rota_shift::{CareListRotaShift, KIND_CARE_LIST_ROTA_SHIFT};
 
-pub(crate) async fn list_shift(user_db_service: &impl DbService, shift_db_service: &impl DbService, company_id: u64, wanted: &CareListShift, ops: u64) -> Result<Vec<CareListShift>, Box<dyn std::error::Error + Send + Sync>> {
-    let mut found_users = unsafe { Box::<[std::mem::MaybeUninit<UserListUser>; 1000]>::new_uninit().assume_init() };
-    let user_count = user_db_service
-        .filter1000(KIND_USER_LIST_USER, |user: &UserListUser| user.company_id == company_id, &mut found_users)
-        .await
-        .map_err(|error| format!("{error:?}"))?;
-    let user_ids = found_users[..user_count].iter().map(|user| unsafe { user.assume_init_read() }.id).collect::<Vec<_>>();
-    let mut found = unsafe { Box::<[std::mem::MaybeUninit<CareListShift>; 1000]>::new_uninit().assume_init() };
-    let count = shift_db_service
+pub(crate) async fn list_rota_shift(db_service: &impl DbService, wanted: &CareListRotaShift, ops: u64) -> Result<Vec<CareListRotaShift>, Box<dyn std::error::Error + Send + Sync>> {
+    let mut found = unsafe { Box::<[std::mem::MaybeUninit<CareListRotaShift>; 1000]>::new_uninit().assume_init() };
+    let count = db_service
         .filter1000(
-            KIND_CARE_LIST_SHIFT,
-            |shift: &CareListShift| {
-                user_ids.contains(&shift.user_id)
-                    && shift.passes_filter(wanted, ops)
+            KIND_CARE_LIST_ROTA_SHIFT,
+            |rota_shift: &CareListRotaShift| {
+                rota_shift.passes_filter(wanted, ops)
             },
             &mut found,
         )
         .await
         .map_err(|error| format!("{error:?}"))?;
-    Ok(found[..count].iter().map(|shift| unsafe { shift.assume_init_read() }).collect())
+    Ok(found[..count].iter().map(|rota_shift| unsafe { rota_shift.assume_init_read() }).collect())
 }
 
-pub(crate) async fn get_list_shift(db_service: &impl DbService, id: u64) -> Result<Option<CareListShift>, Box<dyn std::error::Error + Send + Sync>> {
-    Ok(db_service.id::<CareListShift>(id).await.map_err(|error| format!("{error:?}"))?)
+pub(crate) async fn get_list_rota_shift(db_service: &impl DbService, id: u64) -> Result<Option<CareListRotaShift>, Box<dyn std::error::Error + Send + Sync>> {
+    Ok(db_service.id::<CareListRotaShift>(id).await.map_err(|error| format!("{error:?}"))?)
 }
 
-pub(crate) async fn post_list_shift(db_service: &(impl DbService + IdService), body: CareListShift) -> Result<CareListShift, Box<dyn std::error::Error + Send + Sync>> {
+pub(crate) async fn post_list_rota_shift(db_service: &(impl DbService + IdService), body: CareListRotaShift) -> Result<CareListRotaShift, Box<dyn std::error::Error + Send + Sync>> {
     let next_id = db_service.next_id().await;
-    let mut shift = body;
-    shift.id = next_id.id();
-    shift.kind = u16::from(KIND_CARE_LIST_SHIFT);
-    db_service.create_with_id(unsafe { std::slice::from_raw_parts((&shift as *const CareListShift) as *const u8, std::mem::size_of::<CareListShift>()) }).await.map_err(|error| format!("{error:?}"))?;
+    let mut rota_shift = body;
+    rota_shift.id = next_id.id();
+    rota_shift.kind = u16::from(KIND_CARE_LIST_ROTA_SHIFT);
+    db_service.create_with_id(unsafe { std::slice::from_raw_parts((&rota_shift as *const CareListRotaShift) as *const u8, std::mem::size_of::<CareListRotaShift>()) }).await.map_err(|error| format!("{error:?}"))?;
     next_id.commit();
-    Ok(shift)
+    Ok(rota_shift)
 }
 
-pub(crate) async fn put_list_shift(db_service: &impl DbService, body: CareListShift) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<CareListShift>(body.id).await.map_err(|error| format!("{error:?}"))? {
+pub(crate) async fn put_list_rota_shift(db_service: &impl DbService, body: CareListRotaShift) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
+    match db_service.id::<CareListRotaShift>(body.id).await.map_err(|error| format!("{error:?}"))? {
         Some(_) => {
-            let mut shift = body;
-            shift.kind = u16::from(KIND_CARE_LIST_SHIFT);
-            db_service.update_with_id(shift.id, unsafe { std::slice::from_raw_parts((&shift as *const CareListShift) as *const u8, std::mem::size_of::<CareListShift>()) }).await.map_err(|error| format!("{error:?}"))?;
+            let mut rota_shift = body;
+            rota_shift.kind = u16::from(KIND_CARE_LIST_ROTA_SHIFT);
+            db_service.update_with_id(rota_shift.id, unsafe { std::slice::from_raw_parts((&rota_shift as *const CareListRotaShift) as *const u8, std::mem::size_of::<CareListRotaShift>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
         None => Ok(None),
     }
 }
 
-pub(crate) async fn patch_list_shift_user_id(db_service: &impl DbService, id: u64, user_id: u64) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<CareListShift>(id).await.map_err(|error| format!("{error:?}"))? {
-        Some(mut shift) => {
-            shift.user_id = user_id;
-            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&shift as *const CareListShift) as *const u8, std::mem::size_of::<CareListShift>()) }).await.map_err(|error| format!("{error:?}"))?;
+pub(crate) async fn patch_list_rota_shift_rota_id(db_service: &impl DbService, id: u64, rota_id: u64) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
+    match db_service.id::<CareListRotaShift>(id).await.map_err(|error| format!("{error:?}"))? {
+        Some(mut rota_shift) => {
+            rota_shift.rota_id = rota_id;
+            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&rota_shift as *const CareListRotaShift) as *const u8, std::mem::size_of::<CareListRotaShift>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
         None => Ok(None),
     }
 }
 
-pub(crate) async fn patch_list_shift_start_time(db_service: &impl DbService, id: u64, start_time: u16) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<CareListShift>(id).await.map_err(|error| format!("{error:?}"))? {
-        Some(mut shift) => {
-            shift.start_time = start_time;
-            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&shift as *const CareListShift) as *const u8, std::mem::size_of::<CareListShift>()) }).await.map_err(|error| format!("{error:?}"))?;
+pub(crate) async fn patch_list_rota_shift_staff_id(db_service: &impl DbService, id: u64, staff_id: u64) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
+    match db_service.id::<CareListRotaShift>(id).await.map_err(|error| format!("{error:?}"))? {
+        Some(mut rota_shift) => {
+            rota_shift.staff_id = staff_id;
+            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&rota_shift as *const CareListRotaShift) as *const u8, std::mem::size_of::<CareListRotaShift>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
         None => Ok(None),
     }
 }
 
-pub(crate) async fn patch_list_shift_end_time(db_service: &impl DbService, id: u64, end_time: u16) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<CareListShift>(id).await.map_err(|error| format!("{error:?}"))? {
-        Some(mut shift) => {
-            shift.end_time = end_time;
-            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&shift as *const CareListShift) as *const u8, std::mem::size_of::<CareListShift>()) }).await.map_err(|error| format!("{error:?}"))?;
+pub(crate) async fn patch_list_rota_shift_shift_id(db_service: &impl DbService, id: u64, shift_id: u64) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
+    match db_service.id::<CareListRotaShift>(id).await.map_err(|error| format!("{error:?}"))? {
+        Some(mut rota_shift) => {
+            rota_shift.shift_id = shift_id;
+            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&rota_shift as *const CareListRotaShift) as *const u8, std::mem::size_of::<CareListRotaShift>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
         None => Ok(None),
     }
 }
 
-pub(crate) async fn patch_list_shift_duration_mins(db_service: &impl DbService, id: u64, duration_mins: u16) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<CareListShift>(id).await.map_err(|error| format!("{error:?}"))? {
-        Some(mut shift) => {
-            shift.duration_mins = duration_mins;
-            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&shift as *const CareListShift) as *const u8, std::mem::size_of::<CareListShift>()) }).await.map_err(|error| format!("{error:?}"))?;
+pub(crate) async fn patch_list_rota_shift_start_time(db_service: &impl DbService, id: u64, start_time: u32) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
+    match db_service.id::<CareListRotaShift>(id).await.map_err(|error| format!("{error:?}"))? {
+        Some(mut rota_shift) => {
+            rota_shift.start_time = start_time;
+            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&rota_shift as *const CareListRotaShift) as *const u8, std::mem::size_of::<CareListRotaShift>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
         None => Ok(None),
     }
 }
 
-pub(crate) async fn patch_list_shift_earliest_start(db_service: &impl DbService, id: u64, earliest_start: u16) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<CareListShift>(id).await.map_err(|error| format!("{error:?}"))? {
-        Some(mut shift) => {
-            shift.earliest_start = earliest_start;
-            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&shift as *const CareListShift) as *const u8, std::mem::size_of::<CareListShift>()) }).await.map_err(|error| format!("{error:?}"))?;
+pub(crate) async fn patch_list_rota_shift_end_time(db_service: &impl DbService, id: u64, end_time: u32) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
+    match db_service.id::<CareListRotaShift>(id).await.map_err(|error| format!("{error:?}"))? {
+        Some(mut rota_shift) => {
+            rota_shift.end_time = end_time;
+            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&rota_shift as *const CareListRotaShift) as *const u8, std::mem::size_of::<CareListRotaShift>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
         None => Ok(None),
     }
 }
 
-pub(crate) async fn patch_list_shift_latest_start(db_service: &impl DbService, id: u64, latest_start: u16) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<CareListShift>(id).await.map_err(|error| format!("{error:?}"))? {
-        Some(mut shift) => {
-            shift.latest_start = latest_start;
-            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&shift as *const CareListShift) as *const u8, std::mem::size_of::<CareListShift>()) }).await.map_err(|error| format!("{error:?}"))?;
-            Ok(Some(()))
-        }
-        None => Ok(None),
-    }
-}
-
-pub(crate) async fn patch_list_shift_ideal_start(db_service: &impl DbService, id: u64, ideal_start: u16) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<CareListShift>(id).await.map_err(|error| format!("{error:?}"))? {
-        Some(mut shift) => {
-            shift.ideal_start = ideal_start;
-            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&shift as *const CareListShift) as *const u8, std::mem::size_of::<CareListShift>()) }).await.map_err(|error| format!("{error:?}"))?;
-            Ok(Some(()))
-        }
-        None => Ok(None),
-    }
-}
-
-pub(crate) async fn patch_list_shift_permissioned_from(db_service: &impl DbService, id: u64, permissioned_from: u16) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<CareListShift>(id).await.map_err(|error| format!("{error:?}"))? {
-        Some(mut shift) => {
-            shift.permissioned_from = permissioned_from;
-            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&shift as *const CareListShift) as *const u8, std::mem::size_of::<CareListShift>()) }).await.map_err(|error| format!("{error:?}"))?;
-            Ok(Some(()))
-        }
-        None => Ok(None),
-    }
-}
-
-pub(crate) async fn patch_list_shift_permissioned_to(db_service: &impl DbService, id: u64, permissioned_to: u16) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<CareListShift>(id).await.map_err(|error| format!("{error:?}"))? {
-        Some(mut shift) => {
-            shift.permissioned_to = permissioned_to;
-            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&shift as *const CareListShift) as *const u8, std::mem::size_of::<CareListShift>()) }).await.map_err(|error| format!("{error:?}"))?;
-            Ok(Some(()))
-        }
-        None => Ok(None),
-    }
-}
-
-pub(crate) async fn patch_list_shift_weight(db_service: &impl DbService, id: u64, weight: u8) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<CareListShift>(id).await.map_err(|error| format!("{error:?}"))? {
-        Some(mut shift) => {
-            shift.weight = weight;
-            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&shift as *const CareListShift) as *const u8, std::mem::size_of::<CareListShift>()) }).await.map_err(|error| format!("{error:?}"))?;
-            Ok(Some(()))
-        }
-        None => Ok(None),
-    }
-}
-
-pub(crate) async fn patch_list_shift_max_late_mins(db_service: &impl DbService, id: u64, max_late_mins: u8) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<CareListShift>(id).await.map_err(|error| format!("{error:?}"))? {
-        Some(mut shift) => {
-            shift.max_late_mins = max_late_mins;
-            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&shift as *const CareListShift) as *const u8, std::mem::size_of::<CareListShift>()) }).await.map_err(|error| format!("{error:?}"))?;
-            Ok(Some(()))
-        }
-        None => Ok(None),
-    }
-}
-
-pub(crate) async fn patch_list_shift_max_early_leave_min(db_service: &impl DbService, id: u64, max_early_leave_min: u8) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<CareListShift>(id).await.map_err(|error| format!("{error:?}"))? {
-        Some(mut shift) => {
-            shift.max_early_leave_min = max_early_leave_min;
-            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&shift as *const CareListShift) as *const u8, std::mem::size_of::<CareListShift>()) }).await.map_err(|error| format!("{error:?}"))?;
-            Ok(Some(()))
-        }
-        None => Ok(None),
-    }
-}
-
-pub(crate) async fn patch_list_shift_staffs_early_leave_count(db_service: &impl DbService, id: u64, staffs_early_leave_count: u8) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<CareListShift>(id).await.map_err(|error| format!("{error:?}"))? {
-        Some(mut shift) => {
-            shift.staffs_early_leave_count = staffs_early_leave_count;
-            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&shift as *const CareListShift) as *const u8, std::mem::size_of::<CareListShift>()) }).await.map_err(|error| format!("{error:?}"))?;
-            Ok(Some(()))
-        }
-        None => Ok(None),
-    }
-}
-
-pub(crate) async fn patch_list_shift_staffs_required(db_service: &impl DbService, id: u64, staffs_required: u8) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<CareListShift>(id).await.map_err(|error| format!("{error:?}"))? {
-        Some(mut shift) => {
-            shift.staffs_required = staffs_required;
-            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&shift as *const CareListShift) as *const u8, std::mem::size_of::<CareListShift>()) }).await.map_err(|error| format!("{error:?}"))?;
-            Ok(Some(()))
-        }
-        None => Ok(None),
-    }
-}
-
-pub(crate) async fn patch_list_shift_availability(db_service: &impl DbService, id: u64, availability: u8) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<CareListShift>(id).await.map_err(|error| format!("{error:?}"))? {
-        Some(mut shift) => {
-            shift.availability = availability;
-            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&shift as *const CareListShift) as *const u8, std::mem::size_of::<CareListShift>()) }).await.map_err(|error| format!("{error:?}"))?;
-            Ok(Some(()))
-        }
-        None => Ok(None),
-    }
-}
-
-pub(crate) async fn patch_list_shift_shift_type(db_service: &impl DbService, id: u64, shift_type: u8) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<CareListShift>(id).await.map_err(|error| format!("{error:?}"))? {
-        Some(mut shift) => {
-            shift.shift_type = shift_type;
-            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&shift as *const CareListShift) as *const u8, std::mem::size_of::<CareListShift>()) }).await.map_err(|error| format!("{error:?}"))?;
-            Ok(Some(()))
-        }
-        None => Ok(None),
-    }
-}
-
-pub(crate) async fn patch_list_shift_gender(db_service: &impl DbService, id: u64, gender: u8) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
-    match db_service.id::<CareListShift>(id).await.map_err(|error| format!("{error:?}"))? {
-        Some(mut shift) => {
-            shift.gender = gender;
-            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&shift as *const CareListShift) as *const u8, std::mem::size_of::<CareListShift>()) }).await.map_err(|error| format!("{error:?}"))?;
+pub(crate) async fn patch_list_rota_shift_status(db_service: &impl DbService, id: u64, status: u8) -> Result<Option<()>, Box<dyn std::error::Error + Send + Sync>> {
+    match db_service.id::<CareListRotaShift>(id).await.map_err(|error| format!("{error:?}"))? {
+        Some(mut rota_shift) => {
+            rota_shift.status = status;
+            db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&rota_shift as *const CareListRotaShift) as *const u8, std::mem::size_of::<CareListRotaShift>()) }).await.map_err(|error| format!("{error:?}"))?;
             Ok(Some(()))
         }
         None => Ok(None),

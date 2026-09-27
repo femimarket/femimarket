@@ -42,8 +42,7 @@ import market.femi.IsCareNeededThisTimeRoute
 import market.femi.IsSameAsDayBeforeRoute
 import market.femi.State
 import market.femi.WhatShiftTypeRoute
-import market.femi.models.CARE_LIST_SHIFT_STATUS_FALSE
-import market.femi.models.CARE_LIST_SHIFT_STATUS_TRUE
+import market.femi.models.CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE
 import market.femi.models.CareListShiftRef
 import market.femi.models.dayLabel
 import market.femi.models.mealLabel
@@ -62,7 +61,7 @@ fun IsCareNeededThisTime(state: State, id: Long, slot: Int) {
             val rows = state.care.listShift(userId = id, ops = CareService.ListShift.OPS_USER_ID_EQ)
             var at = 0
             for (row in 0 until rows.size) {
-                if (rows.availability(row).toInt() == slot) {
+                if ((rows.availability(row) and CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot) {
                     at = row
                     break
                 }
@@ -117,7 +116,7 @@ fun IsCareNeededThisTime(state: State, id: Long, slot: Int) {
                 )
                 if (shift.size > 0) {
                     Text(
-                        text = "Saved answer: ${if (shift.status(index) == CARE_LIST_SHIFT_STATUS_TRUE) "Yes" else "No"}",
+                        text = "Saved answer: ${if ((shift.availability(index) and CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE).toInt() == 0) "Yes" else "No"}",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -126,7 +125,7 @@ fun IsCareNeededThisTime(state: State, id: Long, slot: Int) {
             if (shift.size > 0) {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     SegmentedButton(
-                        selected = shift.status(index) == CARE_LIST_SHIFT_STATUS_TRUE,
+                        selected = (shift.availability(index) and CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE).toInt() == 0,
                         shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                         label = { Text("Yes") },
                         enabled = !working,
@@ -135,23 +134,7 @@ fun IsCareNeededThisTime(state: State, id: Long, slot: Int) {
                             working = true
                             error = null
                             try {
-                                state.care.updateShiftRule(
-                                    id = shift.id(index).toLong(),
-                                    status = CARE_LIST_SHIFT_STATUS_TRUE,
-                                    shiftType = shift.shiftType(index),
-                                    earliestStart = shift.earliestStart(index),
-                                    latestStart = shift.latestStart(index),
-                                    idealStart = shift.idealStart(index),
-                                    permissionedFrom = shift.permissionedFrom(index),
-                                    permissionedTo = shift.permissionedTo(index),
-                                    durationMins = shift.durationMins(index),
-                                    maxLateMins = shift.maxLateMins(index),
-                                    weight = shift.weight(index),
-                                    maxEarlyLeaveMin = shift.maxEarlyLeaveMin(index),
-                                    staffsEarlyLeaveCount = shift.staffsEarlyLeaveCount(index),
-                                    gender = shift.gender(index),
-                                    staffsRequired = shift.staffsRequired(index),
-                                )
+                                state.care.patchListShiftAvailability(id = shift.id(index).toLong(), availability = slot.toUByte())
                                 state.nav.navigateTo(WhatShiftTypeRoute(id, slot))
                             } catch (e: Exception) {
                                 error = e.toString()
@@ -162,7 +145,7 @@ fun IsCareNeededThisTime(state: State, id: Long, slot: Int) {
                         },
                     )
                     SegmentedButton(
-                        selected = shift.status(index) == CARE_LIST_SHIFT_STATUS_FALSE,
+                        selected = (shift.availability(index) and CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE).toInt() != 0,
                         shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                         label = { Text("No") },
                         enabled = !working,
@@ -171,23 +154,7 @@ fun IsCareNeededThisTime(state: State, id: Long, slot: Int) {
                             working = true
                             error = null
                             try {
-                                state.care.updateShiftRule(
-                                    id = shift.id(index).toLong(),
-                                    status = CARE_LIST_SHIFT_STATUS_FALSE,
-                                    shiftType = shift.shiftType(index),
-                                    earliestStart = shift.earliestStart(index),
-                                    latestStart = shift.latestStart(index),
-                                    idealStart = shift.idealStart(index),
-                                    permissionedFrom = shift.permissionedFrom(index),
-                                    permissionedTo = shift.permissionedTo(index),
-                                    durationMins = shift.durationMins(index),
-                                    maxLateMins = shift.maxLateMins(index),
-                                    weight = shift.weight(index),
-                                    maxEarlyLeaveMin = shift.maxEarlyLeaveMin(index),
-                                    staffsEarlyLeaveCount = shift.staffsEarlyLeaveCount(index),
-                                    gender = shift.gender(index),
-                                    staffsRequired = shift.staffsRequired(index),
-                                )
+                                state.care.patchListShiftAvailability(id = shift.id(index).toLong(), availability = slot.toUByte() or CARE_LIST_SHIFT_MASK_AVAILABILITY_NOT_AVAILABLE)
                                 state.nav.navigateTo(
                                     if (slot % 5 < 4) IsCareNeededThisTimeRoute(id, slot + 1)
                                     else if (slot / 5 < 6) IsSameAsDayBeforeRoute(id, slot + 1)
