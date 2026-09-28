@@ -1,7 +1,7 @@
-use owo_colors::OwoColorize;
-use tokio::io::AsyncBufReadExt;
-
-pub fn frpc(dir: &std::path::Path) -> Result<tokio::process::Child, Box<dyn std::error::Error>> {
+use super::*;
+pub fn frpc(
+    dir: &std::path::Path,
+) -> Result<tokio::process::Child, Box<dyn std::error::Error>> {
     let mut frpc = tokio::process::Command::new("frpc")
         .args(["-c", "femi.toml"])
         .current_dir(dir)

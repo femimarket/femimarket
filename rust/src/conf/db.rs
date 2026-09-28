@@ -4286,16 +4286,13 @@ pub mod commands {
         use rustls::pki_types::{CertificateDer, PrivateKeyDer};
         use tower::ServiceExt;
 
-        #[derive(serde::Deserialize)]
         pub struct Service {
-            #[serde(skip)]
             pub host: Option<String>,
             pub run: Option<String>,
             pub path: Option<String>,
             pub addr: Option<String>,
             pub ssldir: Option<std::path::PathBuf>,
             pub color: Option<String>,
-            #[serde(default)]
             pub strip_prefix: bool,
         }
 
@@ -4315,22 +4312,35 @@ pub mod commands {
             weight_solver_max_seconds: i32,
             weight_solver_workers: i32,
         ) -> Result<(), Box<dyn std::error::Error>> {
-            let services = std::env::vars()
-                .filter(|(name, _)| name.starts_with("SERVICE_"))
-                .map(|(name, value)| {
-                    let host = name["SERVICE_".len()..].to_ascii_lowercase().replace('_', ".");
-                    let service: Service =
-                        serde_path_to_error::deserialize(&mut serde_json::Deserializer::from_str(&value)).map_err(|error| format!("{host}: {error}"))?;
-                    Ok::<_, Box<dyn std::error::Error>>(Service {
-                        host: Some(host),
-                        addr: service.addr.map(|addr| match addr.contains("://") {
-                            true => addr,
-                            false => format!("http://{addr}"),
-                        }),
-                        ..service
-                    })
-                })
-                .collect::<Result<Vec<_>, _>>()?;
+            let services = vec![
+                Service {
+                    host: Some("springcarerecruitment.com".to_string()),
+                    run: Some("cd $HOME/htmlapps/springcarerecruitment.com && npm start".to_string()),
+                    path: None,
+                    addr: Some("http://localhost:9001".to_string()),
+                    ssldir: Some(std::path::PathBuf::from("/Users/u/sslapps/femi/")),
+                    color: Some("bright magenta".to_string()),
+                    strip_prefix: false,
+                },
+                Service {
+                    host: Some("femi.market".to_string()),
+                    run: None,
+                    path: None,
+                    addr: None,
+                    ssldir: Some(std::path::PathBuf::from("/Users/u/sslapps/femi/")),
+                    color: None,
+                    strip_prefix: false,
+                },
+                Service {
+                    host: Some("timesheet".to_string()),
+                    run: Some(r#"cd $HOME/jsapps/timesheet && (grep -q trailingSlash next.config.mjs || ((grep -q basePath next.config.mjs || sed -i "" "s|const nextConfig = {|const nextConfig = { basePath: \"/timesheet\",|" next.config.mjs) && sed -i "" "s|basePath: \"/timesheet\",|basePath: \"/timesheet\", trailingSlash: true,|" next.config.mjs && npm run build)) && npm start -- --port 9008 -H 0.0.0.0"#.to_string()),
+                    path: Some("/timesheet".to_string()),
+                    addr: Some("http://localhost:9008".to_string()),
+                    ssldir: None,
+                    color: None,
+                    strip_prefix: false,
+                },
+            ];
             let width = services.iter().filter_map(|service| service.host.as_deref()).map(str::len).max().ok_or("no SERVICE_ variable set")?;
             let provider = rustls::crypto::ring::default_provider();
             let mut resolver = rustls::server::ResolvesServerCertUsingSni::new();
@@ -4435,7 +4445,6 @@ pub mod commands {
                         .merge(crate::music::list_asset_link::route::route())
                         .merge(crate::music::list_line::route::route())
                         .merge(crate::music::list_lyrics::route::route())
-                        .route("/", post(crate::music::api::handler::api)),
                 )
                 .layer(DefaultBodyLimit::max((1024 * 1024) * 30))
                 .layer(
@@ -4799,6 +4808,21 @@ pub mod commands {
             Ok(())
         }
 
+    }
+
+    pub mod build_web {
+        pub async fn command(root_dir: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
+            let status = tokio::process::Command::new(root_dir.join("gradlew"))
+                .current_dir(root_dir)
+                .args([":app:webApp:wasmJsBrowserDistribution"])
+                .status()
+                .await?;
+            status
+                .success()
+                .then_some(())
+                .ok_or_else(|| format!("gradlew wasmJsBrowserDistribution: {status}"))?;
+            Ok(())
+        }
     }
 }
 

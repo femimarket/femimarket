@@ -58,6 +58,8 @@ data class CandidateName(
 
 
 interface CareService {
+    suspend fun listNearbyShift(postcode: String, min: Int, max: Int): String
+    suspend fun solveRota(id: Long, availability: ULong): CareListShiftRef
     object ListDoc {
         const val OPS_ID_EQ: ULong = 0x1uL
         const val OPS_ID_GT: ULong = 0x2uL
@@ -80,6 +82,18 @@ interface CareService {
         const val OPS_DOC_TYPE_LT: ULong = 0x800uL
         const val OPS_DOC_TYPE_LTE: ULong = 0xA00uL
     }
+    suspend fun listDoc(
+        id: Long = 0,
+        userId: Long = 0,
+        bId: Long = 0,
+        docType: UByte = 0u,
+        ops: ULong = 0uL,
+    ): CareListDocRef
+    suspend fun createListDoc(userId: Long, bId: Long, docType: UByte): CareListDocRef
+    suspend fun updateListDoc(id: Long, userId: Long, bId: Long, docType: UByte)
+    suspend fun patchListDocUserId(id: Long, userId: Long)
+    suspend fun patchListDocBId(id: Long, bId: Long)
+    suspend fun patchListDocDocType(id: Long, docType: UByte)
     object ListShift {
         const val OPS_ID_EQ: ULong = 0x1uL
         const val OPS_ID_GT: ULong = 0x2uL
@@ -117,6 +131,24 @@ interface CareService {
         const val OPS_STATUS_LT: ULong = 0x100000uL
         const val OPS_STATUS_LTE: ULong = 0x140000uL
     }
+    suspend fun listShift(
+        id: Long = 0,
+        rotaId: Long = 0,
+        staffId: Long = 0,
+        slotId: Long = 0,
+        startTime: UInt = 0u,
+        endTime: UInt = 0u,
+        status: UByte = 0u,
+        ops: ULong = 0uL,
+    ): CareListShiftRef
+    suspend fun createListShift(rotaId: Long, staffId: Long, slotId: Long, startTime: UInt, endTime: UInt, status: UByte): CareListShiftRef
+    suspend fun updateListShift(id: Long, rotaId: Long, staffId: Long, slotId: Long, startTime: UInt, endTime: UInt, status: UByte)
+    suspend fun patchListShiftRotaId(id: Long, rotaId: Long)
+    suspend fun patchListShiftStaffId(id: Long, staffId: Long)
+    suspend fun patchListShiftSlotId(id: Long, slotId: Long)
+    suspend fun patchListShiftStartTime(id: Long, startTime: UInt)
+    suspend fun patchListShiftEndTime(id: Long, endTime: UInt)
+    suspend fun patchListShiftStatus(id: Long, status: UByte)
     object ListRota {
         const val OPS_ID_EQ: ULong = 0x1uL
         const val OPS_ID_GT: ULong = 0x2uL
@@ -137,6 +169,18 @@ interface CareService {
         const val OPS_NOTE_STARTS_WITH: ULong = 0xC00uL
         const val OPS_NOTE_CONTAINS: ULong = 0xE00uL
     }
+    suspend fun listRota(
+        id: Long = 0,
+        userId: Long = 0,
+        second3: UByte = 0u,
+        note: String = "",
+        ops: ULong = 0uL,
+    ): CareListRotaRef
+    suspend fun createListRota(second3: UByte, note: String): CareListRotaRef
+    suspend fun updateListRota(id: Long, userId: Long, second3: UByte, note: String)
+    suspend fun patchListRotaUserId(id: Long, userId: Long)
+    suspend fun patchListRotaSecond3(id: Long, second3: UByte)
+    suspend fun patchListRotaNote(id: Long, note: String)
     object ListSlot {
         const val OPS_ID_EQ: ULong = 0x1uL
         const val OPS_ID_GT: ULong = 0x2uL
@@ -229,6 +273,83 @@ interface CareService {
         const val OPS_GENDER_LT: ULong = 0x20000000000000uL
         const val OPS_GENDER_LTE: ULong = 0x28000000000000uL
     }
+    suspend fun listSlot(
+        id: Long = 0,
+        userId: Long = 0,
+        startTime: UShort = 0u,
+        endTime: UShort = 0u,
+        durationMins: UShort = 0u,
+        earliestStart: UShort = 0u,
+        latestStart: UShort = 0u,
+        idealStart: UShort = 0u,
+        permissionedFrom: UShort = 0u,
+        permissionedTo: UShort = 0u,
+        weight: UByte = 0u,
+        maxLateMins: UByte = 0u,
+        maxEarlyLeaveMin: UByte = 0u,
+        staffsEarlyLeaveCount: UByte = 0u,
+        staffsRequired: UByte = 0u,
+        availability: UByte = 0u,
+        slotType: UByte = 0u,
+        gender: UByte = 0u,
+        ops: ULong = 0uL,
+    ): CareListSlotRef
+    suspend fun createListSlot(
+        userId: Long,
+        startTime: UShort,
+        endTime: UShort,
+        durationMins: UShort,
+        earliestStart: UShort,
+        latestStart: UShort,
+        idealStart: UShort,
+        permissionedFrom: UShort,
+        permissionedTo: UShort,
+        weight: UByte,
+        maxLateMins: UByte,
+        maxEarlyLeaveMin: UByte,
+        staffsEarlyLeaveCount: UByte,
+        staffsRequired: UByte,
+        availability: UByte,
+        slotType: UByte,
+        gender: UByte,
+    ): CareListSlotRef
+    suspend fun updateListSlot(
+        id: Long,
+        userId: Long,
+        startTime: UShort,
+        endTime: UShort,
+        durationMins: UShort,
+        earliestStart: UShort,
+        latestStart: UShort,
+        idealStart: UShort,
+        permissionedFrom: UShort,
+        permissionedTo: UShort,
+        weight: UByte,
+        maxLateMins: UByte,
+        maxEarlyLeaveMin: UByte,
+        staffsEarlyLeaveCount: UByte,
+        staffsRequired: UByte,
+        availability: UByte,
+        slotType: UByte,
+        gender: UByte,
+    )
+    suspend fun patchListSlotUserId(id: Long, userId: Long)
+    suspend fun patchListSlotStartTime(id: Long, startTime: UShort)
+    suspend fun patchListSlotEndTime(id: Long, endTime: UShort)
+    suspend fun patchListSlotDurationMins(id: Long, durationMins: UShort)
+    suspend fun patchListSlotEarliestStart(id: Long, earliestStart: UShort)
+    suspend fun patchListSlotLatestStart(id: Long, latestStart: UShort)
+    suspend fun patchListSlotIdealStart(id: Long, idealStart: UShort)
+    suspend fun patchListSlotPermissionedFrom(id: Long, permissionedFrom: UShort)
+    suspend fun patchListSlotPermissionedTo(id: Long, permissionedTo: UShort)
+    suspend fun patchListSlotWeight(id: Long, weight: UByte)
+    suspend fun patchListSlotMaxLateMins(id: Long, maxLateMins: UByte)
+    suspend fun patchListSlotMaxEarlyLeaveMin(id: Long, maxEarlyLeaveMin: UByte)
+    suspend fun patchListSlotStaffsEarlyLeaveCount(id: Long, staffsEarlyLeaveCount: UByte)
+    suspend fun patchListSlotStaffsRequired(id: Long, staffsRequired: UByte)
+    suspend fun patchListSlotAvailability(id: Long, availability: UByte)
+    suspend fun patchListSlotSlotType(id: Long, slotType: UByte)
+    suspend fun patchListSlotGender(id: Long, gender: UByte)
     object ListWhitelist {
         const val OPS_ID_EQ: ULong = 0x1uL
         const val OPS_ID_GT: ULong = 0x2uL
@@ -251,6 +372,18 @@ interface CareService {
         const val OPS_B_KIND_LT: ULong = 0x800uL
         const val OPS_B_KIND_LTE: ULong = 0xA00uL
     }
+    suspend fun listWhitelist(
+        id: Long = 0,
+        staffId: Long = 0,
+        bId: Long = 0,
+        bKind: UByte = 0u,
+        ops: ULong = 0uL,
+    ): CareListWhitelistRef
+    suspend fun createListWhitelist(staffId: Long, bId: Long, bKind: UByte): CareListWhitelistRef
+    suspend fun updateListWhitelist(id: Long, staffId: Long, bId: Long, bKind: UByte)
+    suspend fun patchListWhitelistStaffId(id: Long, staffId: Long)
+    suspend fun patchListWhitelistBId(id: Long, bId: Long)
+    suspend fun patchListWhitelistBKind(id: Long, bKind: UByte)
     object ListHoliday {
         const val OPS_ID_EQ: ULong = 0x1uL
         const val OPS_ID_GT: ULong = 0x2uL
@@ -276,6 +409,20 @@ interface CareService {
         const val OPS_REASON_STARTS_WITH: ULong = 0x6000uL
         const val OPS_REASON_CONTAINS: ULong = 0x7000uL
     }
+    suspend fun listHoliday(
+        id: Long = 0,
+        staffId: Long = 0,
+        availability: UByte = 0u,
+        isOn: UByte = 0u,
+        reason: String = "",
+        ops: ULong = 0uL,
+    ): CareListHolidayRef
+    suspend fun createListHoliday(staffId: Long, availability: UByte, isOn: UByte, reason: String): CareListHolidayRef
+    suspend fun updateListHoliday(id: Long, staffId: Long, availability: UByte, isOn: UByte, reason: String)
+    suspend fun patchListHolidayStaffId(id: Long, staffId: Long)
+    suspend fun patchListHolidayAvailability(id: Long, availability: UByte)
+    suspend fun patchListHolidayIsOn(id: Long, isOn: UByte)
+    suspend fun patchListHolidayReason(id: Long, reason: String)
     object ListWeight {
         const val OPS_ID_EQ: ULong = 0x1uL
         const val OPS_ID_GT: ULong = 0x2uL
@@ -338,6 +485,59 @@ interface CareService {
         const val OPS_WEIGHT_PENALTY_UNCOVERED_VISIT_LT: ULong = 0x800000000uL
         const val OPS_WEIGHT_PENALTY_UNCOVERED_VISIT_LTE: ULong = 0xA00000000uL
     }
+    suspend fun listWeight(
+        id: Long = 0,
+        weightPenaltyUncoveredHighPriorityMultiplier: Double = 0.0,
+        weightMinSameClientGapMins: Int = 0,
+        weightPenaltyNonPreferredWorker: Int = 0,
+        weightPenaltyPartialDoubleUp: Int = 0,
+        weightPenaltyPerMinuteEarlyLeave: Int = 0,
+        weightPenaltyPerMinuteLate: Int = 0,
+        weightPenaltyPerMinutePermissionedStretch: Int = 0,
+        weightPenaltyPerMinuteStartMoved: Int = 0,
+        weightPenaltyPerMinuteTravel: Int = 0,
+        weightPenaltyPerTaxiJourney: Int = 0,
+        weightPenaltyUncoveredVisit: Int = 0,
+        ops: ULong = 0uL,
+    ): CareListWeightRef
+    suspend fun createListWeight(
+        weightPenaltyUncoveredHighPriorityMultiplier: Double,
+        weightMinSameClientGapMins: Int,
+        weightPenaltyNonPreferredWorker: Int,
+        weightPenaltyPartialDoubleUp: Int,
+        weightPenaltyPerMinuteEarlyLeave: Int,
+        weightPenaltyPerMinuteLate: Int,
+        weightPenaltyPerMinutePermissionedStretch: Int,
+        weightPenaltyPerMinuteStartMoved: Int,
+        weightPenaltyPerMinuteTravel: Int,
+        weightPenaltyPerTaxiJourney: Int,
+        weightPenaltyUncoveredVisit: Int,
+    ): CareListWeightRef
+    suspend fun updateListWeight(
+        id: Long,
+        weightPenaltyUncoveredHighPriorityMultiplier: Double,
+        weightMinSameClientGapMins: Int,
+        weightPenaltyNonPreferredWorker: Int,
+        weightPenaltyPartialDoubleUp: Int,
+        weightPenaltyPerMinuteEarlyLeave: Int,
+        weightPenaltyPerMinuteLate: Int,
+        weightPenaltyPerMinutePermissionedStretch: Int,
+        weightPenaltyPerMinuteStartMoved: Int,
+        weightPenaltyPerMinuteTravel: Int,
+        weightPenaltyPerTaxiJourney: Int,
+        weightPenaltyUncoveredVisit: Int,
+    )
+    suspend fun patchListWeightWeightPenaltyUncoveredHighPriorityMultiplier(id: Long, weightPenaltyUncoveredHighPriorityMultiplier: Double)
+    suspend fun patchListWeightWeightMinSameClientGapMins(id: Long, weightMinSameClientGapMins: Int)
+    suspend fun patchListWeightWeightPenaltyNonPreferredWorker(id: Long, weightPenaltyNonPreferredWorker: Int)
+    suspend fun patchListWeightWeightPenaltyPartialDoubleUp(id: Long, weightPenaltyPartialDoubleUp: Int)
+    suspend fun patchListWeightWeightPenaltyPerMinuteEarlyLeave(id: Long, weightPenaltyPerMinuteEarlyLeave: Int)
+    suspend fun patchListWeightWeightPenaltyPerMinuteLate(id: Long, weightPenaltyPerMinuteLate: Int)
+    suspend fun patchListWeightWeightPenaltyPerMinutePermissionedStretch(id: Long, weightPenaltyPerMinutePermissionedStretch: Int)
+    suspend fun patchListWeightWeightPenaltyPerMinuteStartMoved(id: Long, weightPenaltyPerMinuteStartMoved: Int)
+    suspend fun patchListWeightWeightPenaltyPerMinuteTravel(id: Long, weightPenaltyPerMinuteTravel: Int)
+    suspend fun patchListWeightWeightPenaltyPerTaxiJourney(id: Long, weightPenaltyPerTaxiJourney: Int)
+    suspend fun patchListWeightWeightPenaltyUncoveredVisit(id: Long, weightPenaltyUncoveredVisit: Int)
     }
 
 fun createRealCareService(kv: KvService, http: HttpService): CareService = RealCareService(kv, http)
@@ -348,5 +548,1006 @@ class RealCareService(
     private val log: LogService = createRealLogService("RealCareService"),
     private val url: String = "${kv.apiUrl}/api/care",
 ) : CareService {
+
+    override suspend fun listDoc(
+        id: Long,
+        userId: Long,
+        bId: Long,
+        docType: UByte,
+        ops: ULong,
+    ): CareListDocRef {
+        val filter = CareListDocRef(ByteArray(CARE_LIST_DOC_RECORD_STRIDE)).apply { write(id = id.toULong(), userId = userId.toULong(), bId = bId.toULong(), docType = docType) }.bytes
+        filter.writeLongLe(8, ops.toLong())
+        val response = http.client.get("$url/list-doc") {
+            header("filter", filter.toHexString())
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[listDoc] ${response.status}" }
+            error("[listDoc] ${response.status}")
+        }
+        return CareListDocRef(response.readRawBytes())
+    }
+
+    override suspend fun createListDoc(userId: Long, bId: Long, docType: UByte): CareListDocRef {
+        val response = http.client.post("$url/list-doc") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(CareListDocRef(ByteArray(CARE_LIST_DOC_RECORD_STRIDE)).apply { write(userId = userId.toULong(), bId = bId.toULong(), docType = docType) }.bytes)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[createListDoc] ${response.status}" }
+            error("[createListDoc] ${response.status}")
+        }
+        return CareListDocRef(response.readRawBytes())
+    }
+
+    override suspend fun updateListDoc(id: Long, userId: Long, bId: Long, docType: UByte) {
+        val response = http.client.put("$url/list-doc") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(CareListDocRef(ByteArray(CARE_LIST_DOC_RECORD_STRIDE)).apply { write(id = id.toULong(), userId = userId.toULong(), bId = bId.toULong(), docType = docType) }.bytes)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[updateListDoc] ${response.status}" }
+            error("[updateListDoc] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListDocUserId(id: Long, userId: Long) {
+        val response = http.client.patch("$url/list-doc/user-id") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(16).apply { writeLongLe(0, id); writeLongLe(8, userId) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListDocUserId] ${response.status}" }
+            error("[patchListDocUserId] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListDocBId(id: Long, bId: Long) {
+        val response = http.client.patch("$url/list-doc/b-id") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(16).apply { writeLongLe(0, id); writeLongLe(8, bId) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListDocBId] ${response.status}" }
+            error("[patchListDocBId] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListDocDocType(id: Long, docType: UByte) {
+        val response = http.client.patch("$url/list-doc/doc-type") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(9).apply { writeLongLe(0, id); this[8] = docType.toByte() })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListDocDocType] ${response.status}" }
+            error("[patchListDocDocType] ${response.status}")
+        }
+    }
+
+    override suspend fun listNearbyShift(postcode: String, min: Int, max: Int): String {
+        val response = http.client.post("$url/list-nearby-shift") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(CareListNearbyShiftRef().apply { populate(0uL, min.toUInt(), max.toUInt(), postcode) }.bytes)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[listNearbyShift] ${response.status}" }
+            error("[listNearbyShift] ${response.status}")
+        }
+        return response.bodyAsText()
+    }
+
+    override suspend fun solveRota(id: Long, availability: ULong): CareListShiftRef {
+        val response = http.client.post("$url/solve-rota") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(CareSolveRotaRef().apply { populate(id.toULong(), availability) }.bytes)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[solveRota] ${response.status}" }
+            error("[solveRota] ${response.status}")
+        }
+        return CareListShiftRef(response.readRawBytes())
+    }
+
+    override suspend fun listRota(
+        id: Long,
+        userId: Long,
+        second3: UByte,
+        note: String,
+        ops: ULong,
+    ): CareListRotaRef {
+        val filter = CareListRotaRef(ByteArray(CARE_LIST_ROTA_RECORD_STRIDE)).apply { write(id = id.toULong(), userId = userId.toULong(), second3 = second3, note = note) }.bytes
+        filter.writeLongLe(8, ops.toLong())
+        val response = http.client.get("$url/list-rota") {
+            header("filter", filter.toHexString())
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[listRota] ${response.status}" }
+            error("[listRota] ${response.status}")
+        }
+        return CareListRotaRef(response.readRawBytes())
+    }
+
+    override suspend fun createListRota(second3: UByte, note: String): CareListRotaRef {
+        val response = http.client.post("$url/list-rota") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(CareListRotaRef(ByteArray(CARE_LIST_ROTA_RECORD_STRIDE)).apply { write(second3 = second3, note = note) }.bytes)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[createListRota] ${response.status}" }
+            error("[createListRota] ${response.status}")
+        }
+        return CareListRotaRef(response.readRawBytes())
+    }
+
+    override suspend fun updateListRota(id: Long, userId: Long, second3: UByte, note: String) {
+        val response = http.client.put("$url/list-rota") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(CareListRotaRef(ByteArray(CARE_LIST_ROTA_RECORD_STRIDE)).apply { write(id = id.toULong(), userId = userId.toULong(), second3 = second3, note = note) }.bytes)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[updateListRota] ${response.status}" }
+            error("[updateListRota] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListRotaUserId(id: Long, userId: Long) {
+        val response = http.client.patch("$url/list-rota/user-id") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(16).apply { writeLongLe(0, id); writeLongLe(8, userId) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListRotaUserId] ${response.status}" }
+            error("[patchListRotaUserId] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListRotaSecond3(id: Long, second3: UByte) {
+        val response = http.client.patch("$url/list-rota/second3") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(9).apply { writeLongLe(0, id); this[8] = second3.toByte() })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListRotaSecond3] ${response.status}" }
+            error("[patchListRotaSecond3] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListRotaNote(id: Long, note: String) {
+        val response = http.client.patch("$url/list-rota/note") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(40).apply { writeLongLe(0, id); writeText(8, 32, note) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListRotaNote] ${response.status}" }
+            error("[patchListRotaNote] ${response.status}")
+        }
+    }
+
+    override suspend fun listSlot(
+        id: Long,
+        userId: Long,
+        startTime: UShort,
+        endTime: UShort,
+        durationMins: UShort,
+        earliestStart: UShort,
+        latestStart: UShort,
+        idealStart: UShort,
+        permissionedFrom: UShort,
+        permissionedTo: UShort,
+        weight: UByte,
+        maxLateMins: UByte,
+        maxEarlyLeaveMin: UByte,
+        staffsEarlyLeaveCount: UByte,
+        staffsRequired: UByte,
+        availability: UByte,
+        slotType: UByte,
+        gender: UByte,
+        ops: ULong,
+    ): CareListSlotRef {
+        val filter = CareListSlotRef(ByteArray(CARE_LIST_SLOT_RECORD_STRIDE)).apply { write(id = id.toULong(), userId = userId.toULong(), startTime = startTime, endTime = endTime, durationMins = durationMins, earliestStart = earliestStart, latestStart = latestStart, idealStart = idealStart, permissionedFrom = permissionedFrom, permissionedTo = permissionedTo, weight = weight, maxLateMins = maxLateMins, maxEarlyLeaveMin = maxEarlyLeaveMin, staffsEarlyLeaveCount = staffsEarlyLeaveCount, staffsRequired = staffsRequired, availability = availability, slotType = slotType, gender = gender) }.bytes
+        filter.writeLongLe(8, ops.toLong())
+        val response = http.client.get("$url/list-slot") {
+            header("filter", filter.toHexString())
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[listSlot] ${response.status}" }
+            error("[listSlot] ${response.status}")
+        }
+        return CareListSlotRef(response.readRawBytes())
+    }
+
+    override suspend fun createListSlot(
+        userId: Long,
+        startTime: UShort,
+        endTime: UShort,
+        durationMins: UShort,
+        earliestStart: UShort,
+        latestStart: UShort,
+        idealStart: UShort,
+        permissionedFrom: UShort,
+        permissionedTo: UShort,
+        weight: UByte,
+        maxLateMins: UByte,
+        maxEarlyLeaveMin: UByte,
+        staffsEarlyLeaveCount: UByte,
+        staffsRequired: UByte,
+        availability: UByte,
+        slotType: UByte,
+        gender: UByte,
+    ): CareListSlotRef {
+        val response = http.client.post("$url/list-slot") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(
+                CareListSlotRef(ByteArray(CARE_LIST_SLOT_RECORD_STRIDE)).apply {
+                    write(
+                        userId = userId.toULong(),
+                        startTime = startTime,
+                        endTime = endTime,
+                        durationMins = durationMins,
+                        earliestStart = earliestStart,
+                        latestStart = latestStart,
+                        idealStart = idealStart,
+                        permissionedFrom = permissionedFrom,
+                        permissionedTo = permissionedTo,
+                        weight = weight,
+                        maxLateMins = maxLateMins,
+                        maxEarlyLeaveMin = maxEarlyLeaveMin,
+                        staffsEarlyLeaveCount = staffsEarlyLeaveCount,
+                        staffsRequired = staffsRequired,
+                        availability = availability,
+                        slotType = slotType,
+                        gender = gender,
+                    )
+                }.bytes,
+            )
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[createListSlot] ${response.status}" }
+            error("[createListSlot] ${response.status}")
+        }
+        return CareListSlotRef(response.readRawBytes())
+    }
+
+    override suspend fun updateListSlot(
+        id: Long,
+        userId: Long,
+        startTime: UShort,
+        endTime: UShort,
+        durationMins: UShort,
+        earliestStart: UShort,
+        latestStart: UShort,
+        idealStart: UShort,
+        permissionedFrom: UShort,
+        permissionedTo: UShort,
+        weight: UByte,
+        maxLateMins: UByte,
+        maxEarlyLeaveMin: UByte,
+        staffsEarlyLeaveCount: UByte,
+        staffsRequired: UByte,
+        availability: UByte,
+        slotType: UByte,
+        gender: UByte,
+    ) {
+        val response = http.client.put("$url/list-slot") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(
+                CareListSlotRef(ByteArray(CARE_LIST_SLOT_RECORD_STRIDE)).apply {
+                    write(
+                        id = id.toULong(),
+                        userId = userId.toULong(),
+                        startTime = startTime,
+                        endTime = endTime,
+                        durationMins = durationMins,
+                        earliestStart = earliestStart,
+                        latestStart = latestStart,
+                        idealStart = idealStart,
+                        permissionedFrom = permissionedFrom,
+                        permissionedTo = permissionedTo,
+                        weight = weight,
+                        maxLateMins = maxLateMins,
+                        maxEarlyLeaveMin = maxEarlyLeaveMin,
+                        staffsEarlyLeaveCount = staffsEarlyLeaveCount,
+                        staffsRequired = staffsRequired,
+                        availability = availability,
+                        slotType = slotType,
+                        gender = gender,
+                    )
+                }.bytes,
+            )
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[updateListSlot] ${response.status}" }
+            error("[updateListSlot] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListSlotUserId(id: Long, userId: Long) {
+        val response = http.client.patch("$url/list-slot/user-id") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(16).apply { writeLongLe(0, id); writeLongLe(8, userId) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListSlotUserId] ${response.status}" }
+            error("[patchListSlotUserId] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListSlotStartTime(id: Long, startTime: UShort) {
+        val response = http.client.patch("$url/list-slot/start-time") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(10).apply { writeLongLe(0, id); writeShortLe(8, startTime.toShort()) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListSlotStartTime] ${response.status}" }
+            error("[patchListSlotStartTime] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListSlotEndTime(id: Long, endTime: UShort) {
+        val response = http.client.patch("$url/list-slot/end-time") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(10).apply { writeLongLe(0, id); writeShortLe(8, endTime.toShort()) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListSlotEndTime] ${response.status}" }
+            error("[patchListSlotEndTime] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListSlotDurationMins(id: Long, durationMins: UShort) {
+        val response = http.client.patch("$url/list-slot/duration-mins") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(10).apply { writeLongLe(0, id); writeShortLe(8, durationMins.toShort()) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListSlotDurationMins] ${response.status}" }
+            error("[patchListSlotDurationMins] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListSlotEarliestStart(id: Long, earliestStart: UShort) {
+        val response = http.client.patch("$url/list-slot/earliest-start") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(10).apply { writeLongLe(0, id); writeShortLe(8, earliestStart.toShort()) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListSlotEarliestStart] ${response.status}" }
+            error("[patchListSlotEarliestStart] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListSlotLatestStart(id: Long, latestStart: UShort) {
+        val response = http.client.patch("$url/list-slot/latest-start") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(10).apply { writeLongLe(0, id); writeShortLe(8, latestStart.toShort()) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListSlotLatestStart] ${response.status}" }
+            error("[patchListSlotLatestStart] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListSlotIdealStart(id: Long, idealStart: UShort) {
+        val response = http.client.patch("$url/list-slot/ideal-start") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(10).apply { writeLongLe(0, id); writeShortLe(8, idealStart.toShort()) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListSlotIdealStart] ${response.status}" }
+            error("[patchListSlotIdealStart] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListSlotPermissionedFrom(id: Long, permissionedFrom: UShort) {
+        val response = http.client.patch("$url/list-slot/permissioned-from") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(10).apply { writeLongLe(0, id); writeShortLe(8, permissionedFrom.toShort()) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListSlotPermissionedFrom] ${response.status}" }
+            error("[patchListSlotPermissionedFrom] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListSlotPermissionedTo(id: Long, permissionedTo: UShort) {
+        val response = http.client.patch("$url/list-slot/permissioned-to") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(10).apply { writeLongLe(0, id); writeShortLe(8, permissionedTo.toShort()) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListSlotPermissionedTo] ${response.status}" }
+            error("[patchListSlotPermissionedTo] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListSlotWeight(id: Long, weight: UByte) {
+        val response = http.client.patch("$url/list-slot/weight") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(9).apply { writeLongLe(0, id); this[8] = weight.toByte() })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListSlotWeight] ${response.status}" }
+            error("[patchListSlotWeight] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListSlotMaxLateMins(id: Long, maxLateMins: UByte) {
+        val response = http.client.patch("$url/list-slot/max-late-mins") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(9).apply { writeLongLe(0, id); this[8] = maxLateMins.toByte() })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListSlotMaxLateMins] ${response.status}" }
+            error("[patchListSlotMaxLateMins] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListSlotMaxEarlyLeaveMin(id: Long, maxEarlyLeaveMin: UByte) {
+        val response = http.client.patch("$url/list-slot/max-early-leave-min") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(9).apply { writeLongLe(0, id); this[8] = maxEarlyLeaveMin.toByte() })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListSlotMaxEarlyLeaveMin] ${response.status}" }
+            error("[patchListSlotMaxEarlyLeaveMin] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListSlotStaffsEarlyLeaveCount(id: Long, staffsEarlyLeaveCount: UByte) {
+        val response = http.client.patch("$url/list-slot/staffs-early-leave-count") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(9).apply { writeLongLe(0, id); this[8] = staffsEarlyLeaveCount.toByte() })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListSlotStaffsEarlyLeaveCount] ${response.status}" }
+            error("[patchListSlotStaffsEarlyLeaveCount] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListSlotStaffsRequired(id: Long, staffsRequired: UByte) {
+        val response = http.client.patch("$url/list-slot/staffs-required") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(9).apply { writeLongLe(0, id); this[8] = staffsRequired.toByte() })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListSlotStaffsRequired] ${response.status}" }
+            error("[patchListSlotStaffsRequired] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListSlotAvailability(id: Long, availability: UByte) {
+        val response = http.client.patch("$url/list-slot/availability") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(9).apply { writeLongLe(0, id); this[8] = availability.toByte() })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListSlotAvailability] ${response.status}" }
+            error("[patchListSlotAvailability] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListSlotSlotType(id: Long, slotType: UByte) {
+        val response = http.client.patch("$url/list-slot/slot-type") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(9).apply { writeLongLe(0, id); this[8] = slotType.toByte() })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListSlotSlotType] ${response.status}" }
+            error("[patchListSlotSlotType] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListSlotGender(id: Long, gender: UByte) {
+        val response = http.client.patch("$url/list-slot/gender") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(9).apply { writeLongLe(0, id); this[8] = gender.toByte() })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListSlotGender] ${response.status}" }
+            error("[patchListSlotGender] ${response.status}")
+        }
+    }
+
+    override suspend fun listWhitelist(
+        id: Long,
+        staffId: Long,
+        bId: Long,
+        bKind: UByte,
+        ops: ULong,
+    ): CareListWhitelistRef {
+        val filter = CareListWhitelistRef(ByteArray(CARE_LIST_WHITELIST_RECORD_STRIDE)).apply { write(id = id.toULong(), staffId = staffId.toULong(), bId = bId.toULong(), bKind = bKind) }.bytes
+        filter.writeLongLe(8, ops.toLong())
+        val response = http.client.get("$url/list-whitelist") {
+            header("filter", filter.toHexString())
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[listWhitelist] ${response.status}" }
+            error("[listWhitelist] ${response.status}")
+        }
+        return CareListWhitelistRef(response.readRawBytes())
+    }
+
+    override suspend fun createListWhitelist(staffId: Long, bId: Long, bKind: UByte): CareListWhitelistRef {
+        val response = http.client.post("$url/list-whitelist") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(CareListWhitelistRef(ByteArray(CARE_LIST_WHITELIST_RECORD_STRIDE)).apply { write(staffId = staffId.toULong(), bId = bId.toULong(), bKind = bKind) }.bytes)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[createListWhitelist] ${response.status}" }
+            error("[createListWhitelist] ${response.status}")
+        }
+        return CareListWhitelistRef(response.readRawBytes())
+    }
+
+    override suspend fun updateListWhitelist(id: Long, staffId: Long, bId: Long, bKind: UByte) {
+        val response = http.client.put("$url/list-whitelist") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(CareListWhitelistRef(ByteArray(CARE_LIST_WHITELIST_RECORD_STRIDE)).apply { write(id = id.toULong(), staffId = staffId.toULong(), bId = bId.toULong(), bKind = bKind) }.bytes)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[updateListWhitelist] ${response.status}" }
+            error("[updateListWhitelist] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListWhitelistStaffId(id: Long, staffId: Long) {
+        val response = http.client.patch("$url/list-whitelist/staff-id") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(16).apply { writeLongLe(0, id); writeLongLe(8, staffId) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListWhitelistStaffId] ${response.status}" }
+            error("[patchListWhitelistStaffId] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListWhitelistBId(id: Long, bId: Long) {
+        val response = http.client.patch("$url/list-whitelist/b-id") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(16).apply { writeLongLe(0, id); writeLongLe(8, bId) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListWhitelistBId] ${response.status}" }
+            error("[patchListWhitelistBId] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListWhitelistBKind(id: Long, bKind: UByte) {
+        val response = http.client.patch("$url/list-whitelist/b-kind") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(9).apply { writeLongLe(0, id); this[8] = bKind.toByte() })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListWhitelistBKind] ${response.status}" }
+            error("[patchListWhitelistBKind] ${response.status}")
+        }
+    }
+
+    override suspend fun listHoliday(
+        id: Long,
+        staffId: Long,
+        availability: UByte,
+        isOn: UByte,
+        reason: String,
+        ops: ULong,
+    ): CareListHolidayRef {
+        val filter = CareListHolidayRef(ByteArray(CARE_LIST_HOLIDAY_RECORD_STRIDE)).apply { write(id = id.toULong(), staffId = staffId.toULong(), availability = availability, isOn = isOn, reason = reason) }.bytes
+        filter.writeLongLe(8, ops.toLong())
+        val response = http.client.get("$url/list-holiday") {
+            header("filter", filter.toHexString())
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[listHoliday] ${response.status}" }
+            error("[listHoliday] ${response.status}")
+        }
+        return CareListHolidayRef(response.readRawBytes())
+    }
+
+    override suspend fun createListHoliday(staffId: Long, availability: UByte, isOn: UByte, reason: String): CareListHolidayRef {
+        val response = http.client.post("$url/list-holiday") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(CareListHolidayRef(ByteArray(CARE_LIST_HOLIDAY_RECORD_STRIDE)).apply { write(staffId = staffId.toULong(), availability = availability, isOn = isOn, reason = reason) }.bytes)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[createListHoliday] ${response.status}" }
+            error("[createListHoliday] ${response.status}")
+        }
+        return CareListHolidayRef(response.readRawBytes())
+    }
+
+    override suspend fun updateListHoliday(id: Long, staffId: Long, availability: UByte, isOn: UByte, reason: String) {
+        val response = http.client.put("$url/list-holiday") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(CareListHolidayRef(ByteArray(CARE_LIST_HOLIDAY_RECORD_STRIDE)).apply { write(id = id.toULong(), staffId = staffId.toULong(), availability = availability, isOn = isOn, reason = reason) }.bytes)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[updateListHoliday] ${response.status}" }
+            error("[updateListHoliday] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListHolidayStaffId(id: Long, staffId: Long) {
+        val response = http.client.patch("$url/list-holiday/staff-id") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(16).apply { writeLongLe(0, id); writeLongLe(8, staffId) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListHolidayStaffId] ${response.status}" }
+            error("[patchListHolidayStaffId] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListHolidayAvailability(id: Long, availability: UByte) {
+        val response = http.client.patch("$url/list-holiday/availability") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(9).apply { writeLongLe(0, id); this[8] = availability.toByte() })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListHolidayAvailability] ${response.status}" }
+            error("[patchListHolidayAvailability] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListHolidayIsOn(id: Long, isOn: UByte) {
+        val response = http.client.patch("$url/list-holiday/is-on") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(9).apply { writeLongLe(0, id); this[8] = isOn.toByte() })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListHolidayIsOn] ${response.status}" }
+            error("[patchListHolidayIsOn] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListHolidayReason(id: Long, reason: String) {
+        val response = http.client.patch("$url/list-holiday/reason") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(40).apply { writeLongLe(0, id); writeText(8, 32, reason) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListHolidayReason] ${response.status}" }
+            error("[patchListHolidayReason] ${response.status}")
+        }
+    }
+
+    override suspend fun listWeight(
+        id: Long,
+        weightPenaltyUncoveredHighPriorityMultiplier: Double,
+        weightMinSameClientGapMins: Int,
+        weightPenaltyNonPreferredWorker: Int,
+        weightPenaltyPartialDoubleUp: Int,
+        weightPenaltyPerMinuteEarlyLeave: Int,
+        weightPenaltyPerMinuteLate: Int,
+        weightPenaltyPerMinutePermissionedStretch: Int,
+        weightPenaltyPerMinuteStartMoved: Int,
+        weightPenaltyPerMinuteTravel: Int,
+        weightPenaltyPerTaxiJourney: Int,
+        weightPenaltyUncoveredVisit: Int,
+        ops: ULong,
+    ): CareListWeightRef {
+        val filter = CareListWeightRef(ByteArray(CARE_LIST_WEIGHT_RECORD_STRIDE)).apply { write(id = id.toULong(), weightPenaltyUncoveredHighPriorityMultiplier = weightPenaltyUncoveredHighPriorityMultiplier, weightMinSameClientGapMins = weightMinSameClientGapMins, weightPenaltyNonPreferredWorker = weightPenaltyNonPreferredWorker, weightPenaltyPartialDoubleUp = weightPenaltyPartialDoubleUp, weightPenaltyPerMinuteEarlyLeave = weightPenaltyPerMinuteEarlyLeave, weightPenaltyPerMinuteLate = weightPenaltyPerMinuteLate, weightPenaltyPerMinutePermissionedStretch = weightPenaltyPerMinutePermissionedStretch, weightPenaltyPerMinuteStartMoved = weightPenaltyPerMinuteStartMoved, weightPenaltyPerMinuteTravel = weightPenaltyPerMinuteTravel, weightPenaltyPerTaxiJourney = weightPenaltyPerTaxiJourney, weightPenaltyUncoveredVisit = weightPenaltyUncoveredVisit) }.bytes
+        filter.writeLongLe(8, ops.toLong())
+        val response = http.client.get("$url/list-weight") {
+            header("filter", filter.toHexString())
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[listWeight] ${response.status}" }
+            error("[listWeight] ${response.status}")
+        }
+        return CareListWeightRef(response.readRawBytes())
+    }
+
+    override suspend fun createListWeight(
+        weightPenaltyUncoveredHighPriorityMultiplier: Double,
+        weightMinSameClientGapMins: Int,
+        weightPenaltyNonPreferredWorker: Int,
+        weightPenaltyPartialDoubleUp: Int,
+        weightPenaltyPerMinuteEarlyLeave: Int,
+        weightPenaltyPerMinuteLate: Int,
+        weightPenaltyPerMinutePermissionedStretch: Int,
+        weightPenaltyPerMinuteStartMoved: Int,
+        weightPenaltyPerMinuteTravel: Int,
+        weightPenaltyPerTaxiJourney: Int,
+        weightPenaltyUncoveredVisit: Int,
+    ): CareListWeightRef {
+        val response = http.client.post("$url/list-weight") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(
+                CareListWeightRef(ByteArray(CARE_LIST_WEIGHT_RECORD_STRIDE)).apply {
+                    write(
+                        weightPenaltyUncoveredHighPriorityMultiplier = weightPenaltyUncoveredHighPriorityMultiplier,
+                        weightMinSameClientGapMins = weightMinSameClientGapMins,
+                        weightPenaltyNonPreferredWorker = weightPenaltyNonPreferredWorker,
+                        weightPenaltyPartialDoubleUp = weightPenaltyPartialDoubleUp,
+                        weightPenaltyPerMinuteEarlyLeave = weightPenaltyPerMinuteEarlyLeave,
+                        weightPenaltyPerMinuteLate = weightPenaltyPerMinuteLate,
+                        weightPenaltyPerMinutePermissionedStretch = weightPenaltyPerMinutePermissionedStretch,
+                        weightPenaltyPerMinuteStartMoved = weightPenaltyPerMinuteStartMoved,
+                        weightPenaltyPerMinuteTravel = weightPenaltyPerMinuteTravel,
+                        weightPenaltyPerTaxiJourney = weightPenaltyPerTaxiJourney,
+                        weightPenaltyUncoveredVisit = weightPenaltyUncoveredVisit,
+                    )
+                }.bytes,
+            )
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[createListWeight] ${response.status}" }
+            error("[createListWeight] ${response.status}")
+        }
+        return CareListWeightRef(response.readRawBytes())
+    }
+
+    override suspend fun updateListWeight(
+        id: Long,
+        weightPenaltyUncoveredHighPriorityMultiplier: Double,
+        weightMinSameClientGapMins: Int,
+        weightPenaltyNonPreferredWorker: Int,
+        weightPenaltyPartialDoubleUp: Int,
+        weightPenaltyPerMinuteEarlyLeave: Int,
+        weightPenaltyPerMinuteLate: Int,
+        weightPenaltyPerMinutePermissionedStretch: Int,
+        weightPenaltyPerMinuteStartMoved: Int,
+        weightPenaltyPerMinuteTravel: Int,
+        weightPenaltyPerTaxiJourney: Int,
+        weightPenaltyUncoveredVisit: Int,
+    ) {
+        val response = http.client.put("$url/list-weight") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(
+                CareListWeightRef(ByteArray(CARE_LIST_WEIGHT_RECORD_STRIDE)).apply {
+                    write(
+                        id = id.toULong(),
+                        weightPenaltyUncoveredHighPriorityMultiplier = weightPenaltyUncoveredHighPriorityMultiplier,
+                        weightMinSameClientGapMins = weightMinSameClientGapMins,
+                        weightPenaltyNonPreferredWorker = weightPenaltyNonPreferredWorker,
+                        weightPenaltyPartialDoubleUp = weightPenaltyPartialDoubleUp,
+                        weightPenaltyPerMinuteEarlyLeave = weightPenaltyPerMinuteEarlyLeave,
+                        weightPenaltyPerMinuteLate = weightPenaltyPerMinuteLate,
+                        weightPenaltyPerMinutePermissionedStretch = weightPenaltyPerMinutePermissionedStretch,
+                        weightPenaltyPerMinuteStartMoved = weightPenaltyPerMinuteStartMoved,
+                        weightPenaltyPerMinuteTravel = weightPenaltyPerMinuteTravel,
+                        weightPenaltyPerTaxiJourney = weightPenaltyPerTaxiJourney,
+                        weightPenaltyUncoveredVisit = weightPenaltyUncoveredVisit,
+                    )
+                }.bytes,
+            )
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[updateListWeight] ${response.status}" }
+            error("[updateListWeight] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListWeightWeightPenaltyUncoveredHighPriorityMultiplier(id: Long, weightPenaltyUncoveredHighPriorityMultiplier: Double) {
+        val response = http.client.patch("$url/list-weight/weight-penalty-uncovered-high-priority-multiplier") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(16).apply { writeLongLe(0, id); writeLongLe(8, weightPenaltyUncoveredHighPriorityMultiplier.toRawBits()) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListWeightWeightPenaltyUncoveredHighPriorityMultiplier] ${response.status}" }
+            error("[patchListWeightWeightPenaltyUncoveredHighPriorityMultiplier] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListWeightWeightMinSameClientGapMins(id: Long, weightMinSameClientGapMins: Int) {
+        val response = http.client.patch("$url/list-weight/weight-min-same-client-gap-mins") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(12).apply { writeLongLe(0, id); writeIntLe(8, weightMinSameClientGapMins) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListWeightWeightMinSameClientGapMins] ${response.status}" }
+            error("[patchListWeightWeightMinSameClientGapMins] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListWeightWeightPenaltyNonPreferredWorker(id: Long, weightPenaltyNonPreferredWorker: Int) {
+        val response = http.client.patch("$url/list-weight/weight-penalty-non-preferred-worker") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(12).apply { writeLongLe(0, id); writeIntLe(8, weightPenaltyNonPreferredWorker) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListWeightWeightPenaltyNonPreferredWorker] ${response.status}" }
+            error("[patchListWeightWeightPenaltyNonPreferredWorker] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListWeightWeightPenaltyPartialDoubleUp(id: Long, weightPenaltyPartialDoubleUp: Int) {
+        val response = http.client.patch("$url/list-weight/weight-penalty-partial-double-up") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(12).apply { writeLongLe(0, id); writeIntLe(8, weightPenaltyPartialDoubleUp) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListWeightWeightPenaltyPartialDoubleUp] ${response.status}" }
+            error("[patchListWeightWeightPenaltyPartialDoubleUp] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListWeightWeightPenaltyPerMinuteEarlyLeave(id: Long, weightPenaltyPerMinuteEarlyLeave: Int) {
+        val response = http.client.patch("$url/list-weight/weight-penalty-per-minute-early-leave") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(12).apply { writeLongLe(0, id); writeIntLe(8, weightPenaltyPerMinuteEarlyLeave) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListWeightWeightPenaltyPerMinuteEarlyLeave] ${response.status}" }
+            error("[patchListWeightWeightPenaltyPerMinuteEarlyLeave] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListWeightWeightPenaltyPerMinuteLate(id: Long, weightPenaltyPerMinuteLate: Int) {
+        val response = http.client.patch("$url/list-weight/weight-penalty-per-minute-late") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(12).apply { writeLongLe(0, id); writeIntLe(8, weightPenaltyPerMinuteLate) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListWeightWeightPenaltyPerMinuteLate] ${response.status}" }
+            error("[patchListWeightWeightPenaltyPerMinuteLate] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListWeightWeightPenaltyPerMinutePermissionedStretch(id: Long, weightPenaltyPerMinutePermissionedStretch: Int) {
+        val response = http.client.patch("$url/list-weight/weight-penalty-per-minute-permissioned-stretch") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(12).apply { writeLongLe(0, id); writeIntLe(8, weightPenaltyPerMinutePermissionedStretch) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListWeightWeightPenaltyPerMinutePermissionedStretch] ${response.status}" }
+            error("[patchListWeightWeightPenaltyPerMinutePermissionedStretch] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListWeightWeightPenaltyPerMinuteStartMoved(id: Long, weightPenaltyPerMinuteStartMoved: Int) {
+        val response = http.client.patch("$url/list-weight/weight-penalty-per-minute-start-moved") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(12).apply { writeLongLe(0, id); writeIntLe(8, weightPenaltyPerMinuteStartMoved) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListWeightWeightPenaltyPerMinuteStartMoved] ${response.status}" }
+            error("[patchListWeightWeightPenaltyPerMinuteStartMoved] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListWeightWeightPenaltyPerMinuteTravel(id: Long, weightPenaltyPerMinuteTravel: Int) {
+        val response = http.client.patch("$url/list-weight/weight-penalty-per-minute-travel") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(12).apply { writeLongLe(0, id); writeIntLe(8, weightPenaltyPerMinuteTravel) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListWeightWeightPenaltyPerMinuteTravel] ${response.status}" }
+            error("[patchListWeightWeightPenaltyPerMinuteTravel] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListWeightWeightPenaltyPerTaxiJourney(id: Long, weightPenaltyPerTaxiJourney: Int) {
+        val response = http.client.patch("$url/list-weight/weight-penalty-per-taxi-journey") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(12).apply { writeLongLe(0, id); writeIntLe(8, weightPenaltyPerTaxiJourney) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListWeightWeightPenaltyPerTaxiJourney] ${response.status}" }
+            error("[patchListWeightWeightPenaltyPerTaxiJourney] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListWeightWeightPenaltyUncoveredVisit(id: Long, weightPenaltyUncoveredVisit: Int) {
+        val response = http.client.patch("$url/list-weight/weight-penalty-uncovered-visit") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(12).apply { writeLongLe(0, id); writeIntLe(8, weightPenaltyUncoveredVisit) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListWeightWeightPenaltyUncoveredVisit] ${response.status}" }
+            error("[patchListWeightWeightPenaltyUncoveredVisit] ${response.status}")
+        }
+    }
+
+    override suspend fun listShift(
+        id: Long,
+        rotaId: Long,
+        staffId: Long,
+        slotId: Long,
+        startTime: UInt,
+        endTime: UInt,
+        status: UByte,
+        ops: ULong,
+    ): CareListShiftRef {
+        val filter = CareListShiftRef(ByteArray(CARE_LIST_SHIFT_RECORD_STRIDE)).apply { write(id = id.toULong(), rotaId = rotaId.toULong(), staffId = staffId.toULong(), slotId = slotId.toULong(), startTime = startTime, endTime = endTime, status = status) }.bytes
+        filter.writeLongLe(8, ops.toLong())
+        val response = http.client.get("$url/list-shift") {
+            header("filter", filter.toHexString())
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[listShift] ${response.status}" }
+            error("[listShift] ${response.status}")
+        }
+        return CareListShiftRef(response.readRawBytes())
+    }
+
+    override suspend fun createListShift(rotaId: Long, staffId: Long, slotId: Long, startTime: UInt, endTime: UInt, status: UByte): CareListShiftRef {
+        val response = http.client.post("$url/list-shift") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(CareListShiftRef(ByteArray(CARE_LIST_SHIFT_RECORD_STRIDE)).apply { write(rotaId = rotaId.toULong(), staffId = staffId.toULong(), slotId = slotId.toULong(), startTime = startTime, endTime = endTime, status = status) }.bytes)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[createListShift] ${response.status}" }
+            error("[createListShift] ${response.status}")
+        }
+        return CareListShiftRef(response.readRawBytes())
+    }
+
+    override suspend fun updateListShift(id: Long, rotaId: Long, staffId: Long, slotId: Long, startTime: UInt, endTime: UInt, status: UByte) {
+        val response = http.client.put("$url/list-shift") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(CareListShiftRef(ByteArray(CARE_LIST_SHIFT_RECORD_STRIDE)).apply { write(id = id.toULong(), rotaId = rotaId.toULong(), staffId = staffId.toULong(), slotId = slotId.toULong(), startTime = startTime, endTime = endTime, status = status) }.bytes)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[updateListShift] ${response.status}" }
+            error("[updateListShift] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListShiftRotaId(id: Long, rotaId: Long) {
+        val response = http.client.patch("$url/list-shift/rota-id") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(16).apply { writeLongLe(0, id); writeLongLe(8, rotaId) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListShiftRotaId] ${response.status}" }
+            error("[patchListShiftRotaId] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListShiftStaffId(id: Long, staffId: Long) {
+        val response = http.client.patch("$url/list-shift/staff-id") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(16).apply { writeLongLe(0, id); writeLongLe(8, staffId) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListShiftStaffId] ${response.status}" }
+            error("[patchListShiftStaffId] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListShiftSlotId(id: Long, slotId: Long) {
+        val response = http.client.patch("$url/list-shift/slot-id") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(16).apply { writeLongLe(0, id); writeLongLe(8, slotId) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListShiftSlotId] ${response.status}" }
+            error("[patchListShiftSlotId] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListShiftStartTime(id: Long, startTime: UInt) {
+        val response = http.client.patch("$url/list-shift/start-time") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(12).apply { writeLongLe(0, id); writeIntLe(8, startTime.toInt()) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListShiftStartTime] ${response.status}" }
+            error("[patchListShiftStartTime] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListShiftEndTime(id: Long, endTime: UInt) {
+        val response = http.client.patch("$url/list-shift/end-time") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(12).apply { writeLongLe(0, id); writeIntLe(8, endTime.toInt()) })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListShiftEndTime] ${response.status}" }
+            error("[patchListShiftEndTime] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListShiftStatus(id: Long, status: UByte) {
+        val response = http.client.patch("$url/list-shift/status") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(ByteArray(9).apply { writeLongLe(0, id); this[8] = status.toByte() })
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListShiftStatus] ${response.status}" }
+            error("[patchListShiftStatus] ${response.status}")
+        }
+    }
 
     }

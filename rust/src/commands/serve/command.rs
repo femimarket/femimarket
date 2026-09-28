@@ -1,33 +1,5 @@
-use std::time::Instant;
-use axum::body::Body;
-use axum::extract::{DefaultBodyLimit, OriginalUri, Request};
-use axum::http::header::{CONNECTION, CONTENT_LENGTH, HOST, TRANSFER_ENCODING};
-use axum::http::StatusCode;
-use axum::middleware::Next;
-use axum::response::{Redirect, Response};
-use axum::routing::{get, post};
-use axum::Router;
-use tower_http::cors::{Any, CorsLayer};
-use owo_colors::{AnsiColors, OwoColorize};
-use rustls::pki_types::pem::PemObject;
-use rustls::pki_types::{CertificateDer, PrivateKeyDer};
-use tokio::io::AsyncBufReadExt;
-use tower::ServiceExt;
-
-#[derive(serde::Deserialize)]
-pub struct Service {
-    #[serde(skip)]
-    pub host: Option<String>,
-    pub run: Option<String>,
-    pub path: Option<String>,
-    pub addr: Option<String>,
-    pub ssldir: Option<std::path::PathBuf>,
-    pub color: Option<String>,
-    #[serde(default)]
-    pub strip_prefix: bool,
-}
-
-pub async fn serve(
+use super::*;
+pub async fn command(
     database: crate::file::FileDbService,
     motis_url: &str,
     ui_database_url: &str,
@@ -43,23 +15,26 @@ pub async fn serve(
     weight_solver_max_seconds: i32,
     weight_solver_workers: i32,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let services = std::env::vars()
-        .filter(|(name, _)| name.starts_with("SERVICE_"))
-        .map(|(name, value)| {
-            let host = name["SERVICE_".len()..].to_ascii_lowercase().replace('_', ".");
-            let service: Service =
-                serde_path_to_error::deserialize(&mut serde_json::Deserializer::from_str(&value)).map_err(|error| format!("{host}: {error}"))?;
-            Ok::<_, Box<dyn std::error::Error>>(Service {
-                host: Some(host),
-                addr: service.addr.map(|addr| match addr.contains("://") {
-                    true => addr,
-                    false => format!("http://{addr}"),
-                }),
-                ..service
-            })
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    let width = services.iter().filter_map(|service| service.host.as_deref()).map(str::len).max().ok_or("no SERVICE_ variable set")?;
+    let services = vec![
+        Service { host : Some("springcarerecruitment.com".to_string()), run :
+        Some("cd $HOME/htmlapps/springcarerecruitment.com && npm start".to_string()),
+        path : None, addr : Some("http://localhost:9001".to_string()), ssldir :
+        Some(std::path::PathBuf::from("/Users/u/sslapps/femi/")), color :
+        Some("bright magenta".to_string()), strip_prefix : false, }, Service { host :
+        Some("femi.market".to_string()), run : None, path : None, addr : None, ssldir :
+        Some(std::path::PathBuf::from("/Users/u/sslapps/femi/")), color : None,
+        strip_prefix : false, }, Service { host : Some("timesheet".to_string()), run :
+        Some(r#"cd $HOME/jsapps/timesheet && (grep -q trailingSlash next.config.mjs || ((grep -q basePath next.config.mjs || sed -i "" "s|const nextConfig = {|const nextConfig = { basePath: \"/timesheet\",|" next.config.mjs) && sed -i "" "s|basePath: \"/timesheet\",|basePath: \"/timesheet\", trailingSlash: true,|" next.config.mjs && npm run build)) && npm start -- --port 9008 -H 0.0.0.0"#
+        .to_string()), path : Some("/timesheet".to_string()), addr :
+        Some("http://localhost:9008".to_string()), ssldir : None, color : None,
+        strip_prefix : false, },
+    ];
+    let width = services
+        .iter()
+        .filter_map(|service| service.host.as_deref())
+        .map(str::len)
+        .max()
+        .ok_or("no SERVICE_ variable set")?;
     let provider = rustls::crypto::ring::default_provider();
     let mut resolver = rustls::server::ResolvesServerCertUsingSni::new();
     for service in &services {
@@ -71,9 +46,13 @@ pub async fn serve(
                 .map_err(|error| format!("{}: {error}", cert_file.display()))?
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|error| format!("{}: {error}", cert_file.display()))?;
-            let key = PrivateKeyDer::from_pem_file(&key_file).map_err(|error| format!("{}: {error}", key_file.display()))?;
+            let key = PrivateKeyDer::from_pem_file(&key_file)
+                .map_err(|error| format!("{}: {error}", key_file.display()))?;
             resolver
-                .add(&served, rustls::sign::CertifiedKey::from_der(chain, key, &provider)?)
+                .add(
+                    &served,
+                    rustls::sign::CertifiedKey::from_der(chain, key, &provider)?,
+                )
                 .map_err(|error| format!("{served}: {error}"))?;
             tracing::info!("{served} certificate from {}", cert_file.display());
         }
@@ -86,13 +65,27 @@ pub async fn serve(
         })
         .map(|(host, run, color)| {
             let colour = match color {
-                Some(color) => color
-                    .parse::<owo_colors::DynColors>()
-                    .map_err(|_| format!("{host}: color `{color}` is not one owo-colors knows"))?,
-                None => owo_colors::DynColors::Ansi(
-                    [AnsiColors::BrightRed, AnsiColors::BrightGreen, AnsiColors::BrightYellow, AnsiColors::BrightBlue, AnsiColors::BrightMagenta, AnsiColors::BrightCyan]
-                        [host.bytes().map(usize::from).sum::<usize>() % 6],
-                ),
+                Some(color) => {
+                    color
+                        .parse::<owo_colors::DynColors>()
+                        .map_err(|_| {
+                            format!(
+                                "{host}: color `{color}` is not one owo-colors knows"
+                            )
+                        })?
+                }
+                None => {
+                    owo_colors::DynColors::Ansi(
+                        [
+                            AnsiColors::BrightRed,
+                            AnsiColors::BrightGreen,
+                            AnsiColors::BrightYellow,
+                            AnsiColors::BrightBlue,
+                            AnsiColors::BrightMagenta,
+                            AnsiColors::BrightCyan,
+                        ][host.bytes().map(usize::from).sum::<usize>() % 6],
+                    )
+                }
             };
             let mut child = tokio::process::Command::new("sh")
                 .args(["-c", run])
@@ -122,18 +115,19 @@ pub async fn serve(
             Ok::<_, Box<dyn std::error::Error>>(child)
         })
         .collect::<Result<Vec<_>, _>>()?;
-    let mut config = rustls::ServerConfig::builder_with_provider(std::sync::Arc::new(provider))
+    let mut config = rustls::ServerConfig::builder_with_provider(
+            std::sync::Arc::new(provider),
+        )
         .with_safe_default_protocol_versions()?
         .with_no_client_auth()
         .with_cert_resolver(std::sync::Arc::new(resolver));
     config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
-    let tls = axum_server::tls_rustls::RustlsConfig::from_config(std::sync::Arc::new(config));
-
-    let mut couchdb = super::couch::couch().await?;
-    let mut phpfm = super::phpfm::phpfm(wp_dir)?;
-    let mut frpc = super::frpc::frpc(frpc_dir)?;
+    let tls = axum_server::tls_rustls::RustlsConfig::from_config(
+        std::sync::Arc::new(config),
+    );
+    let mut phpfm = phpfm(wp_dir)?;
+    let mut frpc = frpc(frpc_dir)?;
     let client = reqwest::Client::new();
-
     let apps = Router::new()
         .nest(
             "/api/care",
@@ -150,7 +144,10 @@ pub async fn serve(
         )
         .nest("/api/user", Router::new().merge(crate::user::route::route()))
         .nest("/api/chat", Router::new().merge(crate::chat::route::route()))
-        .nest("/api/travel", Router::new().merge(crate::travel::compute_journey::route::route()))
+        .nest(
+            "/api/travel",
+            Router::new().merge(crate::travel::compute_journey::route::route()),
+        )
         .nest("/api/geo", Router::new().merge(crate::geo::route::route()))
         .nest(
             "/api/music",
@@ -163,18 +160,12 @@ pub async fn serve(
                 .merge(crate::music::list_asset::route::route())
                 .merge(crate::music::list_asset_link::route::route())
                 .merge(crate::music::list_line::route::route())
-                .merge(crate::music::list_lyrics::route::route())
-                .route("/", post(crate::music::api::handler::api)),
+                .merge(crate::music::list_lyrics::route::route()),
         )
         .layer(DefaultBodyLimit::max((1024 * 1024) * 30))
-        .layer(
-            CorsLayer::new()
-                .allow_origin(Any)
-                .allow_methods(Any)
-                .allow_headers(Any),
-        )
+        .layer(CorsLayer::new().allow_origin(Any).allow_methods(Any).allow_headers(Any))
         .layer(axum::middleware::from_fn(log_requests))
-        .with_state(super::AppState {
+        .with_state(crate::commands::serve::AppState {
             database: std::sync::Arc::new(database),
             geo_database_url: geo_database_url.to_string(),
             motis_url: motis_url.to_string(),
@@ -182,79 +173,122 @@ pub async fn serve(
             weight_solver_max_seconds,
             weight_solver_workers,
         });
-
     let root = Router::new()
         .merge(apps)
-        .nest("/api/ui", ui_service::commands::serve::start_server(ui_database_url).await?)
-        .nest("/api/localisation", localisation_service::commands::serve::start_server(localisation_database_url).await?)
         .route("/blog", get(|| async { Redirect::temporary("/blog/") }))
-        .nest("/blog/", wordpress_service::commands::serve::start_server(wp_dir, php_fpm).await?)
-        .merge(super::web::web(web_dir, media_dir).await?);
-
-    let root = services.iter().fold(root, |root, service| {
-        let (Some(path), Some(addr)) = (&service.path, &service.addr) else { return root };
-        let proxy = client.clone();
-        let slash = format!("{path}/");
-        let target = slash.clone();
-        let addr = addr.clone();
-        let strip_prefix = service.strip_prefix;
-        root.route(path, get(move || async move { Redirect::temporary(&target) }))
-            .nest(&slash, Router::new().fallback(move |request| forward(proxy.clone(), addr.clone(), strip_prefix, request)))
-    });
-
+        .nest(
+            "/blog/",
+            wordpress_service::commands::serve::start_server(wp_dir, php_fpm).await?,
+        )
+        .merge(web(web_dir, media_dir).await?);
+    let root = services
+        .iter()
+        .fold(
+            root,
+            |root, service| {
+                let (Some(path), Some(addr)) = (&service.path, &service.addr) else {
+                    return root
+                };
+                let proxy = client.clone();
+                let slash = format!("{path}/");
+                let target = slash.clone();
+                let addr = addr.clone();
+                let strip_prefix = service.strip_prefix;
+                root.route(
+                        path,
+                        get(move || async move { Redirect::temporary(&target) }),
+                    )
+                    .nest(
+                        &slash,
+                        Router::new()
+                            .fallback(move |request| forward(
+                                proxy.clone(),
+                                addr.clone(),
+                                strip_prefix,
+                                request,
+                            )),
+                    )
+            },
+        );
     let services = std::sync::Arc::new(services);
-    let router = Router::new().fallback(move |request: Request| {
-        let root = root.clone();
-        let client = client.clone();
-        let services = services.clone();
-        async move {
-            let host = match request.uri().authority() {
-                Some(authority) => authority.host().to_string(),
-                None => request
-                    .headers()
-                    .get(HOST)
-                    .and_then(|host| host.to_str().ok())
-                    .and_then(|host| host.split(':').next())
-                    .ok_or(StatusCode::BAD_REQUEST)?
-                    .to_string(),
-            };
-            match services.iter().find(|service| service.host.as_deref() == Some(host.as_str()) || service.host.as_deref() == host.strip_prefix("www.")) {
-                Some(Service { addr: Some(addr), path: None, .. }) => forward(client, addr.clone(), false, request).await,
-                _ => {
-                    let Ok(response) = root.oneshot(request).await;
-                    Ok(response)
+    let router = Router::new()
+        .fallback(move |request: Request| {
+            let root = root.clone();
+            let client = client.clone();
+            let services = services.clone();
+            async move {
+                let host = match request.uri().authority() {
+                    Some(authority) => authority.host().to_string(),
+                    None => {
+                        request
+                            .headers()
+                            .get(HOST)
+                            .ok_or(StatusCode::BAD_REQUEST)?
+                            .to_str()
+                            .map_err(|_| StatusCode::BAD_REQUEST)?
+                            .split(':')
+                            .next()
+                            .ok_or(StatusCode::BAD_REQUEST)?
+                            .to_string()
+                    }
+                };
+                match services
+                    .iter()
+                    .find(|service| {
+                        service.host.as_deref() == Some(host.as_str())
+                            || service.host.as_deref() == host.strip_prefix("www.")
+                    })
+                {
+                    Some(Service { addr: Some(addr), path: None, .. }) => {
+                        forward(client, addr.clone(), false, request).await
+                    }
+                    _ => {
+                        let Ok(response) = root.oneshot(request).await;
+                        Ok(response)
+                    }
                 }
             }
-        }
-    });
-
+        });
     tokio::spawn(
-        axum_server::bind("0.0.0.0:80".parse::<std::net::SocketAddr>()?).serve(
-            Router::new()
-                .fallback(|request: Request| async move {
-                    let host = request.headers().get(HOST).and_then(|host| host.to_str().ok()).ok_or(StatusCode::BAD_REQUEST)?;
-                    Ok::<_, StatusCode>(Redirect::permanent(&format!("https://{host}{}", request.uri())))
-                })
-                .into_make_service(),
-        ),
+        axum_server::bind("0.0.0.0:80".parse::<std::net::SocketAddr>()?)
+            .serve(
+                Router::new()
+                    .fallback(|request: Request| async move {
+                        let host = request
+                            .headers()
+                            .get(HOST)
+                            .ok_or(StatusCode::BAD_REQUEST)?
+                            .to_str()
+                            .map_err(|_| StatusCode::BAD_REQUEST)?;
+                        Ok::<
+                            _,
+                            StatusCode,
+                        >(
+                            Redirect::permanent(
+                                &format!("https://{host}{}", request.uri()),
+                            ),
+                        )
+                    })
+                    .into_make_service(),
+            ),
     );
-
-    let mut terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
+    let mut terminate = tokio::signal::unix::signal(
+        tokio::signal::unix::SignalKind::terminate(),
+    )?;
     tokio::select! {
-        served = axum_server::bind_rustls("0.0.0.0:443".parse::<std::net::SocketAddr>()?, tls).serve(router.into_make_service_with_connect_info::<std::net::SocketAddr>()) => served?,
-        interrupted = tokio::signal::ctrl_c() => interrupted?,
-        _ = terminate.recv() => {}
+        served = axum_server::bind_rustls("0.0.0.0:443".parse::< std::net::SocketAddr >
+        () ?, tls).serve(router.into_make_service_with_connect_info::<
+        std::net::SocketAddr > ()) => served ?, interrupted = tokio::signal::ctrl_c() =>
+        interrupted ?, _ = terminate.recv() => {}
     }
-
-    tracing::info!("interrupting couchdb, php-fpm, frpc and every service");
-    for pid in [couchdb.id(), phpfm.id(), frpc.id()].into_iter().flatten() {
+    tracing::info!("interrupting php-fpm, frpc and every service");
+    for pid in [phpfm.id(), frpc.id()].into_iter().flatten() {
         unsafe { libc::kill(pid as libc::pid_t, libc::SIGINT) };
     }
     for pid in childs.iter().filter_map(|child| child.id()) {
         unsafe { libc::kill(-(pid as libc::pid_t), libc::SIGINT) };
     }
     let stopped = async {
-        couchdb.wait().await?;
         phpfm.wait().await?;
         frpc.wait().await?;
         for mut child in childs {
@@ -267,90 +301,3 @@ pub async fn serve(
     }
     Ok(())
 }
-
-async fn forward(client: reqwest::Client, upstream: String, strip_prefix: bool, request: Request) -> Result<Response, StatusCode> {
-    let path = match strip_prefix {
-        true => request.uri().path_and_query(),
-        false => request.extensions().get::<OriginalUri>().and_then(|uri| uri.path_and_query()),
-    }
-    .map(|path| path.as_str().to_string())
-    .ok_or(StatusCode::BAD_REQUEST)?;
-    let (parts, body) = request.into_parts();
-    let mut upstream_request = client.request(parts.method, format!("{upstream}{path}"));
-    for (name, value) in &parts.headers {
-        if name != HOST && name != CONTENT_LENGTH && name != TRANSFER_ENCODING && name != CONNECTION {
-            upstream_request = upstream_request.header(name, value);
-        }
-    }
-    let upstream_response = upstream_request
-        .body(reqwest::Body::wrap_stream(body.into_data_stream()))
-        .send()
-        .await
-        .map_err(|_| StatusCode::BAD_GATEWAY)?;
-    let mut response = Response::builder().status(upstream_response.status());
-    for (name, value) in upstream_response.headers() {
-        if name != TRANSFER_ENCODING && name != CONNECTION {
-            response = response.header(name, value);
-        }
-    }
-    response.body(Body::from_stream(upstream_response.bytes_stream())).map_err(|_| StatusCode::BAD_GATEWAY)
-}
-
-async fn log_requests(request: Request, next: Next) -> Response {
-    let method = request.method().clone();
-    let uri = request.uri().clone();
-    let ip = request
-        .headers()
-        .get("x-forwarded-for")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|s| s.split(',').next())
-        .map(str::trim)
-        .unwrap_or("?")
-        .to_string();
-    let host = request
-        .headers()
-        .get("x-forwarded-host")
-        .or_else(|| request.headers().get(axum::http::header::HOST))
-        .and_then(|v| v.to_str().ok())
-        .and_then(|s| s.split(':').next())
-        .map(str::trim)
-        .unwrap_or("?")
-        .to_string();
-
-    let start = Instant::now();
-    let response = next.run(request).await;
-    let duration_ms = start.elapsed().as_millis();
-    let status = response.status();
-
-    match status.is_client_error() || status.is_server_error() {
-        true => {
-            let (parts, body) = response.into_parts();
-            let bytes = axum::body::to_bytes(body, usize::MAX).await.unwrap_or_default();
-            let error = String::from_utf8_lossy(&bytes);
-            match status.is_server_error() {
-                true => tracing::event!(
-                    tracing::Level::ERROR,
-                    path = %uri, host = %host, method = %method,
-                    status = status.as_u16(), duration_ms, ip = %ip,
-                    error = %error,
-                ),
-                false => tracing::event!(
-                    tracing::Level::WARN,
-                    path = %uri, host = %host, method = %method,
-                    status = status.as_u16(), duration_ms, ip = %ip,
-                    error = %error,
-                ),
-            }
-            Response::from_parts(parts, axum::body::Body::from(bytes))
-        }
-        false => {
-            tracing::event!(
-                tracing::Level::INFO,
-                path = %uri, host = %host, method = %method,
-                status = status.as_u16(), duration_ms, ip = %ip,
-            );
-            response
-        }
-    }
-}
-

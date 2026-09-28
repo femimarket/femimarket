@@ -78,7 +78,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::registry().with(filter).with(f).init();
 
     match cli.command {
-        Command::Init { root_dir } => rust::commands::init::command::init(&root_dir).await,
+        Command::Init { root_dir } => rust::commands::build_web::command::command(&root_dir).await,
         Command::Serve {
             database_dir,
             motis_url,
@@ -95,7 +95,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             weight_solver_max_seconds,
             weight_solver_workers,
         } => {
-            rust::commands::serve::command::serve(
+            rust::commands::serve::command::command(
                 rust::file::FileDbService::new(&database_dir).await?,
                 &motis_url,
                 &ui_database_url,
@@ -114,7 +114,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             .await
         }
         Command::InitGeo { database_dir, files, postcode, lat, long, country } => {
-            rust::commands::init_geo::command::init_geo(
+            rust::commands::init_geo::command::command(
                 &rust::file::FileDbService::new(&database_dir).await?,
                 &files,
                 &postcode,

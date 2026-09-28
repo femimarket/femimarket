@@ -9,6 +9,10 @@ struct Cli {
     db_file: std::path::PathBuf,
     #[arg(long, env = "GEN_KIND_FILE")]
     kind_file: std::path::PathBuf,
+    #[arg(long, env = "GEN_KOTLIN_DIR")]
+    kotlin_dir: std::path::PathBuf,
+    #[arg(long, env = "GEN_KOTLIN_MODELS_DIR")]
+    kotlin_models_dir: std::path::PathBuf,
     #[arg(long)]
     out_dir: String,
 }
@@ -75,7 +79,7 @@ fn main() -> Result<(), Failure> {
         std::fs::write(&kind_path, &text)?;
         kinds = syn::parse_file(&text)?;
     }
-    let layouts = layouts(crate_dir, conf_module)?;
+    let (layouts, constants) = layouts(crate_dir, conf_module)?;
     let src = std::fs::canonicalize(conf_dir)?
         .parent()
         .ok_or("conf has no parent directory")?
@@ -106,8 +110,42 @@ fn main() -> Result<(), Failure> {
             }
             false => write_code(&src, conf_dir, out, &module_path, items, &records, names)?,
         }
+        if items.is_empty() || !items.iter().all(|item| matches!(item, syn::Item::Const(_))) {
+            continue;
+        }
+        let module_name = module.ident.to_string();
+        let constants_path = format!("{conf_module}::{db_module}::{module_name}");
+        let mut mirrored = Vec::new();
+        for item in items {
+            let syn::Item::Const(constant) = item else { continue };
+            if !matches!(constant.vis, syn::Visibility::Public(_)) {
+                continue;
+            }
+            let Some(const_wire) = wire("", &constant.ty) else {
+                println!("conf {module_name}::{} is not a number, so Kotlin gets no constant for it", constant.ident);
+                continue;
+            };
+            let (_, _, value) = constants
+                .iter()
+                .find(|(path, name, _)| *path == constants_path && constant.ident == name)
+                .ok_or(format!("rust-analyzer has no value for conf {module_name}::{}", constant.ident))?;
+            let value = value.as_ref().map_err(|error| format!("conf {module_name}::{} has no value: {error}", constant.ident))?;
+            mirrored.push((constant.ident.to_string(), const_wire, *value, !is_decimal(&constant.expr)));
+        }
+        let constants_file = format!("{}.kt", pascal(&module_name));
+        let constants_written = cli.kotlin_models_dir.join(&constants_file);
+        let constants_state = match constants_written.exists() {
+            true => "overwrites the repo file",
+            false => "new",
+        };
+        let (written, labels) = kotlin_constants(&kotlin_package(&cli.kotlin_models_dir)?, &module_name, &mirrored)?;
+        std::fs::create_dir_all(&cli.kotlin_models_dir)?;
+        std::fs::write(&constants_written, written)?;
+        println!("{constants_file} constants, {} constants, {labels} labels, {constants_state}", mirrored.len());
     }
 
+    let kotlin_services = kotlin_package(&cli.kotlin_dir)?;
+    let kotlin_models = kotlin_package(&cli.kotlin_models_dir)?;
     for item in &db.items {
         let syn::Item::Mod(module) = item else { continue };
         let module_name = module.ident.to_string();
@@ -115,6 +153,9 @@ fn main() -> Result<(), Failure> {
         if !items.iter().any(|item| matches!(item, syn::Item::Struct(record) if is_record(record))) {
             continue;
         }
+        let mut service_interface = Vec::new();
+        let mut service_class = Vec::new();
+        let mut service_imports = Vec::new();
         for item in items {
             let syn::Item::Struct(record) = item else { continue };
             let struct_name = record.ident.to_string();
@@ -125,12 +166,54 @@ fn main() -> Result<(), Failure> {
                 .iter()
                 .find(|(layout_module, layout_name, _)| *layout_module == module_name && *layout_name == struct_name)
                 .ok_or(format!("rust-analyzer has no layout for conf {module_name}::{struct_name}"))?;
-            let (size, align, field_sizes) = layout.as_ref().map_err(|error| error.clone())?;
+            let (size, align, field_sizes, const_values) = layout.as_ref().map_err(|error| error.clone())?;
             if size != align {
                 return Err(format!("conf {module_name}::{struct_name} is {size} bytes but align({align})").into());
             }
             let stored = !struct_name.ends_with("Dto");
             let dir_name = dir_of(&module_name, &struct_name)?;
+            let mut wired = Vec::new();
+            for field in &record.fields {
+                let ident = field.ident.clone().ok_or(format!("conf {struct_name} has an unnamed field"))?;
+                let (_, field_size, field_offset) = field_sizes.iter().find(|(field_name, _, _)| ident == field_name).ok_or(format!("rust-analyzer has no layout for {struct_name}.{ident}"))?;
+                let wire = wire(&ident.to_string(), &field.ty).ok_or(format!("conf {struct_name}.{ident} has a type with no Kotlin counterpart"))?;
+                wired.push((ident.to_string(), wire, matches!(field.vis, syn::Visibility::Public(_)), *field_size, *field_offset));
+            }
+            let mut mirrored = Vec::new();
+            for item in items {
+                let syn::Item::Impl(block) = item else { continue };
+                let syn::Type::Path(self_type) = &*block.self_ty else { continue };
+                if !self_type.path.is_ident(&record.ident) {
+                    continue;
+                }
+                for impl_item in &block.items {
+                    let syn::ImplItem::Const(constant) = impl_item else { continue };
+                    let Some(const_wire) = wire("", &constant.ty) else {
+                        println!("conf {struct_name}::{} is not a number, so Kotlin gets no constant for it", constant.ident);
+                        continue;
+                    };
+                    let (_, value) = const_values.iter().find(|(name, _)| constant.ident == name).ok_or(format!("rust-analyzer has no value for conf {struct_name}::{}", constant.ident))?;
+                    let value = value.as_ref().map_err(|error| format!("conf {struct_name}::{} has no value: {error}", constant.ident))?;
+                    mirrored.push((constant.ident.to_string(), const_wire, *value, !is_decimal(&constant.expr)));
+                }
+            }
+            let struct_ref = ref_name(&struct_name);
+            let upper = snake(struct_ref.strip_suffix("Ref").ok_or("a ref name without Ref")?).to_uppercase();
+            let (model_top, model_members, model_labels) = kotlin_model(&struct_name, &struct_ref, &upper, *size, &wired, &mirrored)?;
+            let model_file = format!("{struct_ref}.kt");
+            let model_written = cli.kotlin_models_dir.join(&model_file);
+            let model_state = match model_written.exists() {
+                true => "overwrites the repo file",
+                false => "new",
+            };
+            std::fs::create_dir_all(&cli.kotlin_models_dir)?;
+            std::fs::write(&model_written, kotlin_model_file(&kotlin_models, &struct_ref, &model_top, &model_members, &model_labels))?;
+            println!("{model_file} model, {} constants, {} labels, {model_state}", mirrored.len(), model_labels.len());
+            let sent = wired
+                .iter()
+                .filter(|(name, _, public, _, _)| *public && name != "kind")
+                .map(|(name, wire, _, field_size, field_offset)| (name.clone(), *wire, *field_size, *field_offset))
+                .collect::<Vec<_>>();
             let conf_path = vec![module_name.clone()];
             let mut conf_consts = Vec::new();
             let mut conf_uses = Vec::new();
@@ -208,6 +291,9 @@ fn main() -> Result<(), Failure> {
                 std::fs::write(format!("{folder}/route.rs"), route_rs)?;
                 std::fs::write(format!("{folder}/handle.rs"), handle_rs)?;
                 println!("{module_name}/{dir_name} {size} bytes dto");
+                let endpoint = overrides.iter().find(|function| function.sig.ident == format!("endpoint_{dir_name}")).ok_or(format!("conf dto {module_name}::{struct_name} has no endpoint_{dir_name}"))?;
+                let handle = overrides.iter().find(|function| function.sig.ident == format!("handle_{dir_name}")).ok_or(format!("conf dto {module_name}::{struct_name} has no handle_{dir_name}"))?;
+                kotlin_dto(&kotlin_models, &dir_name, *size, &sent, &handle_returns(&struct_name, handle, &records)?, multipart_part(&struct_name, endpoint)?.as_deref(), &mut service_interface, &mut service_class, &mut service_imports);
                 continue;
             }
 
@@ -249,8 +335,8 @@ fn main() -> Result<(), Failure> {
             let field_size = |name: &str| {
                 field_sizes
                     .iter()
-                    .find(|(field_name, _)| field_name == name)
-                    .map(|(_, field_size)| *field_size)
+                    .find(|(field_name, _, _)| field_name == name)
+                    .map(|(_, field_size, _)| *field_size)
                     .ok_or(format!("rust-analyzer has no size for {struct_name}.{name}"))
             };
             let id_size = field_size("id")?;
@@ -265,6 +351,7 @@ fn main() -> Result<(), Failure> {
             let mut declared = Vec::new();
             let mut impl_items = Vec::new();
             let mut overrides = Vec::new();
+            let mut multipart = Vec::new();
             for item in items {
                 let syn::Item::Impl(block) = item else { continue };
                 let syn::Type::Path(self_type) = &*block.self_ty else { continue };
@@ -274,6 +361,9 @@ fn main() -> Result<(), Failure> {
                 for impl_item in &block.items {
                     match impl_item {
                         syn::ImplItem::Fn(function) if function.sig.ident.to_string().starts_with("endpoint_") || function.sig.ident.to_string().starts_with("handle_") => {
+                            if let (Some(handler), Some(part)) = (function.sig.ident.to_string().strip_prefix("endpoint_"), multipart_part(&struct_name, function)?) {
+                                multipart.push((handler.to_string(), part));
+                            }
                             overrides.push(syn::parse2::<syn::ImplItemFn>(crate_paths(quote! { #function }, &conf_path, &records, names)?)?);
                             continue;
                         }
@@ -627,6 +717,9 @@ fn main() -> Result<(), Failure> {
             std::fs::write(format!("{folder}/route.rs"), route_rs)?;
             std::fs::write(format!("{folder}/handle.rs"), handle_rs)?;
             println!("{module_name}/{dir_name} {size} bytes");
+
+            let (_, _, _, _, ops_offset) = wired.iter().find(|(name, _, _, _, _)| name == "kind").ok_or(format!("conf {struct_name} has no kind"))?;
+            kotlin_record(&kotlin_models, &dir_name, &struct_ref, *size, &sent, &kotlin_ops(&struct_name, &sent, &mirrored)?, id_size, *ops_offset, &multipart, &mut service_interface, &mut service_class, &mut service_imports);
         }
         let mut declarations = Vec::new();
         for (_, _, dir_name) in records.iter().filter(|(record_module, _, _)| *record_module == module_name) {
@@ -638,6 +731,16 @@ fn main() -> Result<(), Failure> {
             declarations.push(syn::parse2::<syn::Item>(quote! { #(#attrs)* #vis mod #ident; })?);
         }
         write_entity_mod(&src, out, &module_name, &declarations)?;
+
+        let service_file = format!("{}Service.kt", pascal(&module_name));
+        let service_written = cli.kotlin_dir.join(&service_file);
+        let service_state = match service_written.exists() {
+            true => "overwrites the repo file",
+            false => "new",
+        };
+        std::fs::create_dir_all(&cli.kotlin_dir)?;
+        std::fs::write(&service_written, kotlin_service(&kotlin_services, &module_name, &service_interface, &service_class, &service_imports)?)?;
+        println!("{service_file} service, {} methods, {service_state}", service_interface.iter().filter(|(key, _)| key.starts_with("fun ")).count());
     }
     Ok(())
 }
