@@ -48,7 +48,8 @@ import market.femi.services.ApiService
 import market.femi.services.AudioService
 import market.femi.carer.CarerCandidateCheckState
 import market.femi.carer.CareJobsState
-import market.femi.carer.CareRotaState
+import market.femi.carer.rota.CareRotaSettingsState
+import market.femi.carer.rota.CareRotaState
 import market.femi.music.studio.MusicScenesState
 import market.femi.services.CareService
 import market.femi.services.CodecService
@@ -93,6 +94,7 @@ import market.femi.services.createRealFsService2
 import market.femi.services.createRealKvService
 import market.femi.services.createRealLmStudioLlmService
 import market.femi.services.createRealLogService
+import market.femi.models.UserListIdRef
 import market.femi.services.createRealMetaService
 import market.femi.state.CareLoginState
 import market.femi.state.MusicAboutState
@@ -117,6 +119,7 @@ interface IState {
     val chat: ChatService
     val musicService: MusicService
     val money: MoneyService
+    var userListId: UserListIdRef
 }
 
 
@@ -148,6 +151,7 @@ class State(
     override val money: MoneyService = createRealMoneyService(kv),
 //    val frameClock: FakeFrameClock = FakeFrameClock(),
 ) :  IState, ViewModel() {
+    override var userListId by mutableStateOf(UserListIdRef(ByteArray(0)))
     val scope get() = viewModelScope
     val data = ActiveData()
 //    val dufs: FileService = RealDufsFsService(kv)
@@ -548,6 +552,8 @@ class CareApp(private val state: State){
     val jobs = CareJobsState(state)
 
     val careRotaState = CareRotaState(state)
+
+    val careRotaSettingsState = CareRotaSettingsState(state)
 
     val names = CareNamesState(state)
 

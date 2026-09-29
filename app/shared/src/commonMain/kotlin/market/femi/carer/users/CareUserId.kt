@@ -124,8 +124,8 @@ fun CareUserId(state: State, id: Long) {
                     headlineContent = {
                         Text(
                             if (userListPersonal.size == 0 || userListPersonal.dateOfBirth().toInt() == 0) "Not set" else LocalDate(
-                                USER_LIST_PERSONAL_DATE_OF_BIRTH_YEAR_FROM + ((userListPersonal.dateOfBirth() and USER_LIST_PERSONAL_MASK_DATE_OF_BIRTH_YEAR).toInt() shr USER_LIST_PERSONAL_SHIFT_DATE_OF_BIRTH_YEAR),
-                                (userListPersonal.dateOfBirth() and USER_LIST_PERSONAL_MASK_DATE_OF_BIRTH_MONTH).toInt() shr USER_LIST_PERSONAL_SHIFT_DATE_OF_BIRTH_MONTH,
+                                USER_LIST_PERSONAL_DATE_OF_BIRTH_YEAR_FROM.toInt() + ((userListPersonal.dateOfBirth() and USER_LIST_PERSONAL_MASK_DATE_OF_BIRTH_YEAR).toInt() shr USER_LIST_PERSONAL_SHIFT_DATE_OF_BIRTH_YEAR.toInt()),
+                                (userListPersonal.dateOfBirth() and USER_LIST_PERSONAL_MASK_DATE_OF_BIRTH_MONTH).toInt() shr USER_LIST_PERSONAL_SHIFT_DATE_OF_BIRTH_MONTH.toInt(),
                                 (userListPersonal.dateOfBirth() and USER_LIST_PERSONAL_MASK_DATE_OF_BIRTH_DAY).toInt(),
                             ).toString()
                         )

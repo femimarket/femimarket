@@ -21,9 +21,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import market.femi.ActiveShowState
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import market.femi.State
-import market.femi.services.CandidateName
 
+
+@Serializable
+data class CandidateName(
+    val id: Int,
+    @SerialName("candidate_id") val candidateId: String,
+    @SerialName("first_name") val firstName: String,
+    @SerialName("last_name") val lastName: String,
+    @SerialName("created_at") val createdAt: String,
+)
 
 class CarerCandidateCheckState(private val state: State) : ActiveShowState() {
     var name by mutableStateOf<CandidateName?>(null)

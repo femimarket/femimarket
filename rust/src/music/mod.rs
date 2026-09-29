@@ -17,3 +17,5 @@ pub mod list_line;
 pub mod list_lyrics;
 pub mod upload_image;
 pub mod upload_song;
+pub mod list_annotation ;
+pub mod list_genre ;

@@ -1,5 +1,7 @@
 package market.femi.models
 
+import kotlin.jvm.JvmInline
+
 private const val OFF_ID = 0
 private const val OFF_KIND = 8
 private const val OFF_HEADER_PAD = 10
@@ -9,10 +11,25 @@ private const val OFF_COUNTRY = 32
 private const val OFF_POSTCODE = 34
 private const val OFF_PAD = 44
 
-private const val LEN_POSTCODE = 10
 private const val LEN_COUNTRY = 2
+private const val LEN_POSTCODE = 10
 
 const val GEO_LIST_GEO_RECORD_STRIDE = 64
+
+const val GEO_LIST_GEO_OP_NONE: UByte = 0u
+const val GEO_LIST_GEO_OP_EQ: UByte = 1u
+const val GEO_LIST_GEO_OP_GT: UByte = 2u
+const val GEO_LIST_GEO_OP_GTE: UByte = 3u
+const val GEO_LIST_GEO_OP_LT: UByte = 4u
+const val GEO_LIST_GEO_OP_LTE: UByte = 5u
+const val GEO_LIST_GEO_OP_STARTS_WITH: UByte = 6u
+const val GEO_LIST_GEO_OP_CONTAINS: UByte = 7u
+
+const val GEO_LIST_GEO_FIELD_ID: UInt = 0u
+const val GEO_LIST_GEO_FIELD_LAT: UInt = 1u
+const val GEO_LIST_GEO_FIELD_LONG: UInt = 2u
+const val GEO_LIST_GEO_FIELD_COUNTRY: UInt = 3u
+const val GEO_LIST_GEO_FIELD_POSTCODE: UInt = 4u
 
 @JvmInline
 value class GeoListGeoRef(val bytes: ByteArray) {

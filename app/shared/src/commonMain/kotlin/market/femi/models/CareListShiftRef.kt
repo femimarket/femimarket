@@ -15,6 +15,9 @@ private const val OFF_PAD = 49
 
 const val CARE_LIST_SHIFT_RECORD_STRIDE = 64
 
+const val CARE_LIST_SHIFT_STATUS_FALSE: UByte = 0u
+const val CARE_LIST_SHIFT_STATUS_TRUE: UByte = 1u
+
 const val CARE_LIST_SHIFT_OP_NONE: UByte = 0u
 const val CARE_LIST_SHIFT_OP_EQ: UByte = 1u
 const val CARE_LIST_SHIFT_OP_GT: UByte = 2u
@@ -29,9 +32,6 @@ const val CARE_LIST_SHIFT_FIELD_SLOT_ID: UInt = 3u
 const val CARE_LIST_SHIFT_FIELD_START_TIME: UInt = 4u
 const val CARE_LIST_SHIFT_FIELD_END_TIME: UInt = 5u
 const val CARE_LIST_SHIFT_FIELD_STATUS: UInt = 6u
-
-const val CARE_LIST_SHIFT_STATUS_FALSE: UByte = 0u
-const val CARE_LIST_SHIFT_STATUS_TRUE: UByte = 1u
 
 @JvmInline
 value class CareListShiftRef(val bytes: ByteArray) {
@@ -85,4 +85,10 @@ value class CareListShiftRef(val bytes: ByteArray) {
         bytes.writeIntLe(offset + OFF_END_TIME, endTime.toInt())
         bytes[offset + OFF_STATUS] = status.toByte()
     }
+}
+
+fun careListShiftStatusLabel(status: UByte): String = when (status) {
+    CARE_LIST_SHIFT_STATUS_FALSE -> "CARE_LIST_SHIFT_STATUS_FALSE"
+    CARE_LIST_SHIFT_STATUS_TRUE -> "CARE_LIST_SHIFT_STATUS_TRUE"
+    else -> error("CareListShift.status $status")
 }

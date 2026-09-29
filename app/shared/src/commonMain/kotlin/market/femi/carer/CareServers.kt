@@ -32,7 +32,7 @@ import market.femi.services.UserService
 fun CareServers(state: State) {
     LaunchedEffect(Unit) {
         try {
-            state.user.user = if (state.kv.password.isEmpty()) UserListIdRef(ByteArray(0)) else state.user.listId(password = state.kv.password, ops = UserService.ListId.OPS_PASSWORD_EQ)
+            state.userListId = if (state.kv.password.isEmpty()) UserListIdRef(ByteArray(0)) else state.user.listId(password = state.kv.password, ops = UserService.ListId.OPS_PASSWORD_EQ)
         } catch (e: Exception) {
             state.log.e(e) { "[CareServers] care user load failed: ${e.message}" }
         }
@@ -56,7 +56,7 @@ fun CareServers(state: State) {
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 Column(Modifier.selectableGroup()) {
-                    val user = state.user.user
+                    val user = state.userListId
                     if (user.size > 0) {
                         ListItem(
                             headlineContent = {
@@ -71,11 +71,11 @@ fun CareServers(state: State) {
                                     },
                                 )
                             },
-                            leadingContent = { RadioButton(selected = state.user.user == user, onClick = null) },
+                            leadingContent = { RadioButton(selected = state.userListId == user, onClick = null) },
                             modifier = Modifier.selectable(
-                                selected = state.user.user == user,
+                                selected = state.userListId == user,
                                 role = Role.RadioButton,
-                                onClick = { state.user.user = user },
+                                onClick = { state.userListId = user },
                             ),
                         )
                     }

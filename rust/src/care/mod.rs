@@ -253,4 +253,3 @@ pub mod public_postcodes;
 //     }
 // }
 
-mod command ;

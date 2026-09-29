@@ -15,7 +15,7 @@ pub async fn solver(
     weights: &[CareListWeight],
     weight_solver_max_seconds: i32,
     weight_solver_workers: i32,
-) -> Result<Vec<CareListShift>, Box<dyn std::error::Error + Send + Sync>> {
+) -> Result<Vec<CareListShift>, &'static str> {
     let weight = weights.first().ok_or("weights has no row")?;
     let time = |value: u16| (value != u16::MAX).then(|| i64::from(value));
     let rule = |value: u8| (value != u8::MAX).then(|| i64::from(value));
@@ -57,7 +57,16 @@ pub async fn solver(
             })
             .and_then(|geo| point(geo.lat, geo.long))
             .map(Some)
-            .ok_or_else(|| format!("user {user_id} has no postcode in coords"))
+            .ok_or_else(|| {
+                tracing::Span::current()
+                    .record(
+                        "message",
+                        tracing::field::display(
+                            format_args!("user {user_id} has no postcode in coords"),
+                        ),
+                    );
+                "a user has no postcode in coords"
+            })
     };
     let pinned = |shift: &CareListSlot, nth: usize| {
         rota_shifts
@@ -70,10 +79,17 @@ pub async fn solver(
             .map(|rota_shift| {
                 staff_position(rota_shift.staff_id)
                     .ok_or_else(|| {
-                        format!(
-                            "shift {} pins staff {} who is not whitelisted", shift.id,
-                            rota_shift.staff_id
-                        )
+                        tracing::Span::current()
+                            .record(
+                                "message",
+                                tracing::field::display(
+                                    format_args!(
+                                        "shift {} pins staff {} who is not whitelisted", shift.id,
+                                        rota_shift.staff_id
+                                    ),
+                                ),
+                            );
+                        "a shift pins a staff who is not whitelisted"
                     })
             })
             .transpose()
@@ -126,9 +142,18 @@ pub async fn solver(
                         .iter()
                         .position(|service_user| *service_user == shift.user_id)
                         .map(|position| Some(position as i64 + 1))
-                        .ok_or_else(|| format!("shift {} has no service user", shift.id))
+                        .ok_or_else(|| {
+                            tracing::Span::current()
+                                .record(
+                                    "message",
+                                    tracing::field::display(
+                                        format_args!("shift {} has no service user", shift.id),
+                                    ),
+                                );
+                            "a shift has no service user"
+                        })
                 })
-                .collect::<Result<Vec<_>, String>>()?,
+                .collect::<Result<Vec<_>, &str>>()?,
         ),
         (
             "shifts_availability",
@@ -142,10 +167,17 @@ pub async fn solver(
                     time(shift.earliest_start)
                         .map(Some)
                         .ok_or_else(|| {
-                            format!("shift {} has no earliest_start", shift.id)
+                            tracing::Span::current()
+                                .record(
+                                    "message",
+                                    tracing::field::display(
+                                        format_args!("shift {} has no earliest_start", shift.id),
+                                    ),
+                                );
+                            "a shift has no earliest_start"
                         })
                 })
-                .collect::<Result<Vec<_>, String>>()?,
+                .collect::<Result<Vec<_>, &str>>()?,
         ),
         (
             "shifts_latest_start",
@@ -154,9 +186,18 @@ pub async fn solver(
                 .map(|shift| {
                     time(shift.latest_start)
                         .map(Some)
-                        .ok_or_else(|| format!("shift {} has no latest_start", shift.id))
+                        .ok_or_else(|| {
+                            tracing::Span::current()
+                                .record(
+                                    "message",
+                                    tracing::field::display(
+                                        format_args!("shift {} has no latest_start", shift.id),
+                                    ),
+                                );
+                            "a shift has no latest_start"
+                        })
                 })
-                .collect::<Result<Vec<_>, String>>()?,
+                .collect::<Result<Vec<_>, &str>>()?,
         ),
         (
             "shifts_ideal_start",
@@ -178,10 +219,17 @@ pub async fn solver(
                     time(shift.duration_mins)
                         .map(Some)
                         .ok_or_else(|| {
-                            format!("shift {} has no duration_mins", shift.id)
+                            tracing::Span::current()
+                                .record(
+                                    "message",
+                                    tracing::field::display(
+                                        format_args!("shift {} has no duration_mins", shift.id),
+                                    ),
+                                );
+                            "a shift has no duration_mins"
                         })
                 })
-                .collect::<Result<Vec<_>, String>>()?,
+                .collect::<Result<Vec<_>, &str>>()?,
         ),
         (
             "shifts_max_late_mins",
@@ -191,10 +239,17 @@ pub async fn solver(
                     rule(shift.max_late_mins)
                         .map(Some)
                         .ok_or_else(|| {
-                            format!("shift {} has no max_late_mins", shift.id)
+                            tracing::Span::current()
+                                .record(
+                                    "message",
+                                    tracing::field::display(
+                                        format_args!("shift {} has no max_late_mins", shift.id),
+                                    ),
+                                );
+                            "a shift has no max_late_mins"
                         })
                 })
-                .collect::<Result<Vec<_>, String>>()?,
+                .collect::<Result<Vec<_>, &str>>()?,
         ),
         (
             "shifts_start_time",
@@ -207,9 +262,18 @@ pub async fn solver(
                 .map(|shift| {
                     rule(shift.weight)
                         .map(Some)
-                        .ok_or_else(|| format!("shift {} has no weight", shift.id))
+                        .ok_or_else(|| {
+                            tracing::Span::current()
+                                .record(
+                                    "message",
+                                    tracing::field::display(
+                                        format_args!("shift {} has no weight", shift.id),
+                                    ),
+                                );
+                            "a shift has no weight"
+                        })
                 })
-                .collect::<Result<Vec<_>, String>>()?,
+                .collect::<Result<Vec<_>, &str>>()?,
         ),
         (
             "shifts_max_early_leave_min",
@@ -219,10 +283,19 @@ pub async fn solver(
                     rule(shift.max_early_leave_min)
                         .map(Some)
                         .ok_or_else(|| {
-                            format!("shift {} has no max_early_leave_min", shift.id)
+                            tracing::Span::current()
+                                .record(
+                                    "message",
+                                    tracing::field::display(
+                                        format_args!(
+                                            "shift {} has no max_early_leave_min", shift.id
+                                        ),
+                                    ),
+                                );
+                            "a shift has no max_early_leave_min"
                         })
                 })
-                .collect::<Result<Vec<_>, String>>()?,
+                .collect::<Result<Vec<_>, &str>>()?,
         ),
         (
             "shifts_staffs_early_leave_count",
@@ -232,10 +305,19 @@ pub async fn solver(
                     rule(shift.staffs_early_leave_count)
                         .map(Some)
                         .ok_or_else(|| {
-                            format!("shift {} has no staffs_early_leave_count", shift.id)
+                            tracing::Span::current()
+                                .record(
+                                    "message",
+                                    tracing::field::display(
+                                        format_args!(
+                                            "shift {} has no staffs_early_leave_count", shift.id
+                                        ),
+                                    ),
+                                );
+                            "a shift has no staffs_early_leave_count"
                         })
                 })
-                .collect::<Result<Vec<_>, String>>()?,
+                .collect::<Result<Vec<_>, &str>>()?,
         ),
         (
             "shifts_gender",
@@ -249,14 +331,14 @@ pub async fn solver(
             shifts
                 .iter()
                 .map(|shift| pinned(shift, 0))
-                .collect::<Result<Vec<_>, String>>()?,
+                .collect::<Result<Vec<_>, &str>>()?,
         ),
         (
             "shifts_staff2_id",
             shifts
                 .iter()
                 .map(|shift| pinned(shift, 1))
-                .collect::<Result<Vec<_>, String>>()?,
+                .collect::<Result<Vec<_>, &str>>()?,
         ),
         (
             "shifts_staffs_required",
@@ -266,14 +348,21 @@ pub async fn solver(
                     rule(shift.staffs_required)
                         .map(Some)
                         .ok_or_else(|| {
-                            format!("shift {} has no staffs_required", shift.id)
+                            tracing::Span::current()
+                                .record(
+                                    "message",
+                                    tracing::field::display(
+                                        format_args!("shift {} has no staffs_required", shift.id),
+                                    ),
+                                );
+                            "a shift has no staffs_required"
                         })
                 })
-                .collect::<Result<Vec<_>, String>>()?,
+                .collect::<Result<Vec<_>, &str>>()?,
         ),
         (
             "staffs_postcode",
-            staffs.iter().map(|staff| home(*staff)).collect::<Result<Vec<_>, String>>()?,
+            staffs.iter().map(|staff| home(*staff)).collect::<Result<Vec<_>, &str>>()?,
         ),
         (
             "staffs_gender",
@@ -298,9 +387,18 @@ pub async fn solver(
                         .find(|meta| meta.user_id == *staff)
                         .and_then(|meta| rule(meta.transport))
                         .map(|transport| Some(transport + 1))
-                        .ok_or_else(|| format!("staff {staff} has no transport"))
+                        .ok_or_else(|| {
+                            tracing::Span::current()
+                                .record(
+                                    "message",
+                                    tracing::field::display(
+                                        format_args!("staff {staff} has no transport"),
+                                    ),
+                                );
+                            "a staff has no transport"
+                        })
                 })
-                .collect::<Result<Vec<_>, String>>()?,
+                .collect::<Result<Vec<_>, &str>>()?,
         ),
         (
             "staffs_break_mins",
@@ -335,16 +433,25 @@ pub async fn solver(
                         .iter()
                         .find(|meta| meta.user_id == *staff)
                         .map(|meta| Some(meta.availability as i64))
-                        .ok_or_else(|| format!("staff {staff} has no availability"))
+                        .ok_or_else(|| {
+                            tracing::Span::current()
+                                .record(
+                                    "message",
+                                    tracing::field::display(
+                                        format_args!("staff {staff} has no availability"),
+                                    ),
+                                );
+                            "a staff has no availability"
+                        })
                 })
-                .collect::<Result<Vec<_>, String>>()?,
+                .collect::<Result<Vec<_>, &str>>()?,
         ),
         (
             "service_users_postcode",
             service_users
                 .iter()
                 .map(|service_user| home(*service_user))
-                .collect::<Result<Vec<_>, String>>()?,
+                .collect::<Result<Vec<_>, &str>>()?,
         ),
         (
             "service_users_distinct_staff_per_day",
@@ -428,22 +535,32 @@ pub async fn solver(
         ("weight_penalty_uncovered_visit", weight.weight_penalty_uncovered_visit),
     ]);
     let model = std::env::temp_dir().join("solve.mzn");
-    std::fs::write(&model, include_str!("solve.mzn"))?;
+    std::fs::write(&model, include_str!("solve.mzn"))
+        .map_err(|error| {
+            tracing::Span::current().record("message", tracing::field::display(&error));
+            "solve.mzn could not be written"
+        })?;
     let data = std::env::temp_dir().join("solve.dzn");
     std::fs::write(
-        &data,
-        lists
-            .iter()
-            .map(|(name, values)| {
-                format!(
-                    "{name} = [{}];\n", values.iter().map(| value | value.as_ref()
-                    .map_or("<>".to_string(), i64::to_string)).collect::< Vec < _ >> ()
-                    .join(", ")
+            &data,
+            lists
+                .iter()
+                .map(|(name, values)| {
+                    format!(
+                        "{name} = [{}];\n", values.iter().map(| value | value.as_ref()
+                        .map_or("<>".to_string(), i64::to_string)).collect::< Vec < _ >>
+                        ().join(", ")
+                    )
+                })
+                .chain(
+                    scalars.iter().map(|(name, value)| format!("{name} = {value};\n")),
                 )
-            })
-            .chain(scalars.iter().map(|(name, value)| format!("{name} = {value};\n")))
-            .collect::<String>(),
-    )?;
+                .collect::<String>(),
+        )
+        .map_err(|error| {
+            tracing::Span::current().record("message", tracing::field::display(&error));
+            "solve.dzn could not be written"
+        })?;
     let solved = tokio::process::Command::new("minizinc")
         .args(["--solver", "cp-sat"])
         .arg("--time-limit")
@@ -453,27 +570,61 @@ pub async fn solver(
         .arg(&model)
         .arg(&data)
         .output()
-        .await?;
+        .await
+        .map_err(|error| {
+            tracing::Span::current().record("message", tracing::field::display(&error));
+            "minizinc could not be run"
+        })?;
     if !solved.status.success() {
-        return Err(
-            format!(
-                "minizinc exited {}: {}", solved.status, String::from_utf8_lossy(& solved
-                .stderr)
-            )
-                .into(),
-        );
+        tracing::Span::current()
+            .record(
+                "message",
+                tracing::field::display(
+                    format_args!(
+                        "minizinc exited {}: {}", solved.status,
+                        String::from_utf8_lossy(& solved.stderr)
+                    ),
+                ),
+            );
+        return Err("minizinc failed");
     }
-    let stdout = String::from_utf8(solved.stdout)?;
+    let stdout = String::from_utf8(solved.stdout)
+        .map_err(|error| {
+            tracing::Span::current().record("message", tracing::field::display(&error));
+            "minizinc wrote output that is not utf8"
+        })?;
     let numbers = stdout
         .rsplit("----------")
         .nth(1)
-        .ok_or_else(|| format!("minizinc found no rota: {stdout}"))?
+        .ok_or_else(|| {
+            tracing::Span::current()
+                .record(
+                    "message",
+                    tracing::field::display(
+                        format_args!("minizinc found no rota: {stdout}"),
+                    ),
+                );
+            "minizinc found no rota"
+        })?
         .split_whitespace()
         .map(str::parse::<i64>)
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| {
+            tracing::Span::current().record("message", tracing::field::display(&error));
+            "minizinc wrote a rota that is not numbers"
+        })?;
     let penalty = numbers
         .first()
-        .ok_or_else(|| format!("minizinc found no rota: {stdout}"))?;
+        .ok_or_else(|| {
+            tracing::Span::current()
+                .record(
+                    "message",
+                    tracing::field::display(
+                        format_args!("minizinc found no rota: {stdout}"),
+                    ),
+                );
+            "minizinc found no rota"
+        })?;
     tracing::info!(penalty);
     let placements = numbers[1..]
         .chunks_exact(3)
@@ -482,22 +633,53 @@ pub async fn solver(
             usize::try_from(placement[1])?,
             u32::try_from(placement[2])?,
         )))
-        .collect::<Result<Vec<(usize, usize, u32)>, std::num::TryFromIntError>>()?;
+        .collect::<Result<Vec<(usize, usize, u32)>, std::num::TryFromIntError>>()
+        .map_err(|error| {
+            tracing::Span::current().record("message", tracing::field::display(&error));
+            "minizinc placed a number out of range"
+        })?;
     placements
         .iter()
         .map(|(placed, staff, minute)| {
             let shift = shifts
                 .get(placed - 1)
                 .ok_or_else(|| {
-                    format!("minizinc placed shift {placed} which is not in the list")
+                    tracing::Span::current()
+                        .record(
+                            "message",
+                            tracing::field::display(
+                                format_args!(
+                                    "minizinc placed shift {placed} which is not in the list"
+                                ),
+                            ),
+                        );
+                    "minizinc placed a shift which is not in the list"
                 })?;
             let staff = staffs
                 .get(staff - 1)
                 .ok_or_else(|| {
-                    format!("minizinc placed staff {staff} who is not in the list")
+                    tracing::Span::current()
+                        .record(
+                            "message",
+                            tracing::field::display(
+                                format_args!(
+                                    "minizinc placed staff {staff} who is not in the list"
+                                ),
+                            ),
+                        );
+                    "minizinc placed a staff who is not in the list"
                 })?;
             let duration_mins = time(shift.duration_mins)
-                .ok_or_else(|| format!("shift {} has no duration_mins", shift.id))?;
+                .ok_or_else(|| {
+                    tracing::Span::current()
+                        .record(
+                            "message",
+                            tracing::field::display(
+                                format_args!("shift {} has no duration_mins", shift.id),
+                            ),
+                        );
+                    "a shift has no duration_mins"
+                })?;
             Ok(
                 match rota_shifts
                     .iter()
@@ -516,8 +698,13 @@ pub async fn solver(
                         rota_shift.staff_id = *staff;
                         rota_shift.slot_id = shift.id;
                         rota_shift.start_time = minute * 60;
-                        rota_shift.end_time = (minute + u32::try_from(duration_mins)?)
-                            * 60 % (24 * 60 * 60);
+                        rota_shift.end_time = (minute
+                            + u32::try_from(duration_mins)
+                                .map_err(|error| {
+                                    tracing::Span::current()
+                                        .record("message", tracing::field::display(&error));
+                                    "a shift's duration_mins is out of range"
+                                })?) * 60 % (24 * 60 * 60);
                         rota_shift.status = CareListShift::STATUS_FALSE;
                         rota_shift
                     }

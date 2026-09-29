@@ -69,21 +69,21 @@ import market.femi.State
 import market.femi.models.CARE_LIST_DOC_DOC_TYPE_SLOT
 import market.femi.models.CARE_LIST_SLOT_GENDER_FEMALE
 import market.femi.models.CARE_LIST_SLOT_GENDER_MALE
-import market.femi.models.CARE_LIST_SLOT_TYPE_BEDTIME30
-import market.femi.models.CARE_LIST_SLOT_TYPE_BEDTIME45
-import market.femi.models.CARE_LIST_SLOT_TYPE_BEDTIME60
-import market.femi.models.CARE_LIST_SLOT_TYPE_BREAKFAST30
-import market.femi.models.CARE_LIST_SLOT_TYPE_BREAKFAST45
-import market.femi.models.CARE_LIST_SLOT_TYPE_BREAKFAST60
-import market.femi.models.CARE_LIST_SLOT_TYPE_LIVE_IN
-import market.femi.models.CARE_LIST_SLOT_TYPE_LONG_HOURS
-import market.femi.models.CARE_LIST_SLOT_TYPE_LUNCH30
-import market.femi.models.CARE_LIST_SLOT_TYPE_LUNCH45
-import market.femi.models.CARE_LIST_SLOT_TYPE_LUNCH60
-import market.femi.models.CARE_LIST_SLOT_TYPE_TEA30
-import market.femi.models.CARE_LIST_SLOT_TYPE_TEA45
-import market.femi.models.CARE_LIST_SLOT_TYPE_TEA60
-import market.femi.models.CARE_LIST_SLOT_TYPE_WAKING_NIGHT
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_BEDTIME30
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_BEDTIME45
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_BEDTIME60
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_BREAKFAST30
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_BREAKFAST45
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_BREAKFAST60
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_LIVE_IN
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_LONG_HOURS
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_LUNCH30
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_LUNCH45
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_LUNCH60
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_TEA30
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_TEA45
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_TEA60
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_WAKING_NIGHT
 import market.femi.models.CareListSlotRef
 import market.femi.models.availabilityLabel
 import market.femi.models.genderLabel
@@ -809,7 +809,7 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                             DropdownMenuItem(
                                 text = { Text("Not set") },
                                 onClick = {
-                                    draft.write(gender = 1u)
+                                    draft.write(gender = CARE_LIST_SLOT_GENDER_FEMALE)
                                     rev++
                                     genderExpanded = false
                                 },
@@ -863,7 +863,7 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                                 state.care.patchListSlotStaffsEarlyLeaveCount(id = draft.id().toLong(), staffsEarlyLeaveCount = draft.staffsEarlyLeaveCount())
                                 state.care.patchListSlotGender(id = draft.id().toLong(), gender = draft.gender())
                                 state.care.patchListSlotStaffsRequired(id = draft.id().toLong(), staffsRequired = draft.staffsRequired())
-                                state.care.createListDoc(userId = state.user.user.id().toLong(), bId = draft.id().toLong(), docType = CARE_LIST_DOC_DOC_TYPE_SLOT)
+                                state.care.createListDoc(userId = state.userListId.id().toLong(), bId = draft.id().toLong(), docType = CARE_LIST_DOC_DOC_TYPE_SLOT)
                             }
                             val shiftRef = state.care.listSlot(id = id, ops = CareService.ListSlot.OPS_ID_EQ)
                             shift = shiftRef
@@ -886,11 +886,11 @@ fun CareUserServiceUserShift(state: State, id: Long) {
 }
 
 private val slotTypes = listOf(
-    CARE_LIST_SLOT_TYPE_BREAKFAST30, CARE_LIST_SLOT_TYPE_BREAKFAST45, CARE_LIST_SLOT_TYPE_BREAKFAST60,
-    CARE_LIST_SLOT_TYPE_LUNCH30, CARE_LIST_SLOT_TYPE_LUNCH45, CARE_LIST_SLOT_TYPE_LUNCH60,
-    CARE_LIST_SLOT_TYPE_TEA30, CARE_LIST_SLOT_TYPE_TEA45, CARE_LIST_SLOT_TYPE_TEA60,
-    CARE_LIST_SLOT_TYPE_BEDTIME30, CARE_LIST_SLOT_TYPE_BEDTIME45, CARE_LIST_SLOT_TYPE_BEDTIME60,
-    CARE_LIST_SLOT_TYPE_LONG_HOURS, CARE_LIST_SLOT_TYPE_WAKING_NIGHT, CARE_LIST_SLOT_TYPE_LIVE_IN,
+    CARE_LIST_SLOT_SLOT_TYPE_BREAKFAST30, CARE_LIST_SLOT_SLOT_TYPE_BREAKFAST45, CARE_LIST_SLOT_SLOT_TYPE_BREAKFAST60,
+    CARE_LIST_SLOT_SLOT_TYPE_LUNCH30, CARE_LIST_SLOT_SLOT_TYPE_LUNCH45, CARE_LIST_SLOT_SLOT_TYPE_LUNCH60,
+    CARE_LIST_SLOT_SLOT_TYPE_TEA30, CARE_LIST_SLOT_SLOT_TYPE_TEA45, CARE_LIST_SLOT_SLOT_TYPE_TEA60,
+    CARE_LIST_SLOT_SLOT_TYPE_BEDTIME30, CARE_LIST_SLOT_SLOT_TYPE_BEDTIME45, CARE_LIST_SLOT_SLOT_TYPE_BEDTIME60,
+    CARE_LIST_SLOT_SLOT_TYPE_LONG_HOURS, CARE_LIST_SLOT_SLOT_TYPE_WAKING_NIGHT, CARE_LIST_SLOT_SLOT_TYPE_LIVE_IN,
 )
 
 private val genders = listOf(CARE_LIST_SLOT_GENDER_FEMALE, CARE_LIST_SLOT_GENDER_MALE)

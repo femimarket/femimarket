@@ -53,7 +53,7 @@ fun CareChatList(state: State) {
     var expanded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         try {
-            posts = state.chat.listPost(userId = state.user.user.id().toLong(), ops = ChatService.ListPost.OPS_USER_ID_EQ)
+            posts = state.chat.listPost(userId = state.userListId.id().toLong(), ops = ChatService.ListPost.OPS_USER_ID_EQ)
             chatListBody = state.chat.listBody()
         } catch (e: Exception) {
             state.log.e(e) { "[CareChatList] ${e.message}" }

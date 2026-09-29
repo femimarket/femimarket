@@ -74,7 +74,7 @@ fun IsSameAsDayBefore(state: State, id: Long, slot: Int) {
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            if (state.user.user.size == 0) {
+            if (state.userListId.size == 0) {
                 Text(
                     text = "You are not logged in",
                     style = MaterialTheme.typography.headlineMedium,

@@ -8,6 +8,7 @@ pub mod care {
 
     use super::commands::serve::AppState;
     use super::db_service::DbService;
+    use super::id_service::IdService;
     use super::user::UserListOrgLink;
     use super::super::kind::KIND_USER_LIST_ORG_LINK;
 
@@ -77,8 +78,8 @@ pub mod care {
         _header_pad: [u8; 6], // Offset 10..16 (6 bytes - Header Total: 16B)
         pub user_id: u64,     // Offset 16..24 (8 bytes)
         pub second3: u8,      // Offset 24..25 (1 byte)
-        pub note: [u8; 32],   // Offset 25..57 (32 bytes)
-        _pad: [u8; 7],        // Offset 57..64 (7 bytes)
+        pub day_from_280926: u16, // Offset 26..28 (2 bytes)
+        _pad: [u8; 36],       // Offset 28..64 (36 bytes)
     }
 
     impl CareListRota {
@@ -88,13 +89,11 @@ pub mod care {
         pub const OP_GTE: u8 = 3;
         pub const OP_LT: u8 = 4;
         pub const OP_LTE: u8 = 5;
-        pub const OP_STARTS_WITH: u8 = 6;
-        pub const OP_CONTAINS: u8 = 7;
 
         pub const FIELD_ID: u32 = 0;
         pub const FIELD_USER_ID: u32 = 1;
         pub const FIELD_SECOND3: u32 = 2;
-        pub const FIELD_NOTE: u32 = 3;
+        pub const FIELD_DAY_FROM_280926: u32 = 3;
 
         pub fn passes<T: PartialOrd>(ops: u64, field: u32, actual: T, wanted: T) -> bool {
             match ((ops >> (3 * field)) & 7) as u8 {
@@ -108,39 +107,11 @@ pub mod care {
             }
         }
 
-        pub fn passes_text<const N: usize>(
-            ops: u64,
-            field: u32,
-            actual: &[u8; N],
-            wanted: &[u8; N],
-        ) -> bool {
-            let actual_len = match actual.iter().position(|byte| *byte == 0) {
-                Some(len) => len,
-                None => N,
-            };
-            let wanted_len = match wanted.iter().position(|byte| *byte == 0) {
-                Some(len) => len,
-                None => N,
-            };
-            match ((ops >> (3 * field)) & 7) as u8 {
-                Self::OP_NONE => true,
-                Self::OP_EQ => actual == wanted,
-                Self::OP_STARTS_WITH => actual[..actual_len].starts_with(&wanted[..wanted_len]),
-                Self::OP_CONTAINS => {
-                    wanted_len == 0
-                        || actual[..actual_len]
-                            .windows(wanted_len)
-                            .any(|window| window == &wanted[..wanted_len])
-                }
-                _ => false,
-            }
-        }
-
         pub fn passes_filter(&self, wanted: &Self, ops: u64) -> bool {
             Self::passes(ops, Self::FIELD_ID, self.id, wanted.id)
                 && Self::passes(ops, Self::FIELD_USER_ID, self.user_id, wanted.user_id)
                 && Self::passes(ops, Self::FIELD_SECOND3, self.second3, wanted.second3)
-                && Self::passes_text(ops, Self::FIELD_NOTE, &self.note, &wanted.note)
+                && Self::passes(ops, Self::FIELD_DAY_FROM_280926, self.day_from_280926, wanted.day_from_280926)
         }
 
         pub fn list_rota(&mut self) {}
@@ -153,7 +124,70 @@ pub mod care {
 
         pub fn patch_list_rota_second3(&mut self) {}
 
-        pub fn patch_list_rota_note(&mut self) {}
+        pub fn patch_list_rota_day_from_280926(&mut self) {}
+
+        pub async fn handle_post_list_rota(db_service: &(impl DbService + IdService), body: CareListRota) -> Result<CareListRota, &'static str> {
+            if body.day_from_280926 != 0 {
+                let mut found: [std::mem::MaybeUninit<CareListRota>; 1000] = unsafe { std::mem::MaybeUninit::uninit().assume_init() };
+                let count = db_service
+                    .filter1000(super::super::kind::KIND_CARE_LIST_ROTA, |care_list_rota: &CareListRota| care_list_rota.day_from_280926 == body.day_from_280926, &mut found)
+                    .await?;
+                if count != 0 {
+                    return Err("a rota is already published on that day");
+                }
+            }
+            let next_id = db_service.next_id().await;
+            let mut care_list_rota = body;
+            care_list_rota.id = next_id.id();
+            care_list_rota.kind = u16::from(super::super::kind::KIND_CARE_LIST_ROTA);
+            db_service.create_with_id(unsafe { std::slice::from_raw_parts((&care_list_rota as *const CareListRota) as *const u8, std::mem::size_of::<CareListRota>()) }).await?;
+            next_id.commit();
+            care_list_rota.post_list_rota();
+            Ok(care_list_rota)
+        }
+
+        pub async fn handle_put_list_rota(db_service: &impl DbService, body: CareListRota) -> Result<Option<()>, &'static str> {
+            if body.day_from_280926 != 0 {
+                let mut found: [std::mem::MaybeUninit<CareListRota>; 1000] = unsafe { std::mem::MaybeUninit::uninit().assume_init() };
+                let count = db_service
+                    .filter1000(super::super::kind::KIND_CARE_LIST_ROTA, |care_list_rota: &CareListRota| care_list_rota.day_from_280926 == body.day_from_280926 && care_list_rota.id != body.id, &mut found)
+                    .await?;
+                if count != 0 {
+                    return Err("a rota is already published on that day");
+                }
+            }
+            match db_service.id::<CareListRota>(body.id).await? {
+                Some(_) => {
+                    let mut care_list_rota = body;
+                    care_list_rota.kind = u16::from(super::super::kind::KIND_CARE_LIST_ROTA);
+                    care_list_rota.put_list_rota();
+                    db_service.update_with_id(care_list_rota.id, unsafe { std::slice::from_raw_parts((&care_list_rota as *const CareListRota) as *const u8, std::mem::size_of::<CareListRota>()) }).await?;
+                    Ok(Some(()))
+                }
+                None => Ok(None),
+            }
+        }
+
+        pub async fn handle_patch_list_rota_day_from_280926(db_service: &impl DbService, id: u64, day_from_280926: u16) -> Result<Option<()>, &'static str> {
+            if day_from_280926 != 0 {
+                let mut found: [std::mem::MaybeUninit<CareListRota>; 1000] = unsafe { std::mem::MaybeUninit::uninit().assume_init() };
+                let count = db_service
+                    .filter1000(super::super::kind::KIND_CARE_LIST_ROTA, |care_list_rota: &CareListRota| care_list_rota.day_from_280926 == day_from_280926 && care_list_rota.id != id, &mut found)
+                    .await?;
+                if count != 0 {
+                    return Err("a rota is already published on that day");
+                }
+            }
+            match db_service.id::<CareListRota>(id).await? {
+                Some(mut care_list_rota) => {
+                    care_list_rota.day_from_280926 = day_from_280926;
+                    care_list_rota.patch_list_rota_day_from_280926();
+                    db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&care_list_rota as *const CareListRota) as *const u8, std::mem::size_of::<CareListRota>()) }).await?;
+                    Ok(Some(()))
+                }
+                None => Ok(None),
+            }
+        }
     }
 
     #[repr(C, align(64))]
@@ -411,7 +445,6 @@ pub mod care {
         pub const AVAILABILITY_SUNDAY_TEA: u8 = 32;
         pub const AVAILABILITY_SUNDAY_EVENING: u8 = 33;
         pub const AVAILABILITY_SUNDAY_NIGHT: u8 = 34;
-        pub const AVAILABILITY_NOT_AVAILABLE: u8 = 35;
         pub const MASK_AVAILABILITY_NOT_AVAILABLE: u8 = 0x80;
 
         pub const SLOT_TYPE_BREAKFAST30: u8 = 0;
@@ -923,7 +956,7 @@ pub mod care {
             weight_solver_max_seconds: i32,
             weight_solver_workers: i32,
         ) -> Result<Vec<CareListShift>, &'static str> {
-            let (shifts, whitelists, holidays, rota_shifts, addresses, personals, metas, travels, coords, weights) = Self::args(
+            let (shifts, whitelists, holidays, rota_shifts, addresses, personals, metas, travels, coords, weights) = super::commands::solve_rota::args(
                 shift_db_service,
                 whitelist_db_service,
                 holiday_db_service,
@@ -940,7 +973,7 @@ pub mod care {
                 availability,
             )
             .await?;
-            Self::rota(
+            super::commands::solve_rota::command(
                 rota_id,
                 shifts,
                 whitelists,
@@ -956,701 +989,6 @@ pub mod care {
                 weight_solver_workers,
             )
             .await
-        }
-    }
-
-    mod command {
-        use super::CareListHoliday;
-        use super::CareListShift;
-        use super::CareListSlot;
-        use super::CareListWeight;
-        use super::CareListWhitelist;
-        use super::CareSolveRotaDto;
-        use super::super::db_service::DbService;
-        use super::super::geo::GeoListGeo;
-        use super::super::travel::TravelComputeJourneyDto;
-        use super::super::user::UserListAddress;
-        use super::super::user::UserListMeta;
-        use super::super::user::UserListOrgLink;
-        use super::super::user::UserListPersonal;
-        use super::super::super::kind::KIND_CARE_LIST_HOLIDAY;
-        use super::super::super::kind::KIND_CARE_LIST_SHIFT;
-        use super::super::super::kind::KIND_CARE_LIST_SLOT;
-        use super::super::super::kind::KIND_CARE_LIST_WEIGHT;
-        use super::super::super::kind::KIND_CARE_LIST_WHITELIST;
-        use super::super::super::kind::KIND_GEO_LIST_GEO;
-        use super::super::super::kind::KIND_USER_LIST_ADDRESS;
-        use super::super::super::kind::KIND_USER_LIST_META;
-        use super::super::super::kind::KIND_USER_LIST_ORG_LINK;
-        use super::super::super::kind::KIND_USER_LIST_PERSONAL;
-
-        impl CareSolveRotaDto {
-            pub async fn rota(
-                rota_id: u64,
-                shifts: Vec<CareListSlot>,
-                whitelists: Vec<CareListWhitelist>,
-                holidays: Vec<CareListHoliday>,
-                rota_shifts: Vec<CareListShift>,
-                addresses: Vec<UserListAddress>,
-                personals: Vec<UserListPersonal>,
-                metas: Vec<UserListMeta>,
-                travels: Vec<TravelComputeJourneyDto>,
-                coords: Vec<GeoListGeo>,
-                weights: Vec<CareListWeight>,
-                weight_solver_max_seconds: i32,
-                weight_solver_workers: i32,
-            ) -> Result<Vec<CareListShift>, &'static str> {
-                let staffs = whitelists
-                    .iter()
-                    .filter(|whitelist| whitelist.b_kind == CareListWhitelist::B_KIND_SHIFT)
-                    .map(|whitelist| whitelist.staff_id)
-                    .collect::<std::collections::BTreeSet<u64>>()
-                    .into_iter()
-                    .collect::<Vec<_>>();
-                let service_users = shifts.iter().map(|shift| shift.user_id).collect::<std::collections::BTreeSet<u64>>().into_iter().collect::<Vec<_>>();
-                let solved = Self::solver(
-                    rota_id,
-                    &shifts,
-                    &staffs,
-                    &service_users,
-                    &whitelists,
-                    &holidays,
-                    &rota_shifts,
-                    &addresses,
-                    &personals,
-                    &metas,
-                    &travels,
-                    &coords,
-                    &weights,
-                    weight_solver_max_seconds,
-                    weight_solver_workers,
-                )
-                .await?;
-                solved.iter().for_each(|rota_shift| {
-                    tracing::info!(
-                        shift = rota_shift.slot_id,
-                        staff = rota_shift.staff_id,
-                        start_time = rota_shift.start_time,
-                        end_time = rota_shift.end_time,
-                        status = rota_shift.status
-                    )
-                });
-                Ok(solved)
-            }
-
-            pub async fn args(
-                shift_db_service: &impl DbService,
-                whitelist_db_service: &impl DbService,
-                holiday_db_service: &impl DbService,
-                rota_shift_db_service: &impl DbService,
-                org_link_db_service: &impl DbService,
-                address_db_service: &impl DbService,
-                personal_db_service: &impl DbService,
-                meta_db_service: &impl DbService,
-                weight_db_service: &impl DbService,
-                geo_db_service: &impl DbService,
-                motis_url: &str,
-                org_id: u64,
-                rota_id: u64,
-                availability: u64,
-            ) -> Result<
-                (
-                    Vec<CareListSlot>,
-                    Vec<CareListWhitelist>,
-                    Vec<CareListHoliday>,
-                    Vec<CareListShift>,
-                    Vec<UserListAddress>,
-                    Vec<UserListPersonal>,
-                    Vec<UserListMeta>,
-                    Vec<TravelComputeJourneyDto>,
-                    Vec<GeoListGeo>,
-                    Vec<CareListWeight>,
-                ),
-                &'static str,
-            > {
-                let same_postcode = |country: [u8; 2], postcode: [u8; 8], geo: &GeoListGeo| {
-                    geo.country == country && geo.postcode.iter().filter(|byte| **byte != 0).eq(postcode.iter().filter(|byte| **byte != 0 && !byte.is_ascii_whitespace()))
-                };
-                let mut found_org_links = unsafe { Box::<[std::mem::MaybeUninit<UserListOrgLink>; 1000]>::new_uninit().assume_init() };
-                let org_link_count = org_link_db_service
-                    .filter1000(KIND_USER_LIST_ORG_LINK, |org_link: &UserListOrgLink| org_link.org_id == org_id, &mut found_org_links)
-                    .await
-                    ?;
-                let org_links = found_org_links[..org_link_count].iter().map(|org_link| unsafe { org_link.assume_init_read() }).collect::<Vec<_>>();
-                let mut found_shifts = unsafe { Box::<[std::mem::MaybeUninit<CareListSlot>; 1000]>::new_uninit().assume_init() };
-                let shift_count = shift_db_service
-                    .filter1000(
-                        KIND_CARE_LIST_SLOT,
-                        |shift: &CareListSlot| {
-                            org_links.iter().any(|org_link| org_link.b_kind == UserListOrgLink::B_KIND_SHIFT && org_link.b_id == shift.id)
-                                && shift.availability != CareListSlot::AVAILABILITY_NOT_AVAILABLE
-                                && availability & (1 << shift.availability) != 0
-                        },
-                        &mut found_shifts,
-                    )
-                    .await
-                    ?;
-                let shifts = found_shifts[..shift_count].iter().map(|shift| unsafe { shift.assume_init_read() }).collect::<Vec<_>>();
-                let mut found_whitelists = unsafe { Box::<[std::mem::MaybeUninit<CareListWhitelist>; 1000]>::new_uninit().assume_init() };
-                let whitelist_count = whitelist_db_service
-                    .filter1000(
-                        KIND_CARE_LIST_WHITELIST,
-                        |whitelist: &CareListWhitelist| {
-                            org_links.iter().any(|org_link| org_link.b_kind == UserListOrgLink::B_KIND_WHITELIST && org_link.b_id == whitelist.id)
-                                && (whitelist.b_kind == CareListWhitelist::B_KIND_SHIFT && shifts.iter().any(|shift| shift.id == whitelist.b_id)
-                                    || whitelist.b_kind == CareListWhitelist::B_KIND_STAFF)
-                        },
-                        &mut found_whitelists,
-                    )
-                    .await
-                    ?;
-                let whitelists = found_whitelists[..whitelist_count].iter().map(|whitelist| unsafe { whitelist.assume_init_read() }).collect::<Vec<_>>();
-                let mut found_holidays = unsafe { Box::<[std::mem::MaybeUninit<CareListHoliday>; 1000]>::new_uninit().assume_init() };
-                let holiday_count = holiday_db_service.limit1000(KIND_CARE_LIST_HOLIDAY, &mut found_holidays).await?;
-                let holidays: Vec<CareListHoliday> = found_holidays[..holiday_count]
-                    .iter()
-                    .map(|holiday| unsafe { holiday.assume_init_read() })
-                    .filter(|holiday| {
-                        whitelists.iter().any(|whitelist| whitelist.staff_id == holiday.staff_id)
-                            && availability & (1 << holiday.availability) != 0
-                    })
-                    .collect();
-                let mut found_rota_shifts = unsafe { Box::<[std::mem::MaybeUninit<CareListShift>; 1000]>::new_uninit().assume_init() };
-                let rota_shift_count = rota_shift_db_service
-                    .filter1000(
-                        KIND_CARE_LIST_SHIFT,
-                        |rota_shift: &CareListShift| rota_shift.rota_id == rota_id && shifts.iter().any(|shift| shift.id == rota_shift.slot_id),
-                        &mut found_rota_shifts,
-                    )
-                    .await
-                    ?;
-                let rota_shifts = found_rota_shifts[..rota_shift_count].iter().map(|rota_shift| unsafe { rota_shift.assume_init_read() }).collect::<Vec<_>>();
-                let users = whitelists
-                    .iter()
-                    .filter(|whitelist| whitelist.b_kind == CareListWhitelist::B_KIND_SHIFT)
-                    .map(|whitelist| whitelist.staff_id)
-                    .chain(shifts.iter().map(|shift| shift.user_id))
-                    .collect::<std::collections::BTreeSet<u64>>();
-                let mut found_addresses = unsafe { Box::<[std::mem::MaybeUninit<UserListAddress>; 1000]>::new_uninit().assume_init() };
-                let address_count = address_db_service
-                    .filter1000(KIND_USER_LIST_ADDRESS, |address: &UserListAddress| users.contains(&address.user_id), &mut found_addresses)
-                    .await
-                    ?;
-                let addresses = found_addresses[..address_count].iter().map(|address| unsafe { address.assume_init_read() }).collect::<Vec<_>>();
-                let mut found_personals = unsafe { Box::<[std::mem::MaybeUninit<UserListPersonal>; 1000]>::new_uninit().assume_init() };
-                let personal_count = personal_db_service
-                    .filter1000(KIND_USER_LIST_PERSONAL, |personal: &UserListPersonal| users.contains(&personal.user_id), &mut found_personals)
-                    .await
-                    ?;
-                let personals = found_personals[..personal_count].iter().map(|personal| unsafe { personal.assume_init_read() }).collect::<Vec<_>>();
-                let mut found_metas = unsafe { Box::<[std::mem::MaybeUninit<UserListMeta>; 1000]>::new_uninit().assume_init() };
-                let meta_count = meta_db_service
-                    .filter1000(KIND_USER_LIST_META, |meta: &UserListMeta| users.contains(&meta.user_id), &mut found_metas)
-                    .await
-                    ?;
-                let metas = found_metas[..meta_count].iter().map(|meta| unsafe { meta.assume_init_read() }).collect::<Vec<_>>();
-                let place = |user_id: u64| {
-                    addresses
-                        .iter()
-                        .find(|address| address.user_id == user_id && address.postcode[0] != 0)
-                        .map(|address| (address.country, address.postcode))
-                };
-                let postcodes: std::collections::BTreeSet<(([u8; 2], [u8; 8]), ([u8; 2], [u8; 8]))> = whitelists
-                    .iter()
-                    .filter(|whitelist| whitelist.b_kind == CareListWhitelist::B_KIND_SHIFT)
-                    .filter_map(|whitelist| {
-                        let from = place(whitelist.staff_id)?;
-                        let to = place(shifts.iter().find(|shift| shift.id == whitelist.b_id)?.user_id)?;
-                        (from != to).then_some((from, to))
-                    })
-                    .chain(
-                        whitelists
-                            .iter()
-                            .filter(|whitelist_a| whitelist_a.b_kind == CareListWhitelist::B_KIND_SHIFT)
-                            .flat_map(|whitelist_a| {
-                                whitelists
-                                    .iter()
-                                    .filter(move |whitelist_b| whitelist_b.b_kind == CareListWhitelist::B_KIND_SHIFT && whitelist_b.staff_id == whitelist_a.staff_id)
-                                    .map(move |whitelist_b| (whitelist_a, whitelist_b))
-                            })
-                            .filter_map(|(whitelist_a, whitelist_b)| {
-                                let shift_a = shifts.iter().find(|shift| shift.id == whitelist_a.b_id)?;
-                                let shift_b = shifts.iter().find(|shift| shift.id == whitelist_b.b_id)?;
-                                let from = place(shift_a.user_id)?;
-                                let to = place(shift_b.user_id)?;
-                                (from != to
-                                    && shift_a.earliest_start != u16::MAX
-                                    && shift_a.duration_mins != u16::MAX
-                                    && shift_b.latest_start != u16::MAX
-                                    && i64::from(shift_a.earliest_start) + i64::from(shift_a.duration_mins) <= i64::from(shift_b.latest_start))
-                                .then_some((from, to))
-                            }),
-                    )
-                    .collect();
-                let mut found_weights = unsafe { Box::<[std::mem::MaybeUninit<CareListWeight>; 1000]>::new_uninit().assume_init() };
-                let weight_count = weight_db_service.limit1000(KIND_CARE_LIST_WEIGHT, &mut found_weights).await?;
-                let weights = found_weights[..weight_count].iter().map(|weight| unsafe { weight.assume_init_read() }).collect::<Vec<_>>();
-                let mut found_geos = unsafe { Box::<[std::mem::MaybeUninit<GeoListGeo>; 1000]>::new_uninit().assume_init() };
-                let geo_count = geo_db_service
-                    .filter1000(
-                        KIND_GEO_LIST_GEO,
-                        |geo: &GeoListGeo| addresses.iter().any(|address| same_postcode(address.country, address.postcode, geo)),
-                        &mut found_geos,
-                    )
-                    .await
-                    ?;
-                let coords = found_geos[..geo_count].iter().map(|geo| unsafe { geo.assume_init_read() }).collect::<Vec<_>>();
-                if let Some(address) = addresses
-                    .iter()
-                    .find(|address| address.postcode[0] != 0 && !coords.iter().any(|geo| same_postcode(address.country, address.postcode, geo)))
-                {
-                    tracing::Span::current().record("message", tracing::field::display(format_args!("no postcode {} in {}", String::from_utf8_lossy(&address.postcode).trim_end_matches('\0'), String::from_utf8_lossy(&address.country))));
-                    return Err("an address has a postcode geo does not have");
-                }
-                let travels = {
-                    let coords = &coords;
-                    futures::future::try_join_all(postcodes.iter().map(|(from, to)| async move {
-                        let from = coords
-                            .iter()
-                            .find(|geo| same_postcode(from.0, from.1, geo))
-                            .ok_or_else(|| {
-                                tracing::Span::current().record("message", tracing::field::display(format_args!("no coords for postcode {}", String::from_utf8_lossy(&from.1))));
-                                "a postcode has no coords"
-                            })?;
-                        let to = coords
-                            .iter()
-                            .find(|geo| same_postcode(to.0, to.1, geo))
-                            .ok_or_else(|| {
-                                tracing::Span::current().record("message", tracing::field::display(format_args!("no coords for postcode {}", String::from_utf8_lossy(&to.1))));
-                                "a postcode has no coords"
-                            })?;
-                        let mut travel_compute_journey_dto: TravelComputeJourneyDto = unsafe { std::mem::zeroed() };
-                        travel_compute_journey_dto.from_lat = from.lat;
-                        travel_compute_journey_dto.from_long = from.long;
-                        travel_compute_journey_dto.to_lat = to.lat;
-                        travel_compute_journey_dto.to_long = to.long;
-                        TravelComputeJourneyDto::handle_compute_journey(motis_url, travel_compute_journey_dto).await
-                    }))
-                    .await?
-                    .into_iter()
-                    .flatten()
-                    .collect::<Vec<_>>()
-                };
-                tracing::info!(
-                    org_links = org_links.len(),
-                    shifts = shifts.len(),
-                    whitelists = whitelists.len(),
-                    holidays = holidays.len(),
-                    rota_shifts = rota_shifts.len(),
-                    users = users.len(),
-                    addresses = addresses.len(),
-                    personals = personals.len(),
-                    metas = metas.len(),
-                    weights = weights.len(),
-                    postcodes = postcodes.len(),
-                    coords = coords.len(),
-                    travels = travels.len()
-                );
-                Ok((shifts, whitelists, holidays, rota_shifts, addresses, personals, metas, travels, coords, weights))
-            }
-
-            async fn solver(
-                rota_id: u64,
-                shifts: &[CareListSlot],
-                staffs: &[u64],
-                service_users: &[u64],
-                whitelists: &[CareListWhitelist],
-                holidays: &[CareListHoliday],
-                rota_shifts: &[CareListShift],
-                addresses: &[UserListAddress],
-                personals: &[UserListPersonal],
-                metas: &[UserListMeta],
-                travels: &[TravelComputeJourneyDto],
-                coords: &[GeoListGeo],
-                weights: &[CareListWeight],
-                weight_solver_max_seconds: i32,
-                weight_solver_workers: i32,
-            ) -> Result<Vec<CareListShift>, &'static str> {
-                let weight = weights.first().ok_or("weights has no row")?;
-                let time = |value: u16| (value != u16::MAX).then(|| i64::from(value));
-                let rule = |value: u8| (value != u8::MAX).then(|| i64::from(value));
-                let staff_position = |id: u64| staffs.iter().position(|staff| *staff == id).map(|position| position as i64 + 1);
-                let shift_position = |id: u64| shifts.iter().position(|shift| shift.id == id).map(|position| position as i64 + 1);
-                let point = |lat: f64, long: f64| {
-                    coords
-                        .iter()
-                        .position(|geo| geo.lat == lat && geo.long == long)
-                        .map(|position| position as i64 + 1)
-                };
-                let home = |user_id: u64| {
-                    addresses
-                        .iter()
-                        .find(|address| address.user_id == user_id && address.postcode[0] != 0)
-                        .and_then(|address| {
-                            coords.iter().find(|geo| {
-                                geo.country == address.country && geo.postcode.iter().filter(|byte| **byte != 0).eq(address.postcode.iter().filter(|byte| **byte != 0 && !byte.is_ascii_whitespace()))
-                            })
-                        })
-                        .and_then(|geo| point(geo.lat, geo.long))
-                        .map(Some)
-                        .ok_or_else(|| {
-                            tracing::Span::current().record("message", tracing::field::display(format_args!("user {user_id} has no postcode in coords")));
-                            "a user has no postcode in coords"
-                        })
-                };
-                let pinned = |shift: &CareListSlot, nth: usize| {
-                    rota_shifts
-                        .iter()
-                        .filter(|rota_shift| rota_shift.slot_id == shift.id && rota_shift.status == CareListShift::STATUS_TRUE)
-                        .nth(nth)
-                        .map(|rota_shift| {
-                            staff_position(rota_shift.staff_id).ok_or_else(|| {
-                                tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} pins staff {} who is not whitelisted", shift.id, rota_shift.staff_id)));
-                                "a shift pins a staff who is not whitelisted"
-                            })
-                        })
-                        .transpose()
-                };
-                let whitelisted = whitelists
-                    .iter()
-                    .filter(|whitelist| whitelist.b_kind == CareListWhitelist::B_KIND_SHIFT)
-                    .filter_map(|whitelist| Some((staff_position(whitelist.staff_id)?, shift_position(whitelist.b_id)?, i64::from(whitelist.b_kind) + 1)))
-                    .chain(
-                        whitelists
-                            .iter()
-                            .filter(|whitelist| whitelist.b_kind == CareListWhitelist::B_KIND_STAFF)
-                            .filter_map(|whitelist| Some((staff_position(whitelist.staff_id)?, staff_position(whitelist.b_id)?, i64::from(whitelist.b_kind) + 1))),
-                    )
-                    .collect::<Vec<_>>();
-                let away = holidays
-                    .iter()
-                    .filter_map(|holiday| Some((staff_position(holiday.staff_id)?, i64::from(holiday.availability) + 1, i64::from(holiday.is_on != 0))))
-                    .collect::<Vec<_>>();
-                let routes = travels
-                    .iter()
-                    .map(|travel| {
-                        Ok((
-                            point(travel.from_lat, travel.from_long).ok_or("a travel starts at no postcode in coords")?,
-                            point(travel.to_lat, travel.to_long).ok_or("a travel ends at no postcode in coords")?,
-                        ))
-                    })
-                    .collect::<Result<Vec<_>, &str>>()?;
-                let lists = std::collections::BTreeMap::from([
-                    (
-                        "shifts_service_user_id",
-                        shifts
-                            .iter()
-                            .map(|shift| {
-                                service_users
-                                    .iter()
-                                    .position(|service_user| *service_user == shift.user_id)
-                                    .map(|position| Some(position as i64 + 1))
-                                    .ok_or_else(|| {
-                                        tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no service user", shift.id)));
-                                        "a shift has no service user"
-                                    })
-                            })
-                            .collect::<Result<Vec<_>, &str>>()?,
-                    ),
-                    ("shifts_availability", shifts.iter().map(|shift| Some(i64::from(shift.availability) + 1)).collect()),
-                    (
-                        "shifts_earliest_start",
-                        shifts
-                            .iter()
-                            .map(|shift| {
-                                time(shift.earliest_start).map(Some).ok_or_else(|| {
-                                    tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no earliest_start", shift.id)));
-                                    "a shift has no earliest_start"
-                                })
-                            })
-                            .collect::<Result<Vec<_>, &str>>()?,
-                    ),
-                    (
-                        "shifts_latest_start",
-                        shifts
-                            .iter()
-                            .map(|shift| {
-                                time(shift.latest_start).map(Some).ok_or_else(|| {
-                                    tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no latest_start", shift.id)));
-                                    "a shift has no latest_start"
-                                })
-                            })
-                            .collect::<Result<Vec<_>, &str>>()?,
-                    ),
-                    ("shifts_ideal_start", shifts.iter().map(|shift| time(shift.ideal_start)).collect()),
-                    ("shifts_permissioned_from", shifts.iter().map(|shift| time(shift.permissioned_from)).collect()),
-                    ("shifts_permissioned_to", shifts.iter().map(|shift| time(shift.permissioned_to)).collect()),
-                    (
-                        "shifts_duration_mins",
-                        shifts
-                            .iter()
-                            .map(|shift| {
-                                time(shift.duration_mins).map(Some).ok_or_else(|| {
-                                    tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no duration_mins", shift.id)));
-                                    "a shift has no duration_mins"
-                                })
-                            })
-                            .collect::<Result<Vec<_>, &str>>()?,
-                    ),
-                    (
-                        "shifts_max_late_mins",
-                        shifts
-                            .iter()
-                            .map(|shift| {
-                                rule(shift.max_late_mins).map(Some).ok_or_else(|| {
-                                    tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no max_late_mins", shift.id)));
-                                    "a shift has no max_late_mins"
-                                })
-                            })
-                            .collect::<Result<Vec<_>, &str>>()?,
-                    ),
-                    ("shifts_start_time", shifts.iter().map(|shift| time(shift.start_time)).collect()),
-                    (
-                        "shifts_weight",
-                        shifts
-                            .iter()
-                            .map(|shift| {
-                                rule(shift.weight).map(Some).ok_or_else(|| {
-                                    tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no weight", shift.id)));
-                                    "a shift has no weight"
-                                })
-                            })
-                            .collect::<Result<Vec<_>, &str>>()?,
-                    ),
-                    (
-                        "shifts_max_early_leave_min",
-                        shifts
-                            .iter()
-                            .map(|shift| {
-                                rule(shift.max_early_leave_min).map(Some).ok_or_else(|| {
-                                    tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no max_early_leave_min", shift.id)));
-                                    "a shift has no max_early_leave_min"
-                                })
-                            })
-                            .collect::<Result<Vec<_>, &str>>()?,
-                    ),
-                    (
-                        "shifts_staffs_early_leave_count",
-                        shifts
-                            .iter()
-                            .map(|shift| {
-                                rule(shift.staffs_early_leave_count).map(Some).ok_or_else(|| {
-                                    tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no staffs_early_leave_count", shift.id)));
-                                    "a shift has no staffs_early_leave_count"
-                                })
-                            })
-                            .collect::<Result<Vec<_>, &str>>()?,
-                    ),
-                    ("shifts_gender", shifts.iter().map(|shift| rule(shift.gender).map(|gender| gender + 1)).collect()),
-                    ("shifts_staff1_id", shifts.iter().map(|shift| pinned(shift, 0)).collect::<Result<Vec<_>, &str>>()?),
-                    ("shifts_staff2_id", shifts.iter().map(|shift| pinned(shift, 1)).collect::<Result<Vec<_>, &str>>()?),
-                    (
-                        "shifts_staffs_required",
-                        shifts
-                            .iter()
-                            .map(|shift| {
-                                rule(shift.staffs_required).map(Some).ok_or_else(|| {
-                                    tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no staffs_required", shift.id)));
-                                    "a shift has no staffs_required"
-                                })
-                            })
-                            .collect::<Result<Vec<_>, &str>>()?,
-                    ),
-                    ("staffs_postcode", staffs.iter().map(|staff| home(*staff)).collect::<Result<Vec<_>, &str>>()?),
-                    (
-                        "staffs_gender",
-                        staffs
-                            .iter()
-                            .map(|staff| personals.iter().find(|personal| personal.user_id == *staff).and_then(|personal| rule(personal.gender)).map(|gender| gender + 1))
-                            .collect(),
-                    ),
-                    (
-                        "staffs_transport",
-                        staffs
-                            .iter()
-                            .map(|staff| {
-                                metas
-                                    .iter()
-                                    .find(|meta| meta.user_id == *staff)
-                                    .and_then(|meta| rule(meta.transport))
-                                    .map(|transport| Some(transport + 1))
-                                    .ok_or_else(|| {
-                                        tracing::Span::current().record("message", tracing::field::display(format_args!("staff {staff} has no transport")));
-                                        "a staff has no transport"
-                                    })
-                            })
-                            .collect::<Result<Vec<_>, &str>>()?,
-                    ),
-                    ("staffs_break_mins", staffs.iter().map(|staff| metas.iter().find(|meta| meta.user_id == *staff).and_then(|meta| time(meta.break_mins))).collect()),
-                    (
-                        "staffs_break_required_after_mins",
-                        staffs
-                            .iter()
-                            .map(|staff| metas.iter().find(|meta| meta.user_id == *staff).and_then(|meta| time(meta.break_required_after_mins)))
-                            .collect(),
-                    ),
-                    (
-                        "staffs_availability",
-                        staffs
-                            .iter()
-                            .map(|staff| {
-                                metas
-                                    .iter()
-                                    .find(|meta| meta.user_id == *staff)
-                                    .map(|meta| Some(meta.availability as i64))
-                                    .ok_or_else(|| {
-                                        tracing::Span::current().record("message", tracing::field::display(format_args!("staff {staff} has no availability")));
-                                        "a staff has no availability"
-                                    })
-                            })
-                            .collect::<Result<Vec<_>, &str>>()?,
-                    ),
-                    ("service_users_postcode", service_users.iter().map(|service_user| home(*service_user)).collect::<Result<Vec<_>, &str>>()?),
-                    (
-                        "service_users_distinct_staff_per_day",
-                        service_users
-                            .iter()
-                            .map(|service_user| metas.iter().find(|meta| meta.user_id == *service_user).and_then(|meta| rule(meta.distinct_staff_per_day)))
-                            .collect(),
-                    ),
-                    (
-                        "service_users_staff_call_per_day",
-                        service_users
-                            .iter()
-                            .map(|service_user| metas.iter().find(|meta| meta.user_id == *service_user).and_then(|meta| rule(meta.staff_call_per_day)))
-                            .collect(),
-                    ),
-                    ("whitelists_staff_id", whitelisted.iter().map(|(staff, _, _)| Some(*staff)).collect()),
-                    ("whitelists_b_id", whitelisted.iter().map(|(_, b, _)| Some(*b)).collect()),
-                    ("whitelists_b_kind", whitelisted.iter().map(|(_, _, b_kind)| Some(*b_kind)).collect()),
-                    ("holidays_staff_id", away.iter().map(|(staff, _, _)| Some(*staff)).collect()),
-                    ("holidays_availability", away.iter().map(|(_, availability, _)| Some(*availability)).collect()),
-                    ("holidays_is_on", away.iter().map(|(_, _, is_on)| Some(*is_on)).collect()),
-                    ("travels_from", routes.iter().map(|(from, _)| Some(*from)).collect()),
-                    ("travels_to", routes.iter().map(|(_, to)| Some(*to)).collect()),
-                    ("travels_transport", travels.iter().map(|travel| Some(i64::from(travel.transport) + 1)).collect()),
-                    ("travels_travel_mins", travels.iter().map(|travel| Some(i64::from(travel.travel_mins))).collect()),
-                    ("travels_departure_time", travels.iter().map(|travel| travel.departure_time().map(|time| time.rem_euclid(24 * 60 * 60) / 60)).collect()),
-                ]);
-                let scalars = std::collections::BTreeMap::from([
-                    ("weight_min_same_client_gap_mins", weight.weight_min_same_client_gap_mins),
-                    ("weight_penalty_partial_double_up", weight.weight_penalty_partial_double_up),
-                    ("weight_penalty_per_minute_early_leave", weight.weight_penalty_per_minute_early_leave),
-                    ("weight_penalty_per_minute_late", weight.weight_penalty_per_minute_late),
-                    ("weight_penalty_per_minute_permissioned_stretch", weight.weight_penalty_per_minute_permissioned_stretch),
-                    ("weight_penalty_per_minute_start_moved", weight.weight_penalty_per_minute_start_moved),
-                    ("weight_penalty_per_minute_travel", weight.weight_penalty_per_minute_travel),
-                    ("weight_penalty_per_taxi_journey", weight.weight_penalty_per_taxi_journey),
-                    ("weight_penalty_uncovered_visit", weight.weight_penalty_uncovered_visit),
-                ]);
-                let model = std::env::temp_dir().join("solve.mzn");
-                std::fs::write(&model, include_str!("solve.mzn")).map_err(|error| {
-                    tracing::Span::current().record("message", tracing::field::display(&error));
-                    "solve.mzn could not be written"
-                })?;
-                let data = std::env::temp_dir().join("solve.dzn");
-                std::fs::write(
-                    &data,
-                    lists
-                        .iter()
-                        .map(|(name, values)| format!("{name} = [{}];\n", values.iter().map(|value| value.as_ref().map_or("<>".to_string(), i64::to_string)).collect::<Vec<_>>().join(", ")))
-                        .chain(scalars.iter().map(|(name, value)| format!("{name} = {value};\n")))
-                        .collect::<String>(),
-                )
-                .map_err(|error| {
-                    tracing::Span::current().record("message", tracing::field::display(&error));
-                    "solve.dzn could not be written"
-                })?;
-                let solved = tokio::process::Command::new("minizinc")
-                    .args(["--solver", "cp-sat"])
-                    .arg("--time-limit")
-                    .arg((i64::from(weight_solver_max_seconds) * 1000).to_string())
-                    .arg("--parallel")
-                    .arg(weight_solver_workers.to_string())
-                    .arg(&model)
-                    .arg(&data)
-                    .output()
-                    .await
-                    .map_err(|error| {
-                        tracing::Span::current().record("message", tracing::field::display(&error));
-                        "minizinc could not be run"
-                    })?;
-                if !solved.status.success() {
-                    tracing::Span::current().record("message", tracing::field::display(format_args!("minizinc exited {}: {}", solved.status, String::from_utf8_lossy(&solved.stderr))));
-                    return Err("minizinc failed");
-                }
-                let stdout = String::from_utf8(solved.stdout).map_err(|error| {
-                    tracing::Span::current().record("message", tracing::field::display(&error));
-                    "minizinc wrote output that is not utf8"
-                })?;
-                let numbers = stdout
-                    .rsplit("----------")
-                    .nth(1)
-                    .ok_or_else(|| {
-                        tracing::Span::current().record("message", tracing::field::display(format_args!("minizinc found no rota: {stdout}")));
-                        "minizinc found no rota"
-                    })?
-                    .split_whitespace()
-                    .map(str::parse::<i64>)
-                    .collect::<Result<Vec<_>, _>>()
-                    .map_err(|error| {
-                        tracing::Span::current().record("message", tracing::field::display(&error));
-                        "minizinc wrote a rota that is not numbers"
-                    })?;
-                let penalty = numbers.first().ok_or_else(|| {
-                    tracing::Span::current().record("message", tracing::field::display(format_args!("minizinc found no rota: {stdout}")));
-                    "minizinc found no rota"
-                })?;
-                tracing::info!(penalty);
-                let placements = numbers[1..]
-                    .chunks_exact(3)
-                    .map(|placement| Ok((usize::try_from(placement[0])?, usize::try_from(placement[1])?, u32::try_from(placement[2])?)))
-                    .collect::<Result<Vec<(usize, usize, u32)>, std::num::TryFromIntError>>()
-                    .map_err(|error| {
-                        tracing::Span::current().record("message", tracing::field::display(&error));
-                        "minizinc placed a number out of range"
-                    })?;
-                placements
-                    .iter()
-                    .map(|(placed, staff, minute)| {
-                        let shift = shifts.get(placed - 1).ok_or_else(|| {
-                            tracing::Span::current().record("message", tracing::field::display(format_args!("minizinc placed shift {placed} which is not in the list")));
-                            "minizinc placed a shift which is not in the list"
-                        })?;
-                        let staff = staffs.get(staff - 1).ok_or_else(|| {
-                            tracing::Span::current().record("message", tracing::field::display(format_args!("minizinc placed staff {staff} who is not in the list")));
-                            "minizinc placed a staff who is not in the list"
-                        })?;
-                        let duration_mins = time(shift.duration_mins).ok_or_else(|| {
-                            tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no duration_mins", shift.id)));
-                            "a shift has no duration_mins"
-                        })?;
-                        Ok(match rota_shifts
-                            .iter()
-                            .find(|rota_shift| rota_shift.slot_id == shift.id && rota_shift.staff_id == *staff && rota_shift.status == CareListShift::STATUS_TRUE)
-                        {
-                            Some(pinned_rota_shift) => *pinned_rota_shift,
-                            None => {
-                                let mut rota_shift: CareListShift = unsafe { std::mem::zeroed() };
-                                rota_shift.kind = u16::from(KIND_CARE_LIST_SHIFT);
-                                rota_shift.rota_id = rota_id;
-                                rota_shift.staff_id = *staff;
-                                rota_shift.slot_id = shift.id;
-                                rota_shift.start_time = minute * 60;
-                                rota_shift.end_time = (minute
-                                    + u32::try_from(duration_mins).map_err(|error| {
-                                        tracing::Span::current().record("message", tracing::field::display(&error));
-                                        "a shift's duration_mins is out of range"
-                                    })?)
-                                    * 60
-                                    % (24 * 60 * 60);
-                                rota_shift.status = CareListShift::STATUS_FALSE;
-                                rota_shift
-                            }
-                        })
-                    })
-                    .collect()
-            }
         }
     }
 
@@ -2143,7 +1481,7 @@ pub mod music {
                             return Err((StatusCode::BAD_REQUEST, "the file is not audio, image or video"));
                         }
                     };
-                    let asset = Self::handle_post_list_asset(state.database.as_ref(), &state.fs_url, user_list_id.id, asset_type, name, head.as_slice().chain(reader))
+                    let asset = Self::handle_post_list_asset(state.database.as_ref(), &state.media_dir, user_list_id.id, asset_type, name, head.as_slice().chain(reader))
                         .await
                         .map_err(|error| {
                             span.record("status", 500).record("message", error);
@@ -2160,7 +1498,7 @@ pub mod music {
 
         pub async fn handle_post_list_asset(
             db_service: &(impl DbService + IdService),
-            fs_url: &str,
+            media_dir: &str,
             user_id: u64,
             asset_type: u8,
             name: [u8; 16],
@@ -2185,7 +1523,7 @@ pub mod music {
                 return Err("asset name already exists");
             }
 
-            let mut file = tokio::fs::File::create(std::path::Path::new(fs_url).join(file_name)).await.map_err(|error| {
+            let mut file = tokio::fs::File::create(std::path::Path::new(media_dir).join(file_name)).await.map_err(|error| {
                 tracing::Span::current().record("message", tracing::field::display(&error));
                 "asset file could not be created"
             })?;
@@ -2223,57 +1561,7 @@ pub mod music {
         pub fn patch_list_asset_name(&mut self) {}
     }
 
-    #[repr(C, align(64))]
-    #[derive(Clone, Copy)]
-    pub struct MusicListAssetLink {
-        pub id: u64,          // Offset 0..8   (8 bytes - Physical Slot ID)
-        pub kind: u16,        // Offset 8..10  (2 bytes - Kind Tag + History Bit)
-        _header_pad: [u8; 6], // Offset 10..16 (6 bytes - Header Total: 16B)
-        pub a_id: u64,        // Offset 16..24 (8 bytes)
-        pub b_id: u64,        // Offset 24..32 (8 bytes)
-        _pad: [u8; 32],       // Offset 32..64 (32 bytes)
-    }
-
-    impl MusicListAssetLink {
-        pub const OP_NONE: u8 = 0;
-        pub const OP_EQ: u8 = 1;
-        pub const OP_GT: u8 = 2;
-        pub const OP_GTE: u8 = 3;
-        pub const OP_LT: u8 = 4;
-        pub const OP_LTE: u8 = 5;
-
-        pub const FIELD_ID: u32 = 0;
-        pub const FIELD_A_ID: u32 = 1;
-        pub const FIELD_B_ID: u32 = 2;
-
-        pub fn passes<T: PartialOrd>(ops: u64, field: u32, actual: T, wanted: T) -> bool {
-            match ((ops >> (3 * field)) & 7) as u8 {
-                Self::OP_NONE => true,
-                Self::OP_EQ => actual == wanted,
-                Self::OP_GT => actual > wanted,
-                Self::OP_GTE => actual >= wanted,
-                Self::OP_LT => actual < wanted,
-                Self::OP_LTE => actual <= wanted,
-                _ => false,
-            }
-        }
-
-        pub fn passes_filter(&self, wanted: &Self, ops: u64) -> bool {
-            Self::passes(ops, Self::FIELD_ID, self.id, wanted.id)
-                && Self::passes(ops, Self::FIELD_A_ID, self.a_id, wanted.a_id)
-                && Self::passes(ops, Self::FIELD_B_ID, self.b_id, wanted.b_id)
-        }
-
-        pub fn list_asset_link(&mut self) {}
-
-        pub fn post_list_asset_link(&mut self) {}
-
-        pub fn put_list_asset_link(&mut self) {}
-
-        pub fn patch_list_asset_link_a_id(&mut self) {}
-
-        pub fn patch_list_asset_link_b_id(&mut self) {}
-    }
+    
 
     #[repr(C, align(64))]
     #[derive(Clone, Copy)]
@@ -2335,7 +1623,9 @@ pub mod music {
         _header_pad: [u8; 6], // Offset 10..16 (6 bytes - Header Total: 16B)
         pub lyrics_id: u64,   // Offset 16..24 (8 bytes)
         pub text: [u8; 16],   // Offset 24..40 (16 bytes)
-        _pad: [u8; 24],       // Offset 40..64 (24 bytes)
+        pub from_id: u64,   // Offset 24..40 (16 bytes)
+        pub sort: u64,   // Offset 24..40 (16 bytes)
+        _pad: [u8; 8],       // Offset 40..64 (24 bytes)
     }
 
     impl MusicListLine {
@@ -2407,6 +1697,308 @@ pub mod music {
         pub fn patch_list_line_lyrics_id(&mut self) {}
 
         pub fn patch_list_line_text(&mut self) {}
+    }
+
+    #[repr(C, align(64))]
+    #[derive(Clone, Copy)]
+    pub struct MusicListAnnotation {
+        pub id: u64,             // Offset 0..8   (8 bytes - Physical Slot ID)
+        pub kind: u16,           // Offset 8..10  (2 bytes - Kind Tag + History Bit)
+        _header_pad: [u8; 6],    // Offset 10..16 (6 bytes - Header Total: 16B)
+        pub line_id: u64,        // Offset 16..24 (8 bytes)
+        pub annotation_type: u8, // Offset 24..25 (1 byte)
+        pub value: [u8; 39],     // Offset 25..64 (39 bytes)
+    }
+
+    impl MusicListAnnotation {
+        pub const ANNOTATION_TYPE_MEANING: u8 = 0;
+        pub const ANNOTATION_TYPE_GOAL: u8 = 1;
+
+        pub const OP_NONE: u8 = 0;
+        pub const OP_EQ: u8 = 1;
+        pub const OP_GT: u8 = 2;
+        pub const OP_GTE: u8 = 3;
+        pub const OP_LT: u8 = 4;
+        pub const OP_LTE: u8 = 5;
+        pub const OP_STARTS_WITH: u8 = 6;
+        pub const OP_CONTAINS: u8 = 7;
+
+        pub const FIELD_ID: u32 = 0;
+        pub const FIELD_LINE_ID: u32 = 1;
+        pub const FIELD_ANNOTATION_TYPE: u32 = 2;
+        pub const FIELD_VALUE: u32 = 3;
+
+        pub fn passes<T: PartialOrd>(ops: u64, field: u32, actual: T, wanted: T) -> bool {
+            match ((ops >> (3 * field)) & 7) as u8 {
+                Self::OP_NONE => true,
+                Self::OP_EQ => actual == wanted,
+                Self::OP_GT => actual > wanted,
+                Self::OP_GTE => actual >= wanted,
+                Self::OP_LT => actual < wanted,
+                Self::OP_LTE => actual <= wanted,
+                _ => false,
+            }
+        }
+
+        pub fn passes_text<const N: usize>(
+            ops: u64,
+            field: u32,
+            actual: &[u8; N],
+            wanted: &[u8; N],
+        ) -> bool {
+            let actual_len = match actual.iter().position(|byte| *byte == 0) {
+                Some(len) => len,
+                None => N,
+            };
+            let wanted_len = match wanted.iter().position(|byte| *byte == 0) {
+                Some(len) => len,
+                None => N,
+            };
+            match ((ops >> (3 * field)) & 7) as u8 {
+                Self::OP_NONE => true,
+                Self::OP_EQ => actual == wanted,
+                Self::OP_STARTS_WITH => actual[..actual_len].starts_with(&wanted[..wanted_len]),
+                Self::OP_CONTAINS => {
+                    wanted_len == 0
+                        || actual[..actual_len]
+                            .windows(wanted_len)
+                            .any(|window| window == &wanted[..wanted_len])
+                }
+                _ => false,
+            }
+        }
+
+        pub fn passes_filter(&self, wanted: &Self, ops: u64) -> bool {
+            Self::passes(ops, Self::FIELD_ID, self.id, wanted.id)
+                && Self::passes(ops, Self::FIELD_LINE_ID, self.line_id, wanted.line_id)
+                && Self::passes(
+                    ops,
+                    Self::FIELD_ANNOTATION_TYPE,
+                    self.annotation_type,
+                    wanted.annotation_type,
+                )
+                && Self::passes_text(ops, Self::FIELD_VALUE, &self.value, &wanted.value)
+        }
+
+        pub fn list_annotation(&mut self) {}
+
+        pub fn post_list_annotation(&mut self) {}
+
+        pub fn put_list_annotation(&mut self) {}
+
+        pub fn patch_list_annotation_line_id(&mut self) {}
+
+        pub fn patch_list_annotation_annotation_type(&mut self) {}
+
+        pub fn patch_list_annotation_value(&mut self) {}
+    }
+
+    #[repr(C, align(64))]
+    #[derive(Clone, Copy)]
+    pub struct MusicListGenre {
+        pub id: u64,          // Offset 0..8   (8 bytes - Physical Slot ID)
+        pub kind: u16,        // Offset 8..10  (2 bytes - Kind Tag + History Bit)
+        _header_pad: [u8; 6], // Offset 10..16 (6 bytes - Header Total: 16B)
+        pub value: [u8; 32],  // Offset 16..48 (32 bytes)
+        _pad: [u8; 16],       // Offset 48..64 (16 bytes)
+    }
+
+    impl MusicListGenre {
+        pub const OP_NONE: u8 = 0;
+        pub const OP_EQ: u8 = 1;
+        pub const OP_GT: u8 = 2;
+        pub const OP_GTE: u8 = 3;
+        pub const OP_LT: u8 = 4;
+        pub const OP_LTE: u8 = 5;
+        pub const OP_STARTS_WITH: u8 = 6;
+        pub const OP_CONTAINS: u8 = 7;
+
+        pub const FIELD_ID: u32 = 0;
+        pub const FIELD_VALUE: u32 = 1;
+
+        pub fn passes<T: PartialOrd>(ops: u64, field: u32, actual: T, wanted: T) -> bool {
+            match ((ops >> (3 * field)) & 7) as u8 {
+                Self::OP_NONE => true,
+                Self::OP_EQ => actual == wanted,
+                Self::OP_GT => actual > wanted,
+                Self::OP_GTE => actual >= wanted,
+                Self::OP_LT => actual < wanted,
+                Self::OP_LTE => actual <= wanted,
+                _ => false,
+            }
+        }
+
+        pub fn passes_text<const N: usize>(
+            ops: u64,
+            field: u32,
+            actual: &[u8; N],
+            wanted: &[u8; N],
+        ) -> bool {
+            let actual_len = match actual.iter().position(|byte| *byte == 0) {
+                Some(len) => len,
+                None => N,
+            };
+            let wanted_len = match wanted.iter().position(|byte| *byte == 0) {
+                Some(len) => len,
+                None => N,
+            };
+            match ((ops >> (3 * field)) & 7) as u8 {
+                Self::OP_NONE => true,
+                Self::OP_EQ => actual == wanted,
+                Self::OP_STARTS_WITH => actual[..actual_len].starts_with(&wanted[..wanted_len]),
+                Self::OP_CONTAINS => {
+                    wanted_len == 0
+                        || actual[..actual_len]
+                            .windows(wanted_len)
+                            .any(|window| window == &wanted[..wanted_len])
+                }
+                _ => false,
+            }
+        }
+
+        pub fn passes_filter(&self, wanted: &Self, ops: u64) -> bool {
+            Self::passes(ops, Self::FIELD_ID, self.id, wanted.id)
+                && Self::passes_text(ops, Self::FIELD_VALUE, &self.value, &wanted.value)
+        }
+
+        pub fn list_genre(&mut self) {}
+
+        pub fn post_list_genre(&mut self) {}
+
+        pub fn put_list_genre(&mut self) {}
+
+        pub fn patch_list_genre_value(&mut self) {}
+    }
+}
+
+pub mod graph {
+    #[repr(C, align(64))]
+    #[derive(Clone, Copy)]
+    pub struct GraphListLink {
+        pub id: u64,          // Offset 0..8   (8 bytes - Physical Slot ID)
+        pub kind: u16,        // Offset 8..10  (2 bytes - Kind Tag + History Bit)
+        _header_pad: [u8; 6], // Offset 10..16 (6 bytes - Header Total: 16B)
+        pub a_id: u64,        // Offset 16..24 (8 bytes)
+        pub b_id: u64,        // Offset 24..32 (8 bytes)
+        _pad: [u8; 32],       // Offset 32..64 (32 bytes)
+    }
+
+    impl GraphListLink {
+        pub const OP_NONE: u8 = 0;
+        pub const OP_EQ: u8 = 1;
+        pub const OP_GT: u8 = 2;
+        pub const OP_GTE: u8 = 3;
+        pub const OP_LT: u8 = 4;
+        pub const OP_LTE: u8 = 5;
+
+        pub const FIELD_ID: u32 = 0;
+        pub const FIELD_A_ID: u32 = 1;
+        pub const FIELD_B_ID: u32 = 2;
+
+        pub fn passes<T: PartialOrd>(ops: u64, field: u32, actual: T, wanted: T) -> bool {
+            match ((ops >> (3 * field)) & 7) as u8 {
+                Self::OP_NONE => true,
+                Self::OP_EQ => actual == wanted,
+                Self::OP_GT => actual > wanted,
+                Self::OP_GTE => actual >= wanted,
+                Self::OP_LT => actual < wanted,
+                Self::OP_LTE => actual <= wanted,
+                _ => false,
+            }
+        }
+
+        pub fn passes_filter(&self, wanted: &Self, ops: u64) -> bool {
+            Self::passes(ops, Self::FIELD_ID, self.id, wanted.id)
+                && Self::passes(ops, Self::FIELD_A_ID, self.a_id, wanted.a_id)
+                && Self::passes(ops, Self::FIELD_B_ID, self.b_id, wanted.b_id)
+        }
+
+        pub fn list_link(&mut self) {}
+
+        pub fn post_list_link(&mut self) {}
+
+        pub fn put_list_link(&mut self) {}
+
+        pub fn patch_list_link_a_id(&mut self) {}
+
+        pub fn patch_list_link_b_id(&mut self) {}
+    }
+
+    #[repr(C, align(64))]
+    #[derive(Clone, Copy)]
+    pub struct GraphListGroup {
+        pub id: u64,          // Offset 0..8   (8 bytes - Physical Slot ID)
+        pub kind: u16,        // Offset 8..10  (2 bytes - Kind Tag + History Bit)
+        _header_pad: [u8; 6], // Offset 10..16 (6 bytes - Header Total: 16B)
+        pub name: [u8; 32],   // Offset 16..48 (32 bytes)
+        _pad: [u8; 16],       // Offset 48..64 (16 bytes)
+    }
+
+    impl GraphListGroup {
+        pub const OP_NONE: u8 = 0;
+        pub const OP_EQ: u8 = 1;
+        pub const OP_GT: u8 = 2;
+        pub const OP_GTE: u8 = 3;
+        pub const OP_LT: u8 = 4;
+        pub const OP_LTE: u8 = 5;
+        pub const OP_STARTS_WITH: u8 = 6;
+        pub const OP_CONTAINS: u8 = 7;
+
+        pub const FIELD_ID: u32 = 0;
+        pub const FIELD_NAME: u32 = 1;
+
+        pub fn passes<T: PartialOrd>(ops: u64, field: u32, actual: T, wanted: T) -> bool {
+            match ((ops >> (3 * field)) & 7) as u8 {
+                Self::OP_NONE => true,
+                Self::OP_EQ => actual == wanted,
+                Self::OP_GT => actual > wanted,
+                Self::OP_GTE => actual >= wanted,
+                Self::OP_LT => actual < wanted,
+                Self::OP_LTE => actual <= wanted,
+                _ => false,
+            }
+        }
+
+        pub fn passes_text<const N: usize>(
+            ops: u64,
+            field: u32,
+            actual: &[u8; N],
+            wanted: &[u8; N],
+        ) -> bool {
+            let actual_len = match actual.iter().position(|byte| *byte == 0) {
+                Some(len) => len,
+                None => N,
+            };
+            let wanted_len = match wanted.iter().position(|byte| *byte == 0) {
+                Some(len) => len,
+                None => N,
+            };
+            match ((ops >> (3 * field)) & 7) as u8 {
+                Self::OP_NONE => true,
+                Self::OP_EQ => actual == wanted,
+                Self::OP_STARTS_WITH => actual[..actual_len].starts_with(&wanted[..wanted_len]),
+                Self::OP_CONTAINS => {
+                    wanted_len == 0
+                        || actual[..actual_len]
+                            .windows(wanted_len)
+                            .any(|window| window == &wanted[..wanted_len])
+                }
+                _ => false,
+            }
+        }
+
+        pub fn passes_filter(&self, wanted: &Self, ops: u64) -> bool {
+            Self::passes(ops, Self::FIELD_ID, self.id, wanted.id)
+                && Self::passes_text(ops, Self::FIELD_NAME, &self.name, &wanted.name)
+        }
+
+        pub fn list_group(&mut self) {}
+
+        pub fn post_list_group(&mut self) {}
+
+        pub fn put_list_group(&mut self) {}
+
+        pub fn patch_list_group_name(&mut self) {}
     }
 }
 
@@ -3483,19 +3075,21 @@ pub mod id_service {
 
 pub mod file {
     use std::convert::Infallible;
+    use std::fs::OpenOptions;
     use std::mem;
     use std::path::PathBuf;
-    use tokio::fs::{File, OpenOptions};
-    use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt, SeekFrom};
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use memmap2::MmapMut;
     use tokio::sync::Mutex;
 
     pub struct FileDbService {
-        file: Mutex<File>,
+        mmap_mut: Mutex<MmapMut>,
+        len: AtomicU64,
         current_id: Mutex<u64>,
     }
 
     impl FileDbService {
-        pub async fn new(base_dir: &str) -> Result<Self, std::io::Error> {
+        pub async fn new(base_dir: &str, capacity_bytes: u64) -> Result<Self, std::io::Error> {
             let path = PathBuf::from(base_dir).join("64");
             if let Some(parent) = path.parent() {
                 if !parent.exists() && !parent.as_os_str().is_empty() {
@@ -3503,44 +3097,53 @@ pub mod file {
                 }
             }
 
-            let mut file = OpenOptions::new()
+            let file = OpenOptions::new()
                 .read(true)
                 .write(true)
                 .create(true)
-                .open(path)
-                .await?;
+                .open(path)?;
 
-            let file_len = file.seek(SeekFrom::End(0)).await?;
-            let current_id = file_len / 64;
+            if file.metadata()?.len() < capacity_bytes {
+                file.set_len(capacity_bytes)?;
+            }
+
+            let mmap_mut = unsafe { MmapMut::map_mut(&file) }?;
+            let len = mmap_mut.as_chunks::<64>().0.partition_point(|bytes| bytes != &[0u8; 64]) as u64 * 64;
+            let current_id = len / 64;
 
             Ok(Self {
-                file: Mutex::new(file),
+                mmap_mut: Mutex::new(mmap_mut),
+                len: AtomicU64::new(len),
                 current_id: Mutex::new(current_id),
             })
         }
     }
 
     impl super::db_service::DbService for FileDbService {
-        /// Async O(1) Stride Write: Seeks asynchronously to `id * size_of::<T>()`
-        /// and writes the raw byte slice directly from stack memory.
+        /// O(1) Stride Write: Copies the raw byte slice directly from stack memory
+        /// into the mapped memory, after the last record.
         async fn create_with_id(&self, record: &[u8]) -> Result<(), &'static str> {
-            let mut file = self.file.lock().await;
+            let mut mmap_mut = self.mmap_mut.lock().await;
 
             if record.len() != 64 {
                 return Err("Unexpected");
             }
 
-            let file_len = file.seek(SeekFrom::End(0)).await.map_err(|_| "Unexpected")?;
-            let assigned_id = file_len / 64;
+            let offset = self.len.load(Ordering::Relaxed);
 
-            file.write_all(record).await.map_err(|_| "Unexpected")?;
-            file.flush().await.map_err(|_| "Unexpected")?;
+            if offset + 64 > mmap_mut.len() as u64 {
+                return Err("Unexpected");
+            }
+
+            mmap_mut[offset as usize..offset as usize + 64].copy_from_slice(record);
+
+            self.len.store(offset + 64, Ordering::Relaxed);
 
             Ok(())
         }
 
         async fn update_with_id(&self, id:u64, record: &[u8]) -> Result<(), &'static str> {
-            let mut file = self.file.lock().await;
+            let mut mmap_mut = self.mmap_mut.lock().await;
 
             if record.len() != 64 {
                 return Err("Unexpected");
@@ -3548,111 +3151,73 @@ pub mod file {
 
             let offset = id * 64;
 
-            let file_len = file.seek(SeekFrom::End(0)).await.map_err(|_| "Unexpected")?;
-            if offset + 64 > file_len {
+            if offset + 64 > self.len.load(Ordering::Relaxed) {
                 return Err("NotFound");
             }
 
-            file.seek(SeekFrom::Start(offset)).await.map_err(|_| "Unexpected")?;
-
-            file.write_all(record).await.map_err(|_| "Unexpected")?;
-            file.flush().await.map_err(|_| "Unexpected")?;
+            mmap_mut[offset as usize..offset as usize + 64].copy_from_slice(record);
 
             Ok(())
         }
 
-        /// Async Fetch by ID: Seeks to `id * size_of::<T>()` and copies raw bytes
-        /// into a value on the stack.
+        /// Fetch by ID: Reads the record where it sits in the mapped memory,
+        /// at `base_ptr + id * size_of::<T>()`, into a value on the stack.
         async fn id<'a, T: super::db_service::FixedNativeRecord>(&'a self, id: u64) -> Result<Option<T>, &'static str> {
-            let mut file = self.file.lock().await;
+            let mmap_mut = self.mmap_mut.lock().await;
 
             let stride = mem::size_of::<T>() as u64;
             let offset = id * stride;
 
-            let file_len = file.seek(SeekFrom::End(0)).await.map_err(|_| "Unexpected")?;
-            if offset + stride > file_len {
+            if offset + stride > self.len.load(Ordering::Relaxed) {
                 return Ok(None);
             }
 
-            file.seek(SeekFrom::Start(offset)).await.map_err(|_| "Unexpected")?;
-
-            let mut record = mem::MaybeUninit::<T>::uninit();
-            let bytes = unsafe {
-                std::slice::from_raw_parts_mut(record.as_mut_ptr() as *mut u8, mem::size_of::<T>())
-            };
-
-            file.read_exact(bytes).await.map_err(|_| "Unexpected")?;
-
-            Ok(Some(unsafe { record.assume_init() }))
+            Ok(Some(unsafe { std::ptr::read_unaligned(mmap_mut.as_ptr().add(offset as usize) as *const T) }))
         }
 
-        /// Async Cache-Line Scan: Sweeps the file and keeps up to 1000 rows of this kind.
+        /// Cache-Line Scan: Walks the mapped memory and keeps up to 1000 rows of this kind.
         async fn limit1000<'a, T: super::db_service::FixedNativeRecord>(
             &'a self,
             kind: u8,
             out_buffer: &mut [std::mem::MaybeUninit<T>; 1000],
         ) -> Result<usize, &'static str> {
-            let mut file = self.file.lock().await;
-            let stride = mem::size_of::<T>();
-            let file_len = file.seek(SeekFrom::End(0)).await.map_err(|_| "Unexpected")? as usize;
-            file.seek(SeekFrom::Start(0)).await.map_err(|_| "Unexpected")?;
-
-            let records_per_chunk = ((1 << 20) / stride).max(1);
-            let mut chunk = vec![0u8; records_per_chunk * stride];
-            let mut remaining = file_len / stride;
+            let mmap_mut = self.mmap_mut.lock().await;
             let mut count = 0;
 
-            while remaining > 0 && count < 1000 {
-                let records = records_per_chunk.min(remaining);
-                file.read_exact(&mut chunk[..records * stride]).await.map_err(|_| "Unexpected")?;
-                remaining -= records;
-                for bytes in chunk[..records * stride].chunks_exact(stride) {
-                    if bytes[super::db_service::KIND_OFFSET] != kind {
-                        continue;
-                    }
-                    out_buffer[count].write(unsafe { std::ptr::read_unaligned(bytes.as_ptr() as *const T) });
-                    count += 1;
-                    if count == 1000 {
-                        break;
-                    }
+            for bytes in mmap_mut[..self.len.load(Ordering::Relaxed) as usize].chunks_exact(mem::size_of::<T>()) {
+                if bytes[super::db_service::KIND_OFFSET] != kind {
+                    continue;
+                }
+                out_buffer[count].write(unsafe { std::ptr::read_unaligned(bytes.as_ptr() as *const T) });
+                count += 1;
+                if count == 1000 {
+                    break;
                 }
             }
 
             Ok(count)
         }
 
-        /// Async Cache-Line Filter: Sweeps binary file asynchronously and evaluates closure.
+        /// Cache-Line Filter: Walks the mapped memory and evaluates closure on each record in place.
         async fn filter1000<'a, T: super::db_service::FixedNativeRecord, F:Fn(&T) -> bool + Send + Sync>(
             &'a self,
             kind: u8,
             predicate: F,
             out_buffer: &mut [std::mem::MaybeUninit<T>; 1000],
         ) -> Result<usize, &'static str> {
-            let mut file = self.file.lock().await;
-            let stride = mem::size_of::<T>();
-            let file_len = file.seek(SeekFrom::End(0)).await.map_err(|_| "Unexpected")? as usize;
-            file.seek(SeekFrom::Start(0)).await.map_err(|_| "Unexpected")?;
-
-            let records_per_chunk = ((1 << 20) / stride).max(1);
-            let mut chunk = vec![0u8; records_per_chunk * stride];
-            let mut remaining = file_len / stride;
+            let mmap_mut = self.mmap_mut.lock().await;
             let mut count = 0;
 
-            while remaining > 0 && count < 1000 {
-                let records = records_per_chunk.min(remaining);
-                file.read_exact(&mut chunk[..records * stride]).await.map_err(|_| "Unexpected")?;
-                remaining -= records;
-                for bytes in chunk[..records * stride].chunks_exact(stride) {
-                    if bytes[super::db_service::KIND_OFFSET] != kind {
-                        continue;
-                    }
-                    let record =unsafe { std::ptr::read_unaligned(bytes.as_ptr() as *const T) };
-                    if predicate(&record) {
-                        out_buffer[count].write(record);
-                        count += 1;
-                        if count == 1000 {
-                            break;
-                        }
+            for bytes in mmap_mut[..self.len.load(Ordering::Relaxed) as usize].chunks_exact(mem::size_of::<T>()) {
+                if bytes[super::db_service::KIND_OFFSET] != kind {
+                    continue;
+                }
+                let record = unsafe { &*(bytes.as_ptr() as *const T) };
+                if predicate(record) {
+                    out_buffer[count].write(*record);
+                    count += 1;
+                    if count == 1000 {
+                        break;
                     }
                 }
             }
@@ -3709,7 +3274,7 @@ pub mod commands {
             weights: Vec<CareListWeight>,
             weight_solver_max_seconds: i32,
             weight_solver_workers: i32,
-        ) -> Result<Vec<CareListShift>, Box<dyn std::error::Error + Send + Sync>> {
+        ) -> Result<Vec<CareListShift>, &'static str> {
             let staffs = whitelists
                 .iter()
                 .filter(|whitelist| whitelist.b_kind == CareListWhitelist::B_KIND_SHIFT)
@@ -3776,7 +3341,7 @@ pub mod commands {
                 Vec<GeoListGeo>,
                 Vec<CareListWeight>,
             ),
-            Box<dyn std::error::Error + Send + Sync>,
+            &'static str,
         > {
             let same_postcode = |country: [u8; 2], postcode: [u8; 8], geo: &GeoListGeo| {
                 geo.country == country && geo.postcode.iter().filter(|byte| **byte != 0).eq(postcode.iter().filter(|byte| **byte != 0 && !byte.is_ascii_whitespace()))
@@ -3785,7 +3350,7 @@ pub mod commands {
             let org_link_count = org_link_db_service
                 .filter1000(KIND_USER_LIST_ORG_LINK, |org_link: &UserListOrgLink| org_link.org_id == org_id, &mut found_org_links)
                 .await
-                .map_err(|error| format!("{error:?}"))?;
+                ?;
             let org_links = found_org_links[..org_link_count].iter().map(|org_link| unsafe { org_link.assume_init_read() }).collect::<Vec<_>>();
             let mut found_shifts = unsafe { Box::<[std::mem::MaybeUninit<CareListSlot>; 1000]>::new_uninit().assume_init() };
             let shift_count = shift_db_service
@@ -3793,13 +3358,13 @@ pub mod commands {
                     KIND_CARE_LIST_SLOT,
                     |shift: &CareListSlot| {
                         org_links.iter().any(|org_link| org_link.b_kind == UserListOrgLink::B_KIND_SHIFT && org_link.b_id == shift.id)
-                            && shift.availability != CareListSlot::AVAILABILITY_NOT_AVAILABLE
+                            && shift.availability & CareListSlot::MASK_AVAILABILITY_NOT_AVAILABLE == 0
                             && availability & (1 << shift.availability) != 0
                     },
                     &mut found_shifts,
                 )
                 .await
-                .map_err(|error| format!("{error:?}"))?;
+                ?;
             let shifts = found_shifts[..shift_count].iter().map(|shift| unsafe { shift.assume_init_read() }).collect::<Vec<_>>();
             let mut found_whitelists = unsafe { Box::<[std::mem::MaybeUninit<CareListWhitelist>; 1000]>::new_uninit().assume_init() };
             let whitelist_count = whitelist_db_service
@@ -3813,10 +3378,10 @@ pub mod commands {
                     &mut found_whitelists,
                 )
                 .await
-                .map_err(|error| format!("{error:?}"))?;
+                ?;
             let whitelists = found_whitelists[..whitelist_count].iter().map(|whitelist| unsafe { whitelist.assume_init_read() }).collect::<Vec<_>>();
             let mut found_holidays = unsafe { Box::<[std::mem::MaybeUninit<CareListHoliday>; 1000]>::new_uninit().assume_init() };
-            let holiday_count = holiday_db_service.limit1000(KIND_CARE_LIST_HOLIDAY, &mut found_holidays).await.map_err(|error| format!("{error:?}"))?;
+            let holiday_count = holiday_db_service.limit1000(KIND_CARE_LIST_HOLIDAY, &mut found_holidays).await?;
             let holidays: Vec<CareListHoliday> = found_holidays[..holiday_count]
                 .iter()
                 .map(|holiday| unsafe { holiday.assume_init_read() })
@@ -3833,7 +3398,7 @@ pub mod commands {
                     &mut found_rota_shifts,
                 )
                 .await
-                .map_err(|error| format!("{error:?}"))?;
+                ?;
             let rota_shifts = found_rota_shifts[..rota_shift_count].iter().map(|rota_shift| unsafe { rota_shift.assume_init_read() }).collect::<Vec<_>>();
             let users = whitelists
                 .iter()
@@ -3845,19 +3410,19 @@ pub mod commands {
             let address_count = address_db_service
                 .filter1000(KIND_USER_LIST_ADDRESS, |address: &UserListAddress| users.contains(&address.user_id), &mut found_addresses)
                 .await
-                .map_err(|error| format!("{error:?}"))?;
+                ?;
             let addresses = found_addresses[..address_count].iter().map(|address| unsafe { address.assume_init_read() }).collect::<Vec<_>>();
             let mut found_personals = unsafe { Box::<[std::mem::MaybeUninit<UserListPersonal>; 1000]>::new_uninit().assume_init() };
             let personal_count = personal_db_service
                 .filter1000(KIND_USER_LIST_PERSONAL, |personal: &UserListPersonal| users.contains(&personal.user_id), &mut found_personals)
                 .await
-                .map_err(|error| format!("{error:?}"))?;
+                ?;
             let personals = found_personals[..personal_count].iter().map(|personal| unsafe { personal.assume_init_read() }).collect::<Vec<_>>();
             let mut found_metas = unsafe { Box::<[std::mem::MaybeUninit<UserListMeta>; 1000]>::new_uninit().assume_init() };
             let meta_count = meta_db_service
                 .filter1000(KIND_USER_LIST_META, |meta: &UserListMeta| users.contains(&meta.user_id), &mut found_metas)
                 .await
-                .map_err(|error| format!("{error:?}"))?;
+                ?;
             let metas = found_metas[..meta_count].iter().map(|meta| unsafe { meta.assume_init_read() }).collect::<Vec<_>>();
             let place = |user_id: u64| {
                 addresses
@@ -3898,7 +3463,7 @@ pub mod commands {
                 )
                 .collect();
             let mut found_weights = unsafe { Box::<[std::mem::MaybeUninit<CareListWeight>; 1000]>::new_uninit().assume_init() };
-            let weight_count = weight_db_service.limit1000(KIND_CARE_LIST_WEIGHT, &mut found_weights).await.map_err(|error| format!("{error:?}"))?;
+            let weight_count = weight_db_service.limit1000(KIND_CARE_LIST_WEIGHT, &mut found_weights).await?;
             let weights = found_weights[..weight_count].iter().map(|weight| unsafe { weight.assume_init_read() }).collect::<Vec<_>>();
             let mut found_geos = unsafe { Box::<[std::mem::MaybeUninit<GeoListGeo>; 1000]>::new_uninit().assume_init() };
             let geo_count = geo_db_service
@@ -3908,13 +3473,14 @@ pub mod commands {
                     &mut found_geos,
                 )
                 .await
-                .map_err(|error| format!("{error:?}"))?;
+                ?;
             let coords = found_geos[..geo_count].iter().map(|geo| unsafe { geo.assume_init_read() }).collect::<Vec<_>>();
             if let Some(address) = addresses
                 .iter()
                 .find(|address| address.postcode[0] != 0 && !coords.iter().any(|geo| same_postcode(address.country, address.postcode, geo)))
             {
-                return Err(format!("no postcode {} in {}", String::from_utf8_lossy(&address.postcode).trim_end_matches('\0'), String::from_utf8_lossy(&address.country)).into());
+                tracing::Span::current().record("message", tracing::field::display(format_args!("no postcode {} in {}", String::from_utf8_lossy(&address.postcode).trim_end_matches('\0'), String::from_utf8_lossy(&address.country))));
+                return Err("an address has a postcode geo does not have");
             }
             let travels = {
                 let coords = &coords;
@@ -3922,19 +3488,23 @@ pub mod commands {
                     let from = coords
                         .iter()
                         .find(|geo| same_postcode(from.0, from.1, geo))
-                        .ok_or_else(|| format!("no coords for postcode {}", String::from_utf8_lossy(&from.1)))?;
+                        .ok_or_else(|| {
+                            tracing::Span::current().record("message", tracing::field::display(format_args!("no coords for postcode {}", String::from_utf8_lossy(&from.1))));
+                            "a postcode has no coords"
+                        })?;
                     let to = coords
                         .iter()
                         .find(|geo| same_postcode(to.0, to.1, geo))
-                        .ok_or_else(|| format!("no coords for postcode {}", String::from_utf8_lossy(&to.1)))?;
-                    let mut travel_compute_journey: TravelComputeJourneyDto = unsafe { std::mem::zeroed() };
-                    travel_compute_journey.from_lat = from.lat;
-                    travel_compute_journey.from_long = from.long;
-                    travel_compute_journey.to_lat = to.lat;
-                    travel_compute_journey.to_long = to.long;
-                    TravelComputeJourneyDto::handle_compute_journey(motis_url, travel_compute_journey)
-                        .await
-                        .map_err(Box::<dyn std::error::Error + Send + Sync>::from)
+                        .ok_or_else(|| {
+                            tracing::Span::current().record("message", tracing::field::display(format_args!("no coords for postcode {}", String::from_utf8_lossy(&to.1))));
+                            "a postcode has no coords"
+                        })?;
+                    let mut travel_compute_journey_dto: TravelComputeJourneyDto = unsafe { std::mem::zeroed() };
+                    travel_compute_journey_dto.from_lat = from.lat;
+                    travel_compute_journey_dto.from_long = from.long;
+                    travel_compute_journey_dto.to_lat = to.lat;
+                    travel_compute_journey_dto.to_long = to.long;
+                    TravelComputeJourneyDto::handle_compute_journey(motis_url, travel_compute_journey_dto).await
                 }))
                 .await?
                 .into_iter()
@@ -3975,7 +3545,7 @@ pub mod commands {
             weights: &[CareListWeight],
             weight_solver_max_seconds: i32,
             weight_solver_workers: i32,
-        ) -> Result<Vec<CareListShift>, Box<dyn std::error::Error + Send + Sync>> {
+        ) -> Result<Vec<CareListShift>, &'static str> {
             let weight = weights.first().ok_or("weights has no row")?;
             let time = |value: u16| (value != u16::MAX).then(|| i64::from(value));
             let rule = |value: u8| (value != u8::MAX).then(|| i64::from(value));
@@ -3998,14 +3568,22 @@ pub mod commands {
                     })
                     .and_then(|geo| point(geo.lat, geo.long))
                     .map(Some)
-                    .ok_or_else(|| format!("user {user_id} has no postcode in coords"))
+                    .ok_or_else(|| {
+                        tracing::Span::current().record("message", tracing::field::display(format_args!("user {user_id} has no postcode in coords")));
+                        "a user has no postcode in coords"
+                    })
             };
             let pinned = |shift: &CareListSlot, nth: usize| {
                 rota_shifts
                     .iter()
                     .filter(|rota_shift| rota_shift.slot_id == shift.id && rota_shift.status == CareListShift::STATUS_TRUE)
                     .nth(nth)
-                    .map(|rota_shift| staff_position(rota_shift.staff_id).ok_or_else(|| format!("shift {} pins staff {} who is not whitelisted", shift.id, rota_shift.staff_id)))
+                    .map(|rota_shift| {
+                        staff_position(rota_shift.staff_id).ok_or_else(|| {
+                            tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} pins staff {} who is not whitelisted", shift.id, rota_shift.staff_id)));
+                            "a shift pins a staff who is not whitelisted"
+                        })
+                    })
                     .transpose()
             };
             let whitelisted = whitelists
@@ -4042,24 +3620,37 @@ pub mod commands {
                                 .iter()
                                 .position(|service_user| *service_user == shift.user_id)
                                 .map(|position| Some(position as i64 + 1))
-                                .ok_or_else(|| format!("shift {} has no service user", shift.id))
+                                .ok_or_else(|| {
+                                    tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no service user", shift.id)));
+                                    "a shift has no service user"
+                                })
                         })
-                        .collect::<Result<Vec<_>, String>>()?,
+                        .collect::<Result<Vec<_>, &str>>()?,
                 ),
                 ("shifts_availability", shifts.iter().map(|shift| Some(i64::from(shift.availability) + 1)).collect()),
                 (
                     "shifts_earliest_start",
                     shifts
                         .iter()
-                        .map(|shift| time(shift.earliest_start).map(Some).ok_or_else(|| format!("shift {} has no earliest_start", shift.id)))
-                        .collect::<Result<Vec<_>, String>>()?,
+                        .map(|shift| {
+                            time(shift.earliest_start).map(Some).ok_or_else(|| {
+                                tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no earliest_start", shift.id)));
+                                "a shift has no earliest_start"
+                            })
+                        })
+                        .collect::<Result<Vec<_>, &str>>()?,
                 ),
                 (
                     "shifts_latest_start",
                     shifts
                         .iter()
-                        .map(|shift| time(shift.latest_start).map(Some).ok_or_else(|| format!("shift {} has no latest_start", shift.id)))
-                        .collect::<Result<Vec<_>, String>>()?,
+                        .map(|shift| {
+                            time(shift.latest_start).map(Some).ok_or_else(|| {
+                                tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no latest_start", shift.id)));
+                                "a shift has no latest_start"
+                            })
+                        })
+                        .collect::<Result<Vec<_>, &str>>()?,
                 ),
                 ("shifts_ideal_start", shifts.iter().map(|shift| time(shift.ideal_start)).collect()),
                 ("shifts_permissioned_from", shifts.iter().map(|shift| time(shift.permissioned_from)).collect()),
@@ -4068,49 +3659,79 @@ pub mod commands {
                     "shifts_duration_mins",
                     shifts
                         .iter()
-                        .map(|shift| time(shift.duration_mins).map(Some).ok_or_else(|| format!("shift {} has no duration_mins", shift.id)))
-                        .collect::<Result<Vec<_>, String>>()?,
+                        .map(|shift| {
+                            time(shift.duration_mins).map(Some).ok_or_else(|| {
+                                tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no duration_mins", shift.id)));
+                                "a shift has no duration_mins"
+                            })
+                        })
+                        .collect::<Result<Vec<_>, &str>>()?,
                 ),
                 (
                     "shifts_max_late_mins",
                     shifts
                         .iter()
-                        .map(|shift| rule(shift.max_late_mins).map(Some).ok_or_else(|| format!("shift {} has no max_late_mins", shift.id)))
-                        .collect::<Result<Vec<_>, String>>()?,
+                        .map(|shift| {
+                            rule(shift.max_late_mins).map(Some).ok_or_else(|| {
+                                tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no max_late_mins", shift.id)));
+                                "a shift has no max_late_mins"
+                            })
+                        })
+                        .collect::<Result<Vec<_>, &str>>()?,
                 ),
                 ("shifts_start_time", shifts.iter().map(|shift| time(shift.start_time)).collect()),
                 (
                     "shifts_weight",
                     shifts
                         .iter()
-                        .map(|shift| rule(shift.weight).map(Some).ok_or_else(|| format!("shift {} has no weight", shift.id)))
-                        .collect::<Result<Vec<_>, String>>()?,
+                        .map(|shift| {
+                            rule(shift.weight).map(Some).ok_or_else(|| {
+                                tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no weight", shift.id)));
+                                "a shift has no weight"
+                            })
+                        })
+                        .collect::<Result<Vec<_>, &str>>()?,
                 ),
                 (
                     "shifts_max_early_leave_min",
                     shifts
                         .iter()
-                        .map(|shift| rule(shift.max_early_leave_min).map(Some).ok_or_else(|| format!("shift {} has no max_early_leave_min", shift.id)))
-                        .collect::<Result<Vec<_>, String>>()?,
+                        .map(|shift| {
+                            rule(shift.max_early_leave_min).map(Some).ok_or_else(|| {
+                                tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no max_early_leave_min", shift.id)));
+                                "a shift has no max_early_leave_min"
+                            })
+                        })
+                        .collect::<Result<Vec<_>, &str>>()?,
                 ),
                 (
                     "shifts_staffs_early_leave_count",
                     shifts
                         .iter()
-                        .map(|shift| rule(shift.staffs_early_leave_count).map(Some).ok_or_else(|| format!("shift {} has no staffs_early_leave_count", shift.id)))
-                        .collect::<Result<Vec<_>, String>>()?,
+                        .map(|shift| {
+                            rule(shift.staffs_early_leave_count).map(Some).ok_or_else(|| {
+                                tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no staffs_early_leave_count", shift.id)));
+                                "a shift has no staffs_early_leave_count"
+                            })
+                        })
+                        .collect::<Result<Vec<_>, &str>>()?,
                 ),
                 ("shifts_gender", shifts.iter().map(|shift| rule(shift.gender).map(|gender| gender + 1)).collect()),
-                ("shifts_staff1_id", shifts.iter().map(|shift| pinned(shift, 0)).collect::<Result<Vec<_>, String>>()?),
-                ("shifts_staff2_id", shifts.iter().map(|shift| pinned(shift, 1)).collect::<Result<Vec<_>, String>>()?),
+                ("shifts_staff1_id", shifts.iter().map(|shift| pinned(shift, 0)).collect::<Result<Vec<_>, &str>>()?),
+                ("shifts_staff2_id", shifts.iter().map(|shift| pinned(shift, 1)).collect::<Result<Vec<_>, &str>>()?),
                 (
                     "shifts_staffs_required",
                     shifts
                         .iter()
-                        .map(|shift| rule(shift.staffs_required).map(Some).ok_or_else(|| format!("shift {} has no staffs_required", shift.id)))
-                        .collect::<Result<Vec<_>, String>>()?,
+                        .map(|shift| {
+                            rule(shift.staffs_required).map(Some).ok_or_else(|| {
+                                tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no staffs_required", shift.id)));
+                                "a shift has no staffs_required"
+                            })
+                        })
+                        .collect::<Result<Vec<_>, &str>>()?,
                 ),
-                ("staffs_postcode", staffs.iter().map(|staff| home(*staff)).collect::<Result<Vec<_>, String>>()?),
+                ("staffs_postcode", staffs.iter().map(|staff| home(*staff)).collect::<Result<Vec<_>, &str>>()?),
                 (
                     "staffs_gender",
                     staffs
@@ -4128,9 +3749,12 @@ pub mod commands {
                                 .find(|meta| meta.user_id == *staff)
                                 .and_then(|meta| rule(meta.transport))
                                 .map(|transport| Some(transport + 1))
-                                .ok_or_else(|| format!("staff {staff} has no transport"))
+                                .ok_or_else(|| {
+                                    tracing::Span::current().record("message", tracing::field::display(format_args!("staff {staff} has no transport")));
+                                    "a staff has no transport"
+                                })
                         })
-                        .collect::<Result<Vec<_>, String>>()?,
+                        .collect::<Result<Vec<_>, &str>>()?,
                 ),
                 ("staffs_break_mins", staffs.iter().map(|staff| metas.iter().find(|meta| meta.user_id == *staff).and_then(|meta| time(meta.break_mins))).collect()),
                 (
@@ -4149,11 +3773,14 @@ pub mod commands {
                                 .iter()
                                 .find(|meta| meta.user_id == *staff)
                                 .map(|meta| Some(meta.availability as i64))
-                                .ok_or_else(|| format!("staff {staff} has no availability"))
+                                .ok_or_else(|| {
+                                    tracing::Span::current().record("message", tracing::field::display(format_args!("staff {staff} has no availability")));
+                                    "a staff has no availability"
+                                })
                         })
-                        .collect::<Result<Vec<_>, String>>()?,
+                        .collect::<Result<Vec<_>, &str>>()?,
                 ),
-                ("service_users_postcode", service_users.iter().map(|service_user| home(*service_user)).collect::<Result<Vec<_>, String>>()?),
+                ("service_users_postcode", service_users.iter().map(|service_user| home(*service_user)).collect::<Result<Vec<_>, &str>>()?),
                 (
                     "service_users_distinct_staff_per_day",
                     service_users
@@ -4192,7 +3819,10 @@ pub mod commands {
                 ("weight_penalty_uncovered_visit", weight.weight_penalty_uncovered_visit),
             ]);
             let model = std::env::temp_dir().join("solve.mzn");
-            std::fs::write(&model, include_str!("solve.mzn"))?;
+            std::fs::write(&model, include_str!("solve.mzn")).map_err(|error| {
+                tracing::Span::current().record("message", tracing::field::display(&error));
+                "solve.mzn could not be written"
+            })?;
             let data = std::env::temp_dir().join("solve.dzn");
             std::fs::write(
                 &data,
@@ -4201,7 +3831,11 @@ pub mod commands {
                     .map(|(name, values)| format!("{name} = [{}];\n", values.iter().map(|value| value.as_ref().map_or("<>".to_string(), i64::to_string)).collect::<Vec<_>>().join(", ")))
                     .chain(scalars.iter().map(|(name, value)| format!("{name} = {value};\n")))
                     .collect::<String>(),
-            )?;
+            )
+            .map_err(|error| {
+                tracing::Span::current().record("message", tracing::field::display(&error));
+                "solve.dzn could not be written"
+            })?;
             let solved = tokio::process::Command::new("minizinc")
                 .args(["--solver", "cp-sat"])
                 .arg("--time-limit")
@@ -4211,35 +3845,61 @@ pub mod commands {
                 .arg(&model)
                 .arg(&data)
                 .output()
-                .await?;
+                .await
+                .map_err(|error| {
+                    tracing::Span::current().record("message", tracing::field::display(&error));
+                    "minizinc could not be run"
+                })?;
             if !solved.status.success() {
-                return Err(format!(
-                    "minizinc exited {}: {}",
-                    solved.status,
-                    String::from_utf8_lossy(&solved.stderr)
-                )
-                .into());
+                tracing::Span::current().record("message", tracing::field::display(format_args!("minizinc exited {}: {}", solved.status, String::from_utf8_lossy(&solved.stderr))));
+                return Err("minizinc failed");
             }
-            let stdout = String::from_utf8(solved.stdout)?;
+            let stdout = String::from_utf8(solved.stdout).map_err(|error| {
+                tracing::Span::current().record("message", tracing::field::display(&error));
+                "minizinc wrote output that is not utf8"
+            })?;
             let numbers = stdout
                 .rsplit("----------")
                 .nth(1)
-                .ok_or_else(|| format!("minizinc found no rota: {stdout}"))?
+                .ok_or_else(|| {
+                    tracing::Span::current().record("message", tracing::field::display(format_args!("minizinc found no rota: {stdout}")));
+                    "minizinc found no rota"
+                })?
                 .split_whitespace()
                 .map(str::parse::<i64>)
-                .collect::<Result<Vec<_>, _>>()?;
-            let penalty = numbers.first().ok_or_else(|| format!("minizinc found no rota: {stdout}"))?;
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|error| {
+                    tracing::Span::current().record("message", tracing::field::display(&error));
+                    "minizinc wrote a rota that is not numbers"
+                })?;
+            let penalty = numbers.first().ok_or_else(|| {
+                tracing::Span::current().record("message", tracing::field::display(format_args!("minizinc found no rota: {stdout}")));
+                "minizinc found no rota"
+            })?;
             tracing::info!(penalty);
             let placements = numbers[1..]
                 .chunks_exact(3)
                 .map(|placement| Ok((usize::try_from(placement[0])?, usize::try_from(placement[1])?, u32::try_from(placement[2])?)))
-                .collect::<Result<Vec<(usize, usize, u32)>, std::num::TryFromIntError>>()?;
+                .collect::<Result<Vec<(usize, usize, u32)>, std::num::TryFromIntError>>()
+                .map_err(|error| {
+                    tracing::Span::current().record("message", tracing::field::display(&error));
+                    "minizinc placed a number out of range"
+                })?;
             placements
                 .iter()
                 .map(|(placed, staff, minute)| {
-                    let shift = shifts.get(placed - 1).ok_or_else(|| format!("minizinc placed shift {placed} which is not in the list"))?;
-                    let staff = staffs.get(staff - 1).ok_or_else(|| format!("minizinc placed staff {staff} who is not in the list"))?;
-                    let duration_mins = time(shift.duration_mins).ok_or_else(|| format!("shift {} has no duration_mins", shift.id))?;
+                    let shift = shifts.get(placed - 1).ok_or_else(|| {
+                        tracing::Span::current().record("message", tracing::field::display(format_args!("minizinc placed shift {placed} which is not in the list")));
+                        "minizinc placed a shift which is not in the list"
+                    })?;
+                    let staff = staffs.get(staff - 1).ok_or_else(|| {
+                        tracing::Span::current().record("message", tracing::field::display(format_args!("minizinc placed staff {staff} who is not in the list")));
+                        "minizinc placed a staff who is not in the list"
+                    })?;
+                    let duration_mins = time(shift.duration_mins).ok_or_else(|| {
+                        tracing::Span::current().record("message", tracing::field::display(format_args!("shift {} has no duration_mins", shift.id)));
+                        "a shift has no duration_mins"
+                    })?;
                     Ok(match rota_shifts
                         .iter()
                         .find(|rota_shift| rota_shift.slot_id == shift.id && rota_shift.staff_id == *staff && rota_shift.status == CareListShift::STATUS_TRUE)
@@ -4252,7 +3912,13 @@ pub mod commands {
                             rota_shift.staff_id = *staff;
                             rota_shift.slot_id = shift.id;
                             rota_shift.start_time = minute * 60;
-                            rota_shift.end_time = (minute + u32::try_from(duration_mins)?) * 60 % (24 * 60 * 60);
+                            rota_shift.end_time = (minute
+                                + u32::try_from(duration_mins).map_err(|error| {
+                                    tracing::Span::current().record("message", tracing::field::display(&error));
+                                    "a shift's duration_mins is out of range"
+                                })?)
+                                * 60
+                                % (24 * 60 * 60);
                             rota_shift.status = CareListShift::STATUS_FALSE;
                             rota_shift
                         }
@@ -4445,6 +4111,14 @@ pub mod commands {
                         .merge(crate::music::list_asset_link::route::route())
                         .merge(crate::music::list_line::route::route())
                         .merge(crate::music::list_lyrics::route::route())
+                        .merge(crate::music::list_annotation::route::route())
+                        .merge(crate::music::list_genre::route::route())
+                )
+                .nest(
+                    "/api/graph",
+                    Router::new()
+                        .merge(crate::graph::list_link::route::route())
+                        .merge(crate::graph::list_group::route::route()),
                 )
                 .layer(DefaultBodyLimit::max((1024 * 1024) * 30))
                 .layer(
@@ -4458,7 +4132,7 @@ pub mod commands {
                     database: std::sync::Arc::new(database),
                     geo_database_url: geo_database_url.to_string(),
                     motis_url: motis_url.to_string(),
-                    fs_url: media_dir.to_string_lossy().into_owned(),
+                    media_dir: media_dir.to_string_lossy().into_owned(),
                     weight_solver_max_seconds,
                     weight_solver_workers,
                 });
@@ -4734,7 +4408,7 @@ pub mod commands {
             pub database: std::sync::Arc<super::super::file::FileDbService>,
             pub geo_database_url: String,
             pub motis_url: String,
-            pub fs_url: String,
+            pub media_dir: String,
             pub weight_solver_max_seconds: i32,
             pub weight_solver_workers: i32,
         }

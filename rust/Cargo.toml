@@ -33,6 +33,7 @@ id3 = { workspace = true }
 qwen-asr = { git = "https://github.com/huanglizhuo/QwenASR" }
 url = { version = "2.5.8" }
 hex = "0.4.3"
+memmap2 = "0.5.10"
 tokio-util = { version = "0.7", features = ["io"] }
 
 [workspace]

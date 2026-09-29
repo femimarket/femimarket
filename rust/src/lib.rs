@@ -5,6 +5,7 @@ pub mod chat;
 pub mod commands;
 pub mod db_service;
 pub mod geo;
+pub mod graph;
 pub mod id_service;
 pub mod music;
 pub mod travel;

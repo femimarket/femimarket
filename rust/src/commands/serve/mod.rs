@@ -47,7 +47,7 @@ pub struct AppState {
     pub database: std::sync::Arc<crate::file::FileDbService>,
     pub geo_database_url: String,
     pub motis_url: String,
-    pub fs_url: String,
+    pub media_dir: String,
     pub weight_solver_max_seconds: i32,
     pub weight_solver_workers: i32,
 }

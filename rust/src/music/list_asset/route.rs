@@ -177,7 +177,7 @@ pub(crate) async fn post_list_asset(
             };
             let asset = super::handle::post_list_asset(
                     state.database.as_ref(),
-                    &state.fs_url,
+                    &state.media_dir,
                     user_list_id.id,
                     asset_type,
                     name,

@@ -126,7 +126,7 @@ fun CareChatThread(state: State, id: Long?) {
                         onClick = {
                             scope.launch {
                                 try {
-                                    threadId = state.chat.createListPost(userId = state.user.user.id().toLong(), bodyId = state.chat.createListBody(loginRequestTitle).id().toLong()).id().toLong()
+                                    threadId = state.chat.createListPost(userId = state.userListId.id().toLong(), bodyId = state.chat.createListBody(loginRequestTitle).id().toLong()).id().toLong()
                                 } catch (e: Exception) {
                                     state.log.e(e) { "[CareChatThread] ${e.message}" }
                                     error = e.toString()
@@ -139,7 +139,7 @@ fun CareChatThread(state: State, id: Long?) {
                     }
                 }
                 items(replies.size) { index ->
-                    val mine = state.user.user.size > 0 && replies.userId(index).toLong() == state.user.user.id().toLong()
+                    val mine = state.userListId.size > 0 && replies.userId(index).toLong() == state.userListId.id().toLong()
                     val color = if (mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
                     val firstOfRun = index == 0 || replies.userId(index - 1) != replies.userId(index)
                     val lastOfRun = index == replies.size - 1 || replies.userId(index + 1) != replies.userId(index)
@@ -194,7 +194,7 @@ fun CareChatThread(state: State, id: Long?) {
                                         scope.launch {
                                             try {
                                                 threadId?.let { sent ->
-                                                    state.chat.createListReply(postId = sent, userId = state.user.user.id().toLong(), bodyId = state.chat.createListBody(reply).id().toLong())
+                                                    state.chat.createListReply(postId = sent, userId = state.userListId.id().toLong(), bodyId = state.chat.createListBody(reply).id().toLong())
                                                     reply = ""
                                                     replyingTo = null
                                                     replies = state.chat.listReply(postId = sent, ops = ChatService.ListReply.OPS_POST_ID_EQ)

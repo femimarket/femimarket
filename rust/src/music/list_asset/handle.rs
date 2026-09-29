@@ -26,7 +26,7 @@ pub(crate) async fn list_asset(
 }
 pub(crate) async fn post_list_asset(
     db_service: &(impl DbService + IdService),
-    fs_url: &str,
+    media_dir: &str,
     user_id: u64,
     asset_type: u8,
     name: [u8; 16],
@@ -52,7 +52,9 @@ pub(crate) async fn post_list_asset(
         tracing::Span::current().record("message", tracing::field::display(file_name));
         return Err("asset name already exists");
     }
-    let mut file = tokio::fs::File::create(std::path::Path::new(fs_url).join(file_name))
+    let mut file = tokio::fs::File::create(
+            std::path::Path::new(media_dir).join(file_name),
+        )
         .await
         .map_err(|error| {
             tracing::Span::current().record("message", tracing::field::display(&error));

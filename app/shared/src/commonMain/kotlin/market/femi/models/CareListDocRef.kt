@@ -11,6 +11,8 @@ private const val OFF_DOC_TYPE = 32
 
 const val CARE_LIST_DOC_RECORD_STRIDE = 64
 
+const val CARE_LIST_DOC_DOC_TYPE_SLOT: UByte = 0u
+
 const val CARE_LIST_DOC_OP_NONE: UByte = 0u
 const val CARE_LIST_DOC_OP_EQ: UByte = 1u
 const val CARE_LIST_DOC_OP_GT: UByte = 2u
@@ -22,8 +24,6 @@ const val CARE_LIST_DOC_FIELD_ID: UInt = 0u
 const val CARE_LIST_DOC_FIELD_USER_ID: UInt = 1u
 const val CARE_LIST_DOC_FIELD_B_ID: UInt = 2u
 const val CARE_LIST_DOC_FIELD_DOC_TYPE: UInt = 3u
-
-const val CARE_LIST_DOC_DOC_TYPE_SLOT: UByte = 0u
 
 @JvmInline
 value class CareListDocRef(val bytes: ByteArray) {
@@ -63,4 +63,9 @@ value class CareListDocRef(val bytes: ByteArray) {
         bytes.writeLongLe(offset + OFF_B_ID, bId.toLong())
         bytes[offset + OFF_DOC_TYPE] = docType.toByte()
     }
+}
+
+fun careListDocDocTypeLabel(docType: UByte): String = when (docType) {
+    CARE_LIST_DOC_DOC_TYPE_SLOT -> "CARE_LIST_DOC_DOC_TYPE_SLOT"
+    else -> error("CareListDoc.doc_type $docType")
 }

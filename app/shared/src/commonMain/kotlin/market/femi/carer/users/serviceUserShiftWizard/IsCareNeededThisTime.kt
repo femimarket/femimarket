@@ -56,7 +56,7 @@ fun IsCareNeededThisTime(state: State, id: Long, slot: Int) {
     var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(id, slot) {
-        if (state.user.user.size == 0) return@LaunchedEffect
+        if (state.userListId.size == 0) return@LaunchedEffect
         try {
             val rows = state.care.listSlot(userId = id, ops = CareService.ListSlot.OPS_USER_ID_EQ)
             var at = 0
@@ -100,7 +100,7 @@ fun IsCareNeededThisTime(state: State, id: Long, slot: Int) {
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            if (state.user.user.size == 0) {
+            if (state.userListId.size == 0) {
                 Text(
                     text = "You are not logged in",
                     style = MaterialTheme.typography.headlineMedium,

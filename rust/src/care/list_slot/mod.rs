@@ -61,7 +61,6 @@ impl CareListSlot {
     pub const AVAILABILITY_SUNDAY_TEA: u8 = 32;
     pub const AVAILABILITY_SUNDAY_EVENING: u8 = 33;
     pub const AVAILABILITY_SUNDAY_NIGHT: u8 = 34;
-    pub const AVAILABILITY_NOT_AVAILABLE: u8 = 35;
     pub const MASK_AVAILABILITY_NOT_AVAILABLE: u8 = 0x80;
     pub const SLOT_TYPE_BREAKFAST30: u8 = 0;
     pub const SLOT_TYPE_BREAKFAST45: u8 = 1;

@@ -1,126 +1,115 @@
 use std::convert::Infallible;
+use std::fs::OpenOptions;
 use std::mem;
 use std::path::PathBuf;
-use tokio::fs::{File, OpenOptions};
-use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt, SeekFrom};
+use std::sync::atomic::{AtomicU64, Ordering};
+use memmap2::MmapMut;
 use tokio::sync::Mutex;
 pub struct FileDbService {
-    file: Mutex<File>,
+    mmap_mut: Mutex<MmapMut>,
+    len: AtomicU64,
     current_id: Mutex<u64>,
 }
 impl FileDbService {
-    pub async fn new(base_dir: &str) -> Result<Self, std::io::Error> {
+    pub async fn new(
+        base_dir: &str,
+        capacity_bytes: u64,
+    ) -> Result<Self, std::io::Error> {
         let path = PathBuf::from(base_dir).join("64");
         if let Some(parent) = path.parent() {
             if !parent.exists() && !parent.as_os_str().is_empty() {
                 tokio::fs::create_dir_all(parent).await?;
             }
         }
-        let mut file = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .open(path)
-            .await?;
-        let file_len = file.seek(SeekFrom::End(0)).await?;
-        let current_id = file_len / 64;
+        let file = OpenOptions::new().read(true).write(true).create(true).open(path)?;
+        if file.metadata()?.len() < capacity_bytes {
+            file.set_len(capacity_bytes)?;
+        }
+        let mmap_mut = unsafe { MmapMut::map_mut(&file) }?;
+        let len = mmap_mut
+            .as_chunks::<64>()
+            .0
+            .partition_point(|bytes| bytes != &[0u8; 64]) as u64 * 64;
+        let current_id = len / 64;
         Ok(Self {
-            file: Mutex::new(file),
+            mmap_mut: Mutex::new(mmap_mut),
+            len: AtomicU64::new(len),
             current_id: Mutex::new(current_id),
         })
     }
 }
 impl crate::db_service::DbService for FileDbService {
-    /// Async O(1) Stride Write: Seeks asynchronously to `id * size_of::<T>()`
-    /// and writes the raw byte slice directly from stack memory.
+    /// O(1) Stride Write: Copies the raw byte slice directly from stack memory
+    /// into the mapped memory, after the last record.
     async fn create_with_id(&self, record: &[u8]) -> Result<(), &'static str> {
-        let mut file = self.file.lock().await;
+        let mut mmap_mut = self.mmap_mut.lock().await;
         if record.len() != 64 {
             return Err("Unexpected");
         }
-        let file_len = file.seek(SeekFrom::End(0)).await.map_err(|_| "Unexpected")?;
-        let assigned_id = file_len / 64;
-        file.write_all(record).await.map_err(|_| "Unexpected")?;
-        file.flush().await.map_err(|_| "Unexpected")?;
+        let offset = self.len.load(Ordering::Relaxed);
+        if offset + 64 > mmap_mut.len() as u64 {
+            return Err("Unexpected");
+        }
+        mmap_mut[offset as usize..offset as usize + 64].copy_from_slice(record);
+        self.len.store(offset + 64, Ordering::Relaxed);
         Ok(())
     }
     async fn update_with_id(&self, id: u64, record: &[u8]) -> Result<(), &'static str> {
-        let mut file = self.file.lock().await;
+        let mut mmap_mut = self.mmap_mut.lock().await;
         if record.len() != 64 {
             return Err("Unexpected");
         }
         let offset = id * 64;
-        let file_len = file.seek(SeekFrom::End(0)).await.map_err(|_| "Unexpected")?;
-        if offset + 64 > file_len {
+        if offset + 64 > self.len.load(Ordering::Relaxed) {
             return Err("NotFound");
         }
-        file.seek(SeekFrom::Start(offset)).await.map_err(|_| "Unexpected")?;
-        file.write_all(record).await.map_err(|_| "Unexpected")?;
-        file.flush().await.map_err(|_| "Unexpected")?;
+        mmap_mut[offset as usize..offset as usize + 64].copy_from_slice(record);
         Ok(())
     }
-    /// Async Fetch by ID: Seeks to `id * size_of::<T>()` and copies raw bytes
-    /// into a value on the stack.
+    /// Fetch by ID: Reads the record where it sits in the mapped memory,
+    /// at `base_ptr + id * size_of::<T>()`, into a value on the stack.
     async fn id<'a, T: crate::db_service::FixedNativeRecord>(
         &'a self,
         id: u64,
     ) -> Result<Option<T>, &'static str> {
-        let mut file = self.file.lock().await;
+        let mmap_mut = self.mmap_mut.lock().await;
         let stride = mem::size_of::<T>() as u64;
         let offset = id * stride;
-        let file_len = file.seek(SeekFrom::End(0)).await.map_err(|_| "Unexpected")?;
-        if offset + stride > file_len {
+        if offset + stride > self.len.load(Ordering::Relaxed) {
             return Ok(None);
         }
-        file.seek(SeekFrom::Start(offset)).await.map_err(|_| "Unexpected")?;
-        let mut record = mem::MaybeUninit::<T>::uninit();
-        let bytes = unsafe {
-            std::slice::from_raw_parts_mut(
-                record.as_mut_ptr() as *mut u8,
-                mem::size_of::<T>(),
-            )
-        };
-        file.read_exact(bytes).await.map_err(|_| "Unexpected")?;
-        Ok(Some(unsafe { record.assume_init() }))
+        Ok(
+            Some(unsafe {
+                std::ptr::read_unaligned(
+                    mmap_mut.as_ptr().add(offset as usize) as *const T,
+                )
+            }),
+        )
     }
-    /// Async Cache-Line Scan: Sweeps the file and keeps up to 1000 rows of this kind.
+    /// Cache-Line Scan: Walks the mapped memory and keeps up to 1000 rows of this kind.
     async fn limit1000<'a, T: crate::db_service::FixedNativeRecord>(
         &'a self,
         kind: u8,
         out_buffer: &mut [std::mem::MaybeUninit<T>; 1000],
     ) -> Result<usize, &'static str> {
-        let mut file = self.file.lock().await;
-        let stride = mem::size_of::<T>();
-        let file_len = file.seek(SeekFrom::End(0)).await.map_err(|_| "Unexpected")?
-            as usize;
-        file.seek(SeekFrom::Start(0)).await.map_err(|_| "Unexpected")?;
-        let records_per_chunk = ((1 << 20) / stride).max(1);
-        let mut chunk = vec![0u8; records_per_chunk * stride];
-        let mut remaining = file_len / stride;
+        let mmap_mut = self.mmap_mut.lock().await;
         let mut count = 0;
-        while remaining > 0 && count < 1000 {
-            let records = records_per_chunk.min(remaining);
-            file.read_exact(&mut chunk[..records * stride])
-                .await
-                .map_err(|_| "Unexpected")?;
-            remaining -= records;
-            for bytes in chunk[..records * stride].chunks_exact(stride) {
-                if bytes[crate::db_service::KIND_OFFSET] != kind {
-                    continue;
-                }
-                out_buffer[count]
-                    .write(unsafe {
-                        std::ptr::read_unaligned(bytes.as_ptr() as *const T)
-                    });
-                count += 1;
-                if count == 1000 {
-                    break;
-                }
+        for bytes in mmap_mut[..self.len.load(Ordering::Relaxed) as usize]
+            .chunks_exact(mem::size_of::<T>())
+        {
+            if bytes[crate::db_service::KIND_OFFSET] != kind {
+                continue;
+            }
+            out_buffer[count]
+                .write(unsafe { std::ptr::read_unaligned(bytes.as_ptr() as *const T) });
+            count += 1;
+            if count == 1000 {
+                break;
             }
         }
         Ok(count)
     }
-    /// Async Cache-Line Filter: Sweeps binary file asynchronously and evaluates closure.
+    /// Cache-Line Filter: Walks the mapped memory and evaluates closure on each record in place.
     async fn filter1000<
         'a,
         T: crate::db_service::FixedNativeRecord,
@@ -131,34 +120,20 @@ impl crate::db_service::DbService for FileDbService {
         predicate: F,
         out_buffer: &mut [std::mem::MaybeUninit<T>; 1000],
     ) -> Result<usize, &'static str> {
-        let mut file = self.file.lock().await;
-        let stride = mem::size_of::<T>();
-        let file_len = file.seek(SeekFrom::End(0)).await.map_err(|_| "Unexpected")?
-            as usize;
-        file.seek(SeekFrom::Start(0)).await.map_err(|_| "Unexpected")?;
-        let records_per_chunk = ((1 << 20) / stride).max(1);
-        let mut chunk = vec![0u8; records_per_chunk * stride];
-        let mut remaining = file_len / stride;
+        let mmap_mut = self.mmap_mut.lock().await;
         let mut count = 0;
-        while remaining > 0 && count < 1000 {
-            let records = records_per_chunk.min(remaining);
-            file.read_exact(&mut chunk[..records * stride])
-                .await
-                .map_err(|_| "Unexpected")?;
-            remaining -= records;
-            for bytes in chunk[..records * stride].chunks_exact(stride) {
-                if bytes[crate::db_service::KIND_OFFSET] != kind {
-                    continue;
-                }
-                let record = unsafe {
-                    std::ptr::read_unaligned(bytes.as_ptr() as *const T)
-                };
-                if predicate(&record) {
-                    out_buffer[count].write(record);
-                    count += 1;
-                    if count == 1000 {
-                        break;
-                    }
+        for bytes in mmap_mut[..self.len.load(Ordering::Relaxed) as usize]
+            .chunks_exact(mem::size_of::<T>())
+        {
+            if bytes[crate::db_service::KIND_OFFSET] != kind {
+                continue;
+            }
+            let record = unsafe { &*(bytes.as_ptr() as *const T) };
+            if predicate(record) {
+                out_buffer[count].write(*record);
+                count += 1;
+                if count == 1000 {
+                    break;
                 }
             }
         }

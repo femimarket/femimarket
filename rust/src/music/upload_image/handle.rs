@@ -24,7 +24,7 @@ pub(crate) async fn upload_image(
         return Ok(None);
     }
 
-    let mut file = tokio::fs::File::create(std::path::Path::new(&state.fs_url).join(&name)).await?;
+    let mut file = tokio::fs::File::create(std::path::Path::new(&state.media_dir).join(&name)).await?;
     tokio::io::copy(&mut reader, &mut file).await?;
 
     let next_id = state.database.next_id().await;

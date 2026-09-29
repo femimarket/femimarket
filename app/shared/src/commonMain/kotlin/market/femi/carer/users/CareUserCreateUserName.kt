@@ -47,6 +47,7 @@ import kotlinx.coroutines.launch
 import market.femi.CareUserIdRoute
 import market.femi.State
 import market.femi.models.USER_LIST_ID_USER_TYPE_SERVICE_USER
+import market.femi.models.USER_LIST_PERSONAL_GENDER_FEMALE
 import market.femi.models.UserListPersonalRef
 import market.femi.services.UserService
 import kotlin.uuid.ExperimentalUuidApi
@@ -69,7 +70,7 @@ fun CareUserCreateUserName(state: State, id: Long?) {
             error = null
             try {
                 val user = state.user.createListId(userType = USER_LIST_ID_USER_TYPE_SERVICE_USER, password = Uuid.random().toHexString())
-                state.user.createListPersonal(userId = user.id().toLong(), dateOfBirth = 0u, gender = 1u, firstName = firstName, lastName = lastName)
+                state.user.createListPersonal(userId = user.id().toLong(), dateOfBirth = 0u, gender = USER_LIST_PERSONAL_GENDER_FEMALE, firstName = firstName, lastName = lastName)
                 state.nav.backStack.add(CareUserIdRoute(user.id().toLong()))
             } catch (e: Exception) {
                 error = e.toString()

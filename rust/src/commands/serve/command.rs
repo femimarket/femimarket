@@ -1,6 +1,7 @@
 use super::*;
 pub async fn command(
     database: crate::file::FileDbService,
+    router: Router<AppState>,
     motis_url: &str,
     ui_database_url: &str,
     localisation_database_url: &str,
@@ -128,48 +129,15 @@ pub async fn command(
     let mut phpfm = phpfm(wp_dir)?;
     let mut frpc = frpc(frpc_dir)?;
     let client = reqwest::Client::new();
-    let apps = Router::new()
-        .nest(
-            "/api/care",
-            Router::new()
-                .merge(crate::care::list_doc::route::route())
-                .merge(crate::care::list_shift::route::route())
-                .merge(crate::care::list_holiday::route::route())
-                .merge(crate::care::list_nearby_shift::route::route())
-                .merge(crate::care::list_rota::route::route())
-                .merge(crate::care::list_slot::route::route())
-                .merge(crate::care::list_weight::route::route())
-                .merge(crate::care::list_whitelist::route::route())
-                .merge(crate::care::solve_rota::route::route()),
-        )
-        .nest("/api/user", Router::new().merge(crate::user::route::route()))
-        .nest("/api/chat", Router::new().merge(crate::chat::route::route()))
-        .nest(
-            "/api/travel",
-            Router::new().merge(crate::travel::compute_journey::route::route()),
-        )
-        .nest("/api/geo", Router::new().merge(crate::geo::route::route()))
-        .nest(
-            "/api/music",
-            Router::new()
-                .merge(crate::music::upload_song::route::route())
-                .merge(crate::music::upload_image::route::route())
-                .merge(crate::music::extract_genre::route::route())
-                .merge(crate::music::extract_image::route::route())
-                .merge(crate::music::extract_lyrics::route::route())
-                .merge(crate::music::list_asset::route::route())
-                .merge(crate::music::list_asset_link::route::route())
-                .merge(crate::music::list_line::route::route())
-                .merge(crate::music::list_lyrics::route::route()),
-        )
+    let apps = router
         .layer(DefaultBodyLimit::max((1024 * 1024) * 30))
         .layer(CorsLayer::new().allow_origin(Any).allow_methods(Any).allow_headers(Any))
         .layer(axum::middleware::from_fn(log_requests))
-        .with_state(crate::commands::serve::AppState {
+        .with_state(AppState {
             database: std::sync::Arc::new(database),
             geo_database_url: geo_database_url.to_string(),
             motis_url: motis_url.to_string(),
-            fs_url: media_dir.to_string_lossy().into_owned(),
+            media_dir: media_dir.to_string_lossy().into_owned(),
             weight_solver_max_seconds,
             weight_solver_workers,
         });

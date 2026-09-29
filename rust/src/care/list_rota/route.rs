@@ -15,7 +15,10 @@ pub(crate) fn route() -> Router<AppState> {
         )
         .route("/list-rota/user-id", axum::routing::patch(patch_list_rota_user_id))
         .route("/list-rota/second3", axum::routing::patch(patch_list_rota_second3))
-        .route("/list-rota/note", axum::routing::patch(patch_list_rota_note))
+        .route(
+            "/list-rota/day-from-280926",
+            axum::routing::patch(patch_list_rota_day_from_280926),
+        )
 }
 #[tracing::instrument(
     skip_all,
@@ -341,13 +344,13 @@ pub(crate) async fn patch_list_rota_second3(
         message = tracing::field::Empty,
     ),
 )]
-pub(crate) async fn patch_list_rota_note(
+pub(crate) async fn patch_list_rota_day_from_280926(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
     body: Bytes,
 ) -> Result<axum::response::Response, (StatusCode, &'static str)> {
     let span = tracing::Span::current();
-    let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<[u8; 32]>();
+    let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u16>();
     if body.len() != expected_stride {
         span.record("status", 400)
             .record(
@@ -355,20 +358,20 @@ pub(crate) async fn patch_list_rota_note(
                 tracing::field::display(
                     format_args!(
                         "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 40 byte stride", body
+                        "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride", body
                         .len()
                     ),
                 ),
             );
         return Err((
             StatusCode::BAD_REQUEST,
-            "PAYLOAD_SIZE_MISMATCH: Expected exact 40 byte stride",
+            "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride",
         ));
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
-    let note: [u8; 32] = unsafe {
+    let day_from_280926: u16 = unsafe {
         std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const [u8; 32],
+            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16,
         )
     };
     crate::user::middleware::require(
@@ -379,7 +382,11 @@ pub(crate) async fn patch_list_rota_note(
             "only management may patch rotas",
         )
         .await?;
-    super::handle::patch_list_rota_note(state.database.as_ref(), id, note)
+    super::handle::patch_list_rota_day_from_280926(
+            state.database.as_ref(),
+            id,
+            day_from_280926,
+        )
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);

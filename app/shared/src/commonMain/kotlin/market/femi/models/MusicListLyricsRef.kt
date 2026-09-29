@@ -11,6 +11,17 @@ private const val OFF_PAD = 32
 
 const val MUSIC_LIST_LYRICS_RECORD_STRIDE = 64
 
+const val MUSIC_LIST_LYRICS_OP_NONE: UByte = 0u
+const val MUSIC_LIST_LYRICS_OP_EQ: UByte = 1u
+const val MUSIC_LIST_LYRICS_OP_GT: UByte = 2u
+const val MUSIC_LIST_LYRICS_OP_GTE: UByte = 3u
+const val MUSIC_LIST_LYRICS_OP_LT: UByte = 4u
+const val MUSIC_LIST_LYRICS_OP_LTE: UByte = 5u
+
+const val MUSIC_LIST_LYRICS_FIELD_ID: UInt = 0u
+const val MUSIC_LIST_LYRICS_FIELD_ASSET_ID: UInt = 1u
+const val MUSIC_LIST_LYRICS_FIELD_LYRICS_ID: UInt = 2u
+
 @JvmInline
 value class MusicListLyricsRef(val bytes: ByteArray) {
 

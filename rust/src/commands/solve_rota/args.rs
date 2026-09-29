@@ -27,7 +27,7 @@ pub async fn args(
         Vec<GeoListGeo>,
         Vec<CareListWeight>,
     ),
-    Box<dyn std::error::Error + Send + Sync>,
+    &'static str,
 > {
     let same_postcode = |country: [u8; 2], postcode: [u8; 8], geo: &GeoListGeo| {
         geo.country == country
@@ -50,8 +50,7 @@ pub async fn args(
             |org_link: &UserListOrgLink| org_link.org_id == org_id,
             &mut found_org_links,
         )
-        .await
-        .map_err(|error| format!("{error:?}"))?;
+        .await?;
     let org_links = found_org_links[..org_link_count]
         .iter()
         .map(|org_link| unsafe { org_link.assume_init_read() })
@@ -68,13 +67,13 @@ pub async fn args(
                     .any(|org_link| {
                         org_link.b_kind == UserListOrgLink::B_KIND_SHIFT
                             && org_link.b_id == shift.id
-                    }) && shift.availability != CareListSlot::AVAILABILITY_NOT_AVAILABLE
-                    && availability & (1 << shift.availability) != 0
+                    })
+                    && shift.availability & CareListSlot::MASK_AVAILABILITY_NOT_AVAILABLE
+                        == 0 && availability & (1 << shift.availability) != 0
             },
             &mut found_shifts,
         )
-        .await
-        .map_err(|error| format!("{error:?}"))?;
+        .await?;
     let shifts = found_shifts[..shift_count]
         .iter()
         .map(|shift| unsafe { shift.assume_init_read() })
@@ -99,8 +98,7 @@ pub async fn args(
             },
             &mut found_whitelists,
         )
-        .await
-        .map_err(|error| format!("{error:?}"))?;
+        .await?;
     let whitelists = found_whitelists[..whitelist_count]
         .iter()
         .map(|whitelist| unsafe { whitelist.assume_init_read() })
@@ -110,8 +108,7 @@ pub async fn args(
     };
     let holiday_count = holiday_db_service
         .limit1000(KIND_CARE_LIST_HOLIDAY, &mut found_holidays)
-        .await
-        .map_err(|error| format!("{error:?}"))?;
+        .await?;
     let holidays: Vec<CareListHoliday> = found_holidays[..holiday_count]
         .iter()
         .map(|holiday| unsafe { holiday.assume_init_read() })
@@ -132,8 +129,7 @@ pub async fn args(
             },
             &mut found_rota_shifts,
         )
-        .await
-        .map_err(|error| format!("{error:?}"))?;
+        .await?;
     let rota_shifts = found_rota_shifts[..rota_shift_count]
         .iter()
         .map(|rota_shift| unsafe { rota_shift.assume_init_read() })
@@ -153,8 +149,7 @@ pub async fn args(
             |address: &UserListAddress| users.contains(&address.user_id),
             &mut found_addresses,
         )
-        .await
-        .map_err(|error| format!("{error:?}"))?;
+        .await?;
     let addresses = found_addresses[..address_count]
         .iter()
         .map(|address| unsafe { address.assume_init_read() })
@@ -169,8 +164,7 @@ pub async fn args(
             |personal: &UserListPersonal| users.contains(&personal.user_id),
             &mut found_personals,
         )
-        .await
-        .map_err(|error| format!("{error:?}"))?;
+        .await?;
     let personals = found_personals[..personal_count]
         .iter()
         .map(|personal| unsafe { personal.assume_init_read() })
@@ -184,8 +178,7 @@ pub async fn args(
             |meta: &UserListMeta| users.contains(&meta.user_id),
             &mut found_metas,
         )
-        .await
-        .map_err(|error| format!("{error:?}"))?;
+        .await?;
     let metas = found_metas[..meta_count]
         .iter()
         .map(|meta| unsafe { meta.assume_init_read() })
@@ -247,8 +240,7 @@ pub async fn args(
     };
     let weight_count = weight_db_service
         .limit1000(KIND_CARE_LIST_WEIGHT, &mut found_weights)
-        .await
-        .map_err(|error| format!("{error:?}"))?;
+        .await?;
     let weights = found_weights[..weight_count]
         .iter()
         .map(|weight| unsafe { weight.assume_init_read() })
@@ -266,8 +258,7 @@ pub async fn args(
             },
             &mut found_geos,
         )
-        .await
-        .map_err(|error| format!("{error:?}"))?;
+        .await?;
     let coords = found_geos[..geo_count]
         .iter()
         .map(|geo| unsafe { geo.assume_init_read() })
@@ -281,13 +272,18 @@ pub async fn args(
                     .any(|geo| same_postcode(address.country, address.postcode, geo))
         })
     {
-        return Err(
-            format!(
-                "no postcode {} in {}", String::from_utf8_lossy(& address.postcode)
-                .trim_end_matches('\0'), String::from_utf8_lossy(& address.country)
-            )
-                .into(),
-        );
+        tracing::Span::current()
+            .record(
+                "message",
+                tracing::field::display(
+                    format_args!(
+                        "no postcode {} in {}", String::from_utf8_lossy(& address
+                        .postcode).trim_end_matches('\0'), String::from_utf8_lossy(&
+                        address.country)
+                    ),
+                ),
+            );
+        return Err("an address has a postcode geo does not have");
     }
     let travels = {
         let coords = &coords;
@@ -299,32 +295,45 @@ pub async fn args(
                             .iter()
                             .find(|geo| same_postcode(from.0, from.1, geo))
                             .ok_or_else(|| {
-                                format!(
-                                    "no coords for postcode {}", String::from_utf8_lossy(& from
-                                    .1)
-                                )
+                                tracing::Span::current()
+                                    .record(
+                                        "message",
+                                        tracing::field::display(
+                                            format_args!(
+                                                "no coords for postcode {}", String::from_utf8_lossy(& from
+                                                .1)
+                                            ),
+                                        ),
+                                    );
+                                "a postcode has no coords"
                             })?;
                         let to = coords
                             .iter()
                             .find(|geo| same_postcode(to.0, to.1, geo))
                             .ok_or_else(|| {
-                                format!(
-                                    "no coords for postcode {}", String::from_utf8_lossy(& to.1)
-                                )
+                                tracing::Span::current()
+                                    .record(
+                                        "message",
+                                        tracing::field::display(
+                                            format_args!(
+                                                "no coords for postcode {}", String::from_utf8_lossy(& to.1)
+                                            ),
+                                        ),
+                                    );
+                                "a postcode has no coords"
                             })?;
-                        let mut travel_compute_journey: TravelComputeJourneyDto = unsafe {
+                        let mut travel_compute_journey_dto: TravelComputeJourneyDto = unsafe {
                             std::mem::zeroed()
                         };
-                        travel_compute_journey.from_lat = from.lat;
-                        travel_compute_journey.from_long = from.long;
-                        travel_compute_journey.to_lat = to.lat;
-                        travel_compute_journey.to_long = to.long;
+                        travel_compute_journey_dto.from_lat = from.lat;
+                        travel_compute_journey_dto.from_long = from.long;
+                        travel_compute_journey_dto.to_lat = to.lat;
+                        travel_compute_journey_dto.to_long = to.long;
                         crate::travel::compute_journey::handle::compute_journey(
                                 motis_url,
-                                travel_compute_journey,
+                                travel_compute_journey_dto,
                             )
                             .await
-                            .map_err(Box::<dyn std::error::Error + Send + Sync>::from)
                     }),
             )
             .await?

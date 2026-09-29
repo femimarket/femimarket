@@ -30,7 +30,8 @@ import market.femi.carer.CarerJobsExperience
 import market.femi.carer.CarerJobsHours
 import market.femi.carer.CarerJobsSkills
 import market.femi.carer.CarerJobsShifts
-import market.femi.carer.CarerRota
+import market.femi.carer.rota.CareRotaSettings
+import market.femi.carer.rota.CarerRota
 import market.femi.carer.CarerRules
 import market.femi.carer.stats.CarerUncovered
 import market.femi.carer.register.CareNames
@@ -105,6 +106,10 @@ import market.femi.music.MusicSelect
 import market.femi.music.MusicServers
 import market.femi.music.MusicLogin
 import market.femi.music.MusicStudio
+import market.femi.music.song.ExtraLyrics
+import market.femi.music.song.ExtraProject
+import market.femi.music.song.ExtractGenre
+import market.femi.music.song.ExtractImage
 import market.femi.music.studio.MusicLines
 import market.femi.music.studio.MusicBlueprint
 import market.femi.music.studio.MusicFaqs
@@ -239,6 +244,9 @@ class RouterState(private val state: State): ActiveShowState() {
     }
     fun openCareRota() {
         navigateTo(CareRotaRoute)
+    }
+    fun openCareRotaSettings() {
+        navigateTo(CareRotaSettingsRoute)
     }
 
     fun openCareJobsExperience() {
@@ -401,6 +409,10 @@ fun Router(state: State){
             entry<MusicAppRoute> { MusicLines(state) }
             entry<MusicStudioRoute> { MusicStudio(state) }
             entry<MusicSongsRoute> { MusicSelect(state) }
+            entry<ExtractGenreRoute> { route -> ExtractGenre(state, route.songId) }
+            entry<ExtractImageRoute> { route -> ExtractImage(state, route.songId) }
+            entry<ExtraLyricsRoute> { route -> ExtraLyrics(state, route.songId) }
+            entry<ExtraProjectRoute> { route -> ExtraProject(state, route.songId) }
             entry<MusicServersRoute> { MusicServers(state) }
             entry<MusicLyricsRoute> { MusicLines(state) }
             entry<MusicFaqsRoute> { MusicFaqs(state) }
@@ -416,6 +428,7 @@ fun Router(state: State){
             entry<TechJobsRoute> { TechJobs(state) }
             entry<SettingsRoute> { Settings(state) }
             entry<CareRotaRoute> { CarerRota(state) }
+            entry<CareRotaSettingsRoute> { CareRotaSettings(state) }
             entry<CareJobsRoute> { CareJobs(state) }
             entry<CareJobsExperienceRoute> { CarerJobsExperience(state) }
             entry<CareJobsSkillsRoute> { CarerJobsSkills(state) }
@@ -525,12 +538,17 @@ fun Router(state: State){
 @Serializable @SerialName("tech/composable") data class TechComposableRoute(val composableId: Int) : TechRoute
 
 @Serializable @SerialName("music/songs") data object MusicSongsRoute : MusicRoute
+@Serializable @SerialName("music/song/extract-genre") data class ExtractGenreRoute(val songId: Long) : MusicRoute
+@Serializable @SerialName("music/song/extract-image") data class ExtractImageRoute(val songId: Long) : MusicRoute
+@Serializable @SerialName("music/song/extra-lyrics") data class ExtraLyricsRoute(val songId: Long) : MusicRoute
+@Serializable @SerialName("music/song/extra-project") data class ExtraProjectRoute(val songId: Long) : MusicRoute
 
 @Serializable @SerialName("setup") data object SetupRoute : Route
 
 @Serializable @SerialName("care/login") data object CareLoginRoute : CareRoute
 @Serializable @SerialName("care/rules") data object CareRulesRoute : CareRoute
 @Serializable @SerialName("care/rota") data object CareRotaRoute : CareRoute
+@Serializable @SerialName("care/rota/settings") data object CareRotaSettingsRoute : CareRoute
 @Serializable @SerialName("care/jobs") data object CareJobsRoute : CareRoute
 @Serializable @SerialName("care/jobs/experience") data object CareJobsExperienceRoute : CareRoute
 @Serializable @SerialName("care/jobs/skills") data object CareJobsSkillsRoute : CareRoute

@@ -12,6 +12,9 @@ private const val OFF_PAD = 33
 
 const val CARE_LIST_WHITELIST_RECORD_STRIDE = 64
 
+const val CARE_LIST_WHITELIST_B_KIND_SHIFT: UByte = 0u
+const val CARE_LIST_WHITELIST_B_KIND_STAFF: UByte = 1u
+
 const val CARE_LIST_WHITELIST_OP_NONE: UByte = 0u
 const val CARE_LIST_WHITELIST_OP_EQ: UByte = 1u
 const val CARE_LIST_WHITELIST_OP_GT: UByte = 2u
@@ -23,9 +26,6 @@ const val CARE_LIST_WHITELIST_FIELD_ID: UInt = 0u
 const val CARE_LIST_WHITELIST_FIELD_STAFF_ID: UInt = 1u
 const val CARE_LIST_WHITELIST_FIELD_B_ID: UInt = 2u
 const val CARE_LIST_WHITELIST_FIELD_B_KIND: UInt = 3u
-
-const val CARE_LIST_WHITELIST_B_KIND_SHIFT: UByte = 0u
-const val CARE_LIST_WHITELIST_B_KIND_STAFF: UByte = 1u
 
 @JvmInline
 value class CareListWhitelistRef(val bytes: ByteArray) {
@@ -67,4 +67,10 @@ value class CareListWhitelistRef(val bytes: ByteArray) {
         bytes.writeLongLe(offset + OFF_B_ID, bId.toLong())
         bytes[offset + OFF_B_KIND] = bKind.toByte()
     }
+}
+
+fun careListWhitelistBKindLabel(bKind: UByte): String = when (bKind) {
+    CARE_LIST_WHITELIST_B_KIND_SHIFT -> "CARE_LIST_WHITELIST_B_KIND_SHIFT"
+    CARE_LIST_WHITELIST_B_KIND_STAFF -> "CARE_LIST_WHITELIST_B_KIND_STAFF"
+    else -> error("CareListWhitelist.b_kind $bKind")
 }

@@ -1,6 +1,5 @@
 use crate::db_service::DbService;
 use crate::care::list_shift::CareListShift;
-use crate::care::solve_rota::CareSolveRotaDto;
 pub(crate) async fn solve_rota(
     shift_db_service: &impl DbService,
     whitelist_db_service: &impl DbService,
@@ -30,7 +29,7 @@ pub(crate) async fn solve_rota(
         travels,
         coords,
         weights,
-    ) = CareSolveRotaDto::args(
+    ) = crate::commands::solve_rota::args(
             shift_db_service,
             whitelist_db_service,
             holiday_db_service,
@@ -47,7 +46,7 @@ pub(crate) async fn solve_rota(
             availability,
         )
         .await?;
-    CareSolveRotaDto::rota(
+    crate::commands::solve_rota::command(
             rota_id,
             shifts,
             whitelists,

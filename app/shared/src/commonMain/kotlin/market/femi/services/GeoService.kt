@@ -10,7 +10,6 @@ import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
-import market.femi.models.GEO_LIST_GEO_RECORD_STRIDE
 import market.femi.models.GeoListGeoRef
 import market.femi.models.writeLongLe
 import market.femi.models.writeText
@@ -47,12 +46,35 @@ interface GeoService {
         postcode: String = "",
         ops: ULong = 0uL,
     ): GeoListGeoRef
-    suspend fun createListGeo(lat: Double, long: Double, country: String, postcode: String): GeoListGeoRef
-    suspend fun updateListGeo(id: Long, lat: Double, long: Double, country: String, postcode: String)
-    suspend fun patchListGeoLat(id: Long, lat: Double)
-    suspend fun patchListGeoLong(id: Long, long: Double)
-    suspend fun patchListGeoCountry(id: Long, country: String)
-    suspend fun patchListGeoPostcode(id: Long, postcode: String)
+    suspend fun createListGeo(
+        lat: Double,
+        long: Double,
+        country: String,
+        postcode: String,
+    ): GeoListGeoRef
+    suspend fun updateListGeo(
+        id: Long,
+        lat: Double,
+        long: Double,
+        country: String,
+        postcode: String,
+    )
+    suspend fun patchListGeoLat(
+        id: Long,
+        lat: Double,
+    )
+    suspend fun patchListGeoLong(
+        id: Long,
+        long: Double,
+    )
+    suspend fun patchListGeoCountry(
+        id: Long,
+        country: String,
+    )
+    suspend fun patchListGeoPostcode(
+        id: Long,
+        postcode: String,
+    )
 }
 
 fun createRealGeoService(kv: KvService, http: HttpService): GeoService = RealGeoService(kv, http)
@@ -72,7 +94,12 @@ class RealGeoService(
         postcode: String,
         ops: ULong,
     ): GeoListGeoRef {
-        val filter = GeoListGeoRef(ByteArray(GEO_LIST_GEO_RECORD_STRIDE)).apply { write(id = id.toULong(), lat = lat, long = long, country = country, postcode = postcode) }.bytes
+        val filter = ByteArray(64)
+        filter.writeLongLe(0, id)
+        filter.writeLongLe(16, lat.toRawBits())
+        filter.writeLongLe(24, long.toRawBits())
+        filter.writeText(32, 2, country)
+        filter.writeText(34, 10, postcode)
         filter.writeLongLe(8, ops.toLong())
         val response = http.client.get("$url/list-geo") {
             header("filter", filter.toHexString())
@@ -84,10 +111,20 @@ class RealGeoService(
         return GeoListGeoRef(response.readRawBytes())
     }
 
-    override suspend fun createListGeo(lat: Double, long: Double, country: String, postcode: String): GeoListGeoRef {
+    override suspend fun createListGeo(
+        lat: Double,
+        long: Double,
+        country: String,
+        postcode: String,
+    ): GeoListGeoRef {
+        val body = ByteArray(64)
+        body.writeLongLe(16, lat.toRawBits())
+        body.writeLongLe(24, long.toRawBits())
+        body.writeText(32, 2, country)
+        body.writeText(34, 10, postcode)
         val response = http.client.post("$url/list-geo") {
             contentType(ContentType.Application.OctetStream)
-            setBody(GeoListGeoRef(ByteArray(GEO_LIST_GEO_RECORD_STRIDE)).apply { write(lat = lat, long = long, country = country, postcode = postcode) }.bytes)
+            setBody(body)
         }
         if (!response.status.isSuccess()) {
             log.e { "[createListGeo] ${response.status}" }
@@ -96,10 +133,22 @@ class RealGeoService(
         return GeoListGeoRef(response.readRawBytes())
     }
 
-    override suspend fun updateListGeo(id: Long, lat: Double, long: Double, country: String, postcode: String) {
+    override suspend fun updateListGeo(
+        id: Long,
+        lat: Double,
+        long: Double,
+        country: String,
+        postcode: String,
+    ) {
+        val body = ByteArray(64)
+        body.writeLongLe(0, id)
+        body.writeLongLe(16, lat.toRawBits())
+        body.writeLongLe(24, long.toRawBits())
+        body.writeText(32, 2, country)
+        body.writeText(34, 10, postcode)
         val response = http.client.put("$url/list-geo") {
             contentType(ContentType.Application.OctetStream)
-            setBody(GeoListGeoRef(ByteArray(GEO_LIST_GEO_RECORD_STRIDE)).apply { write(id = id.toULong(), lat = lat, long = long, country = country, postcode = postcode) }.bytes)
+            setBody(body)
         }
         if (!response.status.isSuccess()) {
             log.e { "[updateListGeo] ${response.status}" }
@@ -107,10 +156,16 @@ class RealGeoService(
         }
     }
 
-    override suspend fun patchListGeoLat(id: Long, lat: Double) {
+    override suspend fun patchListGeoLat(
+        id: Long,
+        lat: Double,
+    ) {
+        val body = ByteArray(16)
+        body.writeLongLe(0, id)
+        body.writeLongLe(8, lat.toRawBits())
         val response = http.client.patch("$url/list-geo/lat") {
             contentType(ContentType.Application.OctetStream)
-            setBody(ByteArray(16).apply { writeLongLe(0, id); writeLongLe(8, lat.toRawBits()) })
+            setBody(body)
         }
         if (!response.status.isSuccess()) {
             log.e { "[patchListGeoLat] ${response.status}" }
@@ -118,10 +173,16 @@ class RealGeoService(
         }
     }
 
-    override suspend fun patchListGeoLong(id: Long, long: Double) {
+    override suspend fun patchListGeoLong(
+        id: Long,
+        long: Double,
+    ) {
+        val body = ByteArray(16)
+        body.writeLongLe(0, id)
+        body.writeLongLe(8, long.toRawBits())
         val response = http.client.patch("$url/list-geo/long") {
             contentType(ContentType.Application.OctetStream)
-            setBody(ByteArray(16).apply { writeLongLe(0, id); writeLongLe(8, long.toRawBits()) })
+            setBody(body)
         }
         if (!response.status.isSuccess()) {
             log.e { "[patchListGeoLong] ${response.status}" }
@@ -129,10 +190,16 @@ class RealGeoService(
         }
     }
 
-    override suspend fun patchListGeoCountry(id: Long, country: String) {
+    override suspend fun patchListGeoCountry(
+        id: Long,
+        country: String,
+    ) {
+        val body = ByteArray(10)
+        body.writeLongLe(0, id)
+        body.writeText(8, 2, country)
         val response = http.client.patch("$url/list-geo/country") {
             contentType(ContentType.Application.OctetStream)
-            setBody(ByteArray(10).apply { writeLongLe(0, id); writeText(8, 2, country) })
+            setBody(body)
         }
         if (!response.status.isSuccess()) {
             log.e { "[patchListGeoCountry] ${response.status}" }
@@ -140,10 +207,16 @@ class RealGeoService(
         }
     }
 
-    override suspend fun patchListGeoPostcode(id: Long, postcode: String) {
+    override suspend fun patchListGeoPostcode(
+        id: Long,
+        postcode: String,
+    ) {
+        val body = ByteArray(18)
+        body.writeLongLe(0, id)
+        body.writeText(8, 10, postcode)
         val response = http.client.patch("$url/list-geo/postcode") {
             contentType(ContentType.Application.OctetStream)
-            setBody(ByteArray(18).apply { writeLongLe(0, id); writeText(8, 10, postcode) })
+            setBody(body)
         }
         if (!response.status.isSuccess()) {
             log.e { "[patchListGeoPostcode] ${response.status}" }

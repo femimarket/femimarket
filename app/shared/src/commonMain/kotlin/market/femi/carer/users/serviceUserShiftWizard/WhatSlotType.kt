@@ -42,21 +42,21 @@ import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
 import market.femi.State
 import market.femi.WhatIdealStartRoute
-import market.femi.models.CARE_LIST_SLOT_TYPE_BEDTIME30
-import market.femi.models.CARE_LIST_SLOT_TYPE_BEDTIME45
-import market.femi.models.CARE_LIST_SLOT_TYPE_BEDTIME60
-import market.femi.models.CARE_LIST_SLOT_TYPE_BREAKFAST30
-import market.femi.models.CARE_LIST_SLOT_TYPE_BREAKFAST45
-import market.femi.models.CARE_LIST_SLOT_TYPE_BREAKFAST60
-import market.femi.models.CARE_LIST_SLOT_TYPE_LIVE_IN
-import market.femi.models.CARE_LIST_SLOT_TYPE_LONG_HOURS
-import market.femi.models.CARE_LIST_SLOT_TYPE_LUNCH30
-import market.femi.models.CARE_LIST_SLOT_TYPE_LUNCH45
-import market.femi.models.CARE_LIST_SLOT_TYPE_LUNCH60
-import market.femi.models.CARE_LIST_SLOT_TYPE_TEA30
-import market.femi.models.CARE_LIST_SLOT_TYPE_TEA45
-import market.femi.models.CARE_LIST_SLOT_TYPE_TEA60
-import market.femi.models.CARE_LIST_SLOT_TYPE_WAKING_NIGHT
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_BEDTIME30
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_BEDTIME45
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_BEDTIME60
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_BREAKFAST30
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_BREAKFAST45
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_BREAKFAST60
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_LIVE_IN
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_LONG_HOURS
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_LUNCH30
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_LUNCH45
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_LUNCH60
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_TEA30
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_TEA45
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_TEA60
+import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_WAKING_NIGHT
 import market.femi.models.CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE
 import market.femi.models.CareListSlotRef
 import market.femi.models.dayLabel
@@ -65,21 +65,21 @@ import market.femi.models.slotTypeLabel
 import market.femi.services.CareService
 
 private val slotTypes = listOf(
-    CARE_LIST_SLOT_TYPE_BREAKFAST30,
-    CARE_LIST_SLOT_TYPE_BREAKFAST45,
-    CARE_LIST_SLOT_TYPE_BREAKFAST60,
-    CARE_LIST_SLOT_TYPE_LUNCH30,
-    CARE_LIST_SLOT_TYPE_LUNCH45,
-    CARE_LIST_SLOT_TYPE_LUNCH60,
-    CARE_LIST_SLOT_TYPE_TEA30,
-    CARE_LIST_SLOT_TYPE_TEA45,
-    CARE_LIST_SLOT_TYPE_TEA60,
-    CARE_LIST_SLOT_TYPE_BEDTIME30,
-    CARE_LIST_SLOT_TYPE_BEDTIME45,
-    CARE_LIST_SLOT_TYPE_BEDTIME60,
-    CARE_LIST_SLOT_TYPE_LONG_HOURS,
-    CARE_LIST_SLOT_TYPE_WAKING_NIGHT,
-    CARE_LIST_SLOT_TYPE_LIVE_IN,
+    CARE_LIST_SLOT_SLOT_TYPE_BREAKFAST30,
+    CARE_LIST_SLOT_SLOT_TYPE_BREAKFAST45,
+    CARE_LIST_SLOT_SLOT_TYPE_BREAKFAST60,
+    CARE_LIST_SLOT_SLOT_TYPE_LUNCH30,
+    CARE_LIST_SLOT_SLOT_TYPE_LUNCH45,
+    CARE_LIST_SLOT_SLOT_TYPE_LUNCH60,
+    CARE_LIST_SLOT_SLOT_TYPE_TEA30,
+    CARE_LIST_SLOT_SLOT_TYPE_TEA45,
+    CARE_LIST_SLOT_SLOT_TYPE_TEA60,
+    CARE_LIST_SLOT_SLOT_TYPE_BEDTIME30,
+    CARE_LIST_SLOT_SLOT_TYPE_BEDTIME45,
+    CARE_LIST_SLOT_SLOT_TYPE_BEDTIME60,
+    CARE_LIST_SLOT_SLOT_TYPE_LONG_HOURS,
+    CARE_LIST_SLOT_SLOT_TYPE_WAKING_NIGHT,
+    CARE_LIST_SLOT_SLOT_TYPE_LIVE_IN,
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -92,7 +92,7 @@ fun WhatSlotType(state: State, id: Long, slot: Int) {
     var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(id, slot) {
-        if (state.user.user.size == 0) return@LaunchedEffect
+        if (state.userListId.size == 0) return@LaunchedEffect
         try {
             val rows = state.care.listSlot(userId = id, ops = CareService.ListSlot.OPS_USER_ID_EQ)
             var at = 0
@@ -137,7 +137,7 @@ fun WhatSlotType(state: State, id: Long, slot: Int) {
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            if (state.user.user.size == 0) {
+            if (state.userListId.size == 0) {
                 Text(
                     text = "You are not logged in",
                     style = MaterialTheme.typography.headlineMedium,

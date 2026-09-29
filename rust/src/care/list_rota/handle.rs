@@ -27,10 +27,27 @@ pub(crate) async fn post_list_rota(
     db_service: &(impl DbService + IdService),
     body: CareListRota,
 ) -> Result<CareListRota, &'static str> {
+    if body.day_from_280926 != 0 {
+        let mut found: [std::mem::MaybeUninit<CareListRota>; 1000] = unsafe {
+            std::mem::MaybeUninit::uninit().assume_init()
+        };
+        let count = db_service
+            .filter1000(
+                crate::care::list_rota::KIND_CARE_LIST_ROTA,
+                |care_list_rota: &CareListRota| {
+                    care_list_rota.day_from_280926 == body.day_from_280926
+                },
+                &mut found,
+            )
+            .await?;
+        if count != 0 {
+            return Err("a rota is already published on that day");
+        }
+    }
     let next_id = db_service.next_id().await;
     let mut care_list_rota = body;
     care_list_rota.id = next_id.id();
-    care_list_rota.kind = u16::from(KIND_CARE_LIST_ROTA);
+    care_list_rota.kind = u16::from(crate::care::list_rota::KIND_CARE_LIST_ROTA);
     db_service
         .create_with_id(unsafe {
             std::slice::from_raw_parts(
@@ -47,10 +64,28 @@ pub(crate) async fn put_list_rota(
     db_service: &impl DbService,
     body: CareListRota,
 ) -> Result<Option<()>, &'static str> {
+    if body.day_from_280926 != 0 {
+        let mut found: [std::mem::MaybeUninit<CareListRota>; 1000] = unsafe {
+            std::mem::MaybeUninit::uninit().assume_init()
+        };
+        let count = db_service
+            .filter1000(
+                crate::care::list_rota::KIND_CARE_LIST_ROTA,
+                |care_list_rota: &CareListRota| {
+                    care_list_rota.day_from_280926 == body.day_from_280926
+                        && care_list_rota.id != body.id
+                },
+                &mut found,
+            )
+            .await?;
+        if count != 0 {
+            return Err("a rota is already published on that day");
+        }
+    }
     match db_service.id::<CareListRota>(body.id).await? {
         Some(_) => {
             let mut care_list_rota = body;
-            care_list_rota.kind = u16::from(KIND_CARE_LIST_ROTA);
+            care_list_rota.kind = u16::from(crate::care::list_rota::KIND_CARE_LIST_ROTA);
             care_list_rota.put_list_rota();
             db_service
                 .update_with_id(
@@ -118,15 +153,33 @@ pub(crate) async fn patch_list_rota_second3(
         None => Ok(None),
     }
 }
-pub(crate) async fn patch_list_rota_note(
+pub(crate) async fn patch_list_rota_day_from_280926(
     db_service: &impl DbService,
     id: u64,
-    note: [u8; 32],
+    day_from_280926: u16,
 ) -> Result<Option<()>, &'static str> {
+    if day_from_280926 != 0 {
+        let mut found: [std::mem::MaybeUninit<CareListRota>; 1000] = unsafe {
+            std::mem::MaybeUninit::uninit().assume_init()
+        };
+        let count = db_service
+            .filter1000(
+                crate::care::list_rota::KIND_CARE_LIST_ROTA,
+                |care_list_rota: &CareListRota| {
+                    care_list_rota.day_from_280926 == day_from_280926
+                        && care_list_rota.id != id
+                },
+                &mut found,
+            )
+            .await?;
+        if count != 0 {
+            return Err("a rota is already published on that day");
+        }
+    }
     match db_service.id::<CareListRota>(id).await? {
         Some(mut care_list_rota) => {
-            care_list_rota.note = note;
-            care_list_rota.patch_list_rota_note();
+            care_list_rota.day_from_280926 = day_from_280926;
+            care_list_rota.patch_list_rota_day_from_280926();
             db_service
                 .update_with_id(
                     id,

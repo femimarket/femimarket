@@ -1,5 +1,7 @@
 package market.femi.models
 
+import kotlin.jvm.JvmInline
+
 private const val OFF_ID = 0
 private const val OFF_A_ID = 8
 private const val OFF_B_ID = 16

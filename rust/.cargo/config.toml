@@ -18,7 +18,7 @@ FRPC_DIR = "/Users/u/frpapps/femi"
 WEB_DIR = { value = "../app/webApp/build/dist/wasmJs/productionExecutable", relative = true }
 ROOT_DIR = { value = "..", relative = true }
 MEDIA_DIR = "/Users/u/dbapps/femi/dufs"
-DATABASE_PATH = "/Users/u/dbapps/femi/rust/graph.json"
+DATABASE_PATH = "/Users/u/dbapps/femi/rust/64"
 GEN_CRATE_DIR = { value = ".", relative = true }
 GEN_DB_FILE = { value = "src/conf/db.rs", relative = true }
 GEN_KIND_FILE = { value = "src/conf/kind.rs", relative = true }
@@ -36,6 +36,7 @@ MATRIX_ORG = "femi.market"
 MATRIX_ACCESS_TOKEN = "/Users/u/envapps/femi/matrix_access_token"
 
 DATABASE_DIR="/Users/u/dbapps/femi/rust"
+DATABASE_CAPACITY_BYTES="1073741824"
 
 INIT_GEO_FILES="/Users/u/dbapps/femi/ukpostcodes/ONSPD_FEB_2026_UK_KT.csv,/Users/u/dbapps/femi/ukpostcodes/ONSPD_FEB_2026_UK_TW.csv"
 INIT_GEO_COUNTRY="GB"

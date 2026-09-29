@@ -8,7 +8,9 @@ pub struct MusicListLine {
     _header_pad: [u8; 6],
     pub lyrics_id: u64,
     pub text: [u8; 16],
-    _pad: [u8; 24],
+    pub from_id: u64,
+    pub sort: u64,
+    _pad: [u8; 8],
 }
 impl MusicListLine {
     pub const OP_NONE: u8 = 0;
@@ -72,5 +74,7 @@ impl MusicListLine {
     pub fn put_list_line(&mut self) {}
     pub fn patch_list_line_lyrics_id(&mut self) {}
     pub fn patch_list_line_text(&mut self) {}
+    pub const FIELD_FROM_ID: u32 = 3u32;
+    pub const FIELD_SORT: u32 = 4u32;
 }
 pub const KIND_MUSIC_LIST_LINE: u8 = 16;

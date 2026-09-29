@@ -10,29 +10,40 @@ private const val OFF_PAD = 26
 
 private const val LEN_POSTCODE = 10
 
-const val CARE_LIST_NEARBY_SHIFT_STRIDE = 64
+const val CARE_LIST_NEARBY_SHIFT_RECORD_STRIDE = 64
 
 @JvmInline
 value class CareListNearbyShiftRef(val bytes: ByteArray) {
 
-    companion object {
-        operator fun invoke(): CareListNearbyShiftRef = CareListNearbyShiftRef(ByteArray(CARE_LIST_NEARBY_SHIFT_STRIDE))
+    val size: Int get() = bytes.size / CARE_LIST_NEARBY_SHIFT_RECORD_STRIDE
+
+    private fun offsetOf(index: Int, baseOffset: Int): Int {
+        require(index in 0 until size) { "Index out of bounds: $index" }
+        return baseOffset + index * CARE_LIST_NEARBY_SHIFT_RECORD_STRIDE
     }
 
-    val id: ULong get() = bytes.readLongLe(OFF_ID).toULong()
+    fun id(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_ID).toULong()
 
-    val min: UInt get() = bytes.readIntLe(OFF_MIN).toUInt()
+    fun min(index: Int = 0, baseOffset: Int = 0): UInt = bytes.readIntLe(offsetOf(index, baseOffset) + OFF_MIN).toUInt()
 
-    val max: UInt get() = bytes.readIntLe(OFF_MAX).toUInt()
+    fun max(index: Int = 0, baseOffset: Int = 0): UInt = bytes.readIntLe(offsetOf(index, baseOffset) + OFF_MAX).toUInt()
 
-    val postcode: String get() = bytes.text(OFF_POSTCODE, LEN_POSTCODE)
+    fun postcode(index: Int = 0, baseOffset: Int = 0): String = bytes.text(offsetOf(index, baseOffset) + OFF_POSTCODE, LEN_POSTCODE)
 
-    val pad: Int get() = OFF_PAD
+    fun pad(index: Int = 0, baseOffset: Int = 0): Int = offsetOf(index, baseOffset) + OFF_PAD
 
-    fun populate(id: ULong, min: UInt, max: UInt, postcode: String) {
-        bytes.writeLongLe(OFF_ID, id.toLong())
-        bytes.writeIntLe(OFF_MIN, min.toInt())
-        bytes.writeIntLe(OFF_MAX, max.toInt())
-        bytes.writeText(OFF_POSTCODE, LEN_POSTCODE, postcode)
+    fun write(
+        index: Int = 0,
+        baseOffset: Int = 0,
+        id: ULong = id(index, baseOffset),
+        min: UInt = min(index, baseOffset),
+        max: UInt = max(index, baseOffset),
+        postcode: String = postcode(index, baseOffset),
+    ) {
+        val offset = offsetOf(index, baseOffset)
+        bytes.writeLongLe(offset + OFF_ID, id.toLong())
+        bytes.writeIntLe(offset + OFF_MIN, min.toInt())
+        bytes.writeIntLe(offset + OFF_MAX, max.toInt())
+        bytes.writeText(offset + OFF_POSTCODE, LEN_POSTCODE, postcode)
     }
 }

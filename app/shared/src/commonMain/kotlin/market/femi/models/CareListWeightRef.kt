@@ -55,8 +55,7 @@ value class CareListWeightRef(val bytes: ByteArray) {
 
     fun headerPad(index: Int = 0, baseOffset: Int = 0): Int = offsetOf(index, baseOffset) + OFF_HEADER_PAD
 
-    fun weightPenaltyUncoveredHighPriorityMultiplier(index: Int = 0, baseOffset: Int = 0): Double =
-        Double.fromBits(bytes.readLongLe(offsetOf(index, baseOffset) + OFF_WEIGHT_PENALTY_UNCOVERED_HIGH_PRIORITY_MULTIPLIER))
+    fun weightPenaltyUncoveredHighPriorityMultiplier(index: Int = 0, baseOffset: Int = 0): Double = Double.fromBits(bytes.readLongLe(offsetOf(index, baseOffset) + OFF_WEIGHT_PENALTY_UNCOVERED_HIGH_PRIORITY_MULTIPLIER))
 
     fun weightMinSameClientGapMins(index: Int = 0, baseOffset: Int = 0): Int = bytes.readIntLe(offsetOf(index, baseOffset) + OFF_WEIGHT_MIN_SAME_CLIENT_GAP_MINS)
 

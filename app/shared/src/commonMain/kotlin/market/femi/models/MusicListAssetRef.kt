@@ -9,16 +9,28 @@ private const val OFF_USER_ID = 16
 private const val OFF_ASSET_TYPE = 24
 private const val OFF_NAME = 25
 
-private const val LEN_NAME = 39
+private const val LEN_NAME = 16
 
 const val MUSIC_LIST_ASSET_RECORD_STRIDE = 64
 
-const val MUSIC_LIST_ASSET_TYPE_SONG: UByte = 0u
-const val MUSIC_LIST_ASSET_TYPE_INSTRUMENTAL: UByte = 1u
-const val MUSIC_LIST_ASSET_TYPE_FRONT_COVER: UByte = 2u
-const val MUSIC_LIST_ASSET_TYPE_PROTAGONIST: UByte = 3u
-const val MUSIC_LIST_ASSET_TYPE_SCENE: UByte = 4u
-const val MUSIC_LIST_ASSET_TYPE_VIDEO: UByte = 5u
+const val MUSIC_LIST_ASSET_ASSET_TYPE_AUDIO: UByte = 0u
+const val MUSIC_LIST_ASSET_ASSET_TYPE_IMAGE: UByte = 1u
+const val MUSIC_LIST_ASSET_ASSET_TYPE_VIDEO: UByte = 2u
+const val MUSIC_LIST_ASSET_ASSET_TYPE_PROTAGONIST: UByte = 3u
+
+const val MUSIC_LIST_ASSET_OP_NONE: UByte = 0u
+const val MUSIC_LIST_ASSET_OP_EQ: UByte = 1u
+const val MUSIC_LIST_ASSET_OP_GT: UByte = 2u
+const val MUSIC_LIST_ASSET_OP_GTE: UByte = 3u
+const val MUSIC_LIST_ASSET_OP_LT: UByte = 4u
+const val MUSIC_LIST_ASSET_OP_LTE: UByte = 5u
+const val MUSIC_LIST_ASSET_OP_STARTS_WITH: UByte = 6u
+const val MUSIC_LIST_ASSET_OP_CONTAINS: UByte = 7u
+
+const val MUSIC_LIST_ASSET_FIELD_ID: UInt = 0u
+const val MUSIC_LIST_ASSET_FIELD_USER_ID: UInt = 1u
+const val MUSIC_LIST_ASSET_FIELD_ASSET_TYPE: UInt = 2u
+const val MUSIC_LIST_ASSET_FIELD_NAME: UInt = 3u
 
 @JvmInline
 value class MusicListAssetRef(val bytes: ByteArray) {
@@ -58,4 +70,12 @@ value class MusicListAssetRef(val bytes: ByteArray) {
         bytes[offset + OFF_ASSET_TYPE] = assetType.toByte()
         bytes.writeText(offset + OFF_NAME, LEN_NAME, name)
     }
+}
+
+fun musicListAssetAssetTypeLabel(assetType: UByte): String = when (assetType) {
+    MUSIC_LIST_ASSET_ASSET_TYPE_AUDIO -> "MUSIC_LIST_ASSET_ASSET_TYPE_AUDIO"
+    MUSIC_LIST_ASSET_ASSET_TYPE_IMAGE -> "MUSIC_LIST_ASSET_ASSET_TYPE_IMAGE"
+    MUSIC_LIST_ASSET_ASSET_TYPE_VIDEO -> "MUSIC_LIST_ASSET_ASSET_TYPE_VIDEO"
+    MUSIC_LIST_ASSET_ASSET_TYPE_PROTAGONIST -> "MUSIC_LIST_ASSET_ASSET_TYPE_PROTAGONIST"
+    else -> error("MusicListAsset.asset_type $assetType")
 }

@@ -72,7 +72,7 @@ fun CareUserDateOfBirth(state: State, id: Long) {
                     val date = Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.UTC).date
                     state.user.patchListPersonalDateOfBirth(
                         id = userListPersonal.id().toLong(),
-                        dateOfBirth = ((date.year - USER_LIST_PERSONAL_DATE_OF_BIRTH_YEAR_FROM) shl USER_LIST_PERSONAL_SHIFT_DATE_OF_BIRTH_YEAR or (date.month.number shl USER_LIST_PERSONAL_SHIFT_DATE_OF_BIRTH_MONTH) or date.day).toUShort(),
+                        dateOfBirth = ((date.year - USER_LIST_PERSONAL_DATE_OF_BIRTH_YEAR_FROM.toInt()) shl USER_LIST_PERSONAL_SHIFT_DATE_OF_BIRTH_YEAR.toInt() or (date.month.number shl USER_LIST_PERSONAL_SHIFT_DATE_OF_BIRTH_MONTH.toInt()) or date.day).toUShort(),
                     )
                     state.nav.goBack()
                 } catch (e: Exception) {
@@ -123,8 +123,8 @@ fun CareUserDateOfBirth(state: State, id: Long) {
                 val dateOfBirth = userListPersonal.dateOfBirth()
                 val picker = rememberDatePickerState(
                     initialSelectedDateMillis = if (dateOfBirth.toInt() == 0) null else LocalDate(
-                        USER_LIST_PERSONAL_DATE_OF_BIRTH_YEAR_FROM + ((dateOfBirth and USER_LIST_PERSONAL_MASK_DATE_OF_BIRTH_YEAR).toInt() shr USER_LIST_PERSONAL_SHIFT_DATE_OF_BIRTH_YEAR),
-                        (dateOfBirth and USER_LIST_PERSONAL_MASK_DATE_OF_BIRTH_MONTH).toInt() shr USER_LIST_PERSONAL_SHIFT_DATE_OF_BIRTH_MONTH,
+                        USER_LIST_PERSONAL_DATE_OF_BIRTH_YEAR_FROM.toInt() + ((dateOfBirth and USER_LIST_PERSONAL_MASK_DATE_OF_BIRTH_YEAR).toInt() shr USER_LIST_PERSONAL_SHIFT_DATE_OF_BIRTH_YEAR.toInt()),
+                        (dateOfBirth and USER_LIST_PERSONAL_MASK_DATE_OF_BIRTH_MONTH).toInt() shr USER_LIST_PERSONAL_SHIFT_DATE_OF_BIRTH_MONTH.toInt(),
                         (dateOfBirth and USER_LIST_PERSONAL_MASK_DATE_OF_BIRTH_DAY).toInt(),
                     ).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds(),
                     selectableDates = object : SelectableDates {

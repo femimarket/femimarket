@@ -90,7 +90,7 @@ fun AppLogin(
 ) {
     LaunchedEffect(Unit){
         try {
-            state.user.user = if (state.kv.password.isEmpty()) UserListIdRef(ByteArray(0)) else state.user.listId(password = state.kv.password, ops = UserService.ListId.OPS_PASSWORD_EQ)
+            state.userListId = if (state.kv.password.isEmpty()) UserListIdRef(ByteArray(0)) else state.user.listId(password = state.kv.password, ops = UserService.ListId.OPS_PASSWORD_EQ)
         } catch (e: Exception) {
             state.log.e(e) { "[AppLogin] login check failed: ${e.message}" }
         }
@@ -263,7 +263,7 @@ fun AppLogin(
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }
-            if (state.user.user.size > 0) {
+            if (state.userListId.size > 0) {
                 Button(onClick = onEnter) {
                     Text("Enter")
                 }
@@ -272,7 +272,7 @@ fun AppLogin(
                         state.kv.username = ""
                         state.kv.password = ""
                         state.http.client.authProviders.filterIsInstance<BearerAuthProvider>().forEach { it.clearToken() }
-                        state.user.user = UserListIdRef(ByteArray(0))
+                        state.userListId = UserListIdRef(ByteArray(0))
                     }
                 }) {
                     Text("Log out")
@@ -287,7 +287,7 @@ fun AppLogin(
                             try {
                                 state.kv.password = Uuid.random().toHexString()
                                 state.http.client.authProviders.filterIsInstance<BearerAuthProvider>().forEach { it.clearToken() }
-                                state.user.user = state.user.createListId(userType = USER_LIST_ID_USER_TYPE_CANDIDATE, password = state.kv.password)
+                                state.userListId = state.user.createListId(userType = USER_LIST_ID_USER_TYPE_CANDIDATE, password = state.kv.password)
                             } catch (e: Exception) {
                                 state.log.e(e) { "[AppLogin] ${e.message}" }
                                 loginError.value = e.toString()
@@ -313,8 +313,8 @@ fun AppLogin(
                                         try {
                                             state.kv.password = password.value
                                             state.http.client.authProviders.filterIsInstance<BearerAuthProvider>().forEach { it.clearToken() }
-                                            state.user.user = state.user.listId(password = state.kv.password, ops = UserService.ListId.OPS_PASSWORD_EQ)
-                                            if (state.user.user.size == 0) error("no user with this password")
+                                            state.userListId = state.user.listId(password = state.kv.password, ops = UserService.ListId.OPS_PASSWORD_EQ)
+                                            if (state.userListId.size == 0) error("no user with this password")
                                             showLogin.value = false
                                             onEnter()
                                         } catch (e: Exception) {

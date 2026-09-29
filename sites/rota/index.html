@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rota — decision tree</title>
+<style>
+:root{--bg:#fff;--panel:#f7f6f3;--panel2:#efeee9;--line:#dddbd4;
+ --ink:#1d1c1a;--ink2:#63615c;--ink3:#8a8781;--accent:#534ab7;--accent-bg:#eeedfe}
+@media (prefers-color-scheme:dark){:root{--bg:#16150f;--panel:#201f18;--panel2:#2a2921;--line:#3a382e;
+ --ink:#f1efe8;--ink2:#b4b2a9;--ink3:#888780;--accent:#afa9ec;--accent-bg:#26215c}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);
+ font:400 15px/1.5 ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
+ display:flex;flex-direction:column;overflow:hidden}
+header{padding:12px 20px;border-bottom:1px solid var(--line);flex:none}
+h1{margin:0 0 6px;font-size:17px;font-weight:500}
+.rule{margin:0 0 8px;font-size:13px;color:var(--ink2)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:13px;padding:5px 11px;border:1px solid var(--line);
+ background:var(--panel);color:var(--ink);border-radius:7px;cursor:pointer}
+button:hover{background:var(--panel2)}
+button[aria-pressed="true"]{background:var(--accent-bg);border-color:var(--accent);color:var(--accent)}
+.spacer{flex:1}
+#wrap{flex:1;position:relative;overflow:hidden}
+#stage{position:absolute;inset:0;overflow:hidden;cursor:grab}
+#stage.drag{cursor:grabbing}
+#canvas{transform-origin:0 0;position:absolute;left:0;top:0}
+#src{position:absolute;inset:0;background:var(--bg);overflow:auto;padding:16px 20px;display:none}
+#src pre{margin:0;font:400 12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;
+ white-space:pre;color:var(--ink)}
+#status{position:absolute;left:16px;bottom:12px;font-size:12px;color:var(--ink3)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Rota — decision tree</h1>
+  <p class="rule">Every box is something you see. Every arrow is what you tap. Brown is the rota screen, with its state. Purple is a dialog on top of it. Green is another page. Orange is the solver. The rota screen has three icons in every state: calendar, awesome, add. A dotted arrow is only there on an unpublished rota.</p>
+  <div class="bar">
+    <button id="bAll" aria-pressed="true">Whole tree</button>
+    <button id="bUnpublished" aria-pressed="false">Unpublished rota</button>
+    <button id="bPublished" aria-pressed="false">Published rota</button>
+    <span class="spacer"></span>
+    <button id="zIn">Zoom in</button>
+    <button id="zOut">Zoom out</button>
+    <button id="zFit">Fit</button>
+    <button id="bSrc" aria-pressed="false">Show source</button>
+  </div>
+</header>
+<div id="wrap">
+  <div id="stage"><div id="canvas"></div></div>
+  <div id="src"><pre id="srcText"></pre></div>
+  <div id="status">drag to pan · scroll to zoom</div>
+</div>
+
+<script type="module">
+import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+mermaid.initialize({
+  startOnLoad: false,
+  securityLevel: "loose",
+  maxTextSize: 2000000,
+  maxEdges: 5000,
+  theme: "base",
+  themeVariables: {
+    background: dark ? "#16150f" : "#ffffff",
+    primaryColor: dark ? "#26215c" : "#eeedfe",
+    primaryTextColor: dark ? "#cecbf6" : "#3c3489",
+    primaryBorderColor: dark ? "#afa9ec" : "#534ab7",
+    lineColor: dark ? "#888780" : "#8a8781",
+    fontSize: "14px",
+    fontFamily: "ui-sans-serif, -apple-system, 'Segoe UI', Roboto, sans-serif"
+  },
+  flowchart: { useMaxWidth: false, htmlLabels: true, nodeSpacing: 40, rankSpacing: 60, curve: "basis" }
+});
+
+function q(s) { return '"' + String(s).replace(/"/g, "&quot;") + '"'; }
+
+const css = (l, d) => "fill:" + (dark ? d[0] : l[0]) + ",stroke:" + (dark ? d[1] : l[1]) + ",color:" + (dark ? d[2] : l[2]) + ",rx:8,ry:8;";
+
+function build(view) {
+  const N = {}, E = [];
+  const whole = view === "all", published = view === "published";
+
+  N.R0 = ["neu", "Rota screen (CarerRota.kt). rota == null. On it: calendar icon, awesome icon, add icon."];
+
+  N.CAL = ["ask", "Calendar picker. Which date do you want to see?"];
+  N.DLG = ["ask", published
+    ? "Solve and publish. On it: the five parts of the day, Solve from scratch. This rota is published, so Solve these parts and Publish are not on it."
+    : whole
+      ? "Solve and publish. On it: the five parts of the day, Solve from scratch, Solve these parts, Publish. With no rota, or with a published one, it has only Solve from scratch."
+      : "Solve and publish. On it: the five parts of the day, Solve from scratch, Solve these parts, Publish."];
+  N.R1 = ["neu", "Rota screen. rota != null. It shows the shifts of the rota."];
+  E.push(["R0", "CAL", "tap the calendar icon", false]);
+  E.push(["CAL", "R1", "pick a date, tap OK", false]);
+  E.push(["R0", "DLG", "tap the add icon", false]);
+
+  N.V = ["neu", "The shift opens at the bottom of the rota screen. It shows the carer and the time."];
+  N.C = ["fld", "Carer page. Who should do this shift? It lists the carers allowed on it."];
+  N.T = ["ask", "Time picker. What time should it start?"];
+  N.CD = ["neu", "Rota screen. The shift has the new carer. The solver will not move it."];
+  N.TD = ["neu", "Rota screen. The shift has the new time. The solver will not move it."];
+  E.push(["R1", "V", "tap a shift", false]);
+  E.push(["V", "C", "tap Change carer", false]);
+  E.push(["V", "T", "tap Change time", false]);
+  E.push(["C", "CD", "tap a carer", false]);
+  E.push(["T", "TD", "pick a time, tap OK", false]);
+
+  N.A = ["fld", "Awesome page (CareRotaSettings.kt). Every rota the solver has made. Each one shows published or not, its shifts and its carers."];
+  E.push(["R1", "A", "tap the awesome icon", false]);
+
+  N.SEL = ["neu", "Rota screen. rota != null. It shows the rota you tapped."];
+  E.push(["A", "SEL", "tap a rota", false]);
+
+  N.RUN = ["run", "The solver runs for the ticked parts of this day. Shifts changed by hand stay as they are."];
+  N.SD = ["neu", "Rota screen. rota != null. It shows the shifts the solver made. Solve from scratch made a new rota for them."];
+  E.push(["DLG", "RUN", "tap Solve from scratch", false]);
+  E.push(["RUN", "SD", "", false]);
+  if (!published) {
+    N.PUBD = ["neu", "The rota is published. From now on it is changed by hand only."];
+    E.push(["DLG", "RUN", "tick parts of the day, tap Solve these parts", whole]);
+    E.push(["DLG", "PUBD", "tap Publish", whole]);
+  }
+
+  const L = ["flowchart TD"];
+  for (const k in N) L.push("  " + k + "[" + q(N[k][1]) + "]");
+  for (const e of E)
+    L.push("  " + e[0] + (e[3] ? " -.->" : " -->") + (e[2] ? "|" + q(e[2]) + "| " : " ") + e[1]);
+  L.push("  classDef ask " + css(["#eeedfe", "#534ab7", "#3c3489"], ["#26215c", "#afa9ec", "#cecbf6"]));
+  L.push("  classDef fld " + css(["#e1f5ee", "#0f6e56", "#085041"], ["#04342c", "#5dcaa5", "#9fe1cb"]));
+  L.push("  classDef neu " + css(["#f1efe8", "#5f5e5a", "#2c2c2a"], ["#2c2c2a", "#b4b2a9", "#f1efe8"]));
+  L.push("  classDef run " + css(["#faeeda", "#854f0b", "#633806"], ["#412402", "#ef9f27", "#fac775"]));
+  for (const k of ["ask", "fld", "neu", "run"]) {
+    const ids = Object.keys(N).filter(x => N[x][0] === k);
+    if (ids.length) L.push("  class " + ids.join(",") + " " + k + ";");
+  }
+  return { text: L.join("\n"), boxes: Object.keys(N).length };
+}
+
+const canvas = document.getElementById("canvas");
+const stage = document.getElementById("stage");
+const status = document.getElementById("status");
+let scale = 1, tx = 0, ty = 0;
+function apply() { canvas.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + scale + ")"; }
+function fit() {
+  const svg = canvas.querySelector("svg");
+  if (!svg) return;
+  const bb = svg.getBoundingClientRect();
+  const r = stage.getBoundingClientRect();
+  const w = svg.viewBox.baseVal.width || bb.width, h = svg.viewBox.baseVal.height || bb.height;
+  scale = Math.min(r.width / w, r.height / h) * 0.94;
+  tx = (r.width - w * scale) / 2; ty = 20;
+  apply();
+}
+
+let view = "all";
+async function render() {
+  status.textContent = "laying out…";
+  const g = build(view);
+  document.getElementById("srcText").textContent = g.text;
+  try {
+    const { svg } = await mermaid.render("graph" + Date.now(), g.text);
+    canvas.innerHTML = svg;
+    const s = canvas.querySelector("svg");
+    s.removeAttribute("height"); s.removeAttribute("width");
+    s.style.maxWidth = "none";
+    s.setAttribute("width", s.viewBox.baseVal.width);
+    s.setAttribute("height", s.viewBox.baseVal.height);
+    fit();
+    status.textContent = g.boxes + " boxes · drag to pan · scroll to zoom";
+  } catch (e) {
+    canvas.innerHTML = "";
+    status.textContent = "mermaid failed: " + e.message;
+  }
+}
+
+let dragging = false, px = 0, py = 0;
+stage.addEventListener("mousedown", e => { dragging = true; px = e.clientX; py = e.clientY; stage.classList.add("drag"); });
+addEventListener("mouseup", () => { dragging = false; stage.classList.remove("drag"); });
+addEventListener("mousemove", e => { if (!dragging) return; tx += e.clientX - px; ty += e.clientY - py; px = e.clientX; py = e.clientY; apply(); });
+stage.addEventListener("wheel", e => {
+  e.preventDefault();
+  const r = stage.getBoundingClientRect(), cx = e.clientX - r.left, cy = e.clientY - r.top;
+  const k = e.deltaY > 0 ? 0.9 : 1.1, ns = Math.min(4, Math.max(0.02, scale * k));
+  tx = cx - (cx - tx) * (ns / scale); ty = cy - (cy - ty) * (ns / scale); scale = ns; apply();
+}, { passive: false });
+
+function pick(which) {
+  view = which;
+  for (const [b, m] of [["bAll","all"],["bUnpublished","unpublished"],["bPublished","published"]])
+    document.getElementById(b).setAttribute("aria-pressed", String(m === which));
+  render();
+}
+document.getElementById("bAll").onclick = () => pick("all");
+document.getElementById("bUnpublished").onclick = () => pick("unpublished");
+document.getElementById("bPublished").onclick = () => pick("published");
+document.getElementById("zIn").onclick = () => { scale *= 1.25; apply(); };
+document.getElementById("zOut").onclick = () => { scale *= 0.8; apply(); };
+document.getElementById("zFit").onclick = fit;
+document.getElementById("bSrc").onclick = () => {
+  const on = document.getElementById("src").style.display !== "block";
+  document.getElementById("src").style.display = on ? "block" : "none";
+  document.getElementById("bSrc").setAttribute("aria-pressed", String(on));
+};
+
+render();
+</script>
+</body>
+</html>

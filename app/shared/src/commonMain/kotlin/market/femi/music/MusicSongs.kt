@@ -101,6 +101,7 @@ import io.github.vinceglb.filekit.readBytes
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import market.femi.ExtractGenreRoute
 import market.femi.Footer
 import market.femi.State
 import market.femi.dialogs.HighlightText
@@ -112,7 +113,6 @@ import market.femi.ActiveFieldState
 import market.femi.ActiveObjectState
 import market.femi.ActiveShowState
 import market.femi.models.Audio
-import market.femi.models.MUSIC_LIST_ASSET_TYPE_SONG
 import market.femi.models.Image
 import market.femi.models.Video
 import market.femi.services.LogService
@@ -191,7 +191,8 @@ class MusicSongsState(
         state.isWorking = true
         try {
             val file = FileKit.openFilePicker(type = FileKitType.File("mp3")) ?: return@launch
-            state.musicService.createListAsset(userId = state.user.user.id().toLong(), assetType = MUSIC_LIST_ASSET_TYPE_SONG, name = file.name)
+            val musicListAssetRef = state.musicService.createListAsset(name = file.name, bytes = file.readBytes())
+            state.nav.navigateTo(ExtractGenreRoute(musicListAssetRef.id().toLong()))
         } catch (e: Exception) {
             state.log.e(e) { "[addSong]" }
             state.errorMessage = e.toString()
@@ -352,7 +353,7 @@ fun MusicSelect(state: State) {
                 ),
             )
         },
-        bottomBar = { Footer(state) },
+//        bottomBar = { Footer(state) },
         floatingActionButton = {
             FloatingActionButton(onClick = { state.audioDialog.addSong() }) {
                 Icon(Icons.Filled.Add, contentDescription = stringResource(Res.string.music_select_add_song))

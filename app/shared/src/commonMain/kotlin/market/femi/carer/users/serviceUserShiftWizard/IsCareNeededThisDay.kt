@@ -40,6 +40,7 @@ import market.femi.CareUserServiceUserAvailabilityRoute
 import market.femi.IsCareNeededThisTimeRoute
 import market.femi.IsSameAsDayBeforeRoute
 import market.femi.State
+import market.femi.models.CARE_LIST_SLOT_GENDER_FEMALE
 import market.femi.models.CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE
 import market.femi.models.dayLabel
 import market.femi.services.CareService
@@ -52,7 +53,7 @@ fun IsCareNeededThisDay(state: State, id: Long, slot: Int) {
     var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(id, slot) {
-        if (state.user.user.size == 0) return@LaunchedEffect
+        if (state.userListId.size == 0) return@LaunchedEffect
         try {
             val rows = state.care.listSlot(userId = id, ops = CareService.ListSlot.OPS_USER_ID_EQ)
             if (rows.size != 35) {
@@ -76,7 +77,7 @@ fun IsCareNeededThisDay(state: State, id: Long, slot: Int) {
                                 staffsRequired = 0u,
                                 availability = availability.toUByte() or CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE,
                                 slotType = 1u,
-                                gender = 1u,
+                                gender = CARE_LIST_SLOT_GENDER_FEMALE,
                             )
                         }
                     }
@@ -120,7 +121,7 @@ fun IsCareNeededThisDay(state: State, id: Long, slot: Int) {
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            if (state.user.user.size == 0) {
+            if (state.userListId.size == 0) {
                 Text(
                     text = "You are not logged in",
                     style = MaterialTheme.typography.headlineMedium,

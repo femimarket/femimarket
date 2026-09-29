@@ -18,6 +18,8 @@ enum Command {
     Serve {
         #[arg(long, env = "DATABASE_DIR")]
         database_dir: String,
+        #[arg(long, env = "DATABASE_CAPACITY_BYTES")]
+        database_capacity_bytes: u64,
         #[arg(long, env = "MOTIS_URL")]
         motis_url: String,
         #[arg(long, env = "UI_DATABASE_URL")]
@@ -48,6 +50,8 @@ enum Command {
     InitGeo {
         #[arg(long, env = "DATABASE_DIR")]
         database_dir: String,
+        #[arg(long, env = "DATABASE_CAPACITY_BYTES")]
+        database_capacity_bytes: u64,
         #[arg(long, env = "INIT_GEO_FILES", required = true, num_args = 1.., value_delimiter = ',')]
         files: Vec<std::path::PathBuf>,
         #[arg(long, env = "INIT_GEO_POSTCODE")]
@@ -81,6 +85,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         Command::Init { root_dir } => rust::commands::build_web::command::command(&root_dir).await,
         Command::Serve {
             database_dir,
+            database_capacity_bytes,
             motis_url,
             ui_database_url,
             localisation_database_url,
@@ -96,7 +101,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             weight_solver_workers,
         } => {
             rust::commands::serve::command::command(
-                rust::file::FileDbService::new(&database_dir).await?,
+                rust::file::FileDbService::new(&database_dir, database_capacity_bytes).await?,
                 &motis_url,
                 &ui_database_url,
                 &localisation_database_url,
@@ -113,9 +118,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             )
             .await
         }
-        Command::InitGeo { database_dir, files, postcode, lat, long, country } => {
+        Command::InitGeo { database_dir, database_capacity_bytes, files, postcode, lat, long, country } => {
             rust::commands::init_geo::command::command(
-                &rust::file::FileDbService::new(&database_dir).await?,
+                &rust::file::FileDbService::new(&database_dir, database_capacity_bytes).await?,
                 &files,
                 &postcode,
                 &lat,

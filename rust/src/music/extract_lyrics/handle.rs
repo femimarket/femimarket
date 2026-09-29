@@ -6,7 +6,7 @@ use crate::music::list_asset::MusicListAsset;
 pub(crate) async fn extract_lyrics(state: &AppState, id: u64) -> Result<Option<String>, Box<dyn std::error::Error + Send + Sync>> {
     match state.database.id::<MusicListAsset>(id).await.map_err(|error| format!("{error:?}"))? {
         Some(song) => Ok(id3::no_tag_ok(id3::Tag::read_from_path(
-            std::path::Path::new(&state.fs_url).join(std::str::from_utf8(&song.name)?.trim_end_matches('\0')),
+            std::path::Path::new(&state.media_dir).join(std::str::from_utf8(&song.name)?.trim_end_matches('\0')),
         ))?
         .and_then(|tag| tag.lyrics().next().map(|lyrics| lyrics.text.clone()))),
         None => Ok(None),

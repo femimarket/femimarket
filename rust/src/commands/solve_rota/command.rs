@@ -13,7 +13,7 @@ pub async fn command(
     weights: Vec<CareListWeight>,
     weight_solver_max_seconds: i32,
     weight_solver_workers: i32,
-) -> Result<Vec<CareListShift>, Box<dyn std::error::Error + Send + Sync>> {
+) -> Result<Vec<CareListShift>, &'static str> {
     let staffs = whitelists
         .iter()
         .filter(|whitelist| whitelist.b_kind == CareListWhitelist::B_KIND_SHIFT)

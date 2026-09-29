@@ -118,3 +118,51 @@ pub(crate) async fn patch_list_line_text(
         None => Ok(None),
     }
 }
+pub(crate) async fn patch_list_line_from_id(
+    db_service: &impl DbService,
+    id: u64,
+    from_id: u64,
+) -> Result<Option<()>, &'static str> {
+    match db_service.id::<MusicListLine>(id).await? {
+        Some(mut music_list_line) => {
+            music_list_line.from_id = from_id;
+            db_service
+                .update_with_id(
+                    id,
+                    unsafe {
+                        std::slice::from_raw_parts(
+                            (&music_list_line as *const MusicListLine) as *const u8,
+                            std::mem::size_of::<MusicListLine>(),
+                        )
+                    },
+                )
+                .await?;
+            Ok(Some(()))
+        }
+        None => Ok(None),
+    }
+}
+pub(crate) async fn patch_list_line_sort(
+    db_service: &impl DbService,
+    id: u64,
+    sort: u64,
+) -> Result<Option<()>, &'static str> {
+    match db_service.id::<MusicListLine>(id).await? {
+        Some(mut music_list_line) => {
+            music_list_line.sort = sort;
+            db_service
+                .update_with_id(
+                    id,
+                    unsafe {
+                        std::slice::from_raw_parts(
+                            (&music_list_line as *const MusicListLine) as *const u8,
+                            std::mem::size_of::<MusicListLine>(),
+                        )
+                    },
+                )
+                .await?;
+            Ok(Some(()))
+        }
+        None => Ok(None),
+    }
+}

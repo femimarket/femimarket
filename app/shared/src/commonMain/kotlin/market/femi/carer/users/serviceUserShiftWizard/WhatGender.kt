@@ -61,12 +61,12 @@ private val genders = listOf(
 fun WhatGender(state: State, id: Long, slot: Int) {
     var shift by remember { mutableStateOf(CareListSlotRef(ByteArray(0))) }
     var index by remember { mutableIntStateOf(0) }
-    var answer by remember { mutableStateOf<UByte>(1u) }
+    var answer by remember { mutableStateOf<UByte>(CARE_LIST_SLOT_GENDER_FEMALE) }
     var expanded by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(id, slot) {
-        if (state.user.user.size == 0) return@LaunchedEffect
+        if (state.userListId.size == 0) return@LaunchedEffect
         try {
             val rows = state.care.listSlot(userId = id, ops = CareService.ListSlot.OPS_USER_ID_EQ)
             var at = 0
@@ -111,7 +111,7 @@ fun WhatGender(state: State, id: Long, slot: Int) {
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            if (state.user.user.size == 0) {
+            if (state.userListId.size == 0) {
                 Text(
                     text = "You are not logged in",
                     style = MaterialTheme.typography.headlineMedium,
@@ -145,7 +145,7 @@ fun WhatGender(state: State, id: Long, slot: Int) {
                         DropdownMenuItem(
                             text = { Text("No preference") },
                             onClick = {
-                                answer = 1u
+                                answer = CARE_LIST_SLOT_GENDER_FEMALE
                                 expanded = false
                             },
                         )
@@ -186,7 +186,7 @@ fun WhatGender(state: State, id: Long, slot: Int) {
                             working = true
                             error = null
                             try {
-                                answer = 1u
+                                answer = CARE_LIST_SLOT_GENDER_FEMALE
                                 state.care.patchListSlotGender(id = shift.id(index).toLong(), gender = answer)
                                 state.nav.navigateTo(WhatMaxLateMinsRoute(id, slot))
                             } catch (e: Exception) {
