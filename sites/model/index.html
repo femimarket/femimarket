@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>db.rs models</title>
+<style>
+:root{--bg:#fff;--panel:#f7f6f3;--panel2:#efeee9;--line:#dddbd4;
+ --ink:#1d1c1a;--ink2:#63615c;--ink3:#8a8781;--accent:#534ab7;--accent-bg:#eeedfe;
+ --card:#fff;--bad:#b3261e;--tint-s:55%;--tint-l:93%;--seg-l:58%}
+@media (prefers-color-scheme:dark){:root{--bg:#16150f;--panel:#201f18;--panel2:#2a2921;--line:#3a382e;
+ --ink:#f1efe8;--ink2:#b4b2a9;--ink3:#888780;--accent:#afa9ec;--accent-bg:#26215c;
+ --card:#1c1b15;--bad:#f2b8b5;--tint-s:30%;--tint-l:22%;--seg-l:45%}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);
+ font:400 15px/1.5 ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
+ display:flex;flex-direction:column;overflow:hidden}
+header{padding:12px 20px;border-bottom:1px solid var(--line);flex:none}
+h1{margin:0 0 6px;font-size:17px;font-weight:500}
+.rule{margin:0 0 8px;font-size:13px;color:var(--ink2)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:13px;padding:5px 11px;border:1px solid var(--line);
+ background:var(--panel);color:var(--ink);border-radius:7px;cursor:pointer}
+button:hover{background:var(--panel2)}
+button.danger{color:var(--bad)}
+.spacer{flex:1}
+#state{font-size:12px;color:var(--ink3)}
+main{flex:1;display:flex;min-height:0}
+#stage{flex:1;position:relative;overflow:hidden;cursor:grab;touch-action:none}
+#stage.drag{cursor:grabbing}
+#canvas{position:absolute;left:0;top:0;transform-origin:0 0}
+.rec{position:absolute;width:300px;background:var(--card);border:1px solid var(--line);
+ border-radius:10px;font-size:12.5px;box-shadow:0 1px 3px rgb(0 0 0 / .08);cursor:default}
+.rec.sel{outline:2px solid var(--accent);outline-offset:1px}
+.top{padding:7px 10px;border-bottom:1px solid var(--line);border-radius:10px 10px 0 0;
+ background:hsl(var(--h) var(--tint-s) var(--tint-l));cursor:move;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+.top b{font-weight:600;font-size:13.5px}
+.top span{font-size:11.5px;color:var(--ink2)}
+.top i{margin-left:auto;font-style:normal;font-size:11px;color:var(--accent)}
+.row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto 54px;gap:8px;padding:1px 10px;
+ font:400 11.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace}
+.row span:first-child{overflow-wrap:anywhere}
+.row .off{text-align:right;color:var(--ink3)}
+.row.dim{color:var(--ink3)}
+.doc,.others{padding:0 10px 2px 22px;font-size:11px;color:var(--ink3);word-break:break-all}
+.chips{display:flex;flex-wrap:wrap;gap:3px;padding:1px 10px 3px 22px}
+.chips span{font-size:10.5px;padding:0 6px;border-radius:8px;background:var(--panel2);color:var(--ink2)}
+.bytes{position:relative;height:8px;margin:7px 10px 3px;border-radius:3px;overflow:hidden;background:var(--panel2)}
+.bytes span{position:absolute;top:0;height:100%}
+.size{padding:0 10px 7px;font-size:11px;color:var(--ink3)}
+.size.bad{color:var(--bad)}
+.dot{position:absolute;right:-6px;top:50%;width:10px;height:10px;margin-top:-5px;border:1.5px solid var(--accent);
+ border-radius:50%;background:var(--card);opacity:0;cursor:crosshair}
+.rec:hover .dot,.dot.id{opacity:1}
+.dot.on{background:var(--accent);opacity:1}
+#links{position:absolute;overflow:visible;pointer-events:none}
+.link{fill:none;stroke:var(--ink3);stroke-width:1.5;opacity:.7}
+.link.on{stroke:var(--accent);opacity:1}
+.link.picked{stroke-width:3}
+.hit{fill:none;stroke:transparent;stroke-width:12;pointer-events:stroke;cursor:pointer}
+.draft{fill:none;stroke:var(--accent);stroke-width:1.5;stroke-dasharray:5 4}
+.tip{fill:var(--ink3)}
+.tip.on{fill:var(--accent)}
+#side{width:420px;flex:none;border-left:1px solid var(--line);overflow:auto;padding:12px 14px;display:none}
+#side.open{display:block}
+#side h2{font-size:15px;font-weight:500;margin:0 0 10px}
+#side h3{font-size:13px;font-weight:500;margin:14px 0 6px;color:var(--ink2)}
+#side label{display:block;font-size:12px;color:var(--ink2);margin:0 0 8px}
+#side input,#side select{font:inherit;font-size:12.5px;padding:3px 6px;border:1px solid var(--line);
+ border-radius:6px;background:var(--panel);color:var(--ink);width:100%}
+#side input[type=checkbox]{width:auto}
+.frow,.crow{display:grid;gap:4px;align-items:center;margin:0 0 3px}
+.frow{grid-template-columns:1fr 62px 52px 44px 26px 26px 26px}
+.crow{grid-template-columns:1fr 50px 1fr 26px}
+.frow button,.crow button{padding:2px 0;font-size:12px}
+.fdoc{margin:0 0 8px}
+#side .pub{display:flex;align-items:center;gap:3px;margin:0;font-size:11px;color:var(--ink2)}
+.lrow{display:grid;grid-template-columns:1fr 14px 1fr 26px;gap:4px;align-items:center;margin:0 0 3px;font-size:12px;color:var(--ink2)}
+.lrow.in{grid-template-columns:1fr 26px}
+.lrow button{padding:2px 0;font-size:12px}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#iSize{font-size:12px;color:var(--ink2)}
+#iSize.bad{color:var(--bad)}
+</style>
+</head>
+<body>
+<header>
+  <h1>db.rs models</h1>
+  <p class="rule" id="rule"></p>
+  <div class="bar">
+    <button id="bNew">New record</button>
+    <button id="bOpen">Open…</button>
+    <button id="bSave">Save</button>
+    <button id="bSaveAs">Save as…</button>
+    <button id="bReset">Reset to db.rs</button>
+    <span id="state"></span>
+    <span class="spacer"></span>
+    <button id="zIn">Zoom in</button>
+    <button id="zOut">Zoom out</button>
+    <button id="zFit">Fit</button>
+  </div>
+</header>
+<main>
+  <div id="stage"><div id="canvas"><svg id="links"></svg><div id="cards"></div></div></div>
+  <aside id="side">
+    <h2 id="iTitle"></h2>
+    <label>Name<input id="iName" spellcheck="false"></label>
+    <label>Module<input id="iModule" spellcheck="false"></label>
+    <label>Kind<input id="iKind" spellcheck="false"></label>
+    <div id="iSize"></div>
+    <h3>Fields</h3>
+    <div id="iFields"></div>
+    <div class="acts"><button id="aField">Add field</button><button id="aPad">Fill _pad to 64</button></div>
+    <h3>Constants</h3>
+    <div id="iConsts"></div>
+    <div class="acts"><button id="aConst">Add constant</button></div>
+    <h3>Links</h3>
+    <div id="iLinks"></div>
+    <div class="acts"><button id="aLink">Add link</button></div>
+    <div class="acts"><button id="aDelete" class="danger">Delete record</button><button id="aClose">Close</button></div>
+  </aside>
+</main>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<script id="db" type="application/json">
+{"source":"rust/src/conf/db.rs","taken":"2026-09-30 14:26","records":[
+{"module":"care","name":"CareListDoc","kind":"21","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"user_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"b_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"doc_type","pub":true,"type":{"base":"u8","len":0},"doc":""}],"consts":[{"name":"DOC_TYPE_SLOT","type":"u8","value":"0"}]},
+{"module":"care","name":"CareListRota","kind":"2","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"user_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"second3","pub":true,"type":{"base":"u8","len":0},"doc":""},{"name":"day_from_280926","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_pad","pub":false,"type":{"base":"u8","len":36},"doc":""}],"consts":[]},
+{"module":"care","name":"CareListWhitelist","kind":"3","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"staff_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"b_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"b_kind","pub":true,"type":{"base":"u8","len":0},"doc":""},{"name":"_pad","pub":false,"type":{"base":"u8","len":31},"doc":""}],"consts":[{"name":"B_KIND_SHIFT","type":"u8","value":"0"},{"name":"B_KIND_STAFF","type":"u8","value":"1"}]},
+{"module":"care","name":"CareListHoliday","kind":"10","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"staff_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"availability","pub":true,"type":{"base":"u8","len":0},"doc":""},{"name":"is_on","pub":true,"type":{"base":"u8","len":0},"doc":""},{"name":"reason","pub":true,"type":{"base":"u8","len":32},"doc":""},{"name":"_pad","pub":false,"type":{"base":"u8","len":6},"doc":""}],"consts":[{"name":"AVAILABILITY_MONDAY_MORNING","type":"u8","value":"0"},{"name":"AVAILABILITY_MONDAY_LUNCH","type":"u8","value":"1"},{"name":"AVAILABILITY_MONDAY_TEA","type":"u8","value":"2"},{"name":"AVAILABILITY_MONDAY_EVENING","type":"u8","value":"3"},{"name":"AVAILABILITY_MONDAY_NIGHT","type":"u8","value":"4"},{"name":"AVAILABILITY_TUESDAY_MORNING","type":"u8","value":"5"},{"name":"AVAILABILITY_TUESDAY_LUNCH","type":"u8","value":"6"},{"name":"AVAILABILITY_TUESDAY_TEA","type":"u8","value":"7"},{"name":"AVAILABILITY_TUESDAY_EVENING","type":"u8","value":"8"},{"name":"AVAILABILITY_TUESDAY_NIGHT","type":"u8","value":"9"},{"name":"AVAILABILITY_WEDNESDAY_MORNING","type":"u8","value":"10"},{"name":"AVAILABILITY_WEDNESDAY_LUNCH","type":"u8","value":"11"},{"name":"AVAILABILITY_WEDNESDAY_TEA","type":"u8","value":"12"},{"name":"AVAILABILITY_WEDNESDAY_EVENING","type":"u8","value":"13"},{"name":"AVAILABILITY_WEDNESDAY_NIGHT","type":"u8","value":"14"},{"name":"AVAILABILITY_THURSDAY_MORNING","type":"u8","value":"15"},{"name":"AVAILABILITY_THURSDAY_LUNCH","type":"u8","value":"16"},{"name":"AVAILABILITY_THURSDAY_TEA","type":"u8","value":"17"},{"name":"AVAILABILITY_THURSDAY_EVENING","type":"u8","value":"18"},{"name":"AVAILABILITY_THURSDAY_NIGHT","type":"u8","value":"19"},{"name":"AVAILABILITY_FRIDAY_MORNING","type":"u8","value":"20"},{"name":"AVAILABILITY_FRIDAY_LUNCH","type":"u8","value":"21"},{"name":"AVAILABILITY_FRIDAY_TEA","type":"u8","value":"22"},{"name":"AVAILABILITY_FRIDAY_EVENING","type":"u8","value":"23"},{"name":"AVAILABILITY_FRIDAY_NIGHT","type":"u8","value":"24"},{"name":"AVAILABILITY_SATURDAY_MORNING","type":"u8","value":"25"},{"name":"AVAILABILITY_SATURDAY_LUNCH","type":"u8","value":"26"},{"name":"AVAILABILITY_SATURDAY_TEA","type":"u8","value":"27"},{"name":"AVAILABILITY_SATURDAY_EVENING","type":"u8","value":"28"},{"name":"AVAILABILITY_SATURDAY_NIGHT","type":"u8","value":"29"},{"name":"AVAILABILITY_SUNDAY_MORNING","type":"u8","value":"30"},{"name":"AVAILABILITY_SUNDAY_LUNCH","type":"u8","value":"31"},{"name":"AVAILABILITY_SUNDAY_TEA","type":"u8","value":"32"},{"name":"AVAILABILITY_SUNDAY_EVENING","type":"u8","value":"33"},{"name":"AVAILABILITY_SUNDAY_NIGHT","type":"u8","value":"34"}]},
+{"module":"care","name":"CareListSlot","kind":"1","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"user_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"start_time","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"end_time","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"duration_mins","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"earliest_start","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"latest_start","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"ideal_start","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"permissioned_from","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"permissioned_to","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"weight","pub":true,"type":{"base":"u8","len":0},"doc":""},{"name":"max_late_mins","pub":true,"type":{"base":"u8","len":0},"doc":""},{"name":"max_early_leave_min","pub":true,"type":{"base":"u8","len":0},"doc":""},{"name":"staffs_early_leave_count","pub":true,"type":{"base":"u8","len":0},"doc":""},{"name":"staffs_required","pub":true,"type":{"base":"u8","len":0},"doc":""},{"name":"availability","pub":true,"type":{"base":"u8","len":0},"doc":""},{"name":"slot_type","pub":true,"type":{"base":"u8","len":0},"doc":""},{"name":"gender","pub":true,"type":{"base":"u8","len":0},"doc":""},{"name":"_pad","pub":false,"type":{"base":"u8","len":16},"doc":""}],"consts":[{"name":"AVAILABILITY_MONDAY_MORNING","type":"u8","value":"0"},{"name":"AVAILABILITY_MONDAY_LUNCH","type":"u8","value":"1"},{"name":"AVAILABILITY_MONDAY_TEA","type":"u8","value":"2"},{"name":"AVAILABILITY_MONDAY_EVENING","type":"u8","value":"3"},{"name":"AVAILABILITY_MONDAY_NIGHT","type":"u8","value":"4"},{"name":"AVAILABILITY_TUESDAY_MORNING","type":"u8","value":"5"},{"name":"AVAILABILITY_TUESDAY_LUNCH","type":"u8","value":"6"},{"name":"AVAILABILITY_TUESDAY_TEA","type":"u8","value":"7"},{"name":"AVAILABILITY_TUESDAY_EVENING","type":"u8","value":"8"},{"name":"AVAILABILITY_TUESDAY_NIGHT","type":"u8","value":"9"},{"name":"AVAILABILITY_WEDNESDAY_MORNING","type":"u8","value":"10"},{"name":"AVAILABILITY_WEDNESDAY_LUNCH","type":"u8","value":"11"},{"name":"AVAILABILITY_WEDNESDAY_TEA","type":"u8","value":"12"},{"name":"AVAILABILITY_WEDNESDAY_EVENING","type":"u8","value":"13"},{"name":"AVAILABILITY_WEDNESDAY_NIGHT","type":"u8","value":"14"},{"name":"AVAILABILITY_THURSDAY_MORNING","type":"u8","value":"15"},{"name":"AVAILABILITY_THURSDAY_LUNCH","type":"u8","value":"16"},{"name":"AVAILABILITY_THURSDAY_TEA","type":"u8","value":"17"},{"name":"AVAILABILITY_THURSDAY_EVENING","type":"u8","value":"18"},{"name":"AVAILABILITY_THURSDAY_NIGHT","type":"u8","value":"19"},{"name":"AVAILABILITY_FRIDAY_MORNING","type":"u8","value":"20"},{"name":"AVAILABILITY_FRIDAY_LUNCH","type":"u8","value":"21"},{"name":"AVAILABILITY_FRIDAY_TEA","type":"u8","value":"22"},{"name":"AVAILABILITY_FRIDAY_EVENING","type":"u8","value":"23"},{"name":"AVAILABILITY_FRIDAY_NIGHT","type":"u8","value":"24"},{"name":"AVAILABILITY_SATURDAY_MORNING","type":"u8","value":"25"},{"name":"AVAILABILITY_SATURDAY_LUNCH","type":"u8","value":"26"},{"name":"AVAILABILITY_SATURDAY_TEA","type":"u8","value":"27"},{"name":"AVAILABILITY_SATURDAY_EVENING","type":"u8","value":"28"},{"name":"AVAILABILITY_SATURDAY_NIGHT","type":"u8","value":"29"},{"name":"AVAILABILITY_SUNDAY_MORNING","type":"u8","value":"30"},{"name":"AVAILABILITY_SUNDAY_LUNCH","type":"u8","value":"31"},{"name":"AVAILABILITY_SUNDAY_TEA","type":"u8","value":"32"},{"name":"AVAILABILITY_SUNDAY_EVENING","type":"u8","value":"33"},{"name":"AVAILABILITY_SUNDAY_NIGHT","type":"u8","value":"34"},{"name":"MASK_AVAILABILITY_NOT_AVAILABLE","type":"u8","value":"0x80"},{"name":"SLOT_TYPE_BREAKFAST30","type":"u8","value":"0"},{"name":"SLOT_TYPE_BREAKFAST45","type":"u8","value":"1"},{"name":"SLOT_TYPE_BREAKFAST60","type":"u8","value":"2"},{"name":"SLOT_TYPE_LUNCH30","type":"u8","value":"3"},{"name":"SLOT_TYPE_LUNCH45","type":"u8","value":"4"},{"name":"SLOT_TYPE_LUNCH60","type":"u8","value":"5"},{"name":"SLOT_TYPE_TEA30","type":"u8","value":"6"},{"name":"SLOT_TYPE_TEA45","type":"u8","value":"7"},{"name":"SLOT_TYPE_TEA60","type":"u8","value":"8"},{"name":"SLOT_TYPE_BEDTIME30","type":"u8","value":"9"},{"name":"SLOT_TYPE_BEDTIME45","type":"u8","value":"10"},{"name":"SLOT_TYPE_BEDTIME60","type":"u8","value":"11"},{"name":"SLOT_TYPE_LONG_HOURS","type":"u8","value":"12"},{"name":"SLOT_TYPE_WAKING_NIGHT","type":"u8","value":"13"},{"name":"SLOT_TYPE_LIVE_IN","type":"u8","value":"14"},{"name":"GENDER_FEMALE","type":"u8","value":"0"},{"name":"GENDER_MALE","type":"u8","value":"1"}]},
+{"module":"care","name":"CareListWeight","kind":"11","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"weight_penalty_uncovered_high_priority_multiplier","pub":true,"type":{"base":"f64","len":0},"doc":""},{"name":"weight_min_same_client_gap_mins","pub":true,"type":{"base":"i32","len":0},"doc":""},{"name":"weight_penalty_non_preferred_worker","pub":true,"type":{"base":"i32","len":0},"doc":""},{"name":"weight_penalty_partial_double_up","pub":true,"type":{"base":"i32","len":0},"doc":""},{"name":"weight_penalty_per_minute_early_leave","pub":true,"type":{"base":"i32","len":0},"doc":""},{"name":"weight_penalty_per_minute_late","pub":true,"type":{"base":"i32","len":0},"doc":""},{"name":"weight_penalty_per_minute_permissioned_stretch","pub":true,"type":{"base":"i32","len":0},"doc":""},{"name":"weight_penalty_per_minute_start_moved","pub":true,"type":{"base":"i32","len":0},"doc":""},{"name":"weight_penalty_per_minute_travel","pub":true,"type":{"base":"i32","len":0},"doc":""},{"name":"weight_penalty_per_taxi_journey","pub":true,"type":{"base":"i32","len":0},"doc":""},{"name":"weight_penalty_uncovered_visit","pub":true,"type":{"base":"i32","len":0},"doc":""}],"consts":[]},
+{"module":"care","name":"CareListShift","kind":"4","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"rota_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"staff_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"slot_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"start_time","pub":true,"type":{"base":"u32","len":0},"doc":""},{"name":"end_time","pub":true,"type":{"base":"u32","len":0},"doc":""},{"name":"status","pub":true,"type":{"base":"u8","len":0},"doc":""},{"name":"_pad","pub":false,"type":{"base":"u8","len":15},"doc":""}],"consts":[{"name":"STATUS_FALSE","type":"u8","value":"0"},{"name":"STATUS_TRUE","type":"u8","value":"1"}]},
+{"module":"care","name":"CareSolveRotaDto","kind":"","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"availability","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"_pad","pub":false,"type":{"base":"u8","len":48},"doc":""}],"consts":[]},
+{"module":"care","name":"CareListNearbyShiftDto","kind":"","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"min","pub":true,"type":{"base":"u32","len":0},"doc":""},{"name":"max","pub":true,"type":{"base":"u32","len":0},"doc":""},{"name":"postcode","pub":true,"type":{"base":"u8","len":10},"doc":""},{"name":"_pad","pub":false,"type":{"base":"u8","len":38},"doc":""}],"consts":[]},
+{"module":"chat","name":"ChatListPost","kind":"5","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"user_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"body_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"_pad","pub":false,"type":{"base":"u8","len":32},"doc":""}],"consts":[]},
+{"module":"chat","name":"ChatListBody","kind":"15","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"text","pub":true,"type":{"base":"u8","len":40},"doc":""},{"name":"_pad","pub":false,"type":{"base":"u8","len":8},"doc":""}],"consts":[]},
+{"module":"chat","name":"ChatListReply","kind":"6","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"post_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"user_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"body_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"_pad","pub":false,"type":{"base":"u8","len":24},"doc":""}],"consts":[]},
+{"module":"geo","name":"GeoListGeo","kind":"7","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"lat","pub":true,"type":{"base":"f64","len":0},"doc":""},{"name":"long","pub":true,"type":{"base":"f64","len":0},"doc":""},{"name":"country","pub":true,"type":{"base":"u8","len":2},"doc":""},{"name":"postcode","pub":true,"type":{"base":"u8","len":10},"doc":""},{"name":"_pad","pub":false,"type":{"base":"u8","len":20},"doc":""}],"consts":[]},
+{"module":"asset","name":"AssetListFile","kind":"8","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"user_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"asset_type","pub":true,"type":{"base":"u8","len":0},"doc":""},{"name":"name","pub":true,"type":{"base":"u8","len":16},"doc":""}],"consts":[{"name":"ASSET_TYPE_AUDIO","type":"u8","value":"0"},{"name":"ASSET_TYPE_IMAGE","type":"u8","value":"1"},{"name":"ASSET_TYPE_VIDEO","type":"u8","value":"2"},{"name":"ASSET_TYPE_PROTAGONIST","type":"u8","value":"3"}]},
+{"module":"music","name":"MusicListLine","kind":"9","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"asset_id","pub":true,"type":{"base":"u64","len":0},"doc":"lyrics"},{"name":"_pad","pub":false,"type":{"base":"u8","len":40},"doc":""}],"consts":[]},
+{"module":"music","name":"MusicListPart","kind":"16","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"line_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"word_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"sort","pub":true,"type":{"base":"u64","len":0},"doc":"https://gemini.google.com/share/d/1TpFryuqhFQoy6eHAh9aqWTCg-VXNS-na?usp=sharing"},{"name":"start","pub":true,"type":{"base":"f64","len":0},"doc":"seconds"},{"name":"end","pub":true,"type":{"base":"f64","len":0},"doc":"seconds"},{"name":"_pad","pub":false,"type":{"base":"u8","len":8},"doc":""}],"consts":[]},
+{"module":"music","name":"MusicListAnnotation","kind":"24","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"line_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"annotation_type","pub":true,"type":{"base":"u8","len":0},"doc":""},{"name":"value","pub":true,"type":{"base":"u8","len":39},"doc":""}],"consts":[{"name":"ANNOTATION_TYPE_MEANING","type":"u8","value":"0"},{"name":"ANNOTATION_TYPE_GOAL","type":"u8","value":"1"}]},
+{"module":"music","name":"MusicListGenre","kind":"25","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"value","pub":true,"type":{"base":"u8","len":32},"doc":""},{"name":"_pad","pub":false,"type":{"base":"u8","len":16},"doc":""}],"consts":[]},
+{"module":"graph","name":"GraphListLink","kind":"12","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"a_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"b_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"link_type","pub":true,"type":{"base":"u8","len":0},"doc":""},{"name":"_pad","pub":false,"type":{"base":"u8","len":31},"doc":""}],"consts":[{"name":"LINK_TYPE_ASSET_TYPE_TEXT_ANNOTATION_MEANING","type":"u8","value":"0"},{"name":"LINK_TYPE_ASSET_TYPE_TEXT_ANNOTATION_GOAL","type":"u8","value":"1"},{"name":"LINK_TYPE_MUSIC_LIST_LYRICS","type":"u8","value":"2"},{"name":"LINK_TYPE_MUSIC_LIST_LINE","type":"u8","value":"3"},{"name":"LINK_TYPE_ASSET_TYPE_TEXT_LYRICS","type":"u8","value":"4"},{"name":"LINK_TYPE_ASSET_TYPE_TEXT_GENRE","type":"u8","value":"5"}]},
+{"module":"graph","name":"GraphListGroup","kind":"26","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"name","pub":true,"type":{"base":"u8","len":32},"doc":""},{"name":"_pad","pub":false,"type":{"base":"u8","len":16},"doc":""}],"consts":[]},
+{"module":"locale","name":"LocaleListLang","kind":"27","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"code2","pub":true,"type":{"base":"u8","len":2},"doc":""},{"name":"_pad","pub":false,"type":{"base":"u8","len":46},"doc":""}],"consts":[]},
+{"module":"locale","name":"LocaleListWord","kind":"28","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"lang_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"text","pub":true,"type":{"base":"u8","len":40},"doc":""}],"consts":[]},
+{"module":"user","name":"UserListOrg","kind":"17","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"name","pub":true,"type":{"base":"u8","len":48},"doc":""}],"consts":[]},
+{"module":"user","name":"UserListId","kind":"18","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"user_type","pub":true,"type":{"base":"u8","len":0},"doc":""},{"name":"password","pub":true,"type":{"base":"u8","len":32},"doc":""},{"name":"_pad","pub":false,"type":{"base":"u8","len":15},"doc":""}],"consts":[{"name":"USER_TYPE_SERVICE_USER","type":"u8","value":"0"},{"name":"USER_TYPE_STAFF","type":"u8","value":"1"},{"name":"USER_TYPE_CANDIDATE","type":"u8","value":"2"},{"name":"USER_TYPE_MANAGEMENT","type":"u8","value":"3"},{"name":"USER_TYPE_COMPANY","type":"u8","value":"4"},{"name":"MASK_USER_TYPE_SERVICE_USER","type":"u8","value":"1 << Self::USER_TYPE_SERVICE_USER"},{"name":"MASK_USER_TYPE_STAFF","type":"u8","value":"1 << Self::USER_TYPE_STAFF"},{"name":"MASK_USER_TYPE_CANDIDATE","type":"u8","value":"1 << Self::USER_TYPE_CANDIDATE"},{"name":"MASK_USER_TYPE_MANAGEMENT","type":"u8","value":"1 << Self::USER_TYPE_MANAGEMENT"},{"name":"MASK_USER_TYPE_COMPANY","type":"u8","value":"1 << Self::USER_TYPE_COMPANY"}]},
+{"module":"user","name":"UserListOrgLink","kind":"19","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"org_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"b_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"b_kind","pub":true,"type":{"base":"u8","len":0},"doc":""},{"name":"_pad","pub":false,"type":{"base":"u8","len":31},"doc":""}],"consts":[{"name":"B_KIND_USER","type":"u8","value":"0"},{"name":"B_KIND_SHIFT","type":"u8","value":"1"},{"name":"B_KIND_WHITELIST","type":"u8","value":"2"},{"name":"B_KIND_ROTA","type":"u8","value":"3"}]},
+{"module":"user","name":"UserListPersonal","kind":"20","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"user_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"date_of_birth","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"gender","pub":true,"type":{"base":"u8","len":0},"doc":""},{"name":"first_name","pub":true,"type":{"base":"u8","len":12},"doc":""},{"name":"last_name","pub":true,"type":{"base":"u8","len":12},"doc":""},{"name":"_pad","pub":false,"type":{"base":"u8","len":13},"doc":""}],"consts":[{"name":"GENDER_FEMALE","type":"u8","value":"0"},{"name":"GENDER_MALE","type":"u8","value":"1"},{"name":"DATE_OF_BIRTH_YEAR_FROM","type":"u16","value":"1900"},{"name":"SHIFT_DATE_OF_BIRTH_MONTH","type":"u16","value":"5"},{"name":"SHIFT_DATE_OF_BIRTH_YEAR","type":"u16","value":"9"},{"name":"MASK_DATE_OF_BIRTH_DAY","type":"u16","value":"0x1F"},{"name":"MASK_DATE_OF_BIRTH_MONTH","type":"u16","value":"0xF << Self::SHIFT_DATE_OF_BIRTH_MONTH"},{"name":"MASK_DATE_OF_BIRTH_YEAR","type":"u16","value":"0x7F << Self::SHIFT_DATE_OF_BIRTH_YEAR"}]},
+{"module":"user","name":"UserListMeta","kind":"22","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"user_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"availability","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"break_mins","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"break_required_after_mins","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"transport","pub":true,"type":{"base":"u8","len":0},"doc":""},{"name":"distinct_staff_per_day","pub":true,"type":{"base":"u8","len":0},"doc":""},{"name":"staff_call_per_day","pub":true,"type":{"base":"u8","len":0},"doc":""},{"name":"username","pub":true,"type":{"base":"u8","len":12},"doc":""},{"name":"_pad","pub":false,"type":{"base":"u8","len":13},"doc":""}],"consts":[{"name":"AVAILABILITY_MONDAY_MORNING","type":"u64","value":"1 << 0"},{"name":"AVAILABILITY_MONDAY_LUNCH","type":"u64","value":"1 << 1"},{"name":"AVAILABILITY_MONDAY_TEA","type":"u64","value":"1 << 2"},{"name":"AVAILABILITY_MONDAY_EVENING","type":"u64","value":"1 << 3"},{"name":"AVAILABILITY_MONDAY_NIGHT","type":"u64","value":"1 << 4"},{"name":"AVAILABILITY_TUESDAY_MORNING","type":"u64","value":"1 << 5"},{"name":"AVAILABILITY_TUESDAY_LUNCH","type":"u64","value":"1 << 6"},{"name":"AVAILABILITY_TUESDAY_TEA","type":"u64","value":"1 << 7"},{"name":"AVAILABILITY_TUESDAY_EVENING","type":"u64","value":"1 << 8"},{"name":"AVAILABILITY_TUESDAY_NIGHT","type":"u64","value":"1 << 9"},{"name":"AVAILABILITY_WEDNESDAY_MORNING","type":"u64","value":"1 << 10"},{"name":"AVAILABILITY_WEDNESDAY_LUNCH","type":"u64","value":"1 << 11"},{"name":"AVAILABILITY_WEDNESDAY_TEA","type":"u64","value":"1 << 12"},{"name":"AVAILABILITY_WEDNESDAY_EVENING","type":"u64","value":"1 << 13"},{"name":"AVAILABILITY_WEDNESDAY_NIGHT","type":"u64","value":"1 << 14"},{"name":"AVAILABILITY_THURSDAY_MORNING","type":"u64","value":"1 << 15"},{"name":"AVAILABILITY_THURSDAY_LUNCH","type":"u64","value":"1 << 16"},{"name":"AVAILABILITY_THURSDAY_TEA","type":"u64","value":"1 << 17"},{"name":"AVAILABILITY_THURSDAY_EVENING","type":"u64","value":"1 << 18"},{"name":"AVAILABILITY_THURSDAY_NIGHT","type":"u64","value":"1 << 19"},{"name":"AVAILABILITY_FRIDAY_MORNING","type":"u64","value":"1 << 20"},{"name":"AVAILABILITY_FRIDAY_LUNCH","type":"u64","value":"1 << 21"},{"name":"AVAILABILITY_FRIDAY_TEA","type":"u64","value":"1 << 22"},{"name":"AVAILABILITY_FRIDAY_EVENING","type":"u64","value":"1 << 23"},{"name":"AVAILABILITY_FRIDAY_NIGHT","type":"u64","value":"1 << 24"},{"name":"AVAILABILITY_SATURDAY_MORNING","type":"u64","value":"1 << 25"},{"name":"AVAILABILITY_SATURDAY_LUNCH","type":"u64","value":"1 << 26"},{"name":"AVAILABILITY_SATURDAY_TEA","type":"u64","value":"1 << 27"},{"name":"AVAILABILITY_SATURDAY_EVENING","type":"u64","value":"1 << 28"},{"name":"AVAILABILITY_SATURDAY_NIGHT","type":"u64","value":"1 << 29"},{"name":"AVAILABILITY_SUNDAY_MORNING","type":"u64","value":"1 << 30"},{"name":"AVAILABILITY_SUNDAY_LUNCH","type":"u64","value":"1 << 31"},{"name":"AVAILABILITY_SUNDAY_TEA","type":"u64","value":"1 << 32"},{"name":"AVAILABILITY_SUNDAY_EVENING","type":"u64","value":"1 << 33"},{"name":"AVAILABILITY_SUNDAY_NIGHT","type":"u64","value":"1 << 34"},{"name":"AVAILABILITY_MONDAY","type":"u64","value":"0x1F << 0"},{"name":"AVAILABILITY_TUESDAY","type":"u64","value":"0x1F << 5"},{"name":"AVAILABILITY_WEDNESDAY","type":"u64","value":"0x1F << 10"},{"name":"AVAILABILITY_THURSDAY","type":"u64","value":"0x1F << 15"},{"name":"AVAILABILITY_FRIDAY","type":"u64","value":"0x1F << 20"},{"name":"AVAILABILITY_SATURDAY","type":"u64","value":"0x1F << 25"},{"name":"AVAILABILITY_SUNDAY","type":"u64","value":"0x1F << 30"},{"name":"TRANSPORT_PUBLIC","type":"u8","value":"0"}]},
+{"module":"user","name":"UserListAddress","kind":"23","fields":[{"name":"id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"kind","pub":true,"type":{"base":"u16","len":0},"doc":""},{"name":"_header_pad","pub":false,"type":{"base":"u8","len":6},"doc":""},{"name":"user_id","pub":true,"type":{"base":"u64","len":0},"doc":""},{"name":"address1","pub":true,"type":{"base":"u8","len":12},"doc":""},{"name":"address2","pub":true,"type":{"base":"u8","len":10},"doc":""},{"name":"town","pub":true,"type":{"base":"u8","len":8},"doc":""},{"name":"postcode","pub":true,"type":{"base":"u8","len":8},"doc":""},{"name":"country","pub":true,"type":{"base":"u8","len":2},"doc":""}],"consts":[]},
+{"module":"travel","name":"TravelComputeJourneyDto","kind":"","fields":[{"name":"presence_mask","pub":false,"type":{"base":"u64","len":0},"doc":""},{"name":"from_lat","pub":true,"type":{"base":"f64","len":0},"doc":""},{"name":"from_long","pub":true,"type":{"base":"f64","len":0},"doc":""},{"name":"to_lat","pub":true,"type":{"base":"f64","len":0},"doc":""},{"name":"to_long","pub":true,"type":{"base":"f64","len":0},"doc":""},{"name":"departure_time","pub":false,"type":{"base":"i64","len":0},"doc":""},{"name":"date","pub":true,"type":{"base":"i32","len":0},"doc":""},{"name":"travel_mins","pub":true,"type":{"base":"i32","len":0},"doc":""},{"name":"transport","pub":true,"type":{"base":"u8","len":0},"doc":""},{"name":"_pad","pub":false,"type":{"base":"u8","len":7},"doc":""}],"consts":[{"name":"TRANSPORT_PUBLIC","type":"u8","value":"0"},{"name":"TRANSPORT_CAR1","type":"u8","value":"1"},{"name":"TRANSPORT_SCOOTER0","type":"u8","value":"2"},{"name":"TRANSPORT_BIKE0","type":"u8","value":"3"},{"name":"MASK_DEPARTURE_TIME","type":"u64","value":"1 << 0"}]}
+]}
+</script>
+<script>
+const snapshot = JSON.parse(document.getElementById("db").textContent);
+const storageKey = "femi-db-models";
+const sizes = {u8: 1, i8: 1, u16: 2, i16: 2, u32: 4, i32: 4, f32: 4, u64: 8, i64: 8, f64: 8};
+const bases = Object.keys(sizes);
+const cardWidth = 300;
+const stage = document.getElementById("stage");
+const canvas = document.getElementById("canvas");
+const cards = document.getElementById("cards");
+const layer = document.getElementById("links");
+const svgNS = "http://www.w3.org/2000/svg";
+const side = document.getElementById("side");
+const stateLine = document.getElementById("state");
+const fileInput = document.getElementById("file");
+const iName = document.getElementById("iName");
+const iModule = document.getElementById("iModule");
+const iKind = document.getElementById("iKind");
+const iSize = document.getElementById("iSize");
+const iTitle = document.getElementById("iTitle");
+const iFields = document.getElementById("iFields");
+const iConsts = document.getElementById("iConsts");
+const iLinks = document.getElementById("iLinks");
+const original = new Map(snapshot.records.map(record => [record.name, body(record)]));
+const view = {x: 20, y: 20, scale: 1};
+let model = null;
+let selected = -1;
+let fileHandle = null;
+let drag = null;
+let picked = -1;
+
+function body(record) {
+  return JSON.stringify([record.module, record.kind, record.fields, record.consts]);
+}
+
+function copy(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function layout(fields) {
+  let offset = 0;
+  const spans = fields.map(field => {
+    const unit = sizes[field.type.base] || 1;
+    const start = Math.ceil(offset / unit) * unit;
+    offset = start + unit * (field.type.len || 1);
+    return {start, end: offset};
+  });
+  return {spans, end: offset};
+}
+
+function typeText(type) {
+  return type.len ? "[" + type.base + "; " + type.len + "]" : type.base;
+}
+
+function modules() {
+  return [...new Set(model.records.map(record => record.module))];
+}
+
+function hue(module) {
+  const all = modules();
+  return Math.round(all.indexOf(module) * 360 / all.length + 25) % 360;
+}
+
+function mark(record) {
+  const before = original.get(record.name);
+  if (before === undefined) return "new";
+  if (before !== body(record)) return "edited";
+  return "";
+}
+
+function enumsOf(record, field) {
+  const prefix = field.name.toUpperCase() + "_";
+  return record.consts.filter(constant => constant.name.startsWith(prefix))
+    .map(constant => constant.name.slice(prefix.length) + " " + constant.value);
+}
+
+function othersOf(record) {
+  return record.consts.filter(constant =>
+    !record.fields.some(field => constant.name.startsWith(field.name.toUpperCase() + "_")));
+}
+
+function infer(records) {
+  const names = records.map(record => record.name);
+  return records.flatMap(record => record.fields
+    .filter(field => field.name.endsWith("_id"))
+    .map(field => ({from: record.name, field: field.name, to: target(names, field.name.slice(0, -3))}))
+    .filter(link => link.to !== ""));
+}
+
+function target(names, stem) {
+  const pascal = stem.split("_").map(part => part.charAt(0).toUpperCase() + part.slice(1)).join("");
+  const ending = names.filter(name => name.endsWith("List" + pascal));
+  if (ending.length === 1) return ending[0];
+  if (names.includes(pascal + "ListId")) return pascal + "ListId";
+  const starting = names.filter(name => name.startsWith(pascal + "List"));
+  return starting.length === 1 ? starting[0] : "";
+}
+
+function add(parent, tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  parent.append(element);
+  return element;
+}
+
+function card(record, index) {
+  const element = document.createElement("div");
+  element.className = "rec" + (index === selected ? " sel" : "");
+  element.style.left = (record.x || 0) + "px";
+  element.style.top = (record.y || 0) + "px";
+  element.style.setProperty("--h", hue(record.module));
+  element.dataset.index = index;
+  const top = add(element, "div", "top");
+  add(top, "b", "", record.name);
+  add(top, "span", "", record.module + (record.kind !== "" ? " · kind " + record.kind : record.name.endsWith("Dto") ? " · dto" : ""));
+  add(top, "i", "", mark(record));
+  const placed = layout(record.fields);
+  record.fields.forEach((field, at) => {
+    const row = add(element, "div", "row" + (field.name.startsWith("_") ? " dim" : ""));
+    row.dataset.field = field.name;
+    add(row, "span", "", field.name);
+    add(row, "span", "", typeText(field.type));
+    add(row, "span", "off", placed.spans[at].start + "–" + placed.spans[at].end);
+    if (!field.name.startsWith("_")) {
+      const linked = model.links.some(link => link.from === record.name && link.field === field.name);
+      add(row, "i", "dot" + (linked ? " on" : field.name.endsWith("_id") ? " id" : "")).dataset.field = field.name;
+    }
+    if (field.doc) add(element, "div", "doc", field.doc);
+    const values = enumsOf(record, field);
+    if (values.length) {
+      const chips = add(element, "div", "chips");
+      values.forEach(value => add(chips, "span", "", value));
+    }
+  });
+  const rest = othersOf(record);
+  if (rest.length) add(element, "div", "others", rest.map(constant => constant.name + " = " + constant.value).join(" · "));
+  const bytes = add(element, "div", "bytes");
+  const width = Math.max(64, placed.end);
+  placed.spans.forEach((span, at) => {
+    if (record.fields[at].name.startsWith("_")) return;
+    const segment = add(bytes, "span");
+    segment.style.left = (span.start / width * 100) + "%";
+    segment.style.width = ((span.end - span.start) / width * 100) + "%";
+    segment.style.background = "hsl(" + hue(record.module) + " 55% " + (at % 2 ? "calc(var(--seg-l) - 10%)" : "var(--seg-l)") + ")";
+  });
+  add(element, "div", "size" + (placed.end > 64 ? " bad" : ""), sizeText(placed.end));
+  return element;
+}
+
+function sizeText(end) {
+  if (end > 64) return end + " bytes, " + (end - 64) + " over 64";
+  if (end < 64) return end + " bytes of fields, align(64) pads the last " + (64 - end);
+  return "64 bytes";
+}
+
+function render() {
+  cards.replaceChildren(...model.records.map(card));
+  canvas.style.transform = "translate(" + view.x + "px," + view.y + "px) scale(" + view.scale + ")";
+  drawLinks();
+}
+
+function shape(tag, attributes) {
+  const element = document.createElementNS(svgNS, tag);
+  Object.entries(attributes).forEach(([name, value]) => element.setAttribute(name, value));
+  return element;
+}
+
+function tip(id, className) {
+  const element = shape("marker", {id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto"});
+  element.append(shape("path", {d: "M0 0L10 5L0 10z", class: className}));
+  return element;
+}
+
+function route(from, row, to) {
+  const y1 = from.record.y + row.offsetTop + row.offsetHeight / 2;
+  const y2 = to.record.y + to.element.children[0].offsetHeight / 2;
+  const a = from.record.x + cardWidth / 2;
+  const b = to.record.x + cardWidth / 2;
+  if (Math.abs(b - a) < cardWidth) {
+    const x1 = from.record.x + cardWidth;
+    const x2 = to.record.x + cardWidth;
+    const out = Math.max(x1, x2) + 24 + Math.min(40, Math.abs(y2 - y1) / 10);
+    return "M" + x1 + " " + y1 + "C" + out + " " + y1 + " " + out + " " + y2 + " " + x2 + " " + y2;
+  }
+  const x1 = from.record.x + (b > a ? cardWidth : 0);
+  const x2 = to.record.x + (b > a ? 0 : cardWidth);
+  const pull = Math.max(40, Math.abs(x2 - x1) / 2) * (b > a ? 1 : -1);
+  return "M" + x1 + " " + y1 + "C" + (x1 + pull) + " " + y1 + " " + (x2 - pull) + " " + y2 + " " + x2 + " " + y2;
+}
+
+function drawLinks() {
+  const boxes = model.records.map((record, index) => ({record, element: cards.children[index]}))
+    .filter(box => box.record.x !== undefined);
+  const byName = new Map(boxes.map(box => [box.record.name, box]));
+  const chosen = selected >= 0 ? model.records[selected].name : null;
+  const left = Math.min(0, ...boxes.map(box => box.record.x)) - 400;
+  const top = Math.min(0, ...boxes.map(box => box.record.y)) - 400;
+  const right = Math.max(0, ...boxes.map(box => box.record.x + cardWidth)) + 400;
+  const bottom = Math.max(0, ...boxes.map(box => box.record.y + box.element.offsetHeight)) + 400;
+  layer.setAttribute("viewBox", left + " " + top + " " + (right - left) + " " + (bottom - top));
+  layer.style.left = left + "px";
+  layer.style.top = top + "px";
+  layer.style.width = (right - left) + "px";
+  layer.style.height = (bottom - top) + "px";
+  const defs = shape("defs", {});
+  defs.append(tip("tip", "tip"), tip("tipOn", "tip on"));
+  layer.replaceChildren(defs, ...model.links.flatMap((link, at) => {
+    const from = byName.get(link.from);
+    const to = byName.get(link.to);
+    const row = from && [...from.element.children].find(child => child.dataset.field === link.field);
+    if (!to || !row) return [];
+    const d = route(from, row, to);
+    const on = at === picked || link.from === chosen || link.to === chosen;
+    return [
+      shape("path", {d, class: "link" + (on ? " on" : "") + (at === picked ? " picked" : ""), "marker-end": on ? "url(#tipOn)" : "url(#tip)"}),
+      shape("path", {d, class: "hit", "data-link": at}),
+    ];
+  }));
+}
+
+function toCanvas(event) {
+  const rect = stage.getBoundingClientRect();
+  return {x: (event.clientX - rect.left - view.x) / view.scale, y: (event.clientY - rect.top - view.y) / view.scale};
+}
+
+function place() {
+  render();
+  const heights = [...cards.children].map(element => element.offsetHeight);
+  const bottoms = new Map();
+  model.records.forEach((record, index) => {
+    if (record.x === undefined) return;
+    const column = modules().indexOf(record.module);
+    bottoms.set(column, Math.max(bottoms.get(column) || 0, record.y + heights[index] + 24));
+  });
+  model.records.forEach((record, index) => {
+    if (record.x !== undefined) return;
+    const column = modules().indexOf(record.module);
+    record.x = column * (cardWidth + 80);
+    record.y = bottoms.get(column) || 0;
+    bottoms.set(column, record.y + heights[index] + 24);
+  });
+  render();
+}
+
+function changed(rebuild) {
+  picked = -1;
+  keep();
+  stateLine.textContent = fileHandle ? "Unsaved changes to " + fileHandle.name : "Unsaved changes";
+  render();
+  if (rebuild) inspect();
+  else sizeLine();
+}
+
+function keep() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(model));
+  } catch (error) {
+    stateLine.textContent = "Not kept in this browser: " + error.message;
+  }
+}
+
+function select(index) {
+  selected = index;
+  render();
+  inspect();
+}
+
+function sizeLine() {
+  const record = model.records[selected];
+  const end = layout(record.fields).end;
+  iSize.textContent = sizeText(end);
+  iSize.className = end > 64 ? "bad" : "";
+  iTitle.textContent = record.name;
+}
+
+function button(parent, text, action) {
+  const element = add(parent, "button", "", text);
+  element.addEventListener("click", action);
+  return element;
+}
+
+function input(parent, value, update) {
+  const element = add(parent, "input");
+  element.value = value;
+  element.spellcheck = false;
+  element.addEventListener("input", () => { update(element.value); changed(false); });
+  return element;
+}
+
+function fieldRow(record, field, at) {
+  const holder = document.createElement("div");
+  const row = add(holder, "div", "frow");
+  input(row, field.name, value => {
+    model.links.forEach(link => { if (link.from === record.name && link.field === field.name) link.field = value; });
+    field.name = value;
+    iLinks.replaceChildren(...linkRows(record));
+  });
+  const base = add(row, "select");
+  const options = bases.includes(field.type.base) ? bases : bases.concat(field.type.base);
+  options.forEach(option => { add(base, "option", "", option).value = option; });
+  base.value = field.type.base;
+  base.addEventListener("change", () => { field.type.base = base.value; changed(false); });
+  const length = add(row, "input");
+  length.type = "number";
+  length.min = "0";
+  length.title = "0 is one value, N is [type; N]";
+  length.value = field.type.len;
+  length.addEventListener("input", () => {
+    field.type.len = Number.isFinite(length.valueAsNumber) ? Math.max(0, Math.floor(length.valueAsNumber)) : 0;
+    changed(false);
+  });
+  const visibility = add(row, "label", "pub");
+  const check = add(visibility, "input");
+  check.type = "checkbox";
+  check.checked = field.pub;
+  check.addEventListener("change", () => { field.pub = check.checked; changed(false); });
+  visibility.append("pub");
+  button(row, "↑", () => move(record.fields, at, -1));
+  button(row, "↓", () => move(record.fields, at, 1));
+  button(row, "✕", () => {
+    model.links = model.links.filter(link => link.from !== record.name || link.field !== field.name);
+    record.fields.splice(at, 1);
+    changed(true);
+  });
+  const note = input(holder, field.doc, value => { field.doc = value; });
+  note.className = "fdoc";
+  note.placeholder = "doc comment";
+  return holder;
+}
+
+function constRow(record, constant, at) {
+  const row = document.createElement("div");
+  row.className = "crow";
+  input(row, constant.name, value => { constant.name = value; });
+  input(row, constant.type, value => { constant.type = value; });
+  input(row, constant.value, value => { constant.value = value; });
+  button(row, "✕", () => { record.consts.splice(at, 1); changed(true); });
+  return row;
+}
+
+function move(list, at, step) {
+  const to = at + step;
+  if (to < 0 || to >= list.length) return;
+  const item = list.splice(at, 1)[0];
+  list.splice(to, 0, item);
+  changed(true);
+}
+
+function inspect() {
+  if (selected < 0 || selected >= model.records.length) {
+    selected = -1;
+    side.classList.remove("open");
+    return;
+  }
+  side.classList.add("open");
+  const record = model.records[selected];
+  iName.value = record.name;
+  iModule.value = record.module;
+  iKind.value = record.kind;
+  sizeLine();
+  iFields.replaceChildren(...record.fields.map((field, at) => fieldRow(record, field, at)));
+  iConsts.replaceChildren(...record.consts.map((constant, at) => constRow(record, constant, at)));
+  iLinks.replaceChildren(...linkRows(record));
+}
+
+function linkRows(record) {
+  const names = model.records.map(other => other.name);
+  const fields = record.fields.map(field => field.name).filter(name => !name.startsWith("_"));
+  return model.links.flatMap((link, at) => {
+    if (link.from !== record.name && link.to !== record.name) return [];
+    const row = document.createElement("div");
+    if (link.from === record.name) {
+      row.className = "lrow";
+      choice(row, fields, link.field, value => { link.field = value; });
+      add(row, "span", "", "→");
+      choice(row, names, link.to, value => { link.to = value; });
+    } else {
+      row.className = "lrow in";
+      add(row, "span", "", "← " + link.from + "." + link.field);
+    }
+    button(row, "✕", () => { model.links.splice(at, 1); changed(true); });
+    return [row];
+  });
+}
+
+function choice(parent, options, value, update) {
+  const element = add(parent, "select");
+  (options.includes(value) ? options : options.concat(value)).forEach(option => { add(element, "option", "", option).value = option; });
+  element.value = value;
+  element.addEventListener("change", () => { update(element.value); changed(true); });
+  return element;
+}
+
+function connect(from, field, to) {
+  if (!model.links.some(link => link.from === from && link.field === field && link.to === to)) model.links.push({from, field, to});
+  changed(true);
+  stateLine.textContent = from + "." + field + " → " + to;
+}
+
+iName.addEventListener("input", () => {
+  const record = model.records[selected];
+  model.links.forEach(link => {
+    if (link.from === record.name) link.from = iName.value;
+    if (link.to === record.name) link.to = iName.value;
+  });
+  record.name = iName.value;
+  changed(false);
+  iLinks.replaceChildren(...linkRows(record));
+});
+iModule.addEventListener("input", () => { model.records[selected].module = iModule.value; changed(false); });
+iKind.addEventListener("input", () => { model.records[selected].kind = iKind.value; changed(false); });
+
+document.getElementById("aField").addEventListener("click", () => {
+  model.records[selected].fields.push({name: "new_field", pub: true, type: {base: "u64", len: 0}, doc: ""});
+  changed(true);
+});
+
+document.getElementById("aPad").addEventListener("click", () => {
+  const record = model.records[selected];
+  const rest = record.fields.filter(field => field.name !== "_pad");
+  const short = 64 - layout(rest).end;
+  record.fields = short > 0 ? rest.concat({name: "_pad", pub: false, type: {base: "u8", len: short}, doc: ""}) : rest;
+  changed(true);
+});
+
+document.getElementById("aConst").addEventListener("click", () => {
+  model.records[selected].consts.push({name: "NEW_CONST", type: "u8", value: "0"});
+  changed(true);
+});
+
+document.getElementById("aLink").addEventListener("click", () => {
+  const record = model.records[selected];
+  const fields = record.fields.map(field => field.name).filter(name => !name.startsWith("_"));
+  const row = add(iLinks, "div", "lrow");
+  const field = add(row, "select");
+  fields.forEach(name => { add(field, "option", "", name).value = name; });
+  field.value = fields.find(name => name.endsWith("_id") && !model.links.some(link => link.from === record.name && link.field === name)) || fields[0];
+  add(row, "span", "", "→");
+  const to = add(row, "select");
+  add(to, "option", "", "choose a record").value = "";
+  model.records.forEach(other => { add(to, "option", "", other.name).value = other.name; });
+  to.addEventListener("change", () => { if (to.value) connect(record.name, field.value, to.value); });
+  button(row, "✕", () => row.remove());
+});
+
+document.getElementById("aDelete").addEventListener("click", () => {
+  const record = model.records[selected];
+  if (!confirm("Delete " + record.name + "?")) return;
+  model.links = model.links.filter(link => link.from !== record.name && link.to !== record.name);
+  model.records.splice(selected, 1);
+  selected = -1;
+  changed(true);
+});
+
+document.getElementById("aClose").addEventListener("click", () => select(-1));
+
+document.getElementById("bNew").addEventListener("click", () => {
+  const module = selected >= 0 ? model.records[selected].module : modules()[0];
+  const rect = stage.getBoundingClientRect();
+  model.records.push({
+    module,
+    name: module.charAt(0).toUpperCase() + module.slice(1) + "ListNew",
+    kind: String(Math.max(0, ...model.records.map(record => Number(record.kind) || 0)) + 1),
+    fields: [
+      {name: "id", pub: true, type: {base: "u64", len: 0}, doc: ""},
+      {name: "kind", pub: true, type: {base: "u16", len: 0}, doc: ""},
+      {name: "_header_pad", pub: false, type: {base: "u8", len: 6}, doc: ""},
+      {name: "_pad", pub: false, type: {base: "u8", len: 48}, doc: ""},
+    ],
+    consts: [],
+    x: Math.round((rect.width / 2 - view.x) / view.scale - cardWidth / 2),
+    y: Math.round((rect.height / 3 - view.y) / view.scale),
+  });
+  selected = model.records.length - 1;
+  changed(true);
+});
+
+function fileTypes() {
+  return [{description: "db.rs models", accept: {"application/json": [".json"]}}];
+}
+
+async function save(pick) {
+  const text = JSON.stringify(model, null, 1);
+  if (!window.showSaveFilePicker) {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([text], {type: "application/json"}));
+    link.download = "db-models.json";
+    link.click();
+    URL.revokeObjectURL(link.href);
+    stateLine.textContent = "Downloaded db-models.json";
+    return;
+  }
+  try {
+    if (pick || !fileHandle) fileHandle = await showSaveFilePicker({suggestedName: "db-models.json", types: fileTypes()});
+    const writable = await fileHandle.createWritable();
+    await writable.write(text);
+    await writable.close();
+    stateLine.textContent = "Saved to " + fileHandle.name;
+  } catch (error) {
+    if (error.name !== "AbortError") stateLine.textContent = "Not saved: " + error.message;
+  }
+}
+
+function usable(value) {
+  return value && Array.isArray(value.records) && value.records.every(record =>
+    typeof record.name === "string" && typeof record.module === "string" &&
+    Array.isArray(record.fields) && Array.isArray(record.consts));
+}
+
+function load(value, from) {
+  if (!usable(value)) {
+    stateLine.textContent = "Not a db.rs models file: " + from;
+    return;
+  }
+  model = value;
+  if (!Array.isArray(model.links)) model.links = infer(model.records);
+  selected = -1;
+  picked = -1;
+  keep();
+  place();
+  inspect();
+  stateLine.textContent = "Opened " + from;
+}
+
+async function open() {
+  if (!window.showOpenFilePicker) {
+    fileInput.click();
+    return;
+  }
+  try {
+    const picked = await showOpenFilePicker({types: fileTypes()});
+    const file = await picked[0].getFile();
+    const value = JSON.parse(await file.text());
+    fileHandle = picked[0];
+    load(value, file.name);
+  } catch (error) {
+    if (error.name !== "AbortError") stateLine.textContent = "Not opened: " + error.message;
+  }
+}
+
+fileInput.addEventListener("change", async () => {
+  const file = fileInput.files[0];
+  if (!file) return;
+  try {
+    load(JSON.parse(await file.text()), file.name);
+  } catch (error) {
+    stateLine.textContent = "Not opened: " + error.message;
+  }
+  fileInput.value = "";
+});
+
+document.getElementById("bSave").addEventListener("click", () => save(false));
+document.getElementById("bSaveAs").addEventListener("click", () => save(true));
+document.getElementById("bOpen").addEventListener("click", open);
+
+document.getElementById("bReset").addEventListener("click", () => {
+  if (!confirm("Start again from db.rs as of " + snapshot.taken + "? Your edits here are replaced.")) return;
+  const positions = new Map(model.records.map(record => [record.name, record]));
+  const fresh = copy(snapshot);
+  fresh.records.forEach(record => {
+    const before = positions.get(record.name);
+    if (before && before.x !== undefined) {
+      record.x = before.x;
+      record.y = before.y;
+    }
+  });
+  fresh.links = infer(fresh.records);
+  model = fresh;
+  selected = -1;
+  picked = -1;
+  keep();
+  place();
+  inspect();
+  stateLine.textContent = "Reset to db.rs as of " + snapshot.taken;
+});
+
+function zoomAt(factor, px, py) {
+  const scale = Math.min(3, Math.max(0.1, view.scale * factor));
+  view.x = px - (px - view.x) * scale / view.scale;
+  view.y = py - (py - view.y) * scale / view.scale;
+  view.scale = scale;
+  render();
+}
+
+function fit() {
+  const heights = [...cards.children].map(element => element.offsetHeight);
+  if (!heights.length) return;
+  const left = Math.min(...model.records.map(record => record.x));
+  const top = Math.min(...model.records.map(record => record.y));
+  const right = Math.max(...model.records.map(record => record.x + cardWidth));
+  const bottom = Math.max(...model.records.map((record, index) => record.y + heights[index]));
+  const rect = stage.getBoundingClientRect();
+  view.scale = Math.max(0.1, Math.min(1.5, (rect.width - 40) / (right - left), (rect.height - 40) / (bottom - top)));
+  view.x = 20 - left * view.scale;
+  view.y = 20 - top * view.scale;
+  render();
+}
+
+document.getElementById("zIn").addEventListener("click", () => {
+  const rect = stage.getBoundingClientRect();
+  zoomAt(1.2, rect.width / 2, rect.height / 2);
+});
+document.getElementById("zOut").addEventListener("click", () => {
+  const rect = stage.getBoundingClientRect();
+  zoomAt(1 / 1.2, rect.width / 2, rect.height / 2);
+});
+document.getElementById("zFit").addEventListener("click", fit);
+
+stage.addEventListener("wheel", event => {
+  event.preventDefault();
+  const rect = stage.getBoundingClientRect();
+  zoomAt(Math.exp(-event.deltaY * 0.0015), event.clientX - rect.left, event.clientY - rect.top);
+}, {passive: false});
+
+stage.addEventListener("pointerdown", event => {
+  if (event.button !== 0) return;
+  const hit = event.target.closest(".hit");
+  if (hit) {
+    picked = Number(hit.getAttribute("data-link"));
+    const link = model.links[picked];
+    drawLinks();
+    stateLine.textContent = link.from + "." + link.field + " → " + link.to + ". Delete or Backspace removes it.";
+    return;
+  }
+  picked = -1;
+  const element = event.target.closest(".rec");
+  if (element) {
+    const index = Number(element.dataset.index);
+    const dot = event.target.closest(".dot");
+    const onTop = event.target.closest(".top") !== null;
+    select(index);
+    if (dot) {
+      const point = toCanvas(event);
+      drag = {kind: "link", from: model.records[index].name, field: dot.dataset.field, x: point.x, y: point.y, line: shape("path", {class: "draft"}), moved: false};
+      layer.append(drag.line);
+    } else if (onTop) {
+      const record = model.records[index];
+      drag = {kind: "move", index, x: event.clientX, y: event.clientY, rx: record.x, ry: record.y, moved: false};
+    } else {
+      return;
+    }
+  } else {
+    drawLinks();
+    drag = {kind: "pan", x: event.clientX, y: event.clientY, vx: view.x, vy: view.y};
+    stage.classList.add("drag");
+  }
+  stage.setPointerCapture(event.pointerId);
+});
+
+stage.addEventListener("pointermove", event => {
+  if (!drag) return;
+  if (drag.kind === "pan") {
+    view.x = drag.vx + event.clientX - drag.x;
+    view.y = drag.vy + event.clientY - drag.y;
+    canvas.style.transform = "translate(" + view.x + "px," + view.y + "px) scale(" + view.scale + ")";
+    return;
+  }
+  if (drag.kind === "link") {
+    const point = toCanvas(event);
+    drag.line.setAttribute("d", "M" + drag.x + " " + drag.y + "L" + point.x + " " + point.y);
+    drag.moved = true;
+    return;
+  }
+  const record = model.records[drag.index];
+  record.x = Math.round(drag.rx + (event.clientX - drag.x) / view.scale);
+  record.y = Math.round(drag.ry + (event.clientY - drag.y) / view.scale);
+  const element = cards.children[drag.index];
+  element.style.left = record.x + "px";
+  element.style.top = record.y + "px";
+  drag.moved = true;
+  drawLinks();
+});
+
+function endDrag() {
+  if (drag && drag.kind === "move" && drag.moved) keep();
+  if (drag && drag.kind === "link") drawLinks();
+  drag = null;
+  stage.classList.remove("drag");
+}
+
+stage.addEventListener("pointerup", event => {
+  const linking = drag && drag.kind === "link" && drag.moved ? drag : null;
+  endDrag();
+  if (!linking) return;
+  const under = document.elementFromPoint(event.clientX, event.clientY);
+  const element = under && under.closest(".rec");
+  if (element) connect(linking.from, linking.field, model.records[Number(element.dataset.index)].name);
+});
+stage.addEventListener("pointercancel", endDrag);
+
+document.addEventListener("keydown", event => {
+  if ((event.metaKey || event.ctrlKey) && event.key === "s") {
+    event.preventDefault();
+    save(event.shiftKey);
+  }
+  if ((event.key === "Delete" || event.key === "Backspace") && picked >= 0 && !["INPUT", "SELECT", "TEXTAREA"].includes(event.target.tagName)) {
+    event.preventDefault();
+    model.links.splice(picked, 1);
+    changed(true);
+  }
+  if (event.key === "Escape") {
+    picked = -1;
+    select(-1);
+  }
+});
+
+function start() {
+  let kept = null;
+  let note = "";
+  try {
+    const text = localStorage.getItem(storageKey);
+    if (text) kept = JSON.parse(text);
+  } catch (error) {
+    note = "Could not read what this browser kept: " + error.message;
+  }
+  model = usable(kept) ? kept : copy(snapshot);
+  if (!Array.isArray(model.links)) model.links = infer(model.records);
+  document.getElementById("rule").textContent =
+    "Every card is a struct in " + snapshot.source + ", read on " + snapshot.taken + ". " +
+    "Drag a card by its title, click it to edit. A line is a relationship: drag from a field's dot onto a card to add one, click a line and press Delete to remove it. " +
+    "Offsets come from the field types. Every struct is align(64), so a card turns red only when its fields pass 64 bytes. " +
+    "Save writes a .json file, and your edits are also kept in this browser. Nothing here writes db.rs.";
+  if (note) stateLine.textContent = note;
+  else if (!usable(kept)) stateLine.textContent = "db.rs as of " + snapshot.taken;
+  else if (kept.taken === snapshot.taken) stateLine.textContent = "Your edits, kept in this browser";
+  else stateLine.textContent = "Your edits, kept in this browser, began from db.rs as of " + kept.taken + ". Reset to db.rs loads " + snapshot.taken;
+  place();
+  const rect = stage.getBoundingClientRect();
+  const wide = modules().length * (cardWidth + 80);
+  view.scale = Math.max(0.7, Math.min(1, (rect.width - 40) / wide));
+  view.x = 20;
+  view.y = 20;
+  render();
+}
+
+start();
+</script>
+</body>
+</html>

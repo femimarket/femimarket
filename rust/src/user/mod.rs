@@ -7,5 +7,4 @@ pub mod list_meta;
 pub mod list_org;
 pub mod list_org_link;
 pub mod list_personal;
-pub mod route;
 pub mod middleware;

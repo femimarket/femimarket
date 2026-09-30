@@ -1,8 +1,5 @@
 package market.femi.services
 
-import io.ktor.client.request.forms.InputProvider
-import io.ktor.client.request.forms.formData
-import io.ktor.client.request.forms.submitFormWithBinaryData
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.patch
@@ -11,111 +8,17 @@ import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
-import io.ktor.http.Headers
-import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
-import io.ktor.utils.io.core.ByteReadPacket
 import market.femi.models.MusicListAnnotationRef
-import market.femi.models.MusicListAssetLinkRef
-import market.femi.models.MusicListAssetRef
 import market.femi.models.MusicListGenreRef
 import market.femi.models.MusicListLineRef
-import market.femi.models.MusicListLyricsRef
+import market.femi.models.MusicListPartRef
 import market.femi.models.writeLongLe
 import market.femi.models.writeText
 
 interface MusicService {
-    object ListAsset {
-        const val OPS_ID_EQ: ULong = 0x1uL
-        const val OPS_ID_GT: ULong = 0x2uL
-        const val OPS_ID_GTE: ULong = 0x3uL
-        const val OPS_ID_LT: ULong = 0x4uL
-        const val OPS_ID_LTE: ULong = 0x5uL
-        const val OPS_USER_ID_EQ: ULong = 0x8uL
-        const val OPS_USER_ID_GT: ULong = 0x10uL
-        const val OPS_USER_ID_GTE: ULong = 0x18uL
-        const val OPS_USER_ID_LT: ULong = 0x20uL
-        const val OPS_USER_ID_LTE: ULong = 0x28uL
-        const val OPS_ASSET_TYPE_EQ: ULong = 0x40uL
-        const val OPS_ASSET_TYPE_GT: ULong = 0x80uL
-        const val OPS_ASSET_TYPE_GTE: ULong = 0xC0uL
-        const val OPS_ASSET_TYPE_LT: ULong = 0x100uL
-        const val OPS_ASSET_TYPE_LTE: ULong = 0x140uL
-        const val OPS_NAME_EQ: ULong = 0x200uL
-        const val OPS_NAME_STARTS_WITH: ULong = 0xC00uL
-        const val OPS_NAME_CONTAINS: ULong = 0xE00uL
-    }
-    suspend fun listAsset(
-        id: Long = 0,
-        userId: Long = 0,
-        assetType: UByte = 0u,
-        name: String = "",
-        ops: ULong = 0uL,
-    ): MusicListAssetRef
-    suspend fun createListAsset(
-        name: String,
-        bytes: ByteArray,
-    ): MusicListAssetRef
-    suspend fun updateListAsset(
-        id: Long,
-        userId: Long,
-        assetType: UByte,
-        name: String,
-    )
-    suspend fun patchListAssetUserId(
-        id: Long,
-        userId: Long,
-    )
-    suspend fun patchListAssetAssetType(
-        id: Long,
-        assetType: UByte,
-    )
-    suspend fun patchListAssetName(
-        id: Long,
-        name: String,
-    )
-    object ListAssetLink {
-        const val OPS_ID_EQ: ULong = 0x1uL
-        const val OPS_ID_GT: ULong = 0x2uL
-        const val OPS_ID_GTE: ULong = 0x3uL
-        const val OPS_ID_LT: ULong = 0x4uL
-        const val OPS_ID_LTE: ULong = 0x5uL
-        const val OPS_A_ID_EQ: ULong = 0x8uL
-        const val OPS_A_ID_GT: ULong = 0x10uL
-        const val OPS_A_ID_GTE: ULong = 0x18uL
-        const val OPS_A_ID_LT: ULong = 0x20uL
-        const val OPS_A_ID_LTE: ULong = 0x28uL
-        const val OPS_B_ID_EQ: ULong = 0x40uL
-        const val OPS_B_ID_GT: ULong = 0x80uL
-        const val OPS_B_ID_GTE: ULong = 0xC0uL
-        const val OPS_B_ID_LT: ULong = 0x100uL
-        const val OPS_B_ID_LTE: ULong = 0x140uL
-    }
-    suspend fun listAssetLink(
-        id: Long = 0,
-        aId: Long = 0,
-        bId: Long = 0,
-        ops: ULong = 0uL,
-    ): MusicListAssetLinkRef
-    suspend fun createListAssetLink(
-        aId: Long,
-        bId: Long,
-    ): MusicListAssetLinkRef
-    suspend fun updateListAssetLink(
-        id: Long,
-        aId: Long,
-        bId: Long,
-    )
-    suspend fun patchListAssetLinkAId(
-        id: Long,
-        aId: Long,
-    )
-    suspend fun patchListAssetLinkBId(
-        id: Long,
-        bId: Long,
-    )
-    object ListLyrics {
+    object ListLine {
         const val OPS_ID_EQ: ULong = 0x1uL
         const val OPS_ID_GT: ULong = 0x2uL
         const val OPS_ID_GTE: ULong = 0x3uL
@@ -126,96 +29,98 @@ interface MusicService {
         const val OPS_ASSET_ID_GTE: ULong = 0x18uL
         const val OPS_ASSET_ID_LT: ULong = 0x20uL
         const val OPS_ASSET_ID_LTE: ULong = 0x28uL
-        const val OPS_LYRICS_ID_EQ: ULong = 0x40uL
-        const val OPS_LYRICS_ID_GT: ULong = 0x80uL
-        const val OPS_LYRICS_ID_GTE: ULong = 0xC0uL
-        const val OPS_LYRICS_ID_LT: ULong = 0x100uL
-        const val OPS_LYRICS_ID_LTE: ULong = 0x140uL
     }
-    suspend fun listLyrics(
+    suspend fun listLine(
         id: Long = 0,
         assetId: Long = 0,
-        lyricsId: Long = 0,
         ops: ULong = 0uL,
-    ): MusicListLyricsRef
-    suspend fun createListLyrics(
+    ): MusicListLineRef
+    suspend fun createListLine(
         assetId: Long,
-        lyricsId: Long,
-    ): MusicListLyricsRef
-    suspend fun updateListLyrics(
-        id: Long,
-        assetId: Long,
-        lyricsId: Long,
-    )
-    suspend fun patchListLyricsAssetId(
+    ): MusicListLineRef
+    suspend fun updateListLine(
         id: Long,
         assetId: Long,
     )
-    suspend fun patchListLyricsLyricsId(
+    suspend fun patchListLineAssetId(
         id: Long,
-        lyricsId: Long,
+        assetId: Long,
     )
-    object ListLine {
+    object ListPart {
         const val OPS_ID_EQ: ULong = 0x1uL
         const val OPS_ID_GT: ULong = 0x2uL
         const val OPS_ID_GTE: ULong = 0x3uL
         const val OPS_ID_LT: ULong = 0x4uL
         const val OPS_ID_LTE: ULong = 0x5uL
-        const val OPS_LYRICS_ID_EQ: ULong = 0x8uL
-        const val OPS_LYRICS_ID_GT: ULong = 0x10uL
-        const val OPS_LYRICS_ID_GTE: ULong = 0x18uL
-        const val OPS_LYRICS_ID_LT: ULong = 0x20uL
-        const val OPS_LYRICS_ID_LTE: ULong = 0x28uL
-        const val OPS_TEXT_EQ: ULong = 0x40uL
-        const val OPS_TEXT_STARTS_WITH: ULong = 0x180uL
-        const val OPS_TEXT_CONTAINS: ULong = 0x1C0uL
-        const val OPS_FROM_ID_EQ: ULong = 0x200uL
-        const val OPS_FROM_ID_GT: ULong = 0x400uL
-        const val OPS_FROM_ID_GTE: ULong = 0x600uL
-        const val OPS_FROM_ID_LT: ULong = 0x800uL
-        const val OPS_FROM_ID_LTE: ULong = 0xA00uL
-        const val OPS_SORT_EQ: ULong = 0x1000uL
-        const val OPS_SORT_GT: ULong = 0x2000uL
-        const val OPS_SORT_GTE: ULong = 0x3000uL
-        const val OPS_SORT_LT: ULong = 0x4000uL
-        const val OPS_SORT_LTE: ULong = 0x5000uL
+        const val OPS_LINE_ID_EQ: ULong = 0x8uL
+        const val OPS_LINE_ID_GT: ULong = 0x10uL
+        const val OPS_LINE_ID_GTE: ULong = 0x18uL
+        const val OPS_LINE_ID_LT: ULong = 0x20uL
+        const val OPS_LINE_ID_LTE: ULong = 0x28uL
+        const val OPS_WORD_ID_EQ: ULong = 0x40uL
+        const val OPS_WORD_ID_GT: ULong = 0x80uL
+        const val OPS_WORD_ID_GTE: ULong = 0xC0uL
+        const val OPS_WORD_ID_LT: ULong = 0x100uL
+        const val OPS_WORD_ID_LTE: ULong = 0x140uL
+        const val OPS_SORT_EQ: ULong = 0x200uL
+        const val OPS_SORT_GT: ULong = 0x400uL
+        const val OPS_SORT_GTE: ULong = 0x600uL
+        const val OPS_SORT_LT: ULong = 0x800uL
+        const val OPS_SORT_LTE: ULong = 0xA00uL
+        const val OPS_START_EQ: ULong = 0x1000uL
+        const val OPS_START_GT: ULong = 0x2000uL
+        const val OPS_START_GTE: ULong = 0x3000uL
+        const val OPS_START_LT: ULong = 0x4000uL
+        const val OPS_START_LTE: ULong = 0x5000uL
+        const val OPS_END_EQ: ULong = 0x8000uL
+        const val OPS_END_GT: ULong = 0x10000uL
+        const val OPS_END_GTE: ULong = 0x18000uL
+        const val OPS_END_LT: ULong = 0x20000uL
+        const val OPS_END_LTE: ULong = 0x28000uL
     }
-    suspend fun listLine(
+    suspend fun listPart(
         id: Long = 0,
-        lyricsId: Long = 0,
-        text: String = "",
-        fromId: Long = 0,
+        lineId: Long = 0,
+        wordId: Long = 0,
         sort: ULong = 0uL,
+        start: Double = 0.0,
+        end: Double = 0.0,
         ops: ULong = 0uL,
-    ): MusicListLineRef
-    suspend fun createListLine(
-        lyricsId: Long,
-        text: String,
-        fromId: Long,
+    ): MusicListPartRef
+    suspend fun createListPart(
+        lineId: Long,
+        wordId: Long,
         sort: ULong,
-    ): MusicListLineRef
-    suspend fun updateListLine(
+        start: Double,
+        end: Double,
+    ): MusicListPartRef
+    suspend fun updateListPart(
         id: Long,
-        lyricsId: Long,
-        text: String,
-        fromId: Long,
+        lineId: Long,
+        wordId: Long,
         sort: ULong,
+        start: Double,
+        end: Double,
     )
-    suspend fun patchListLineLyricsId(
+    suspend fun patchListPartLineId(
         id: Long,
-        lyricsId: Long,
+        lineId: Long,
     )
-    suspend fun patchListLineText(
+    suspend fun patchListPartWordId(
         id: Long,
-        text: String,
+        wordId: Long,
     )
-    suspend fun patchListLineFromId(
-        id: Long,
-        fromId: Long,
-    )
-    suspend fun patchListLineSort(
+    suspend fun patchListPartSort(
         id: Long,
         sort: ULong,
+    )
+    suspend fun patchListPartStart(
+        id: Long,
+        start: Double,
+    )
+    suspend fun patchListPartEnd(
+        id: Long,
+        end: Double,
     )
     object ListAnnotation {
         const val OPS_ID_EQ: ULong = 0x1uL
@@ -304,320 +209,14 @@ class RealMusicService(
     private val url: String = "${kv.apiUrl}/api/music",
 ) : MusicService {
 
-    override suspend fun listAsset(
-        id: Long,
-        userId: Long,
-        assetType: UByte,
-        name: String,
-        ops: ULong,
-    ): MusicListAssetRef {
-        val filter = ByteArray(64)
-        filter.writeLongLe(0, id)
-        filter.writeLongLe(16, userId)
-        filter[24] = assetType.toByte()
-        filter.writeText(25, 16, name)
-        filter.writeLongLe(8, ops.toLong())
-        val response = http.client.get("$url/list-asset") {
-            header("filter", filter.toHexString())
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[listAsset] ${response.status}" }
-            error("[listAsset] ${response.status}")
-        }
-        return MusicListAssetRef(response.readRawBytes())
-    }
-
-    override suspend fun createListAsset(
-        name: String,
-        bytes: ByteArray,
-    ): MusicListAssetRef {
-        val response = http.client.submitFormWithBinaryData(
-            url = "$url/list-asset",
-            formData = formData {
-                append(
-                    "file",
-                    InputProvider(bytes.size.toLong()) { ByteReadPacket(bytes) },
-                    Headers.build { append(HttpHeaders.ContentDisposition, "filename=\"$name\"") },
-                )
-            },
-        )
-        if (!response.status.isSuccess()) {
-            log.e { "[createListAsset] ${response.status}" }
-            error("[createListAsset] ${response.status}")
-        }
-        return MusicListAssetRef(response.readRawBytes())
-    }
-
-    override suspend fun updateListAsset(
-        id: Long,
-        userId: Long,
-        assetType: UByte,
-        name: String,
-    ) {
-        val body = ByteArray(64)
-        body.writeLongLe(0, id)
-        body.writeLongLe(16, userId)
-        body[24] = assetType.toByte()
-        body.writeText(25, 16, name)
-        val response = http.client.put("$url/list-asset") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(body)
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[updateListAsset] ${response.status}" }
-            error("[updateListAsset] ${response.status}")
-        }
-    }
-
-    override suspend fun patchListAssetUserId(
-        id: Long,
-        userId: Long,
-    ) {
-        val body = ByteArray(16)
-        body.writeLongLe(0, id)
-        body.writeLongLe(8, userId)
-        val response = http.client.patch("$url/list-asset/user-id") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(body)
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[patchListAssetUserId] ${response.status}" }
-            error("[patchListAssetUserId] ${response.status}")
-        }
-    }
-
-    override suspend fun patchListAssetAssetType(
-        id: Long,
-        assetType: UByte,
-    ) {
-        val body = ByteArray(9)
-        body.writeLongLe(0, id)
-        body[8] = assetType.toByte()
-        val response = http.client.patch("$url/list-asset/asset-type") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(body)
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[patchListAssetAssetType] ${response.status}" }
-            error("[patchListAssetAssetType] ${response.status}")
-        }
-    }
-
-    override suspend fun patchListAssetName(
-        id: Long,
-        name: String,
-    ) {
-        val body = ByteArray(24)
-        body.writeLongLe(0, id)
-        body.writeText(8, 16, name)
-        val response = http.client.patch("$url/list-asset/name") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(body)
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[patchListAssetName] ${response.status}" }
-            error("[patchListAssetName] ${response.status}")
-        }
-    }
-
-    override suspend fun listAssetLink(
-        id: Long,
-        aId: Long,
-        bId: Long,
-        ops: ULong,
-    ): MusicListAssetLinkRef {
-        val filter = ByteArray(64)
-        filter.writeLongLe(0, id)
-        filter.writeLongLe(16, aId)
-        filter.writeLongLe(24, bId)
-        filter.writeLongLe(8, ops.toLong())
-        val response = http.client.get("$url/list-asset-link") {
-            header("filter", filter.toHexString())
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[listAssetLink] ${response.status}" }
-            error("[listAssetLink] ${response.status}")
-        }
-        return MusicListAssetLinkRef(response.readRawBytes())
-    }
-
-    override suspend fun createListAssetLink(
-        aId: Long,
-        bId: Long,
-    ): MusicListAssetLinkRef {
-        val body = ByteArray(64)
-        body.writeLongLe(16, aId)
-        body.writeLongLe(24, bId)
-        val response = http.client.post("$url/list-asset-link") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(body)
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[createListAssetLink] ${response.status}" }
-            error("[createListAssetLink] ${response.status}")
-        }
-        return MusicListAssetLinkRef(response.readRawBytes())
-    }
-
-    override suspend fun updateListAssetLink(
-        id: Long,
-        aId: Long,
-        bId: Long,
-    ) {
-        val body = ByteArray(64)
-        body.writeLongLe(0, id)
-        body.writeLongLe(16, aId)
-        body.writeLongLe(24, bId)
-        val response = http.client.put("$url/list-asset-link") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(body)
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[updateListAssetLink] ${response.status}" }
-            error("[updateListAssetLink] ${response.status}")
-        }
-    }
-
-    override suspend fun patchListAssetLinkAId(
-        id: Long,
-        aId: Long,
-    ) {
-        val body = ByteArray(16)
-        body.writeLongLe(0, id)
-        body.writeLongLe(8, aId)
-        val response = http.client.patch("$url/list-asset-link/a-id") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(body)
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[patchListAssetLinkAId] ${response.status}" }
-            error("[patchListAssetLinkAId] ${response.status}")
-        }
-    }
-
-    override suspend fun patchListAssetLinkBId(
-        id: Long,
-        bId: Long,
-    ) {
-        val body = ByteArray(16)
-        body.writeLongLe(0, id)
-        body.writeLongLe(8, bId)
-        val response = http.client.patch("$url/list-asset-link/b-id") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(body)
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[patchListAssetLinkBId] ${response.status}" }
-            error("[patchListAssetLinkBId] ${response.status}")
-        }
-    }
-
-    override suspend fun listLyrics(
-        id: Long,
-        assetId: Long,
-        lyricsId: Long,
-        ops: ULong,
-    ): MusicListLyricsRef {
-        val filter = ByteArray(64)
-        filter.writeLongLe(0, id)
-        filter.writeLongLe(16, assetId)
-        filter.writeLongLe(24, lyricsId)
-        filter.writeLongLe(8, ops.toLong())
-        val response = http.client.get("$url/list-lyrics") {
-            header("filter", filter.toHexString())
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[listLyrics] ${response.status}" }
-            error("[listLyrics] ${response.status}")
-        }
-        return MusicListLyricsRef(response.readRawBytes())
-    }
-
-    override suspend fun createListLyrics(
-        assetId: Long,
-        lyricsId: Long,
-    ): MusicListLyricsRef {
-        val body = ByteArray(64)
-        body.writeLongLe(16, assetId)
-        body.writeLongLe(24, lyricsId)
-        val response = http.client.post("$url/list-lyrics") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(body)
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[createListLyrics] ${response.status}" }
-            error("[createListLyrics] ${response.status}")
-        }
-        return MusicListLyricsRef(response.readRawBytes())
-    }
-
-    override suspend fun updateListLyrics(
-        id: Long,
-        assetId: Long,
-        lyricsId: Long,
-    ) {
-        val body = ByteArray(64)
-        body.writeLongLe(0, id)
-        body.writeLongLe(16, assetId)
-        body.writeLongLe(24, lyricsId)
-        val response = http.client.put("$url/list-lyrics") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(body)
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[updateListLyrics] ${response.status}" }
-            error("[updateListLyrics] ${response.status}")
-        }
-    }
-
-    override suspend fun patchListLyricsAssetId(
-        id: Long,
-        assetId: Long,
-    ) {
-        val body = ByteArray(16)
-        body.writeLongLe(0, id)
-        body.writeLongLe(8, assetId)
-        val response = http.client.patch("$url/list-lyrics/asset-id") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(body)
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[patchListLyricsAssetId] ${response.status}" }
-            error("[patchListLyricsAssetId] ${response.status}")
-        }
-    }
-
-    override suspend fun patchListLyricsLyricsId(
-        id: Long,
-        lyricsId: Long,
-    ) {
-        val body = ByteArray(16)
-        body.writeLongLe(0, id)
-        body.writeLongLe(8, lyricsId)
-        val response = http.client.patch("$url/list-lyrics/lyrics-id") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(body)
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[patchListLyricsLyricsId] ${response.status}" }
-            error("[patchListLyricsLyricsId] ${response.status}")
-        }
-    }
-
     override suspend fun listLine(
         id: Long,
-        lyricsId: Long,
-        text: String,
-        fromId: Long,
-        sort: ULong,
+        assetId: Long,
         ops: ULong,
     ): MusicListLineRef {
         val filter = ByteArray(64)
         filter.writeLongLe(0, id)
-        filter.writeLongLe(16, lyricsId)
-        filter.writeText(24, 16, text)
-        filter.writeLongLe(40, fromId)
-        filter.writeLongLe(48, sort.toLong())
+        filter.writeLongLe(16, assetId)
         filter.writeLongLe(8, ops.toLong())
         val response = http.client.get("$url/list-line") {
             header("filter", filter.toHexString())
@@ -630,16 +229,10 @@ class RealMusicService(
     }
 
     override suspend fun createListLine(
-        lyricsId: Long,
-        text: String,
-        fromId: Long,
-        sort: ULong,
+        assetId: Long,
     ): MusicListLineRef {
         val body = ByteArray(64)
-        body.writeLongLe(16, lyricsId)
-        body.writeText(24, 16, text)
-        body.writeLongLe(40, fromId)
-        body.writeLongLe(48, sort.toLong())
+        body.writeLongLe(16, assetId)
         val response = http.client.post("$url/list-line") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
@@ -653,17 +246,11 @@ class RealMusicService(
 
     override suspend fun updateListLine(
         id: Long,
-        lyricsId: Long,
-        text: String,
-        fromId: Long,
-        sort: ULong,
+        assetId: Long,
     ) {
         val body = ByteArray(64)
         body.writeLongLe(0, id)
-        body.writeLongLe(16, lyricsId)
-        body.writeText(24, 16, text)
-        body.writeLongLe(40, fromId)
-        body.writeLongLe(48, sort.toLong())
+        body.writeLongLe(16, assetId)
         val response = http.client.put("$url/list-line") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
@@ -674,71 +261,181 @@ class RealMusicService(
         }
     }
 
-    override suspend fun patchListLineLyricsId(
+    override suspend fun patchListLineAssetId(
         id: Long,
-        lyricsId: Long,
+        assetId: Long,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
-        body.writeLongLe(8, lyricsId)
-        val response = http.client.patch("$url/list-line/lyrics-id") {
+        body.writeLongLe(8, assetId)
+        val response = http.client.patch("$url/list-line/asset-id") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListLineLyricsId] ${response.status}" }
-            error("[patchListLineLyricsId] ${response.status}")
+            log.e { "[patchListLineAssetId] ${response.status}" }
+            error("[patchListLineAssetId] ${response.status}")
         }
     }
 
-    override suspend fun patchListLineText(
+    override suspend fun listPart(
         id: Long,
-        text: String,
+        lineId: Long,
+        wordId: Long,
+        sort: ULong,
+        start: Double,
+        end: Double,
+        ops: ULong,
+    ): MusicListPartRef {
+        val filter = ByteArray(64)
+        filter.writeLongLe(0, id)
+        filter.writeLongLe(16, lineId)
+        filter.writeLongLe(24, wordId)
+        filter.writeLongLe(32, sort.toLong())
+        filter.writeLongLe(40, start.toRawBits())
+        filter.writeLongLe(48, end.toRawBits())
+        filter.writeLongLe(8, ops.toLong())
+        val response = http.client.get("$url/list-part") {
+            header("filter", filter.toHexString())
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[listPart] ${response.status}" }
+            error("[listPart] ${response.status}")
+        }
+        return MusicListPartRef(response.readRawBytes())
+    }
+
+    override suspend fun createListPart(
+        lineId: Long,
+        wordId: Long,
+        sort: ULong,
+        start: Double,
+        end: Double,
+    ): MusicListPartRef {
+        val body = ByteArray(64)
+        body.writeLongLe(16, lineId)
+        body.writeLongLe(24, wordId)
+        body.writeLongLe(32, sort.toLong())
+        body.writeLongLe(40, start.toRawBits())
+        body.writeLongLe(48, end.toRawBits())
+        val response = http.client.post("$url/list-part") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[createListPart] ${response.status}" }
+            error("[createListPart] ${response.status}")
+        }
+        return MusicListPartRef(response.readRawBytes())
+    }
+
+    override suspend fun updateListPart(
+        id: Long,
+        lineId: Long,
+        wordId: Long,
+        sort: ULong,
+        start: Double,
+        end: Double,
     ) {
-        val body = ByteArray(24)
+        val body = ByteArray(64)
         body.writeLongLe(0, id)
-        body.writeText(8, 16, text)
-        val response = http.client.patch("$url/list-line/text") {
+        body.writeLongLe(16, lineId)
+        body.writeLongLe(24, wordId)
+        body.writeLongLe(32, sort.toLong())
+        body.writeLongLe(40, start.toRawBits())
+        body.writeLongLe(48, end.toRawBits())
+        val response = http.client.put("$url/list-part") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListLineText] ${response.status}" }
-            error("[patchListLineText] ${response.status}")
+            log.e { "[updateListPart] ${response.status}" }
+            error("[updateListPart] ${response.status}")
         }
     }
 
-    override suspend fun patchListLineFromId(
+    override suspend fun patchListPartLineId(
         id: Long,
-        fromId: Long,
+        lineId: Long,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
-        body.writeLongLe(8, fromId)
-        val response = http.client.patch("$url/list-line/from-id") {
+        body.writeLongLe(8, lineId)
+        val response = http.client.patch("$url/list-part/line-id") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListLineFromId] ${response.status}" }
-            error("[patchListLineFromId] ${response.status}")
+            log.e { "[patchListPartLineId] ${response.status}" }
+            error("[patchListPartLineId] ${response.status}")
         }
     }
 
-    override suspend fun patchListLineSort(
+    override suspend fun patchListPartWordId(
+        id: Long,
+        wordId: Long,
+    ) {
+        val body = ByteArray(16)
+        body.writeLongLe(0, id)
+        body.writeLongLe(8, wordId)
+        val response = http.client.patch("$url/list-part/word-id") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListPartWordId] ${response.status}" }
+            error("[patchListPartWordId] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListPartSort(
         id: Long,
         sort: ULong,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, sort.toLong())
-        val response = http.client.patch("$url/list-line/sort") {
+        val response = http.client.patch("$url/list-part/sort") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListLineSort] ${response.status}" }
-            error("[patchListLineSort] ${response.status}")
+            log.e { "[patchListPartSort] ${response.status}" }
+            error("[patchListPartSort] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListPartStart(
+        id: Long,
+        start: Double,
+    ) {
+        val body = ByteArray(16)
+        body.writeLongLe(0, id)
+        body.writeLongLe(8, start.toRawBits())
+        val response = http.client.patch("$url/list-part/start") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListPartStart] ${response.status}" }
+            error("[patchListPartStart] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListPartEnd(
+        id: Long,
+        end: Double,
+    ) {
+        val body = ByteArray(16)
+        body.writeLongLe(0, id)
+        body.writeLongLe(8, end.toRawBits())
+        val response = http.client.patch("$url/list-part/end") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListPartEnd] ${response.status}" }
+            error("[patchListPartEnd] ${response.status}")
         }
     }
 

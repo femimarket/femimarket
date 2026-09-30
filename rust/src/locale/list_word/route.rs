@@ -6,18 +6,15 @@ use axum_extra::headers::authorization::Bearer;
 use axum_extra::headers::Authorization;
 use axum_extra::TypedHeader;
 use crate::commands::serve::AppState;
-use crate::music::list_lyrics::MusicListLyrics;
+use crate::locale::list_word::LocaleListWord;
 pub(crate) fn route() -> Router<AppState> {
     Router::new()
         .route(
-            "/list-lyrics",
-            axum::routing::get(list_lyrics).post(post_list_lyrics).put(put_list_lyrics),
+            "/list-word",
+            axum::routing::get(list_word).post(post_list_word).put(put_list_word),
         )
-        .route("/list-lyrics/asset-id", axum::routing::patch(patch_list_lyrics_asset_id))
-        .route(
-            "/list-lyrics/lyrics-id",
-            axum::routing::patch(patch_list_lyrics_lyrics_id),
-        )
+        .route("/list-word/lang-id", axum::routing::patch(patch_list_word_lang_id))
+        .route("/list-word/text", axum::routing::patch(patch_list_word_text))
 }
 #[tracing::instrument(
     skip_all,
@@ -27,13 +24,13 @@ pub(crate) fn route() -> Router<AppState> {
         message = tracing::field::Empty,
     ),
 )]
-pub(crate) async fn list_lyrics(
+pub(crate) async fn list_word(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
     headers: HeaderMap,
 ) -> Result<axum::response::Response, (StatusCode, &'static str)> {
     let span = tracing::Span::current();
-    let mut wanted: MusicListLyrics = unsafe { std::mem::zeroed() };
+    let mut wanted: LocaleListWord = unsafe { std::mem::zeroed() };
     if let Some(filter) = headers.get("filter") {
         if filter.len() != 128 {
             span.record("status", 400)
@@ -56,7 +53,7 @@ pub(crate) async fn list_lyrics(
                 filter.as_bytes(),
                 unsafe {
                     std::slice::from_raw_parts_mut(
-                        &mut wanted as *mut MusicListLyrics as *mut u8,
+                        &mut wanted as *mut LocaleListWord as *mut u8,
                         64,
                     )
                 },
@@ -69,7 +66,7 @@ pub(crate) async fn list_lyrics(
     }
     let ops: u64 = unsafe {
         std::ptr::read_unaligned(
-            (&wanted as *const MusicListLyrics as *const u8).add(8) as *const u64,
+            (&wanted as *const LocaleListWord as *const u8).add(8) as *const u64,
         )
     };
     crate::user::middleware::require(
@@ -77,13 +74,13 @@ pub(crate) async fn list_lyrics(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
-            "only management may list lyrics",
+            "only management may list words",
         )
         .await?;
-    let mut found: [std::mem::MaybeUninit<MusicListLyrics>; 1000] = unsafe {
+    let mut found: [std::mem::MaybeUninit<LocaleListWord>; 1000] = unsafe {
         std::mem::MaybeUninit::uninit().assume_init()
     };
-    let count = super::handle::list_lyrics(
+    let count = super::handle::list_word(
             state.database.as_ref(),
             &wanted,
             ops,
@@ -98,7 +95,7 @@ pub(crate) async fn list_lyrics(
     let bytes = unsafe {
         std::slice::from_raw_parts(
             found.as_ptr() as *const u8,
-            count * std::mem::size_of::<MusicListLyrics>(),
+            count * std::mem::size_of::<LocaleListWord>(),
         )
     };
     Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
@@ -111,13 +108,13 @@ pub(crate) async fn list_lyrics(
         message = tracing::field::Empty,
     ),
 )]
-pub(crate) async fn post_list_lyrics(
+pub(crate) async fn post_list_word(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
     body: Bytes,
 ) -> Result<axum::response::Response, (StatusCode, &'static str)> {
     let span = tracing::Span::current();
-    let expected_stride = std::mem::size_of::<MusicListLyrics>();
+    let expected_stride = std::mem::size_of::<LocaleListWord>();
     if body.len() != expected_stride {
         span.record("status", 400)
             .record(
@@ -140,12 +137,12 @@ pub(crate) async fn post_list_lyrics(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
-            "only management may create lyrics",
+            "only management may create words",
         )
         .await?;
-    let music_list_lyrics = super::handle::post_list_lyrics(
+    let locale_list_word = super::handle::post_list_word(
             state.database.as_ref(),
-            unsafe { std::ptr::read_unaligned(body.as_ptr() as *const MusicListLyrics) },
+            unsafe { std::ptr::read_unaligned(body.as_ptr() as *const LocaleListWord) },
         )
         .await
         .map_err(|error| {
@@ -155,8 +152,8 @@ pub(crate) async fn post_list_lyrics(
     span.record("status", 200);
     let bytes = unsafe {
         std::slice::from_raw_parts(
-            &music_list_lyrics as *const MusicListLyrics as *const u8,
-            std::mem::size_of::<MusicListLyrics>(),
+            &locale_list_word as *const LocaleListWord as *const u8,
+            std::mem::size_of::<LocaleListWord>(),
         )
     };
     Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
@@ -169,13 +166,13 @@ pub(crate) async fn post_list_lyrics(
         message = tracing::field::Empty,
     ),
 )]
-pub(crate) async fn put_list_lyrics(
+pub(crate) async fn put_list_word(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
     body: Bytes,
 ) -> Result<axum::response::Response, (StatusCode, &'static str)> {
     let span = tracing::Span::current();
-    let expected_stride = std::mem::size_of::<MusicListLyrics>();
+    let expected_stride = std::mem::size_of::<LocaleListWord>();
     if body.len() != expected_stride {
         span.record("status", 400)
             .record(
@@ -193,18 +190,18 @@ pub(crate) async fn put_list_lyrics(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let music_list_lyrics: MusicListLyrics = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const MusicListLyrics)
+    let locale_list_word: LocaleListWord = unsafe {
+        std::ptr::read_unaligned(body.as_ptr() as *const LocaleListWord)
     };
     crate::user::middleware::require(
             state.database.as_ref(),
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
-            "only management may update lyrics",
+            "only management may update words",
         )
         .await?;
-    super::handle::put_list_lyrics(state.database.as_ref(), music_list_lyrics)
+    super::handle::put_list_word(state.database.as_ref(), locale_list_word)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
@@ -212,8 +209,8 @@ pub(crate) async fn put_list_lyrics(
         })?
         .ok_or_else(|| {
             span.record("status", 404)
-                .record("message", tracing::field::display(&music_list_lyrics.id));
-            (StatusCode::NOT_FOUND, "no lyrics")
+                .record("message", tracing::field::display(&locale_list_word.id));
+            (StatusCode::NOT_FOUND, "no word")
         })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))
@@ -226,7 +223,7 @@ pub(crate) async fn put_list_lyrics(
         message = tracing::field::Empty,
     ),
 )]
-pub(crate) async fn patch_list_lyrics_asset_id(
+pub(crate) async fn patch_list_word_lang_id(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
     body: Bytes,
@@ -251,7 +248,7 @@ pub(crate) async fn patch_list_lyrics_asset_id(
         ));
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
-    let asset_id: u64 = unsafe {
+    let lang_id: u64 = unsafe {
         std::ptr::read_unaligned(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
         )
@@ -261,10 +258,10 @@ pub(crate) async fn patch_list_lyrics_asset_id(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
-            "only management may patch lyrics",
+            "only management may patch words",
         )
         .await?;
-    super::handle::patch_list_lyrics_asset_id(state.database.as_ref(), id, asset_id)
+    super::handle::patch_list_word_lang_id(state.database.as_ref(), id, lang_id)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
@@ -272,7 +269,7 @@ pub(crate) async fn patch_list_lyrics_asset_id(
         })?
         .ok_or_else(|| {
             span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, "no lyrics")
+            (StatusCode::NOT_FOUND, "no word")
         })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))
@@ -285,13 +282,13 @@ pub(crate) async fn patch_list_lyrics_asset_id(
         message = tracing::field::Empty,
     ),
 )]
-pub(crate) async fn patch_list_lyrics_lyrics_id(
+pub(crate) async fn patch_list_word_text(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
     body: Bytes,
 ) -> Result<axum::response::Response, (StatusCode, &'static str)> {
     let span = tracing::Span::current();
-    let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u64>();
+    let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<[u8; 40]>();
     if body.len() != expected_stride {
         span.record("status", 400)
             .record(
@@ -299,20 +296,20 @@ pub(crate) async fn patch_list_lyrics_lyrics_id(
                 tracing::field::display(
                     format_args!(
                         "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride", body
+                        "PAYLOAD_SIZE_MISMATCH: Expected exact 48 byte stride", body
                         .len()
                     ),
                 ),
             );
         return Err((
             StatusCode::BAD_REQUEST,
-            "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
+            "PAYLOAD_SIZE_MISMATCH: Expected exact 48 byte stride",
         ));
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
-    let lyrics_id: u64 = unsafe {
+    let text: [u8; 40] = unsafe {
         std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
+            body.as_ptr().add(std::mem::size_of::<u64>()) as *const [u8; 40],
         )
     };
     crate::user::middleware::require(
@@ -320,10 +317,10 @@ pub(crate) async fn patch_list_lyrics_lyrics_id(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
-            "only management may patch lyrics",
+            "only management may patch words",
         )
         .await?;
-    super::handle::patch_list_lyrics_lyrics_id(state.database.as_ref(), id, lyrics_id)
+    super::handle::patch_list_word_text(state.database.as_ref(), id, text)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
@@ -331,7 +328,7 @@ pub(crate) async fn patch_list_lyrics_lyrics_id(
         })?
         .ok_or_else(|| {
             span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, "no lyrics")
+            (StatusCode::NOT_FOUND, "no word")
         })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))

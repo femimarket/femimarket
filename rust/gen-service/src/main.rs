@@ -170,6 +170,10 @@ fn main() -> Result<(), Failure> {
             if size != align {
                 return Err(format!("conf {module_name}::{struct_name} is {size} bytes but align({align})").into());
             }
+            let filled: u64 = field_sizes.iter().map(|(_, field_size, _)| *field_size).sum();
+            if filled != *size {
+                return Err(format!("conf {module_name}::{struct_name} is {size} bytes but its fields add up to {filled}").into());
+            }
             let stored = !struct_name.ends_with("Dto");
             let dir_name = dir_of(&module_name, &struct_name)?;
             let mut wired = Vec::new();

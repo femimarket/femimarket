@@ -118,3 +118,28 @@ pub(crate) async fn patch_list_link_b_id(
         None => Ok(None),
     }
 }
+pub(crate) async fn patch_list_link_link_type(
+    db_service: &impl DbService,
+    id: u64,
+    link_type: u8,
+) -> Result<Option<()>, &'static str> {
+    match db_service.id::<GraphListLink>(id).await? {
+        Some(mut graph_list_link) => {
+            graph_list_link.link_type = link_type;
+            graph_list_link.patch_list_link_link_type();
+            db_service
+                .update_with_id(
+                    id,
+                    unsafe {
+                        std::slice::from_raw_parts(
+                            (&graph_list_link as *const GraphListLink) as *const u8,
+                            std::mem::size_of::<GraphListLink>(),
+                        )
+                    },
+                )
+                .await?;
+            Ok(Some(()))
+        }
+        None => Ok(None),
+    }
+}

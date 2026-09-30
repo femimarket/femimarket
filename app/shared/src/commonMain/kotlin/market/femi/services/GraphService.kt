@@ -32,21 +32,29 @@ interface GraphService {
         const val OPS_B_ID_GTE: ULong = 0xC0uL
         const val OPS_B_ID_LT: ULong = 0x100uL
         const val OPS_B_ID_LTE: ULong = 0x140uL
+        const val OPS_LINK_TYPE_EQ: ULong = 0x200uL
+        const val OPS_LINK_TYPE_GT: ULong = 0x400uL
+        const val OPS_LINK_TYPE_GTE: ULong = 0x600uL
+        const val OPS_LINK_TYPE_LT: ULong = 0x800uL
+        const val OPS_LINK_TYPE_LTE: ULong = 0xA00uL
     }
     suspend fun listLink(
         id: Long = 0,
         aId: Long = 0,
         bId: Long = 0,
+        linkType: UByte = 0u,
         ops: ULong = 0uL,
     ): GraphListLinkRef
     suspend fun createListLink(
         aId: Long,
         bId: Long,
+        linkType: UByte,
     ): GraphListLinkRef
     suspend fun updateListLink(
         id: Long,
         aId: Long,
         bId: Long,
+        linkType: UByte,
     )
     suspend fun patchListLinkAId(
         id: Long,
@@ -55,6 +63,10 @@ interface GraphService {
     suspend fun patchListLinkBId(
         id: Long,
         bId: Long,
+    )
+    suspend fun patchListLinkLinkType(
+        id: Long,
+        linkType: UByte,
     )
     object ListGroup {
         const val OPS_ID_EQ: ULong = 0x1uL
@@ -97,12 +109,14 @@ class RealGraphService(
         id: Long,
         aId: Long,
         bId: Long,
+        linkType: UByte,
         ops: ULong,
     ): GraphListLinkRef {
         val filter = ByteArray(64)
         filter.writeLongLe(0, id)
         filter.writeLongLe(16, aId)
         filter.writeLongLe(24, bId)
+        filter[32] = linkType.toByte()
         filter.writeLongLe(8, ops.toLong())
         val response = http.client.get("$url/list-link") {
             header("filter", filter.toHexString())
@@ -117,10 +131,12 @@ class RealGraphService(
     override suspend fun createListLink(
         aId: Long,
         bId: Long,
+        linkType: UByte,
     ): GraphListLinkRef {
         val body = ByteArray(64)
         body.writeLongLe(16, aId)
         body.writeLongLe(24, bId)
+        body[32] = linkType.toByte()
         val response = http.client.post("$url/list-link") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
@@ -136,11 +152,13 @@ class RealGraphService(
         id: Long,
         aId: Long,
         bId: Long,
+        linkType: UByte,
     ) {
         val body = ByteArray(64)
         body.writeLongLe(0, id)
         body.writeLongLe(16, aId)
         body.writeLongLe(24, bId)
+        body[32] = linkType.toByte()
         val response = http.client.put("$url/list-link") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
@@ -182,6 +200,23 @@ class RealGraphService(
         if (!response.status.isSuccess()) {
             log.e { "[patchListLinkBId] ${response.status}" }
             error("[patchListLinkBId] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListLinkLinkType(
+        id: Long,
+        linkType: UByte,
+    ) {
+        val body = ByteArray(9)
+        body.writeLongLe(0, id)
+        body[8] = linkType.toByte()
+        val response = http.client.patch("$url/list-link/link-type") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListLinkLinkType] ${response.status}" }
+            error("[patchListLinkLinkType] ${response.status}")
         }
     }
 

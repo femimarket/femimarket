@@ -30,6 +30,7 @@ pub struct Service {
 }
 pub mod command;
 pub use self::command::command;
+pub mod route;
 mod forward;
 use self::forward::forward;
 mod log_requests;

@@ -1,7 +1,7 @@
 use super::*;
 pub async fn command(
+    route: fn() -> Router<AppState>,
     database: crate::file::FileDbService,
-    router: Router<AppState>,
     motis_url: &str,
     ui_database_url: &str,
     localisation_database_url: &str,
@@ -129,7 +129,8 @@ pub async fn command(
     let mut phpfm = phpfm(wp_dir)?;
     let mut frpc = frpc(frpc_dir)?;
     let client = reqwest::Client::new();
-    let apps = router
+    let apps = Router::new()
+        .nest("/api", route())
         .layer(DefaultBodyLimit::max((1024 * 1024) * 30))
         .layer(CorsLayer::new().allow_origin(Any).allow_methods(Any).allow_headers(Any))
         .layer(axum::middleware::from_fn(log_requests))

@@ -197,6 +197,36 @@ pub fn write_code(src: &std::path::Path, conf_dir: &std::path::Path, out: &str, 
                 ));
                 file_items.push(syn::parse2::<syn::Item>(quote! { #vis mod #ident; })?);
                 file_items.push(syn::parse2::<syn::Item>(quote! { #vis use self::#ident::#ident; })?);
+                for input in &function.sig.inputs {
+                    let syn::FnArg::Typed(typed) = input else { continue };
+                    let (syn::Type::BareFn(filled), syn::Pat::Ident(named)) = (&*typed.ty, &*typed.pat) else { continue };
+                    let syn::ReturnType::Type(_, returned) = &filled.output else { continue };
+                    if !filled.inputs.is_empty() || last_ident(returned) != "Router" {
+                        continue;
+                    }
+                    let name = &named.ident;
+                    let mut modules: Vec<(&String, Vec<proc_macro2::TokenStream>)> = Vec::new();
+                    for (module, _, dir) in records {
+                        let (module_ident, dir_ident) = (format_ident!("{}", module), format_ident!("{}", dir));
+                        let merge = quote! { .merge(crate::#module_ident::#dir_ident::route::route()) };
+                        match modules.iter_mut().find(|(nested, _)| *nested == module) {
+                            Some((_, merges)) => merges.push(merge),
+                            None => modules.push((module, vec![merge])),
+                        }
+                    }
+                    let nests = modules.iter().map(|(module, merges)| {
+                        let nested = format!("/{module}");
+                        quote! { .nest(#nested, Router::new() #(#merges)*) }
+                    });
+                    files.push((
+                        format!("{relative}/{name}.rs"),
+                        vec![
+                            syn::parse2::<syn::Item>(quote! { use super::*; })?,
+                            syn::parse2::<syn::Item>(quote! { pub fn #name() -> #returned { Router::new() #(#nests)* } })?,
+                        ],
+                    ));
+                    file_items.push(syn::parse2::<syn::Item>(quote! { pub mod #name; })?);
+                }
             }
             item => file_items.push(syn::parse2::<syn::Item>(crate_paths(quote! { #item }, path, records, names)?)?),
         }

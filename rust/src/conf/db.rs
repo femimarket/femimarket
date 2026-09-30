@@ -19,8 +19,9 @@ pub mod care {
         pub kind: u16,        // Offset 8..10  (2 bytes - Kind Tag + History Bit)
         _header_pad: [u8; 6], // Offset 10..16 (6 bytes - Header Total: 16B)
         pub user_id: u64,     // Offset 16..24 (8 bytes)
-        pub b_id: u64,        // Offset 57..64 (7 bytes)
-        pub doc_type: u8,     // Offset 24..25 (1 byte)
+        pub b_id: u64,        // Offset 24..32 (8 bytes)
+        pub doc_type: u8,     // Offset 32..33 (1 byte)
+        _pad: [u8; 31],       // Offset 33..64 (31 bytes)
     }
 
     impl CareListDoc {
@@ -78,6 +79,7 @@ pub mod care {
         _header_pad: [u8; 6], // Offset 10..16 (6 bytes - Header Total: 16B)
         pub user_id: u64,     // Offset 16..24 (8 bytes)
         pub second3: u8,      // Offset 24..25 (1 byte)
+        _second3_pad: [u8; 1], // Offset 25..26 (1 byte)
         pub day_from_280926: u16, // Offset 26..28 (2 bytes)
         _pad: [u8; 36],       // Offset 28..64 (36 bytes)
     }
@@ -1333,11 +1335,11 @@ pub mod geo {
     }
 }
 
-pub mod music {
+pub mod asset {
     use super::commands::serve::AppState;
     use super::db_service::DbService;
     use super::id_service::IdService;
-    use super::super::kind::KIND_MUSIC_LIST_ASSET;
+    use super::super::kind::KIND_ASSET_LIST_FILE;
     use axum::extract::{Multipart, State};
     use axum::http::StatusCode;
     use axum_extra::TypedHeader;
@@ -1345,20 +1347,19 @@ pub mod music {
     use axum_extra::headers::authorization::Bearer;
     use tokio::io::AsyncRead;
 
-
-
     #[repr(C, align(64))]
     #[derive(Clone, Copy)]
-    pub struct MusicListAsset {
+    pub struct AssetListFile {
         pub id: u64,          // Offset 0..8   (8 bytes - Physical Slot ID)
         pub kind: u16,        // Offset 8..10  (2 bytes - Kind Tag + History Bit)
         _header_pad: [u8; 6], // Offset 10..16 (6 bytes - Header Total: 16B)
         pub user_id: u64,     // Offset 16..24 (8 bytes)
         pub asset_type: u8,   // Offset 24..25 (1 byte)
-        pub name: [u8; 16],   // Offset 25..64 (39 bytes)
+        pub name: [u8; 16],   // Offset 25..41 (16 bytes)
+        _pad: [u8; 23],       // Offset 41..64 (23 bytes)
     }
 
-    impl MusicListAsset {
+    impl AssetListFile {
         pub const ASSET_TYPE_AUDIO: u8 = 0;
         pub const ASSET_TYPE_IMAGE: u8 = 1;
         pub const ASSET_TYPE_VIDEO: u8 = 2;
@@ -1430,9 +1431,9 @@ pub mod music {
                 && Self::passes_text(ops, Self::FIELD_NAME, &self.name, &wanted.name)
         }
 
-        pub fn list_asset(&mut self) {}
+        pub fn list_file(&mut self) {}
 
-        pub fn post_list_asset(&mut self) {}
+        pub fn post_list_file(&mut self) {}
 
         #[tracing::instrument(
             skip_all,
@@ -1443,7 +1444,7 @@ pub mod music {
                 message = tracing::field::Empty,
             ),
         )]
-        pub async fn endpoint_post_list_asset(
+        pub async fn endpoint_post_list_file(
             State(state): State<AppState>,
             TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
             mut multipart: Multipart,
@@ -1451,7 +1452,7 @@ pub mod music {
             use futures::TryStreamExt;
             use tokio::io::AsyncReadExt;
             let span = tracing::Span::current();
-            let user_list_id = super::user::middleware::require(state.database.as_ref(), bearer.token(), &span, super::user::UserListId::MASK_USER_TYPE_MANAGEMENT, "only management may create assets").await?;
+            let user_list_id = super::user::middleware::require(state.database.as_ref(), bearer.token(), &span, super::user::UserListId::MASK_USER_TYPE_MANAGEMENT, "only management may create files").await?;
             while let Ok(Some(field)) = multipart.next_field().await {
                 if field.name() == Some("file") {
                     let file_name = field.file_name().ok_or_else(|| {
@@ -1473,22 +1474,22 @@ pub mod music {
                         (StatusCode::BAD_REQUEST, "the 'file' part could not be read")
                     })?;
                     let asset_type = match infer::get(&head).map(|kind| kind.matcher_type()) {
-                        Some(infer::MatcherType::Audio) => MusicListAsset::ASSET_TYPE_AUDIO,
-                        Some(infer::MatcherType::Image) => MusicListAsset::ASSET_TYPE_IMAGE,
-                        Some(infer::MatcherType::Video) => MusicListAsset::ASSET_TYPE_VIDEO,
+                        Some(infer::MatcherType::Audio) => AssetListFile::ASSET_TYPE_AUDIO,
+                        Some(infer::MatcherType::Image) => AssetListFile::ASSET_TYPE_IMAGE,
+                        Some(infer::MatcherType::Video) => AssetListFile::ASSET_TYPE_VIDEO,
                         _ => {
                             span.record("status", 400).record("message", "the file is not audio, image or video");
                             return Err((StatusCode::BAD_REQUEST, "the file is not audio, image or video"));
                         }
                     };
-                    let asset = Self::handle_post_list_asset(state.database.as_ref(), &state.media_dir, user_list_id.id, asset_type, name, head.as_slice().chain(reader))
+                    let asset = Self::handle_post_list_file(state.database.as_ref(), &state.media_dir, user_list_id.id, asset_type, name, head.as_slice().chain(reader))
                         .await
                         .map_err(|error| {
                             span.record("status", 500).record("message", error);
                             (StatusCode::INTERNAL_SERVER_ERROR, error)
                         })?;
                     span.record("status", 200);
-                    let bytes = unsafe { std::slice::from_raw_parts(&asset as *const MusicListAsset as *const u8, 64) };
+                    let bytes = unsafe { std::slice::from_raw_parts(&asset as *const AssetListFile as *const u8, 64) };
                     return Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())));
                 }
             }
@@ -1496,24 +1497,24 @@ pub mod music {
             Err((StatusCode::BAD_REQUEST, "no 'file' field in the form"))
         }
 
-        pub async fn handle_post_list_asset(
+        pub async fn handle_post_list_file(
             db_service: &(impl DbService + IdService),
             media_dir: &str,
             user_id: u64,
             asset_type: u8,
             name: [u8; 16],
             mut reader: impl AsyncRead + Unpin,
-        ) -> Result<MusicListAsset, &'static str> {
+        ) -> Result<AssetListFile, &'static str> {
             let name_len = match name.iter().position(|byte| *byte == 0) {
                 Some(len) => len,
                 None => name.len(),
             };
             let file_name = std::str::from_utf8(&name[..name_len]).map_err(|_| "asset name is not utf-8")?;
-            let mut found: [std::mem::MaybeUninit<MusicListAsset>; 1000] = unsafe { std::mem::MaybeUninit::uninit().assume_init() };
+            let mut found: [std::mem::MaybeUninit<AssetListFile>; 1000] = unsafe { std::mem::MaybeUninit::uninit().assume_init() };
             if db_service
                 .filter1000(
-                    KIND_MUSIC_LIST_ASSET,
-                    |asset: &MusicListAsset| asset.name == name,
+                    KIND_ASSET_LIST_FILE,
+                    |asset: &AssetListFile| asset.name == name,
                     &mut found,
                 )
                 .await?
@@ -1533,48 +1534,48 @@ pub mod music {
             })?;
 
             let next_id = db_service.next_id().await;
-            let mut asset: MusicListAsset = unsafe { std::mem::zeroed() };
+            let mut asset: AssetListFile = unsafe { std::mem::zeroed() };
             asset.id = next_id.id();
-            asset.kind = u16::from(KIND_MUSIC_LIST_ASSET);
+            asset.kind = u16::from(KIND_ASSET_LIST_FILE);
             asset.user_id = user_id;
             asset.asset_type = asset_type;
             asset.name = name;
             db_service
                 .create_with_id(unsafe {
                     std::slice::from_raw_parts(
-                        (&asset as *const MusicListAsset) as *const u8,
+                        (&asset as *const AssetListFile) as *const u8,
                         64,
                     )
                 })
                 .await?;
             next_id.commit();
-            asset.post_list_asset();
+            asset.post_list_file();
             Ok(asset)
         }
 
-        pub fn put_list_asset(&mut self) {}
+        pub fn put_list_file(&mut self) {}
 
-        pub fn patch_list_asset_user_id(&mut self) {}
+        pub fn patch_list_file_user_id(&mut self) {}
 
-        pub fn patch_list_asset_asset_type(&mut self) {}
+        pub fn patch_list_file_asset_type(&mut self) {}
 
-        pub fn patch_list_asset_name(&mut self) {}
+        pub fn patch_list_file_name(&mut self) {}
     }
+}
 
-    
-
+pub mod music {
     #[repr(C, align(64))]
     #[derive(Clone, Copy)]
-    pub struct MusicListLyrics {
+    pub struct MusicListLine {
         pub id: u64,          // Offset 0..8   (8 bytes - Physical Slot ID)
         pub kind: u16,        // Offset 8..10  (2 bytes - Kind Tag + History Bit)
         _header_pad: [u8; 6], // Offset 10..16 (6 bytes - Header Total: 16B)
+        /// lyrics
         pub asset_id: u64,    // Offset 16..24 (8 bytes)
-        pub lyrics_id: u64,   // Offset 24..32 (8 bytes)
-        _pad: [u8; 32],       // Offset 32..64 (32 bytes)
+        _pad: [u8; 40],       // Offset 24..64 (40 bytes)
     }
 
-    impl MusicListLyrics {
+    impl MusicListLine {
         pub const OP_NONE: u8 = 0;
         pub const OP_EQ: u8 = 1;
         pub const OP_GT: u8 = 2;
@@ -1584,7 +1585,6 @@ pub mod music {
 
         pub const FIELD_ID: u32 = 0;
         pub const FIELD_ASSET_ID: u32 = 1;
-        pub const FIELD_LYRICS_ID: u32 = 2;
 
         pub fn passes<T: PartialOrd>(ops: u64, field: u32, actual: T, wanted: T) -> bool {
             match ((ops >> (3 * field)) & 7) as u8 {
@@ -1601,46 +1601,45 @@ pub mod music {
         pub fn passes_filter(&self, wanted: &Self, ops: u64) -> bool {
             Self::passes(ops, Self::FIELD_ID, self.id, wanted.id)
                 && Self::passes(ops, Self::FIELD_ASSET_ID, self.asset_id, wanted.asset_id)
-                && Self::passes(ops, Self::FIELD_LYRICS_ID, self.lyrics_id, wanted.lyrics_id)
         }
 
-        pub fn list_lyrics(&mut self) {}
+        pub fn list_line(&mut self) {}
 
-        pub fn post_list_lyrics(&mut self) {}
+        pub fn post_list_line(&mut self) {}
 
-        pub fn put_list_lyrics(&mut self) {}
+        pub fn put_list_line(&mut self) {}
 
-        pub fn patch_list_lyrics_asset_id(&mut self) {}
-
-        pub fn patch_list_lyrics_lyrics_id(&mut self) {}
+        pub fn patch_list_line_asset_id(&mut self) {}
     }
 
     #[repr(C, align(64))]
     #[derive(Clone, Copy)]
-    pub struct MusicListLine {
+    pub struct MusicListPart {
         pub id: u64,          // Offset 0..8   (8 bytes - Physical Slot ID)
         pub kind: u16,        // Offset 8..10  (2 bytes - Kind Tag + History Bit)
         _header_pad: [u8; 6], // Offset 10..16 (6 bytes - Header Total: 16B)
-        pub lyrics_id: u64,   // Offset 16..24 (8 bytes)
-        pub text: [u8; 16],   // Offset 24..40 (16 bytes)
-        pub from_id: u64,   // Offset 24..40 (16 bytes)
-        pub sort: u64,   // Offset 24..40 (16 bytes)
-        _pad: [u8; 8],       // Offset 40..64 (24 bytes)
+        pub line_id: u64,     // Offset 16..24 (8 bytes)
+        pub word_id: u64,     // Offset 24..32 (8 bytes)
+        /// https://gemini.google.com/share/d/1TpFryuqhFQoy6eHAh9aqWTCg-VXNS-na?usp=sharing
+        pub sort: u64,        // Offset 32..40 (8 bytes)
+        /// seconds
+        pub start: f64,       // Offset 40..48 (8 bytes)
+        /// seconds
+        pub end: f64,         // Offset 48..56 (8 bytes)
+        _pad: [u8; 8],        // Offset 56..64 (8 bytes)
     }
 
-    impl MusicListLine {
+    impl MusicListPart {
         pub const OP_NONE: u8 = 0;
         pub const OP_EQ: u8 = 1;
         pub const OP_GT: u8 = 2;
         pub const OP_GTE: u8 = 3;
         pub const OP_LT: u8 = 4;
         pub const OP_LTE: u8 = 5;
-        pub const OP_STARTS_WITH: u8 = 6;
-        pub const OP_CONTAINS: u8 = 7;
 
         pub const FIELD_ID: u32 = 0;
-        pub const FIELD_LYRICS_ID: u32 = 1;
-        pub const FIELD_TEXT: u32 = 2;
+        pub const FIELD_LINE_ID: u32 = 1;
+        pub const FIELD_WORD_ID: u32 = 2;
 
         pub fn passes<T: PartialOrd>(ops: u64, field: u32, actual: T, wanted: T) -> bool {
             match ((ops >> (3 * field)) & 7) as u8 {
@@ -1654,49 +1653,21 @@ pub mod music {
             }
         }
 
-        pub fn passes_text<const N: usize>(
-            ops: u64,
-            field: u32,
-            actual: &[u8; N],
-            wanted: &[u8; N],
-        ) -> bool {
-            let actual_len = match actual.iter().position(|byte| *byte == 0) {
-                Some(len) => len,
-                None => N,
-            };
-            let wanted_len = match wanted.iter().position(|byte| *byte == 0) {
-                Some(len) => len,
-                None => N,
-            };
-            match ((ops >> (3 * field)) & 7) as u8 {
-                Self::OP_NONE => true,
-                Self::OP_EQ => actual == wanted,
-                Self::OP_STARTS_WITH => actual[..actual_len].starts_with(&wanted[..wanted_len]),
-                Self::OP_CONTAINS => {
-                    wanted_len == 0
-                        || actual[..actual_len]
-                            .windows(wanted_len)
-                            .any(|window| window == &wanted[..wanted_len])
-                }
-                _ => false,
-            }
-        }
-
         pub fn passes_filter(&self, wanted: &Self, ops: u64) -> bool {
             Self::passes(ops, Self::FIELD_ID, self.id, wanted.id)
-                && Self::passes(ops, Self::FIELD_LYRICS_ID, self.lyrics_id, wanted.lyrics_id)
-                && Self::passes_text(ops, Self::FIELD_TEXT, &self.text, &wanted.text)
+                && Self::passes(ops, Self::FIELD_LINE_ID, self.line_id, wanted.line_id)
+                && Self::passes(ops, Self::FIELD_WORD_ID, self.word_id, wanted.word_id)
         }
 
-        pub fn list_line(&mut self) {}
+        pub fn list_part(&mut self) {}
 
-        pub fn post_list_line(&mut self) {}
+        pub fn post_list_part(&mut self) {}
 
-        pub fn put_list_line(&mut self) {}
+        pub fn put_list_part(&mut self) {}
 
-        pub fn patch_list_line_lyrics_id(&mut self) {}
+        pub fn patch_list_part_line_id(&mut self) {}
 
-        pub fn patch_list_line_text(&mut self) {}
+        pub fn patch_list_part_word_id(&mut self) {}
     }
 
     #[repr(C, align(64))]
@@ -1880,10 +1851,18 @@ pub mod graph {
         _header_pad: [u8; 6], // Offset 10..16 (6 bytes - Header Total: 16B)
         pub a_id: u64,        // Offset 16..24 (8 bytes)
         pub b_id: u64,        // Offset 24..32 (8 bytes)
-        _pad: [u8; 32],       // Offset 32..64 (32 bytes)
+        pub link_type: u8,    // Offset 32..33 (1 byte)
+        _pad: [u8; 31],       // Offset 33..64 (31 bytes)
     }
 
     impl GraphListLink {
+        pub const LINK_TYPE_ASSET_TYPE_TEXT_ANNOTATION_MEANING: u8 = 0;
+        pub const LINK_TYPE_ASSET_TYPE_TEXT_ANNOTATION_GOAL: u8 = 1;
+        pub const LINK_TYPE_MUSIC_LIST_LYRICS: u8 = 2;
+        pub const LINK_TYPE_MUSIC_LIST_LINE: u8 = 3;
+        pub const LINK_TYPE_ASSET_TYPE_TEXT_LYRICS: u8 = 4;
+        pub const LINK_TYPE_ASSET_TYPE_TEXT_GENRE: u8 = 5;
+
         pub const OP_NONE: u8 = 0;
         pub const OP_EQ: u8 = 1;
         pub const OP_GT: u8 = 2;
@@ -1894,6 +1873,7 @@ pub mod graph {
         pub const FIELD_ID: u32 = 0;
         pub const FIELD_A_ID: u32 = 1;
         pub const FIELD_B_ID: u32 = 2;
+        pub const FIELD_LINK_TYPE: u32 = 3;
 
         pub fn passes<T: PartialOrd>(ops: u64, field: u32, actual: T, wanted: T) -> bool {
             match ((ops >> (3 * field)) & 7) as u8 {
@@ -1911,6 +1891,7 @@ pub mod graph {
             Self::passes(ops, Self::FIELD_ID, self.id, wanted.id)
                 && Self::passes(ops, Self::FIELD_A_ID, self.a_id, wanted.a_id)
                 && Self::passes(ops, Self::FIELD_B_ID, self.b_id, wanted.b_id)
+                && Self::passes(ops, Self::FIELD_LINK_TYPE, self.link_type, wanted.link_type)
         }
 
         pub fn list_link(&mut self) {}
@@ -1922,6 +1903,8 @@ pub mod graph {
         pub fn patch_list_link_a_id(&mut self) {}
 
         pub fn patch_list_link_b_id(&mut self) {}
+
+        pub fn patch_list_link_link_type(&mut self) {}
     }
 
     #[repr(C, align(64))]
@@ -1999,6 +1982,166 @@ pub mod graph {
         pub fn put_list_group(&mut self) {}
 
         pub fn patch_list_group_name(&mut self) {}
+    }
+}
+
+pub mod locale {
+    #[repr(C, align(64))]
+    #[derive(Clone, Copy)]
+    pub struct LocaleListLang {
+        pub id: u64,          // Offset 0..8   (8 bytes - Physical Slot ID)
+        pub kind: u16,        // Offset 8..10  (2 bytes - Kind Tag + History Bit)
+        _header_pad: [u8; 6], // Offset 10..16 (6 bytes - Header Total: 16B)
+        pub code2: [u8; 2],   // Offset 16..18 (2 bytes)
+        _pad: [u8; 46],       // Offset 18..64 (46 bytes)
+    }
+
+    impl LocaleListLang {
+        pub const OP_NONE: u8 = 0;
+        pub const OP_EQ: u8 = 1;
+        pub const OP_GT: u8 = 2;
+        pub const OP_GTE: u8 = 3;
+        pub const OP_LT: u8 = 4;
+        pub const OP_LTE: u8 = 5;
+        pub const OP_STARTS_WITH: u8 = 6;
+        pub const OP_CONTAINS: u8 = 7;
+
+        pub const FIELD_ID: u32 = 0;
+        pub const FIELD_CODE2: u32 = 1;
+
+        pub fn passes<T: PartialOrd>(ops: u64, field: u32, actual: T, wanted: T) -> bool {
+            match ((ops >> (3 * field)) & 7) as u8 {
+                Self::OP_NONE => true,
+                Self::OP_EQ => actual == wanted,
+                Self::OP_GT => actual > wanted,
+                Self::OP_GTE => actual >= wanted,
+                Self::OP_LT => actual < wanted,
+                Self::OP_LTE => actual <= wanted,
+                _ => false,
+            }
+        }
+
+        pub fn passes_text<const N: usize>(
+            ops: u64,
+            field: u32,
+            actual: &[u8; N],
+            wanted: &[u8; N],
+        ) -> bool {
+            let actual_len = match actual.iter().position(|byte| *byte == 0) {
+                Some(len) => len,
+                None => N,
+            };
+            let wanted_len = match wanted.iter().position(|byte| *byte == 0) {
+                Some(len) => len,
+                None => N,
+            };
+            match ((ops >> (3 * field)) & 7) as u8 {
+                Self::OP_NONE => true,
+                Self::OP_EQ => actual == wanted,
+                Self::OP_STARTS_WITH => actual[..actual_len].starts_with(&wanted[..wanted_len]),
+                Self::OP_CONTAINS => {
+                    wanted_len == 0
+                        || actual[..actual_len]
+                            .windows(wanted_len)
+                            .any(|window| window == &wanted[..wanted_len])
+                }
+                _ => false,
+            }
+        }
+
+        pub fn passes_filter(&self, wanted: &Self, ops: u64) -> bool {
+            Self::passes(ops, Self::FIELD_ID, self.id, wanted.id)
+                && Self::passes_text(ops, Self::FIELD_CODE2, &self.code2, &wanted.code2)
+        }
+
+        pub fn list_lang(&mut self) {}
+
+        pub fn post_list_lang(&mut self) {}
+
+        pub fn put_list_lang(&mut self) {}
+
+        pub fn patch_list_lang_code2(&mut self) {}
+    }
+
+    #[repr(C, align(64))]
+    #[derive(Clone, Copy)]
+    pub struct LocaleListWord {
+        pub id: u64,          // Offset 0..8   (8 bytes - Physical Slot ID)
+        pub kind: u16,        // Offset 8..10  (2 bytes - Kind Tag + History Bit)
+        _header_pad: [u8; 6], // Offset 10..16 (6 bytes - Header Total: 16B)
+        pub lang_id: u64,     // Offset 16..24 (8 bytes)
+        pub text: [u8; 40],   // Offset 24..64 (40 bytes)
+    }
+
+    impl LocaleListWord {
+        pub const OP_NONE: u8 = 0;
+        pub const OP_EQ: u8 = 1;
+        pub const OP_GT: u8 = 2;
+        pub const OP_GTE: u8 = 3;
+        pub const OP_LT: u8 = 4;
+        pub const OP_LTE: u8 = 5;
+        pub const OP_STARTS_WITH: u8 = 6;
+        pub const OP_CONTAINS: u8 = 7;
+
+        pub const FIELD_ID: u32 = 0;
+        pub const FIELD_LANG_ID: u32 = 1;
+        pub const FIELD_TEXT: u32 = 2;
+
+        pub fn passes<T: PartialOrd>(ops: u64, field: u32, actual: T, wanted: T) -> bool {
+            match ((ops >> (3 * field)) & 7) as u8 {
+                Self::OP_NONE => true,
+                Self::OP_EQ => actual == wanted,
+                Self::OP_GT => actual > wanted,
+                Self::OP_GTE => actual >= wanted,
+                Self::OP_LT => actual < wanted,
+                Self::OP_LTE => actual <= wanted,
+                _ => false,
+            }
+        }
+
+        pub fn passes_text<const N: usize>(
+            ops: u64,
+            field: u32,
+            actual: &[u8; N],
+            wanted: &[u8; N],
+        ) -> bool {
+            let actual_len = match actual.iter().position(|byte| *byte == 0) {
+                Some(len) => len,
+                None => N,
+            };
+            let wanted_len = match wanted.iter().position(|byte| *byte == 0) {
+                Some(len) => len,
+                None => N,
+            };
+            match ((ops >> (3 * field)) & 7) as u8 {
+                Self::OP_NONE => true,
+                Self::OP_EQ => actual == wanted,
+                Self::OP_STARTS_WITH => actual[..actual_len].starts_with(&wanted[..wanted_len]),
+                Self::OP_CONTAINS => {
+                    wanted_len == 0
+                        || actual[..actual_len]
+                            .windows(wanted_len)
+                            .any(|window| window == &wanted[..wanted_len])
+                }
+                _ => false,
+            }
+        }
+
+        pub fn passes_filter(&self, wanted: &Self, ops: u64) -> bool {
+            Self::passes(ops, Self::FIELD_ID, self.id, wanted.id)
+                && Self::passes(ops, Self::FIELD_LANG_ID, self.lang_id, wanted.lang_id)
+                && Self::passes_text(ops, Self::FIELD_TEXT, &self.text, &wanted.text)
+        }
+
+        pub fn list_word(&mut self) {}
+
+        pub fn post_list_word(&mut self) {}
+
+        pub fn put_list_word(&mut self) {}
+
+        pub fn patch_list_word_lang_id(&mut self) {}
+
+        pub fn patch_list_word_text(&mut self) {}
     }
 }
 
@@ -3963,7 +4106,8 @@ pub mod commands {
         }
 
         pub async fn command(
-            database: crate::file::FileDbService,
+            route: fn() -> Router<AppState>,
+            database: super::super::file::FileDbService,
             motis_url: &str,
             ui_database_url: &str,
             localisation_database_url: &str,
@@ -4082,44 +4226,7 @@ pub mod commands {
             let client = reqwest::Client::new();
 
             let apps = Router::new()
-                .nest(
-                    "/api/care",
-                    Router::new()
-                        .merge(crate::care::list_doc::route::route())
-                        .merge(crate::care::list_shift::route::route())
-                        .merge(crate::care::list_holiday::route::route())
-                        .merge(crate::care::list_nearby_shift::route::route())
-                        .merge(crate::care::list_rota::route::route())
-                        .merge(crate::care::list_slot::route::route())
-                        .merge(crate::care::list_weight::route::route())
-                        .merge(crate::care::list_whitelist::route::route())
-                        .merge(crate::care::solve_rota::route::route()),
-                )
-                .nest("/api/user", Router::new().merge(crate::user::route::route()))
-                .nest("/api/chat", Router::new().merge(crate::chat::route::route()))
-                .nest("/api/travel", Router::new().merge(crate::travel::compute_journey::route::route()))
-                .nest("/api/geo", Router::new().merge(crate::geo::route::route()))
-                .nest(
-                    "/api/music",
-                    Router::new()
-                        .merge(crate::music::upload_song::route::route())
-                        .merge(crate::music::upload_image::route::route())
-                        .merge(crate::music::extract_genre::route::route())
-                        .merge(crate::music::extract_image::route::route())
-                        .merge(crate::music::extract_lyrics::route::route())
-                        .merge(crate::music::list_asset::route::route())
-                        .merge(crate::music::list_asset_link::route::route())
-                        .merge(crate::music::list_line::route::route())
-                        .merge(crate::music::list_lyrics::route::route())
-                        .merge(crate::music::list_annotation::route::route())
-                        .merge(crate::music::list_genre::route::route())
-                )
-                .nest(
-                    "/api/graph",
-                    Router::new()
-                        .merge(crate::graph::list_link::route::route())
-                        .merge(crate::graph::list_group::route::route()),
-                )
+                .nest("/api", route())
                 .layer(DefaultBodyLimit::max((1024 * 1024) * 30))
                 .layer(
                     CorsLayer::new()
@@ -4128,7 +4235,7 @@ pub mod commands {
                         .allow_headers(Any),
                 )
                 .layer(axum::middleware::from_fn(log_requests))
-                .with_state(crate::commands::serve::AppState {
+                .with_state(AppState {
                     database: std::sync::Arc::new(database),
                     geo_database_url: geo_database_url.to_string(),
                     motis_url: motis_url.to_string(),

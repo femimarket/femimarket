@@ -45,6 +45,7 @@ import market.femi.models.getAlignedLines
 import market.femi.music.studio.MusicLinesState
 import kotlinx.serialization.json.JsonElement
 import market.femi.services.ApiService
+import market.femi.services.AssetService
 import market.femi.services.AudioService
 import market.femi.carer.CarerCandidateCheckState
 import market.femi.carer.CareJobsState
@@ -62,6 +63,7 @@ import market.femi.services.LlmService
 import market.femi.services.LogService
 import market.femi.services.MetaService
 import market.femi.services.createRealApiService
+import market.femi.services.createRealAssetService
 import market.femi.services.createRealAudioService
 import market.femi.match.MatchCheckState
 import market.femi.match.MatchQuestionnaireState
@@ -118,6 +120,7 @@ interface IState {
     val user: UserService
     val chat: ChatService
     val musicService: MusicService
+    val assetService: AssetService
     val money: MoneyService
     var userListId: UserListIdRef
 }
@@ -148,6 +151,7 @@ class State(
     override val user: UserService = createRealUserService(kv, http),
     override val chat: ChatService = createRealChatService(kv, http),
     override val musicService: MusicService = createRealMusicService(kv, http),
+    override val assetService: AssetService = createRealAssetService(kv, http),
     override val money: MoneyService = createRealMoneyService(kv),
 //    val frameClock: FakeFrameClock = FakeFrameClock(),
 ) :  IState, ViewModel() {

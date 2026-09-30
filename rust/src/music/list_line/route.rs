@@ -13,10 +13,7 @@ pub(crate) fn route() -> Router<AppState> {
             "/list-line",
             axum::routing::get(list_line).post(post_list_line).put(put_list_line),
         )
-        .route("/list-line/lyrics-id", axum::routing::patch(patch_list_line_lyrics_id))
-        .route("/list-line/text", axum::routing::patch(patch_list_line_text))
-        .route("/list-line/from-id", axum::routing::patch(patch_list_line_from_id))
-        .route("/list-line/sort", axum::routing::patch(patch_list_line_sort))
+        .route("/list-line/asset-id", axum::routing::patch(patch_list_line_asset_id))
 }
 #[tracing::instrument(
     skip_all,
@@ -225,7 +222,7 @@ pub(crate) async fn put_list_line(
         message = tracing::field::Empty,
     ),
 )]
-pub(crate) async fn patch_list_line_lyrics_id(
+pub(crate) async fn patch_list_line_asset_id(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
     body: Bytes,
@@ -250,7 +247,7 @@ pub(crate) async fn patch_list_line_lyrics_id(
         ));
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
-    let lyrics_id: u64 = unsafe {
+    let asset_id: u64 = unsafe {
         std::ptr::read_unaligned(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
         )
@@ -263,184 +260,7 @@ pub(crate) async fn patch_list_line_lyrics_id(
             "only management may patch lines",
         )
         .await?;
-    super::handle::patch_list_line_lyrics_id(state.database.as_ref(), id, lyrics_id)
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?
-        .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, "no line")
-        })?;
-    span.record("status", 200);
-    Ok(axum::response::Response::new(axum::body::Body::empty()))
-}
-#[tracing::instrument(
-    skip_all,
-    fields(
-        user = tracing::field::Empty,
-        status = tracing::field::Empty,
-        message = tracing::field::Empty,
-    ),
-)]
-pub(crate) async fn patch_list_line_text(
-    State(state): State<AppState>,
-    TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
-    body: Bytes,
-) -> Result<axum::response::Response, (StatusCode, &'static str)> {
-    let span = tracing::Span::current();
-    let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<[u8; 16]>();
-    if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 24 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
-        return Err((
-            StatusCode::BAD_REQUEST,
-            "PAYLOAD_SIZE_MISMATCH: Expected exact 24 byte stride",
-        ));
-    }
-    let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
-    let text: [u8; 16] = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const [u8; 16],
-        )
-    };
-    crate::user::middleware::require(
-            state.database.as_ref(),
-            bearer.token(),
-            &span,
-            crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
-            "only management may patch lines",
-        )
-        .await?;
-    super::handle::patch_list_line_text(state.database.as_ref(), id, text)
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?
-        .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, "no line")
-        })?;
-    span.record("status", 200);
-    Ok(axum::response::Response::new(axum::body::Body::empty()))
-}
-#[tracing::instrument(
-    skip_all,
-    fields(
-        user = tracing::field::Empty,
-        status = tracing::field::Empty,
-        message = tracing::field::Empty,
-    ),
-)]
-pub(crate) async fn patch_list_line_from_id(
-    State(state): State<AppState>,
-    TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
-    body: Bytes,
-) -> Result<axum::response::Response, (StatusCode, &'static str)> {
-    let span = tracing::Span::current();
-    let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u64>();
-    if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
-        return Err((
-            StatusCode::BAD_REQUEST,
-            "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
-        ));
-    }
-    let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
-    let from_id: u64 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
-        )
-    };
-    crate::user::middleware::require(
-            state.database.as_ref(),
-            bearer.token(),
-            &span,
-            crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
-            "only management may patch lines",
-        )
-        .await?;
-    super::handle::patch_list_line_from_id(state.database.as_ref(), id, from_id)
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?
-        .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, "no line")
-        })?;
-    span.record("status", 200);
-    Ok(axum::response::Response::new(axum::body::Body::empty()))
-}
-#[tracing::instrument(
-    skip_all,
-    fields(
-        user = tracing::field::Empty,
-        status = tracing::field::Empty,
-        message = tracing::field::Empty,
-    ),
-)]
-pub(crate) async fn patch_list_line_sort(
-    State(state): State<AppState>,
-    TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
-    body: Bytes,
-) -> Result<axum::response::Response, (StatusCode, &'static str)> {
-    let span = tracing::Span::current();
-    let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u64>();
-    if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
-        return Err((
-            StatusCode::BAD_REQUEST,
-            "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
-        ));
-    }
-    let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
-    let sort: u64 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
-        )
-    };
-    crate::user::middleware::require(
-            state.database.as_ref(),
-            bearer.token(),
-            &span,
-            crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
-            "only management may patch lines",
-        )
-        .await?;
-    super::handle::patch_list_line_sort(state.database.as_ref(), id, sort)
+    super::handle::patch_list_line_asset_id(state.database.as_ref(), id, asset_id)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);

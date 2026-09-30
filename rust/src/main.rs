@@ -101,6 +101,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             weight_solver_workers,
         } => {
             rust::commands::serve::command::command(
+                rust::commands::serve::route::route,
                 rust::file::FileDbService::new(&database_dir, database_capacity_bytes).await?,
                 &motis_url,
                 &ui_database_url,

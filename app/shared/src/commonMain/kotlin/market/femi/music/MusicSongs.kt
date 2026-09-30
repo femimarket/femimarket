@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -52,6 +53,7 @@ import androidx.compose.material3.ExpandedDockedSearchBarWithGap
 import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -112,9 +114,11 @@ import market.femi.ActiveAudio
 import market.femi.ActiveFieldState
 import market.femi.ActiveObjectState
 import market.femi.ActiveShowState
+import market.femi.models.AssetListFileRef
 import market.femi.models.Audio
 import market.femi.models.Image
 import market.femi.models.Video
+import market.femi.services.AssetService
 import market.femi.services.LogService
 import market.femi.services.createRealLogService
 import kotlin.collections.plusAssign
@@ -191,8 +195,8 @@ class MusicSongsState(
         state.isWorking = true
         try {
             val file = FileKit.openFilePicker(type = FileKitType.File("mp3")) ?: return@launch
-            val musicListAssetRef = state.musicService.createListAsset(name = file.name, bytes = file.readBytes())
-            state.nav.navigateTo(ExtractGenreRoute(musicListAssetRef.id().toLong()))
+            val assetListFileRef = state.assetService.createListFile(name = file.name, bytes = file.readBytes())
+            state.nav.navigateTo(ExtractGenreRoute(assetListFileRef.id().toLong()))
         } catch (e: Exception) {
             state.log.e(e) { "[addSong]" }
             state.errorMessage = e.toString()

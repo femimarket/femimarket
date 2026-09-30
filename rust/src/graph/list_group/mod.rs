@@ -69,4 +69,4 @@ impl GraphListGroup {
     pub fn put_list_group(&mut self) {}
     pub fn patch_list_group_name(&mut self) {}
 }
-pub const KIND_GRAPH_LIST_GROUP: u8 = 27;
+pub const KIND_GRAPH_LIST_GROUP: u8 = 26;
