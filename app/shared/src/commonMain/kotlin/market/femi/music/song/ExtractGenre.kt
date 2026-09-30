@@ -1,10 +1,13 @@
 package market.femi.music.song
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -12,13 +15,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -26,13 +28,18 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
-import market.femi.ExtractImageRoute
+import femi.app.shared.generated.resources.Res
+import femi.app.shared.generated.resources.extract_genre
+import market.femi.ExtraLyricsRoute
 import market.femi.State
+import org.jetbrains.compose.resources.painterResource
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun ExtractGenre(state: State, songId: Long) {
     Scaffold(
@@ -61,20 +68,35 @@ fun ExtractGenre(state: State, songId: Long) {
                 .widthIn(max = WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND.dp)
                 .fillMaxWidth()
                 .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                text = "Extract the genre from song $songId?",
-                style = MaterialTheme.typography.headlineMedium,
+                text = "Extract the genre",
+                style = MaterialTheme.typography.headlineSmall,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
+            Text(
+                text = "Extract finds the genre of song $songId, or Skip goes on to its lyrics.",
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Image(
+                painter = painterResource(Res.drawable.extract_genre),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(200.dp)
+                    .clip(MaterialTheme.shapes.extraLarge),
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(
                     onClick = {},
                     enabled = false,
-                ) { Text("Extract") }
-                OutlinedButton(
-                    onClick = { state.nav.navigateTo(ExtractImageRoute(songId)) },
-                ) { Text("Skip") }
+                    label = { Text("Extract") },
+                )
+                AssistChip(
+                    onClick = { state.nav.navigateTo(ExtraLyricsRoute(songId)) },
+                    label = { Text("Skip") },
+                )
             }
         }
     }

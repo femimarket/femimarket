@@ -138,12 +138,12 @@ pub(crate) async fn post_list_file(
                     (StatusCode::BAD_REQUEST, "the 'file' part has no filename")
                 })?;
             span.record("file", tracing::field::display(file_name));
-            let mut name = [0u8; 16];
+            let mut name = [0u8; 39];
             name.get_mut(..file_name.len())
                 .ok_or_else(|| {
                     span.record("status", 400)
-                        .record("message", "the filename is longer than 16 bytes");
-                    (StatusCode::BAD_REQUEST, "the filename is longer than 16 bytes")
+                        .record("message", "the filename is longer than 39 bytes");
+                    (StatusCode::BAD_REQUEST, "the filename is longer than 39 bytes")
                 })?
                 .copy_from_slice(file_name.as_bytes());
             let mut reader = tokio_util::io::StreamReader::new(
@@ -388,7 +388,7 @@ pub(crate) async fn patch_list_file_name(
     body: Bytes,
 ) -> Result<axum::response::Response, (StatusCode, &'static str)> {
     let span = tracing::Span::current();
-    let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<[u8; 16]>();
+    let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<[u8; 39]>();
     if body.len() != expected_stride {
         span.record("status", 400)
             .record(
@@ -396,20 +396,20 @@ pub(crate) async fn patch_list_file_name(
                 tracing::field::display(
                     format_args!(
                         "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 24 byte stride", body
+                        "PAYLOAD_SIZE_MISMATCH: Expected exact 47 byte stride", body
                         .len()
                     ),
                 ),
             );
         return Err((
             StatusCode::BAD_REQUEST,
-            "PAYLOAD_SIZE_MISMATCH: Expected exact 24 byte stride",
+            "PAYLOAD_SIZE_MISMATCH: Expected exact 47 byte stride",
         ));
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
-    let name: [u8; 16] = unsafe {
+    let name: [u8; 39] = unsafe {
         std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const [u8; 16],
+            body.as_ptr().add(std::mem::size_of::<u64>()) as *const [u8; 39],
         )
     };
     crate::user::middleware::require(

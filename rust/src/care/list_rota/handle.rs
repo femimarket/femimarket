@@ -27,7 +27,7 @@ pub(crate) async fn post_list_rota(
     db_service: &(impl DbService + IdService),
     body: CareListRota,
 ) -> Result<CareListRota, &'static str> {
-    if body.day_from_280926 != 0 {
+    if body.timestamp != 0 {
         let mut found: [std::mem::MaybeUninit<CareListRota>; 1000] = unsafe {
             std::mem::MaybeUninit::uninit().assume_init()
         };
@@ -35,7 +35,9 @@ pub(crate) async fn post_list_rota(
             .filter1000(
                 crate::care::list_rota::KIND_CARE_LIST_ROTA,
                 |care_list_rota: &CareListRota| {
-                    care_list_rota.day_from_280926 == body.day_from_280926
+                    care_list_rota.timestamp != 0
+                        && care_list_rota.timestamp / 86_400_000
+                            == body.timestamp / 86_400_000
                 },
                 &mut found,
             )
@@ -64,7 +66,7 @@ pub(crate) async fn put_list_rota(
     db_service: &impl DbService,
     body: CareListRota,
 ) -> Result<Option<()>, &'static str> {
-    if body.day_from_280926 != 0 {
+    if body.timestamp != 0 {
         let mut found: [std::mem::MaybeUninit<CareListRota>; 1000] = unsafe {
             std::mem::MaybeUninit::uninit().assume_init()
         };
@@ -72,7 +74,9 @@ pub(crate) async fn put_list_rota(
             .filter1000(
                 crate::care::list_rota::KIND_CARE_LIST_ROTA,
                 |care_list_rota: &CareListRota| {
-                    care_list_rota.day_from_280926 == body.day_from_280926
+                    care_list_rota.timestamp != 0
+                        && care_list_rota.timestamp / 86_400_000
+                            == body.timestamp / 86_400_000
                         && care_list_rota.id != body.id
                 },
                 &mut found,
@@ -128,37 +132,12 @@ pub(crate) async fn patch_list_rota_user_id(
         None => Ok(None),
     }
 }
-pub(crate) async fn patch_list_rota_second3(
+pub(crate) async fn patch_list_rota_timestamp(
     db_service: &impl DbService,
     id: u64,
-    second3: u8,
+    timestamp: u64,
 ) -> Result<Option<()>, &'static str> {
-    match db_service.id::<CareListRota>(id).await? {
-        Some(mut care_list_rota) => {
-            care_list_rota.second3 = second3;
-            care_list_rota.patch_list_rota_second3();
-            db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_rota as *const CareListRota) as *const u8,
-                            std::mem::size_of::<CareListRota>(),
-                        )
-                    },
-                )
-                .await?;
-            Ok(Some(()))
-        }
-        None => Ok(None),
-    }
-}
-pub(crate) async fn patch_list_rota_day_from_280926(
-    db_service: &impl DbService,
-    id: u64,
-    day_from_280926: u16,
-) -> Result<Option<()>, &'static str> {
-    if day_from_280926 != 0 {
+    if timestamp != 0 {
         let mut found: [std::mem::MaybeUninit<CareListRota>; 1000] = unsafe {
             std::mem::MaybeUninit::uninit().assume_init()
         };
@@ -166,8 +145,9 @@ pub(crate) async fn patch_list_rota_day_from_280926(
             .filter1000(
                 crate::care::list_rota::KIND_CARE_LIST_ROTA,
                 |care_list_rota: &CareListRota| {
-                    care_list_rota.day_from_280926 == day_from_280926
-                        && care_list_rota.id != id
+                    care_list_rota.timestamp != 0
+                        && care_list_rota.timestamp / 86_400_000
+                            == timestamp / 86_400_000 && care_list_rota.id != id
                 },
                 &mut found,
             )
@@ -178,8 +158,8 @@ pub(crate) async fn patch_list_rota_day_from_280926(
     }
     match db_service.id::<CareListRota>(id).await? {
         Some(mut care_list_rota) => {
-            care_list_rota.day_from_280926 = day_from_280926;
-            care_list_rota.patch_list_rota_day_from_280926();
+            care_list_rota.timestamp = timestamp;
+            care_list_rota.patch_list_rota_timestamp();
             db_service
                 .update_with_id(
                     id,

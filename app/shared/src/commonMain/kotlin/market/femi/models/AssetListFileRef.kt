@@ -9,7 +9,7 @@ private const val OFF_USER_ID = 16
 private const val OFF_ASSET_TYPE = 24
 private const val OFF_NAME = 25
 
-private const val LEN_NAME = 16
+private const val LEN_NAME = 39
 
 const val ASSET_LIST_FILE_RECORD_STRIDE = 64
 

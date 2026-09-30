@@ -41,6 +41,9 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 import market.femi.ActiveShowState
 import market.femi.State
 import market.femi.models.CareListRotaRef
@@ -130,8 +133,8 @@ fun CareRotaSettings(state: State) {
                         ListItem(
                             overlineContent = { Text("Rota ${state.careApp.careRotaSettingsState.careListRota.id(index)}") },
                             headlineContent = {
-                                val dayFrom280926 = state.careApp.careRotaSettingsState.careListRota.dayFrom280926(index).toInt()
-                                Text(if (dayFrom280926 == 0) "Not published" else "Published ${LocalDate(2026, 9, 28).plus(dayFrom280926, DateTimeUnit.DAY)}")
+                                val timestamp = state.careApp.careRotaSettingsState.careListRota.timestamp(index)
+                                Text(if (timestamp == 0uL) "Not published" else "Published ${Instant.fromEpochMilliseconds(timestamp.toLong()).toLocalDateTime(TimeZone.UTC).date}")
                             },
                             supportingContent = {
                                 Text("Shifts ${state.careApp.careRotaSettingsState.shifts[index]}, carers ${state.careApp.careRotaSettingsState.staffs[index]}")

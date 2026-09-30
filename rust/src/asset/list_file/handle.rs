@@ -29,7 +29,7 @@ pub(crate) async fn post_list_file(
     media_dir: &str,
     user_id: u64,
     asset_type: u8,
-    name: [u8; 16],
+    name: [u8; 39],
     mut reader: impl AsyncRead + Unpin,
 ) -> Result<AssetListFile, &'static str> {
     let name_len = match name.iter().position(|byte| *byte == 0) {
@@ -160,7 +160,7 @@ pub(crate) async fn patch_list_file_asset_type(
 pub(crate) async fn patch_list_file_name(
     db_service: &impl DbService,
     id: u64,
-    name: [u8; 16],
+    name: [u8; 39],
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<AssetListFile>(id).await? {
         Some(mut asset_list_file) => {

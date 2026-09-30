@@ -8,6 +8,7 @@ private const val OFF_HEADER_PAD = 10
 private const val OFF_USER_ID = 16
 private const val OFF_B_ID = 24
 private const val OFF_DOC_TYPE = 32
+private const val OFF_PAD = 33
 
 const val CARE_LIST_DOC_RECORD_STRIDE = 64
 
@@ -46,6 +47,8 @@ value class CareListDocRef(val bytes: ByteArray) {
     fun bId(index: Int = 0, baseOffset: Int = 0): ULong = bytes.readLongLe(offsetOf(index, baseOffset) + OFF_B_ID).toULong()
 
     fun docType(index: Int = 0, baseOffset: Int = 0): UByte = bytes[offsetOf(index, baseOffset) + OFF_DOC_TYPE].toUByte()
+
+    fun pad(index: Int = 0, baseOffset: Int = 0): Int = offsetOf(index, baseOffset) + OFF_PAD
 
     fun write(
         index: Int = 0,

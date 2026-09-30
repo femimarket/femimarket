@@ -91,7 +91,7 @@ class RealAssetService(
         filter.writeLongLe(0, id)
         filter.writeLongLe(16, userId)
         filter[24] = assetType.toByte()
-        filter.writeText(25, 16, name)
+        filter.writeText(25, 39, name)
         filter.writeLongLe(8, ops.toLong())
         val response = http.client.get("$url/list-file") {
             header("filter", filter.toHexString())
@@ -134,7 +134,7 @@ class RealAssetService(
         body.writeLongLe(0, id)
         body.writeLongLe(16, userId)
         body[24] = assetType.toByte()
-        body.writeText(25, 16, name)
+        body.writeText(25, 39, name)
         val response = http.client.put("$url/list-file") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
@@ -183,9 +183,9 @@ class RealAssetService(
         id: Long,
         name: String,
     ) {
-        val body = ByteArray(24)
+        val body = ByteArray(47)
         body.writeLongLe(0, id)
-        body.writeText(8, 16, name)
+        body.writeText(8, 39, name)
         val response = http.client.patch("$url/list-file/name") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)

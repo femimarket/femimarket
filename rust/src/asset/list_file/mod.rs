@@ -8,7 +8,7 @@ pub struct AssetListFile {
     _header_pad: [u8; 6],
     pub user_id: u64,
     pub asset_type: u8,
-    pub name: [u8; 16],
+    pub name: [u8; 39],
 }
 impl AssetListFile {
     pub const ASSET_TYPE_AUDIO: u8 = 0;

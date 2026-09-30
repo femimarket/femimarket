@@ -87,46 +87,34 @@ interface CareService {
         const val OPS_USER_ID_GTE: ULong = 0x18uL
         const val OPS_USER_ID_LT: ULong = 0x20uL
         const val OPS_USER_ID_LTE: ULong = 0x28uL
-        const val OPS_SECOND3_EQ: ULong = 0x40uL
-        const val OPS_SECOND3_GT: ULong = 0x80uL
-        const val OPS_SECOND3_GTE: ULong = 0xC0uL
-        const val OPS_SECOND3_LT: ULong = 0x100uL
-        const val OPS_SECOND3_LTE: ULong = 0x140uL
-        const val OPS_DAY_FROM_280926_EQ: ULong = 0x200uL
-        const val OPS_DAY_FROM_280926_GT: ULong = 0x400uL
-        const val OPS_DAY_FROM_280926_GTE: ULong = 0x600uL
-        const val OPS_DAY_FROM_280926_LT: ULong = 0x800uL
-        const val OPS_DAY_FROM_280926_LTE: ULong = 0xA00uL
+        const val OPS_TIMESTAMP_EQ: ULong = 0x40uL
+        const val OPS_TIMESTAMP_GT: ULong = 0x80uL
+        const val OPS_TIMESTAMP_GTE: ULong = 0xC0uL
+        const val OPS_TIMESTAMP_LT: ULong = 0x100uL
+        const val OPS_TIMESTAMP_LTE: ULong = 0x140uL
     }
     suspend fun listRota(
         id: Long = 0,
         userId: Long = 0,
-        second3: UByte = 0u,
-        dayFrom280926: UShort = 0u,
+        timestamp: ULong = 0uL,
         ops: ULong = 0uL,
     ): CareListRotaRef
     suspend fun createListRota(
         userId: Long,
-        second3: UByte,
-        dayFrom280926: UShort,
+        timestamp: ULong,
     ): CareListRotaRef
     suspend fun updateListRota(
         id: Long,
         userId: Long,
-        second3: UByte,
-        dayFrom280926: UShort,
+        timestamp: ULong,
     )
     suspend fun patchListRotaUserId(
         id: Long,
         userId: Long,
     )
-    suspend fun patchListRotaSecond3(
+    suspend fun patchListRotaTimestamp(
         id: Long,
-        second3: UByte,
-    )
-    suspend fun patchListRotaDayFrom280926(
-        id: Long,
-        dayFrom280926: UShort,
+        timestamp: ULong,
     )
     object ListWhitelist {
         const val OPS_ID_EQ: ULong = 0x1uL
@@ -837,15 +825,13 @@ class RealCareService(
     override suspend fun listRota(
         id: Long,
         userId: Long,
-        second3: UByte,
-        dayFrom280926: UShort,
+        timestamp: ULong,
         ops: ULong,
     ): CareListRotaRef {
         val filter = ByteArray(64)
         filter.writeLongLe(0, id)
         filter.writeLongLe(16, userId)
-        filter[24] = second3.toByte()
-        filter.writeShortLe(26, dayFrom280926.toShort())
+        filter.writeLongLe(24, timestamp.toLong())
         filter.writeLongLe(8, ops.toLong())
         val response = http.client.get("$url/list-rota") {
             header("filter", filter.toHexString())
@@ -859,13 +845,11 @@ class RealCareService(
 
     override suspend fun createListRota(
         userId: Long,
-        second3: UByte,
-        dayFrom280926: UShort,
+        timestamp: ULong,
     ): CareListRotaRef {
         val body = ByteArray(64)
         body.writeLongLe(16, userId)
-        body[24] = second3.toByte()
-        body.writeShortLe(26, dayFrom280926.toShort())
+        body.writeLongLe(24, timestamp.toLong())
         val response = http.client.post("$url/list-rota") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
@@ -880,14 +864,12 @@ class RealCareService(
     override suspend fun updateListRota(
         id: Long,
         userId: Long,
-        second3: UByte,
-        dayFrom280926: UShort,
+        timestamp: ULong,
     ) {
         val body = ByteArray(64)
         body.writeLongLe(0, id)
         body.writeLongLe(16, userId)
-        body[24] = second3.toByte()
-        body.writeShortLe(26, dayFrom280926.toShort())
+        body.writeLongLe(24, timestamp.toLong())
         val response = http.client.put("$url/list-rota") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
@@ -915,37 +897,20 @@ class RealCareService(
         }
     }
 
-    override suspend fun patchListRotaSecond3(
+    override suspend fun patchListRotaTimestamp(
         id: Long,
-        second3: UByte,
+        timestamp: ULong,
     ) {
-        val body = ByteArray(9)
+        val body = ByteArray(16)
         body.writeLongLe(0, id)
-        body[8] = second3.toByte()
-        val response = http.client.patch("$url/list-rota/second3") {
+        body.writeLongLe(8, timestamp.toLong())
+        val response = http.client.patch("$url/list-rota/timestamp") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListRotaSecond3] ${response.status}" }
-            error("[patchListRotaSecond3] ${response.status}")
-        }
-    }
-
-    override suspend fun patchListRotaDayFrom280926(
-        id: Long,
-        dayFrom280926: UShort,
-    ) {
-        val body = ByteArray(10)
-        body.writeLongLe(0, id)
-        body.writeShortLe(8, dayFrom280926.toShort())
-        val response = http.client.patch("$url/list-rota/day-from-280926") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(body)
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[patchListRotaDayFrom280926] ${response.status}" }
-            error("[patchListRotaDayFrom280926] ${response.status}")
+            log.e { "[patchListRotaTimestamp] ${response.status}" }
+            error("[patchListRotaTimestamp] ${response.status}")
         }
     }
 

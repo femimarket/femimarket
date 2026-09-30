@@ -78,10 +78,9 @@ pub mod care {
         pub kind: u16,        // Offset 8..10  (2 bytes - Kind Tag + History Bit)
         _header_pad: [u8; 6], // Offset 10..16 (6 bytes - Header Total: 16B)
         pub user_id: u64,     // Offset 16..24 (8 bytes)
-        pub second3: u8,      // Offset 24..25 (1 byte)
-        _second3_pad: [u8; 1], // Offset 25..26 (1 byte)
-        pub day_from_280926: u16, // Offset 26..28 (2 bytes)
-        _pad: [u8; 36],       // Offset 28..64 (36 bytes)
+        /// milliseconds
+        pub timestamp: u64,   // Offset 24..32 (8 bytes)
+        _pad: [u8; 32],       // Offset 32..64 (32 bytes)
     }
 
     impl CareListRota {
@@ -94,8 +93,7 @@ pub mod care {
 
         pub const FIELD_ID: u32 = 0;
         pub const FIELD_USER_ID: u32 = 1;
-        pub const FIELD_SECOND3: u32 = 2;
-        pub const FIELD_DAY_FROM_280926: u32 = 3;
+        pub const FIELD_TIMESTAMP: u32 = 2;
 
         pub fn passes<T: PartialOrd>(ops: u64, field: u32, actual: T, wanted: T) -> bool {
             match ((ops >> (3 * field)) & 7) as u8 {
@@ -112,8 +110,7 @@ pub mod care {
         pub fn passes_filter(&self, wanted: &Self, ops: u64) -> bool {
             Self::passes(ops, Self::FIELD_ID, self.id, wanted.id)
                 && Self::passes(ops, Self::FIELD_USER_ID, self.user_id, wanted.user_id)
-                && Self::passes(ops, Self::FIELD_SECOND3, self.second3, wanted.second3)
-                && Self::passes(ops, Self::FIELD_DAY_FROM_280926, self.day_from_280926, wanted.day_from_280926)
+                && Self::passes(ops, Self::FIELD_TIMESTAMP, self.timestamp, wanted.timestamp)
         }
 
         pub fn list_rota(&mut self) {}
@@ -124,15 +121,13 @@ pub mod care {
 
         pub fn patch_list_rota_user_id(&mut self) {}
 
-        pub fn patch_list_rota_second3(&mut self) {}
-
-        pub fn patch_list_rota_day_from_280926(&mut self) {}
+        pub fn patch_list_rota_timestamp(&mut self) {}
 
         pub async fn handle_post_list_rota(db_service: &(impl DbService + IdService), body: CareListRota) -> Result<CareListRota, &'static str> {
-            if body.day_from_280926 != 0 {
+            if body.timestamp != 0 {
                 let mut found: [std::mem::MaybeUninit<CareListRota>; 1000] = unsafe { std::mem::MaybeUninit::uninit().assume_init() };
                 let count = db_service
-                    .filter1000(super::super::kind::KIND_CARE_LIST_ROTA, |care_list_rota: &CareListRota| care_list_rota.day_from_280926 == body.day_from_280926, &mut found)
+                    .filter1000(super::super::kind::KIND_CARE_LIST_ROTA, |care_list_rota: &CareListRota| care_list_rota.timestamp != 0 && care_list_rota.timestamp / 86_400_000 == body.timestamp / 86_400_000, &mut found)
                     .await?;
                 if count != 0 {
                     return Err("a rota is already published on that day");
@@ -149,10 +144,10 @@ pub mod care {
         }
 
         pub async fn handle_put_list_rota(db_service: &impl DbService, body: CareListRota) -> Result<Option<()>, &'static str> {
-            if body.day_from_280926 != 0 {
+            if body.timestamp != 0 {
                 let mut found: [std::mem::MaybeUninit<CareListRota>; 1000] = unsafe { std::mem::MaybeUninit::uninit().assume_init() };
                 let count = db_service
-                    .filter1000(super::super::kind::KIND_CARE_LIST_ROTA, |care_list_rota: &CareListRota| care_list_rota.day_from_280926 == body.day_from_280926 && care_list_rota.id != body.id, &mut found)
+                    .filter1000(super::super::kind::KIND_CARE_LIST_ROTA, |care_list_rota: &CareListRota| care_list_rota.timestamp != 0 && care_list_rota.timestamp / 86_400_000 == body.timestamp / 86_400_000 && care_list_rota.id != body.id, &mut found)
                     .await?;
                 if count != 0 {
                     return Err("a rota is already published on that day");
@@ -170,11 +165,11 @@ pub mod care {
             }
         }
 
-        pub async fn handle_patch_list_rota_day_from_280926(db_service: &impl DbService, id: u64, day_from_280926: u16) -> Result<Option<()>, &'static str> {
-            if day_from_280926 != 0 {
+        pub async fn handle_patch_list_rota_timestamp(db_service: &impl DbService, id: u64, timestamp: u64) -> Result<Option<()>, &'static str> {
+            if timestamp != 0 {
                 let mut found: [std::mem::MaybeUninit<CareListRota>; 1000] = unsafe { std::mem::MaybeUninit::uninit().assume_init() };
                 let count = db_service
-                    .filter1000(super::super::kind::KIND_CARE_LIST_ROTA, |care_list_rota: &CareListRota| care_list_rota.day_from_280926 == day_from_280926 && care_list_rota.id != id, &mut found)
+                    .filter1000(super::super::kind::KIND_CARE_LIST_ROTA, |care_list_rota: &CareListRota| care_list_rota.timestamp != 0 && care_list_rota.timestamp / 86_400_000 == timestamp / 86_400_000 && care_list_rota.id != id, &mut found)
                     .await?;
                 if count != 0 {
                     return Err("a rota is already published on that day");
@@ -182,8 +177,8 @@ pub mod care {
             }
             match db_service.id::<CareListRota>(id).await? {
                 Some(mut care_list_rota) => {
-                    care_list_rota.day_from_280926 = day_from_280926;
-                    care_list_rota.patch_list_rota_day_from_280926();
+                    care_list_rota.timestamp = timestamp;
+                    care_list_rota.patch_list_rota_timestamp();
                     db_service.update_with_id(id, unsafe { std::slice::from_raw_parts((&care_list_rota as *const CareListRota) as *const u8, std::mem::size_of::<CareListRota>()) }).await?;
                     Ok(Some(()))
                 }
@@ -1355,8 +1350,7 @@ pub mod asset {
         _header_pad: [u8; 6], // Offset 10..16 (6 bytes - Header Total: 16B)
         pub user_id: u64,     // Offset 16..24 (8 bytes)
         pub asset_type: u8,   // Offset 24..25 (1 byte)
-        pub name: [u8; 16],   // Offset 25..41 (16 bytes)
-        _pad: [u8; 23],       // Offset 41..64 (23 bytes)
+        pub name: [u8; 39],   // Offset 25..64 (39 bytes)
     }
 
     impl AssetListFile {
@@ -1460,11 +1454,11 @@ pub mod asset {
                         (StatusCode::BAD_REQUEST, "the 'file' part has no filename")
                     })?;
                     span.record("file", tracing::field::display(file_name));
-                    let mut name = [0u8; 16];
+                    let mut name = [0u8; 39];
                     name.get_mut(..file_name.len())
                         .ok_or_else(|| {
-                            span.record("status", 400).record("message", "the filename is longer than 16 bytes");
-                            (StatusCode::BAD_REQUEST, "the filename is longer than 16 bytes")
+                            span.record("status", 400).record("message", "the filename is longer than 39 bytes");
+                            (StatusCode::BAD_REQUEST, "the filename is longer than 39 bytes")
                         })?
                         .copy_from_slice(file_name.as_bytes());
                     let mut reader = tokio_util::io::StreamReader::new(field.map_err(std::io::Error::other));
@@ -1502,7 +1496,7 @@ pub mod asset {
             media_dir: &str,
             user_id: u64,
             asset_type: u8,
-            name: [u8; 16],
+            name: [u8; 39],
             mut reader: impl AsyncRead + Unpin,
         ) -> Result<AssetListFile, &'static str> {
             let name_len = match name.iter().position(|byte| *byte == 0) {

@@ -185,7 +185,7 @@ class CareRotaState(private val state: State) : ActiveShowState(load = { state.i
 
     fun createRota() {
         working(state.scope, log, ::createRota.name) {
-            careListRota = state.care.createListRota(userId = state.userListId.id().toLong(), second3 = 0u, dayFrom280926 = 0u)
+            careListRota = state.care.createListRota(userId = state.userListId.id().toLong(), timestamp = 0u)
             rotaId = careListRota.id().toLong()
             timelineDatas.clear()
             rows = 0
@@ -203,7 +203,7 @@ class CareRotaState(private val state: State) : ActiveShowState(load = { state.i
 
     fun publishRota() {
         working(state.scope, log, ::publishRota.name) {
-            state.care.patchListRotaDayFrom280926(id = rotaId, dayFrom280926 = LocalDate(2026, 9, 28).daysUntil(localDate).toUShort())
+            state.care.patchListRotaTimestamp(id = rotaId, timestamp = localDate.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds().toULong())
             hide()
             state.scope.launch { snackbarHostState.showSnackbar("Rota $rotaId published for $localDate") }
             getRota()
@@ -320,10 +320,10 @@ fun CarerRota(state: State) {
                             "There is no rota yet. Solve from scratch makes one."
                         } else if (state.careApp.careRotaState.careListRota.size == 0) {
                             "Rota ${state.careApp.careRotaState.rotaId}."
-                        } else if (state.careApp.careRotaState.careListRota.dayFrom280926().toInt() == 0) {
+                        } else if (state.careApp.careRotaState.careListRota.timestamp() == 0uL) {
                             "Rota ${state.careApp.careRotaState.rotaId} is not published. Solve it, then publish it for this day."
                         } else {
-                            "Rota ${state.careApp.careRotaState.rotaId} is published for ${LocalDate(2026, 9, 28).plus(state.careApp.careRotaState.careListRota.dayFrom280926().toInt(), DateTimeUnit.DAY)}. It is changed by hand only. Solve from scratch makes a new rota."
+                            "Rota ${state.careApp.careRotaState.rotaId} is published for ${Instant.fromEpochMilliseconds(state.careApp.careRotaState.careListRota.timestamp().toLong()).toLocalDateTime(TimeZone.UTC).date}. It is changed by hand only. Solve from scratch makes a new rota."
                         },
                     )
                     Column {
@@ -354,7 +354,7 @@ fun CarerRota(state: State) {
                     ) {
                         Text("Solve from scratch")
                     }
-                    if (state.careApp.careRotaState.careListRota.size != 0 && state.careApp.careRotaState.careListRota.dayFrom280926().toInt() == 0) {
+                    if (state.careApp.careRotaState.careListRota.size != 0 && state.careApp.careRotaState.careListRota.timestamp() == 0uL) {
                         OutlinedButton(
                             enabled = state.careApp.careRotaState.availability != 0uL && !state.isWorking,
                             onClick = { state.careApp.careRotaState.solveRota() },
@@ -377,7 +377,7 @@ fun CarerRota(state: State) {
             confirmButton = {
                 TextButton(
                     enabled = state.careApp.careRotaState.careListRota.size != 0 &&
-                        state.careApp.careRotaState.careListRota.dayFrom280926().toInt() == 0 &&
+                        state.careApp.careRotaState.careListRota.timestamp() == 0uL &&
                         LocalDate(2026, 9, 28) < state.careApp.careRotaState.localDate &&
                         !state.isWorking,
                     onClick = { state.careApp.careRotaState.publishRota() },

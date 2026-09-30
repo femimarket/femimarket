@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -44,6 +46,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -52,6 +55,7 @@ import androidx.compose.material3.ExpandedDockedSearchBar
 import androidx.compose.material3.ExpandedDockedSearchBarWithGap
 import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Scaffold
@@ -66,8 +70,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,6 +81,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -96,6 +103,7 @@ import femi.app.shared.generated.resources.music_settings_import
 import femi.app.shared.generated.resources.music_nav_songs
 import femi.app.shared.generated.resources.music_settings_song
 import io.github.vinceglb.filekit.FileKit
+import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.openFilePicker
 import io.github.vinceglb.filekit.name
@@ -123,6 +131,8 @@ import market.femi.services.LogService
 import market.femi.services.createRealLogService
 import kotlin.collections.plusAssign
 import kotlin.math.abs
+import kotlin.io.encoding.Base64
+import kotlin.uuid.Uuid
 
 
 class MusicSongsState(
@@ -135,6 +145,9 @@ class MusicSongsState(
     val lyrics = ActiveFieldState()
     val project = ActiveFieldState()
     var audio = ActiveObjectState<Audio>()
+    val existingAssetListFileRef = ActiveObjectState<AssetListFileRef>()
+    val tooLongPlatformFile = ActiveObjectState<PlatformFile>()
+    var renameSelected by mutableStateOf(false)
 
     fun searchLyrics(text: String="", group:String="") = state.scope.launch {
         lyrics.type(text)
@@ -195,14 +208,53 @@ class MusicSongsState(
         state.isWorking = true
         try {
             val file = FileKit.openFilePicker(type = FileKitType.File("mp3")) ?: return@launch
-            val assetListFileRef = state.assetService.createListFile(name = file.name, bytes = file.readBytes())
-            state.nav.navigateTo(ExtractGenreRoute(assetListFileRef.id().toLong()))
+            upload(file, file.name)
         } catch (e: Exception) {
             state.log.e(e) { "[addSong]" }
             state.errorMessage = e.toString()
         } finally {
             state.isWorking = false
         }
+    }
+
+    suspend fun upload(platformFile: PlatformFile, name: String) {
+        val sameNameAssetListFileRef = try {
+            state.assetService.listFile(name = name, ops = AssetService.ListFile.OPS_NAME_EQ)
+        } catch (e: IllegalArgumentException) {
+            if (base64SafeUrlFileName(name) != null) tooLongPlatformFile.select(platformFile)
+            throw e
+        }
+        if (sameNameAssetListFileRef.size > 0) {
+            existingAssetListFileRef.select(sameNameAssetListFileRef)
+            return
+        }
+        val assetListFileRef = state.assetService.createListFile(name = name, bytes = platformFile.readBytes())
+        state.nav.navigateTo(ExtractGenreRoute(assetListFileRef.id().toLong()))
+    }
+
+    fun uploadRenamed() = state.scope.launch {
+        val platformFile = tooLongPlatformFile.value!!
+        closeError()
+        state.isWorking = true
+        try {
+            upload(platformFile, base64SafeUrlFileName(platformFile.name)!!)
+        } catch (e: Exception) {
+            state.log.e(e) { "[uploadRenamed]" }
+            state.errorMessage = e.toString()
+        } finally {
+            state.isWorking = false
+        }
+    }
+
+    fun closeError() {
+        state.errorMessage = null
+        tooLongPlatformFile.clear()
+        renameSelected = false
+    }
+
+    fun continueWithExistingFile() {
+        state.nav.navigateTo(ExtractGenreRoute(existingAssetListFileRef.value!!.id().toLong()))
+        existingAssetListFileRef.clear()
     }
 
     fun importDirectory() = state.scope.launch {
@@ -299,6 +351,11 @@ class MusicSongsState(
     }
 }
 
+
+fun base64SafeUrlFileName(name: String): String? {
+    val stem = name.substringBeforeLast('.')
+    return Uuid.parseOrNull(stem)?.let { uuid -> Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(uuid.toByteArray()) + name.removePrefix(stem) }
+}
 
 private val GRADIENTS = listOf(
     Color(0xFFE57373) to Color(0xFFF06292), Color(0xFFBA68C8) to Color(0xFF9575CD),
@@ -659,5 +716,53 @@ fun MusicSelect(state: State) {
                     }
                 }
     }
+    }
+    if (state.audioDialog.existingAssetListFileRef.value != null) {
+        AlertDialog(
+            onDismissRequest = { state.audioDialog.existingAssetListFileRef.clear() },
+            title = { Text("This file already exists") },
+            text = { Text("${state.audioDialog.existingAssetListFileRef.value!!.name()} is already uploaded. Continue goes to the next step with the file that is already there. The file you picked is not uploaded again, and nothing is overwritten.") },
+            confirmButton = {
+                TextButton(onClick = { state.audioDialog.continueWithExistingFile() }) { Text("Continue") }
+            },
+            dismissButton = {
+                TextButton(onClick = { state.audioDialog.existingAssetListFileRef.clear() }) { Text("Cancel") }
+            },
+        )
+    }
+    if (state.errorMessage != null) {
+        AlertDialog(
+            onDismissRequest = { state.audioDialog.closeError() },
+            title = { Text("The song was not uploaded") },
+            text = {
+                Column(modifier = Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(state.errorMessage!!)
+                    if (state.audioDialog.tooLongPlatformFile.value != null) {
+                        ListItem(
+                            headlineContent = { Text("Rename to ${base64SafeUrlFileName(state.audioDialog.tooLongPlatformFile.value!!.name)}") },
+                            leadingContent = { RadioButton(selected = state.audioDialog.renameSelected, onClick = null) },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            modifier = Modifier.selectable(
+                                selected = state.audioDialog.renameSelected,
+                                onClick = { state.audioDialog.renameSelected = true },
+                                role = Role.RadioButton,
+                            ),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (state.audioDialog.tooLongPlatformFile.value != null) state.audioDialog.uploadRenamed()
+                        else state.audioDialog.closeError()
+                    },
+                    enabled = state.audioDialog.tooLongPlatformFile.value == null || state.audioDialog.renameSelected,
+                ) { Text("OK") }
+            },
+            dismissButton = if (state.audioDialog.tooLongPlatformFile.value != null) {
+                { TextButton(onClick = { state.audioDialog.closeError() }) { Text("Cancel") } }
+            } else null,
+        )
     }
 }

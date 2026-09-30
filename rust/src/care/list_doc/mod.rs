@@ -9,6 +9,7 @@ pub struct CareListDoc {
     pub user_id: u64,
     pub b_id: u64,
     pub doc_type: u8,
+    _pad: [u8; 31],
 }
 impl CareListDoc {
     pub const DOC_TYPE_SLOT: u8 = 0;
