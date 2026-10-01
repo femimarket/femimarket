@@ -293,6 +293,12 @@
     <string name="music_setup_meta">Closed source. For now must use this server.</string>
     <string name="music_select_search">Search your songs by lyrics because when you have a lot of songs, a lot of takes and version etc. Going by lyrics is the faster than remembering file names. But your songs must have lyrics embedded in them.</string>
     <string name="music_select_import">You can import your songs from the server.</string>
+    <string name="music_extract_image_title">Extract the image</string>
+    <string name="music_extract_image">Pull the cover art out of your song, because most songs already carry their artwork inside the file. Going by the embedded cover is faster than finding and uploading a picture yourself. But your song must have a front cover embedded in it.</string>
+    <string name="music_extract_genre_title">Extract the genre</string>
+    <string name="music_extract_genre">Pull the genre out of your song, because most songs already carry a genre tag inside the file. Going by the embedded genre is faster than picking one by hand. But your song must have a genre embedded in it.</string>
+    <string name="music_extract_lyrics_title">Extract the lyrics</string>
+    <string name="music_extract_lyrics">Pull the lyrics out of your song, because many songs already carry their words inside the file. Going by the embedded lyrics is faster than typing them out yourself. But your song must have plain lyrics, without timings, embedded in it.</string>
     <string name="music_select_servers">More information about servers here</string>
     <string name="music_select_add_song">Add Song</string>
     <string name="music_select_results_title">Select Song</string>

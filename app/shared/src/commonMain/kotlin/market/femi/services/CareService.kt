@@ -16,6 +16,7 @@ import market.femi.models.CareListHolidayRef
 import market.femi.models.CareListRotaRef
 import market.femi.models.CareListShiftRef
 import market.femi.models.CareListSlotRef
+import market.femi.models.CareListTravelRef
 import market.femi.models.CareListWeightRef
 import market.femi.models.CareListWhitelistRef
 import market.femi.models.writeIntLe
@@ -685,6 +686,94 @@ interface CareService {
     suspend fun patchListShiftStatus(
         id: Long,
         status: UByte,
+    )
+    object ListTravel {
+        const val OPS_ID_EQ: ULong = 0x1uL
+        const val OPS_ID_GT: ULong = 0x2uL
+        const val OPS_ID_GTE: ULong = 0x3uL
+        const val OPS_ID_LT: ULong = 0x4uL
+        const val OPS_ID_LTE: ULong = 0x5uL
+        const val OPS_FROM_USER_ID_EQ: ULong = 0x8uL
+        const val OPS_FROM_USER_ID_GT: ULong = 0x10uL
+        const val OPS_FROM_USER_ID_GTE: ULong = 0x18uL
+        const val OPS_FROM_USER_ID_LT: ULong = 0x20uL
+        const val OPS_FROM_USER_ID_LTE: ULong = 0x28uL
+        const val OPS_TO_USER_ID_EQ: ULong = 0x40uL
+        const val OPS_TO_USER_ID_GT: ULong = 0x80uL
+        const val OPS_TO_USER_ID_GTE: ULong = 0xC0uL
+        const val OPS_TO_USER_ID_LT: ULong = 0x100uL
+        const val OPS_TO_USER_ID_LTE: ULong = 0x140uL
+        const val OPS_CAR_EQ: ULong = 0x200uL
+        const val OPS_CAR_GT: ULong = 0x400uL
+        const val OPS_CAR_GTE: ULong = 0x600uL
+        const val OPS_CAR_LT: ULong = 0x800uL
+        const val OPS_CAR_LTE: ULong = 0xA00uL
+        const val OPS_BIKE_EQ: ULong = 0x1000uL
+        const val OPS_BIKE_GT: ULong = 0x2000uL
+        const val OPS_BIKE_GTE: ULong = 0x3000uL
+        const val OPS_BIKE_LT: ULong = 0x4000uL
+        const val OPS_BIKE_LTE: ULong = 0x5000uL
+        const val OPS_WALK_EQ: ULong = 0x8000uL
+        const val OPS_WALK_GT: ULong = 0x10000uL
+        const val OPS_WALK_GTE: ULong = 0x18000uL
+        const val OPS_WALK_LT: ULong = 0x20000uL
+        const val OPS_WALK_LTE: ULong = 0x28000uL
+        const val OPS_TRANSIT_EQ: ULong = 0x40000uL
+        const val OPS_TRANSIT_GT: ULong = 0x80000uL
+        const val OPS_TRANSIT_GTE: ULong = 0xC0000uL
+        const val OPS_TRANSIT_LT: ULong = 0x100000uL
+        const val OPS_TRANSIT_LTE: ULong = 0x140000uL
+    }
+    suspend fun listTravel(
+        id: Long = 0,
+        fromUserId: Long = 0,
+        toUserId: Long = 0,
+        car: UByte = 0u,
+        bike: UByte = 0u,
+        walk: UByte = 0u,
+        transit: UByte = 0u,
+        ops: ULong = 0uL,
+    ): CareListTravelRef
+    suspend fun createListTravel(
+        fromUserId: Long,
+        toUserId: Long,
+        car: UByte,
+        bike: UByte,
+        walk: UByte,
+        transit: UByte,
+    ): CareListTravelRef
+    suspend fun updateListTravel(
+        id: Long,
+        fromUserId: Long,
+        toUserId: Long,
+        car: UByte,
+        bike: UByte,
+        walk: UByte,
+        transit: UByte,
+    )
+    suspend fun patchListTravelFromUserId(
+        id: Long,
+        fromUserId: Long,
+    )
+    suspend fun patchListTravelToUserId(
+        id: Long,
+        toUserId: Long,
+    )
+    suspend fun patchListTravelCar(
+        id: Long,
+        car: UByte,
+    )
+    suspend fun patchListTravelBike(
+        id: Long,
+        bike: UByte,
+    )
+    suspend fun patchListTravelWalk(
+        id: Long,
+        walk: UByte,
+    )
+    suspend fun patchListTravelTransit(
+        id: Long,
+        transit: UByte,
     )
     suspend fun solveRota(
         id: Long,
@@ -2084,6 +2173,190 @@ class RealCareService(
         if (!response.status.isSuccess()) {
             log.e { "[patchListShiftStatus] ${response.status}" }
             error("[patchListShiftStatus] ${response.status}")
+        }
+    }
+
+    override suspend fun listTravel(
+        id: Long,
+        fromUserId: Long,
+        toUserId: Long,
+        car: UByte,
+        bike: UByte,
+        walk: UByte,
+        transit: UByte,
+        ops: ULong,
+    ): CareListTravelRef {
+        val filter = ByteArray(64)
+        filter.writeLongLe(0, id)
+        filter.writeLongLe(16, fromUserId)
+        filter.writeLongLe(24, toUserId)
+        filter[32] = car.toByte()
+        filter[33] = bike.toByte()
+        filter[34] = walk.toByte()
+        filter[35] = transit.toByte()
+        filter.writeLongLe(8, ops.toLong())
+        val response = http.client.get("$url/list-travel") {
+            header("filter", filter.toHexString())
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[listTravel] ${response.status}" }
+            error("[listTravel] ${response.status}")
+        }
+        return CareListTravelRef(response.readRawBytes())
+    }
+
+    override suspend fun createListTravel(
+        fromUserId: Long,
+        toUserId: Long,
+        car: UByte,
+        bike: UByte,
+        walk: UByte,
+        transit: UByte,
+    ): CareListTravelRef {
+        val body = ByteArray(64)
+        body.writeLongLe(16, fromUserId)
+        body.writeLongLe(24, toUserId)
+        body[32] = car.toByte()
+        body[33] = bike.toByte()
+        body[34] = walk.toByte()
+        body[35] = transit.toByte()
+        val response = http.client.post("$url/list-travel") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[createListTravel] ${response.status}" }
+            error("[createListTravel] ${response.status}")
+        }
+        return CareListTravelRef(response.readRawBytes())
+    }
+
+    override suspend fun updateListTravel(
+        id: Long,
+        fromUserId: Long,
+        toUserId: Long,
+        car: UByte,
+        bike: UByte,
+        walk: UByte,
+        transit: UByte,
+    ) {
+        val body = ByteArray(64)
+        body.writeLongLe(0, id)
+        body.writeLongLe(16, fromUserId)
+        body.writeLongLe(24, toUserId)
+        body[32] = car.toByte()
+        body[33] = bike.toByte()
+        body[34] = walk.toByte()
+        body[35] = transit.toByte()
+        val response = http.client.put("$url/list-travel") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[updateListTravel] ${response.status}" }
+            error("[updateListTravel] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListTravelFromUserId(
+        id: Long,
+        fromUserId: Long,
+    ) {
+        val body = ByteArray(16)
+        body.writeLongLe(0, id)
+        body.writeLongLe(8, fromUserId)
+        val response = http.client.patch("$url/list-travel/from-user-id") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListTravelFromUserId] ${response.status}" }
+            error("[patchListTravelFromUserId] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListTravelToUserId(
+        id: Long,
+        toUserId: Long,
+    ) {
+        val body = ByteArray(16)
+        body.writeLongLe(0, id)
+        body.writeLongLe(8, toUserId)
+        val response = http.client.patch("$url/list-travel/to-user-id") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListTravelToUserId] ${response.status}" }
+            error("[patchListTravelToUserId] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListTravelCar(
+        id: Long,
+        car: UByte,
+    ) {
+        val body = ByteArray(9)
+        body.writeLongLe(0, id)
+        body[8] = car.toByte()
+        val response = http.client.patch("$url/list-travel/car") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListTravelCar] ${response.status}" }
+            error("[patchListTravelCar] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListTravelBike(
+        id: Long,
+        bike: UByte,
+    ) {
+        val body = ByteArray(9)
+        body.writeLongLe(0, id)
+        body[8] = bike.toByte()
+        val response = http.client.patch("$url/list-travel/bike") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListTravelBike] ${response.status}" }
+            error("[patchListTravelBike] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListTravelWalk(
+        id: Long,
+        walk: UByte,
+    ) {
+        val body = ByteArray(9)
+        body.writeLongLe(0, id)
+        body[8] = walk.toByte()
+        val response = http.client.patch("$url/list-travel/walk") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListTravelWalk] ${response.status}" }
+            error("[patchListTravelWalk] ${response.status}")
+        }
+    }
+
+    override suspend fun patchListTravelTransit(
+        id: Long,
+        transit: UByte,
+    ) {
+        val body = ByteArray(9)
+        body.writeLongLe(0, id)
+        body[8] = transit.toByte()
+        val response = http.client.patch("$url/list-travel/transit") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[patchListTravelTransit] ${response.status}" }
+            error("[patchListTravelTransit] ${response.status}")
         }
     }
 

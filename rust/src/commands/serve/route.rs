@@ -11,6 +11,7 @@ pub fn route() -> Router<AppState> {
                 .merge(crate::care::list_slot::route::route())
                 .merge(crate::care::list_weight::route::route())
                 .merge(crate::care::list_shift::route::route())
+                .merge(crate::care::list_travel::route::route())
                 .merge(crate::care::solve_rota::route::route())
                 .merge(crate::care::list_nearby_shift::route::route()),
         )
@@ -29,7 +30,8 @@ pub fn route() -> Router<AppState> {
                 .merge(crate::music::list_line::route::route())
                 .merge(crate::music::list_part::route::route())
                 .merge(crate::music::list_annotation::route::route())
-                .merge(crate::music::list_genre::route::route()),
+                .merge(crate::music::list_genre::route::route())
+                .merge(crate::music::extract_asset::route::route()),
         )
         .nest(
             "/graph",

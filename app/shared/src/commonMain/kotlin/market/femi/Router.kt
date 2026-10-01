@@ -106,10 +106,10 @@ import market.femi.music.MusicSelect
 import market.femi.music.MusicServers
 import market.femi.music.MusicLogin
 import market.femi.music.MusicStudio
-import market.femi.music.song.ExtraLyrics
 import market.femi.music.song.ExtraProject
-import market.femi.music.song.ExtractGenre
-import market.femi.music.song.ExtractImage
+import market.femi.music.song.extract.ExtraLyrics
+import market.femi.music.song.extract.ExtractGenre
+import market.femi.music.song.extract.ExtractImage
 import market.femi.music.studio.MusicLines
 import market.femi.music.studio.MusicBlueprint
 import market.femi.music.studio.MusicFaqs

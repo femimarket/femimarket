@@ -760,6 +760,10 @@ pub fn kotlin_check(name: &str, imports: &mut Vec<String>) -> String {
 
 pub fn kotlin_received(returns: &Option<(String, bool)>, models: &str, imports: &mut Vec<String>) -> String {
     match returns {
+        Some((returned, true)) if returned == "ByteArray" => {
+            imports.push("io.ktor.client.statement.readRawBytes".to_string());
+            "        return response.readRawBytes()\n".to_string()
+        }
         Some((_, true)) => {
             imports.push("io.ktor.client.statement.bodyAsText".to_string());
             "        return response.bodyAsText()\n".to_string()
@@ -914,12 +918,14 @@ pub fn handle_returns(struct_name: &str, function: &syn::ImplItemFn, records: &[
         _ => None,
     };
     let sent = inner(returned, "Result").ok_or_else(refused)?;
+    let bytes = inner(&sent, "Vec").is_some_and(|element| last_ident(&element) == "u8");
     let sent = match inner(&sent, "Vec") {
         Some(element) => element,
         None => sent,
     };
     match &sent {
         syn::Type::Tuple(tuple) if tuple.elems.is_empty() => Ok(None),
+        _ if bytes => Ok(Some(("ByteArray".to_string(), true))),
         sent if last_ident(sent) == "String" => Ok(Some(("String".to_string(), true))),
         sent => match records.iter().find(|(_, name, _)| *name == last_ident(sent) || (last_ident(sent) == "Self" && name == struct_name)) {
             Some((_, name, _)) => Ok(Some((ref_name(name), false))),

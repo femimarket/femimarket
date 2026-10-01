@@ -1552,15 +1552,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "id3-extract-image"
-version = "0.1.0"
-dependencies = [
- "clap",
- "id3",
- "infer",
-]
-
-[[package]]
 name = "id3-extract-protagonist"
 version = "0.1.0"
 dependencies = [

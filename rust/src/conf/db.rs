@@ -860,6 +860,88 @@ pub mod care {
 
     #[repr(C, align(64))]
     #[derive(Clone, Copy)]
+    pub struct CareListTravel {
+        pub id: u64,           // Offset 0..8   (8 bytes - Physical Slot ID)
+        pub kind: u16,         // Offset 8..10  (2 bytes - Kind Tag + History Bit)
+        _header_pad: [u8; 6],  // Offset 10..16 (6 bytes - Header Total: 16B)
+        pub from_user_id: u64, // Offset 16..24 (8 bytes)
+        pub to_user_id: u64,   // Offset 24..32 (8 bytes)
+        pub car: u8,           // Offset 32..33 (1 byte)
+        pub bike: u8,          // Offset 33..34 (1 byte)
+        pub walk: u8,          // Offset 34..35 (1 byte)
+        pub transit: u8,       // Offset 35..36 (1 byte)
+        _pad: [u8; 28],        // Offset 36..64 (28 bytes)
+    }
+
+    impl CareListTravel {
+        pub const OP_NONE: u8 = 0;
+        pub const OP_EQ: u8 = 1;
+        pub const OP_GT: u8 = 2;
+        pub const OP_GTE: u8 = 3;
+        pub const OP_LT: u8 = 4;
+        pub const OP_LTE: u8 = 5;
+
+        pub const FIELD_ID: u32 = 0;
+        pub const FIELD_FROM_USER_ID: u32 = 1;
+        pub const FIELD_TO_USER_ID: u32 = 2;
+        pub const FIELD_CAR: u32 = 3;
+        pub const FIELD_BIKE: u32 = 4;
+        pub const FIELD_WALK: u32 = 5;
+        pub const FIELD_TRANSIT: u32 = 6;
+
+        pub fn passes<T: PartialOrd>(ops: u64, field: u32, actual: T, wanted: T) -> bool {
+            match ((ops >> (3 * field)) & 7) as u8 {
+                Self::OP_NONE => true,
+                Self::OP_EQ => actual == wanted,
+                Self::OP_GT => actual > wanted,
+                Self::OP_GTE => actual >= wanted,
+                Self::OP_LT => actual < wanted,
+                Self::OP_LTE => actual <= wanted,
+                _ => false,
+            }
+        }
+
+        pub fn passes_filter(&self, wanted: &Self, ops: u64) -> bool {
+            Self::passes(ops, Self::FIELD_ID, self.id, wanted.id)
+                && Self::passes(
+                    ops,
+                    Self::FIELD_FROM_USER_ID,
+                    self.from_user_id,
+                    wanted.from_user_id,
+                )
+                && Self::passes(
+                    ops,
+                    Self::FIELD_TO_USER_ID,
+                    self.to_user_id,
+                    wanted.to_user_id,
+                )
+                && Self::passes(ops, Self::FIELD_CAR, self.car, wanted.car)
+                && Self::passes(ops, Self::FIELD_BIKE, self.bike, wanted.bike)
+                && Self::passes(ops, Self::FIELD_WALK, self.walk, wanted.walk)
+                && Self::passes(ops, Self::FIELD_TRANSIT, self.transit, wanted.transit)
+        }
+
+        pub fn list_travel(&mut self) {}
+
+        pub fn post_list_travel(&mut self) {}
+
+        pub fn put_list_travel(&mut self) {}
+
+        pub fn patch_list_travel_from_user_id(&mut self) {}
+
+        pub fn patch_list_travel_to_user_id(&mut self) {}
+
+        pub fn patch_list_travel_car(&mut self) {}
+
+        pub fn patch_list_travel_bike(&mut self) {}
+
+        pub fn patch_list_travel_walk(&mut self) {}
+
+        pub fn patch_list_travel_transit(&mut self) {}
+    }
+
+    #[repr(C, align(64))]
+    #[derive(Clone, Copy)]
     pub struct CareSolveRotaDto {
         pub id: u64,
         pub availability: u64,
@@ -1558,6 +1640,16 @@ pub mod asset {
 }
 
 pub mod music {
+    use axum::body::Bytes;
+    use axum::extract::State;
+    use axum::http::StatusCode;
+    use axum_extra::TypedHeader;
+    use axum_extra::headers::Authorization;
+    use axum_extra::headers::authorization::Bearer;
+
+    use super::commands::serve::AppState;
+    use super::db_service::DbService;
+
     #[repr(C, align(64))]
     #[derive(Clone, Copy)]
     pub struct MusicListLine {
@@ -1833,6 +1925,70 @@ pub mod music {
         pub fn put_list_genre(&mut self) {}
 
         pub fn patch_list_genre_value(&mut self) {}
+    }
+
+    #[repr(C, align(64))]
+    #[derive(Clone, Copy)]
+    pub struct MusicExtractAssetDto {
+        pub asset_id: u64,    // Offset 0..8   (8 bytes)
+        pub extract_type: u8, // Offset 8..9   (1 byte)
+        _pad: [u8; 55],       // Offset 9..64  (55 bytes)
+    }
+
+    impl MusicExtractAssetDto {
+        pub const EXTRACT_TYPE_IMAGE: u8 = 0;
+        pub const EXTRACT_TYPE_GENRE: u8 = 1;
+        pub const EXTRACT_TYPE_LYRICS: u8 = 2;
+
+        #[tracing::instrument(
+            skip_all,
+            fields(
+                user = tracing::field::Empty,
+                status = tracing::field::Empty,
+                message = tracing::field::Empty,
+            ),
+        )]
+        pub async fn endpoint_extract_asset(
+            State(state): State<AppState>,
+            TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
+            body: Bytes,
+        ) -> Result<axum::response::Response, (StatusCode, &'static str)> {
+            let span = tracing::Span::current();
+            if body.len() != 64 {
+                span.record("status", 400).record("message", tracing::field::display(format_args!("PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride, got {}", body.len())));
+                return Err((StatusCode::BAD_REQUEST, "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride"));
+            }
+            let music_extract_asset_dto: MusicExtractAssetDto = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const MusicExtractAssetDto) };
+            super::user::middleware::require(state.database.as_ref(), bearer.token(), &span, super::user::UserListId::MASK_USER_TYPE_MANAGEMENT, "only management may extract assets").await?;
+            let extracted = Self::handle_extract_asset(state.database.as_ref(), &state.media_dir, music_extract_asset_dto)
+                .await
+                .map_err(|error| {
+                    span.record("status", 500).record("message", error);
+                    (StatusCode::INTERNAL_SERVER_ERROR, error)
+                })?;
+            let content_type = match music_extract_asset_dto.extract_type {
+                MusicExtractAssetDto::EXTRACT_TYPE_IMAGE => match infer::get(&extracted) {
+                    Some(kind) => kind.mime_type(),
+                    None => {
+                        span.record("status", 500).record("message", "cover picture type inference failed");
+                        return Err((StatusCode::INTERNAL_SERVER_ERROR, "cover picture type inference failed"));
+                    }
+                },
+                _ => "text/plain; charset=utf-8",
+            };
+            span.record("status", 200);
+            let mut response = axum::response::Response::new(axum::body::Body::from(extracted));
+            response.headers_mut().insert(axum::http::header::CONTENT_TYPE, axum::http::HeaderValue::from_static(content_type));
+            Ok(response)
+        }
+
+        pub async fn handle_extract_asset(
+            db_service: &impl DbService,
+            media_dir: &str,
+            music_extract_asset_dto: MusicExtractAssetDto,
+        ) -> Result<Vec<u8>, &'static str> {
+            super::commands::extract_asset::command(db_service, media_dir, music_extract_asset_dto.asset_id, music_extract_asset_dto.extract_type).await
+        }
     }
 }
 
@@ -4583,6 +4739,51 @@ pub mod commands {
             Ok(())
         }
 
+    }
+
+    pub mod extract_asset {
+        use id3::TagLike;
+
+        use super::super::asset::AssetListFile;
+        use super::super::db_service::DbService;
+        use super::super::music::MusicExtractAssetDto;
+        use super::super::super::kind::KIND_ASSET_LIST_FILE;
+
+        pub async fn command(
+            db_service: &impl DbService,
+            media_dir: &str,
+            asset_id: u64,
+            extract_type: u8,
+        ) -> Result<Vec<u8>, &'static str> {
+            let song = match db_service.id::<AssetListFile>(asset_id).await? {
+                Some(song) if song.kind == u16::from(KIND_ASSET_LIST_FILE) => song,
+                _ => return Err("no file"),
+            };
+            let song_name_len = match song.name.iter().position(|byte| *byte == 0) {
+                Some(len) => len,
+                None => song.name.len(),
+            };
+            let song_name = std::str::from_utf8(&song.name[..song_name_len]).map_err(|_| "asset name is not utf-8")?;
+            let tag = id3::Tag::read_from_path(std::path::Path::new(media_dir).join(song_name)).map_err(|error| {
+                tracing::Span::current().record("message", tracing::field::display(&error));
+                "failed to read ID3 tag"
+            })?;
+            match extract_type {
+                MusicExtractAssetDto::EXTRACT_TYPE_IMAGE => match tag.pictures().find(|picture| picture.picture_type == id3::frame::PictureType::CoverFront) {
+                    Some(picture) => Ok(picture.data.clone()),
+                    None => Err("no front-cover picture in this file"),
+                },
+                MusicExtractAssetDto::EXTRACT_TYPE_GENRE => match tag.genre_parsed() {
+                    Some(genre) => Ok(genre.into_owned().into_bytes()),
+                    None => Err("no genre to extract from this song"),
+                },
+                MusicExtractAssetDto::EXTRACT_TYPE_LYRICS => match tag.lyrics().next() {
+                    Some(lyrics) => Ok(lyrics.text.clone().into_bytes()),
+                    None => Err("no lyrics to extract from this song"),
+                },
+                _ => Err("unknown extract type"),
+            }
+        }
     }
 
     pub mod build_web {

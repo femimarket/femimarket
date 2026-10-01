@@ -111,7 +111,7 @@ import io.github.vinceglb.filekit.readBytes
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import market.femi.ExtractGenreRoute
+import market.femi.ExtractImageRoute
 import market.femi.Footer
 import market.femi.State
 import market.femi.dialogs.HighlightText
@@ -229,7 +229,7 @@ class MusicSongsState(
             return
         }
         val assetListFileRef = state.assetService.createListFile(name = name, bytes = platformFile.readBytes())
-        state.nav.navigateTo(ExtractGenreRoute(assetListFileRef.id().toLong()))
+        state.nav.navigateTo(ExtractImageRoute(assetListFileRef.id().toLong()))
     }
 
     fun uploadRenamed() = state.scope.launch {
@@ -253,7 +253,7 @@ class MusicSongsState(
     }
 
     fun continueWithExistingFile() {
-        state.nav.navigateTo(ExtractGenreRoute(existingAssetListFileRef.value!!.id().toLong()))
+        state.nav.navigateTo(ExtractImageRoute(existingAssetListFileRef.value!!.id().toLong()))
         existingAssetListFileRef.clear()
     }
 

@@ -77,6 +77,7 @@ import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
 import market.femi.money.MoneyApp
 import market.femi.music.MusicSongsState
+import market.femi.music.song.extract.ExtractAssetState
 import market.femi.services.MoneyService
 import market.femi.services.MusicService
 import market.femi.services.UserService
@@ -517,6 +518,8 @@ class MusicApp(private val state: State){
     )
 
     val about = MusicAboutState(state)
+
+    val extractAssetState = ExtractAssetState(state)
 }
 
 class TechApp(private val state: State){

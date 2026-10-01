@@ -28,3 +28,4 @@ pub const KIND_MUSIC_LIST_GENRE: u8 =25;
 pub const KIND_GRAPH_LIST_GROUP: u8 =26;
 pub const KIND_LOCALE_LIST_LANG: u8 =27;
 pub const KIND_LOCALE_LIST_WORD: u8 =28;
+pub const KIND_CARE_LIST_TRAVEL: u8 =29;

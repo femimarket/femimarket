@@ -198,6 +198,10 @@ interface MusicService {
         id: Long,
         value: String,
     )
+    suspend fun extractAsset(
+        assetId: Long,
+        extractType: UByte,
+    ): ByteArray
 }
 
 fun createRealMusicService(kv: KvService, http: HttpService): MusicService = RealMusicService(kv, http)
@@ -621,5 +625,23 @@ class RealMusicService(
             log.e { "[patchListGenreValue] ${response.status}" }
             error("[patchListGenreValue] ${response.status}")
         }
+    }
+
+    override suspend fun extractAsset(
+        assetId: Long,
+        extractType: UByte,
+    ): ByteArray {
+        val body = ByteArray(64)
+        body.writeLongLe(0, assetId)
+        body[8] = extractType.toByte()
+        val response = http.client.post("$url/extract-asset") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) {
+            log.e { "[extractAsset] ${response.status}" }
+            error("[extractAsset] ${response.status}")
+        }
+        return response.readRawBytes()
     }
 }
