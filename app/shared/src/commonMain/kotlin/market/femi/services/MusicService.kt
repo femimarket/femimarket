@@ -6,6 +6,7 @@ import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
@@ -31,18 +32,22 @@ interface MusicService {
         const val OPS_ASSET_ID_LTE: ULong = 0x28uL
     }
     suspend fun listLine(
+        namespace: String,
         id: Long = 0,
         assetId: Long = 0,
         ops: ULong = 0uL,
     ): MusicListLineRef
     suspend fun createListLine(
+        namespace: String,
         assetId: Long,
     ): MusicListLineRef
     suspend fun updateListLine(
+        namespace: String,
         id: Long,
         assetId: Long,
     )
     suspend fun patchListLineAssetId(
+        namespace: String,
         id: Long,
         assetId: Long,
     )
@@ -79,6 +84,7 @@ interface MusicService {
         const val OPS_END_LTE: ULong = 0x28000uL
     }
     suspend fun listPart(
+        namespace: String,
         id: Long = 0,
         lineId: Long = 0,
         wordId: Long = 0,
@@ -88,6 +94,7 @@ interface MusicService {
         ops: ULong = 0uL,
     ): MusicListPartRef
     suspend fun createListPart(
+        namespace: String,
         lineId: Long,
         wordId: Long,
         sort: ULong,
@@ -95,6 +102,7 @@ interface MusicService {
         end: Double,
     ): MusicListPartRef
     suspend fun updateListPart(
+        namespace: String,
         id: Long,
         lineId: Long,
         wordId: Long,
@@ -103,22 +111,27 @@ interface MusicService {
         end: Double,
     )
     suspend fun patchListPartLineId(
+        namespace: String,
         id: Long,
         lineId: Long,
     )
     suspend fun patchListPartWordId(
+        namespace: String,
         id: Long,
         wordId: Long,
     )
     suspend fun patchListPartSort(
+        namespace: String,
         id: Long,
         sort: ULong,
     )
     suspend fun patchListPartStart(
+        namespace: String,
         id: Long,
         start: Double,
     )
     suspend fun patchListPartEnd(
+        namespace: String,
         id: Long,
         end: Double,
     )
@@ -143,6 +156,7 @@ interface MusicService {
         const val OPS_VALUE_CONTAINS: ULong = 0xE00uL
     }
     suspend fun listAnnotation(
+        namespace: String,
         id: Long = 0,
         lineId: Long = 0,
         annotationType: UByte = 0u,
@@ -150,25 +164,30 @@ interface MusicService {
         ops: ULong = 0uL,
     ): MusicListAnnotationRef
     suspend fun createListAnnotation(
+        namespace: String,
         lineId: Long,
         annotationType: UByte,
         value: String,
     ): MusicListAnnotationRef
     suspend fun updateListAnnotation(
+        namespace: String,
         id: Long,
         lineId: Long,
         annotationType: UByte,
         value: String,
     )
     suspend fun patchListAnnotationLineId(
+        namespace: String,
         id: Long,
         lineId: Long,
     )
     suspend fun patchListAnnotationAnnotationType(
+        namespace: String,
         id: Long,
         annotationType: UByte,
     )
     suspend fun patchListAnnotationValue(
+        namespace: String,
         id: Long,
         value: String,
     )
@@ -183,22 +202,27 @@ interface MusicService {
         const val OPS_VALUE_CONTAINS: ULong = 0x38uL
     }
     suspend fun listGenre(
+        namespace: String,
         id: Long = 0,
         value: String = "",
         ops: ULong = 0uL,
     ): MusicListGenreRef
     suspend fun createListGenre(
+        namespace: String,
         value: String,
     ): MusicListGenreRef
     suspend fun updateListGenre(
+        namespace: String,
         id: Long,
         value: String,
     )
     suspend fun patchListGenreValue(
+        namespace: String,
         id: Long,
         value: String,
     )
     suspend fun extractAsset(
+        namespace: String,
         assetId: Long,
         extractType: UByte,
     ): ByteArray
@@ -210,10 +234,11 @@ class RealMusicService(
     private val kv: KvService,
     private val http: HttpService,
     private val log: LogService = createRealLogService("RealMusicService"),
-    private val url: String = "${kv.apiUrl}/api/music",
+    private val url: String = kv.apiUrl,
 ) : MusicService {
 
     override suspend fun listLine(
+        namespace: String,
         id: Long,
         assetId: Long,
         ops: ULong,
@@ -222,67 +247,75 @@ class RealMusicService(
         filter.writeLongLe(0, id)
         filter.writeLongLe(16, assetId)
         filter.writeLongLe(8, ops.toLong())
-        val response = http.client.get("$url/list-line") {
+        val response = http.client.get("$url/api/$namespace/music/list-line") {
             header("filter", filter.toHexString())
         }
         if (!response.status.isSuccess()) {
-            log.e { "[listLine] ${response.status}" }
-            error("[listLine] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[listLine] ${response.status}: $reason" }
+            error("[listLine] ${response.status}: $reason")
         }
         return MusicListLineRef(response.readRawBytes())
     }
 
     override suspend fun createListLine(
+        namespace: String,
         assetId: Long,
     ): MusicListLineRef {
         val body = ByteArray(64)
         body.writeLongLe(16, assetId)
-        val response = http.client.post("$url/list-line") {
+        val response = http.client.post("$url/api/$namespace/music/list-line") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[createListLine] ${response.status}" }
-            error("[createListLine] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[createListLine] ${response.status}: $reason" }
+            error("[createListLine] ${response.status}: $reason")
         }
         return MusicListLineRef(response.readRawBytes())
     }
 
     override suspend fun updateListLine(
+        namespace: String,
         id: Long,
         assetId: Long,
     ) {
         val body = ByteArray(64)
         body.writeLongLe(0, id)
         body.writeLongLe(16, assetId)
-        val response = http.client.put("$url/list-line") {
+        val response = http.client.put("$url/api/$namespace/music/list-line") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[updateListLine] ${response.status}" }
-            error("[updateListLine] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[updateListLine] ${response.status}: $reason" }
+            error("[updateListLine] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListLineAssetId(
+        namespace: String,
         id: Long,
         assetId: Long,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, assetId)
-        val response = http.client.patch("$url/list-line/asset-id") {
+        val response = http.client.patch("$url/api/$namespace/music/list-line/asset-id") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListLineAssetId] ${response.status}" }
-            error("[patchListLineAssetId] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListLineAssetId] ${response.status}: $reason" }
+            error("[patchListLineAssetId] ${response.status}: $reason")
         }
     }
 
     override suspend fun listPart(
+        namespace: String,
         id: Long,
         lineId: Long,
         wordId: Long,
@@ -299,17 +332,19 @@ class RealMusicService(
         filter.writeLongLe(40, start.toRawBits())
         filter.writeLongLe(48, end.toRawBits())
         filter.writeLongLe(8, ops.toLong())
-        val response = http.client.get("$url/list-part") {
+        val response = http.client.get("$url/api/$namespace/music/list-part") {
             header("filter", filter.toHexString())
         }
         if (!response.status.isSuccess()) {
-            log.e { "[listPart] ${response.status}" }
-            error("[listPart] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[listPart] ${response.status}: $reason" }
+            error("[listPart] ${response.status}: $reason")
         }
         return MusicListPartRef(response.readRawBytes())
     }
 
     override suspend fun createListPart(
+        namespace: String,
         lineId: Long,
         wordId: Long,
         sort: ULong,
@@ -322,18 +357,20 @@ class RealMusicService(
         body.writeLongLe(32, sort.toLong())
         body.writeLongLe(40, start.toRawBits())
         body.writeLongLe(48, end.toRawBits())
-        val response = http.client.post("$url/list-part") {
+        val response = http.client.post("$url/api/$namespace/music/list-part") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[createListPart] ${response.status}" }
-            error("[createListPart] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[createListPart] ${response.status}: $reason" }
+            error("[createListPart] ${response.status}: $reason")
         }
         return MusicListPartRef(response.readRawBytes())
     }
 
     override suspend fun updateListPart(
+        namespace: String,
         id: Long,
         lineId: Long,
         wordId: Long,
@@ -348,102 +385,114 @@ class RealMusicService(
         body.writeLongLe(32, sort.toLong())
         body.writeLongLe(40, start.toRawBits())
         body.writeLongLe(48, end.toRawBits())
-        val response = http.client.put("$url/list-part") {
+        val response = http.client.put("$url/api/$namespace/music/list-part") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[updateListPart] ${response.status}" }
-            error("[updateListPart] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[updateListPart] ${response.status}: $reason" }
+            error("[updateListPart] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListPartLineId(
+        namespace: String,
         id: Long,
         lineId: Long,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, lineId)
-        val response = http.client.patch("$url/list-part/line-id") {
+        val response = http.client.patch("$url/api/$namespace/music/list-part/line-id") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListPartLineId] ${response.status}" }
-            error("[patchListPartLineId] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListPartLineId] ${response.status}: $reason" }
+            error("[patchListPartLineId] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListPartWordId(
+        namespace: String,
         id: Long,
         wordId: Long,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, wordId)
-        val response = http.client.patch("$url/list-part/word-id") {
+        val response = http.client.patch("$url/api/$namespace/music/list-part/word-id") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListPartWordId] ${response.status}" }
-            error("[patchListPartWordId] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListPartWordId] ${response.status}: $reason" }
+            error("[patchListPartWordId] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListPartSort(
+        namespace: String,
         id: Long,
         sort: ULong,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, sort.toLong())
-        val response = http.client.patch("$url/list-part/sort") {
+        val response = http.client.patch("$url/api/$namespace/music/list-part/sort") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListPartSort] ${response.status}" }
-            error("[patchListPartSort] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListPartSort] ${response.status}: $reason" }
+            error("[patchListPartSort] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListPartStart(
+        namespace: String,
         id: Long,
         start: Double,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, start.toRawBits())
-        val response = http.client.patch("$url/list-part/start") {
+        val response = http.client.patch("$url/api/$namespace/music/list-part/start") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListPartStart] ${response.status}" }
-            error("[patchListPartStart] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListPartStart] ${response.status}: $reason" }
+            error("[patchListPartStart] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListPartEnd(
+        namespace: String,
         id: Long,
         end: Double,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, end.toRawBits())
-        val response = http.client.patch("$url/list-part/end") {
+        val response = http.client.patch("$url/api/$namespace/music/list-part/end") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListPartEnd] ${response.status}" }
-            error("[patchListPartEnd] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListPartEnd] ${response.status}: $reason" }
+            error("[patchListPartEnd] ${response.status}: $reason")
         }
     }
 
     override suspend fun listAnnotation(
+        namespace: String,
         id: Long,
         lineId: Long,
         annotationType: UByte,
@@ -456,17 +505,19 @@ class RealMusicService(
         filter[24] = annotationType.toByte()
         filter.writeText(25, 39, value)
         filter.writeLongLe(8, ops.toLong())
-        val response = http.client.get("$url/list-annotation") {
+        val response = http.client.get("$url/api/$namespace/music/list-annotation") {
             header("filter", filter.toHexString())
         }
         if (!response.status.isSuccess()) {
-            log.e { "[listAnnotation] ${response.status}" }
-            error("[listAnnotation] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[listAnnotation] ${response.status}: $reason" }
+            error("[listAnnotation] ${response.status}: $reason")
         }
         return MusicListAnnotationRef(response.readRawBytes())
     }
 
     override suspend fun createListAnnotation(
+        namespace: String,
         lineId: Long,
         annotationType: UByte,
         value: String,
@@ -475,18 +526,20 @@ class RealMusicService(
         body.writeLongLe(16, lineId)
         body[24] = annotationType.toByte()
         body.writeText(25, 39, value)
-        val response = http.client.post("$url/list-annotation") {
+        val response = http.client.post("$url/api/$namespace/music/list-annotation") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[createListAnnotation] ${response.status}" }
-            error("[createListAnnotation] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[createListAnnotation] ${response.status}: $reason" }
+            error("[createListAnnotation] ${response.status}: $reason")
         }
         return MusicListAnnotationRef(response.readRawBytes())
     }
 
     override suspend fun updateListAnnotation(
+        namespace: String,
         id: Long,
         lineId: Long,
         annotationType: UByte,
@@ -497,68 +550,76 @@ class RealMusicService(
         body.writeLongLe(16, lineId)
         body[24] = annotationType.toByte()
         body.writeText(25, 39, value)
-        val response = http.client.put("$url/list-annotation") {
+        val response = http.client.put("$url/api/$namespace/music/list-annotation") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[updateListAnnotation] ${response.status}" }
-            error("[updateListAnnotation] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[updateListAnnotation] ${response.status}: $reason" }
+            error("[updateListAnnotation] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListAnnotationLineId(
+        namespace: String,
         id: Long,
         lineId: Long,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, lineId)
-        val response = http.client.patch("$url/list-annotation/line-id") {
+        val response = http.client.patch("$url/api/$namespace/music/list-annotation/line-id") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListAnnotationLineId] ${response.status}" }
-            error("[patchListAnnotationLineId] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListAnnotationLineId] ${response.status}: $reason" }
+            error("[patchListAnnotationLineId] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListAnnotationAnnotationType(
+        namespace: String,
         id: Long,
         annotationType: UByte,
     ) {
         val body = ByteArray(9)
         body.writeLongLe(0, id)
         body[8] = annotationType.toByte()
-        val response = http.client.patch("$url/list-annotation/annotation-type") {
+        val response = http.client.patch("$url/api/$namespace/music/list-annotation/annotation-type") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListAnnotationAnnotationType] ${response.status}" }
-            error("[patchListAnnotationAnnotationType] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListAnnotationAnnotationType] ${response.status}: $reason" }
+            error("[patchListAnnotationAnnotationType] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListAnnotationValue(
+        namespace: String,
         id: Long,
         value: String,
     ) {
         val body = ByteArray(47)
         body.writeLongLe(0, id)
         body.writeText(8, 39, value)
-        val response = http.client.patch("$url/list-annotation/value") {
+        val response = http.client.patch("$url/api/$namespace/music/list-annotation/value") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListAnnotationValue] ${response.status}" }
-            error("[patchListAnnotationValue] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListAnnotationValue] ${response.status}: $reason" }
+            error("[patchListAnnotationValue] ${response.status}: $reason")
         }
     }
 
     override suspend fun listGenre(
+        namespace: String,
         id: Long,
         value: String,
         ops: ULong,
@@ -567,80 +628,89 @@ class RealMusicService(
         filter.writeLongLe(0, id)
         filter.writeText(16, 32, value)
         filter.writeLongLe(8, ops.toLong())
-        val response = http.client.get("$url/list-genre") {
+        val response = http.client.get("$url/api/$namespace/music/list-genre") {
             header("filter", filter.toHexString())
         }
         if (!response.status.isSuccess()) {
-            log.e { "[listGenre] ${response.status}" }
-            error("[listGenre] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[listGenre] ${response.status}: $reason" }
+            error("[listGenre] ${response.status}: $reason")
         }
         return MusicListGenreRef(response.readRawBytes())
     }
 
     override suspend fun createListGenre(
+        namespace: String,
         value: String,
     ): MusicListGenreRef {
         val body = ByteArray(64)
         body.writeText(16, 32, value)
-        val response = http.client.post("$url/list-genre") {
+        val response = http.client.post("$url/api/$namespace/music/list-genre") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[createListGenre] ${response.status}" }
-            error("[createListGenre] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[createListGenre] ${response.status}: $reason" }
+            error("[createListGenre] ${response.status}: $reason")
         }
         return MusicListGenreRef(response.readRawBytes())
     }
 
     override suspend fun updateListGenre(
+        namespace: String,
         id: Long,
         value: String,
     ) {
         val body = ByteArray(64)
         body.writeLongLe(0, id)
         body.writeText(16, 32, value)
-        val response = http.client.put("$url/list-genre") {
+        val response = http.client.put("$url/api/$namespace/music/list-genre") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[updateListGenre] ${response.status}" }
-            error("[updateListGenre] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[updateListGenre] ${response.status}: $reason" }
+            error("[updateListGenre] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListGenreValue(
+        namespace: String,
         id: Long,
         value: String,
     ) {
         val body = ByteArray(40)
         body.writeLongLe(0, id)
         body.writeText(8, 32, value)
-        val response = http.client.patch("$url/list-genre/value") {
+        val response = http.client.patch("$url/api/$namespace/music/list-genre/value") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListGenreValue] ${response.status}" }
-            error("[patchListGenreValue] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListGenreValue] ${response.status}: $reason" }
+            error("[patchListGenreValue] ${response.status}: $reason")
         }
     }
 
     override suspend fun extractAsset(
+        namespace: String,
         assetId: Long,
         extractType: UByte,
     ): ByteArray {
         val body = ByteArray(64)
         body.writeLongLe(0, assetId)
         body[8] = extractType.toByte()
-        val response = http.client.post("$url/extract-asset") {
+        val response = http.client.post("$url/api/$namespace/music/extract-asset") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[extractAsset] ${response.status}" }
-            error("[extractAsset] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[extractAsset] ${response.status}: $reason" }
+            error("[extractAsset] ${response.status}: $reason")
         }
         return response.readRawBytes()
     }

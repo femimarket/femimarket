@@ -9,10 +9,8 @@ pub(crate) async fn list_rota(
 ) -> Result<usize, &'static str> {
     let count = db_service
         .filter1000(
-            KIND_CARE_LIST_ROTA,
-            |care_list_rota: &CareListRota| {
-                care_list_rota.passes_filter(wanted, ops)
-            },
+            crate::care::list_rota::KIND_CARE_LIST_ROTA,
+            |care_list_rota: &CareListRota| care_list_rota.passes_filter(wanted, ops),
             found,
         )
         .await?;

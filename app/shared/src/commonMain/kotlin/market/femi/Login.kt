@@ -54,7 +54,7 @@ fun Login(state: State) {
     ) {
         LaunchedEffect(Unit) {
             try {
-                state.userListId = if (state.kv.password.isEmpty()) UserListIdRef(ByteArray(0)) else state.user.listId(password = state.kv.password, ops = UserService.ListId.OPS_PASSWORD_EQ)
+                state.userListId = if (state.kv.password.isEmpty()) UserListIdRef(ByteArray(0)) else state.user.listId(namespace = NAMESPACE_CARE, password = state.kv.password, ops = UserService.ListId.OPS_PASSWORD_EQ)
             } catch (e: Exception) {
                 state.log.e(e) { "[Login] login check failed: ${e.message}" }
                 state.userListId = UserListIdRef(ByteArray(0))
@@ -89,7 +89,7 @@ fun Login(state: State) {
                         try {
                             state.kv.password = Uuid.random().toHexString()
                             state.http.client.authProviders.filterIsInstance<BearerAuthProvider>().forEach { it.clearToken() }
-                            state.userListId = state.user.createListId(userType = USER_LIST_ID_USER_TYPE_CANDIDATE, password = state.kv.password)
+                            state.userListId = state.user.createListId(namespace = NAMESPACE_CARE, userType = USER_LIST_ID_USER_TYPE_CANDIDATE, password = state.kv.password, assetId = 0)
                         } catch (e: Exception) {
                             state.log.e(e) { "[Login] ${e.message}" }
                             loginError.value = e.toString()
@@ -115,7 +115,7 @@ fun Login(state: State) {
                                     try {
                                         state.kv.password = password.value
                                         state.http.client.authProviders.filterIsInstance<BearerAuthProvider>().forEach { it.clearToken() }
-                                        state.userListId = state.user.listId(password = state.kv.password, ops = UserService.ListId.OPS_PASSWORD_EQ)
+                                        state.userListId = state.user.listId(namespace = NAMESPACE_CARE, password = state.kv.password, ops = UserService.ListId.OPS_PASSWORD_EQ)
                                         if (state.userListId.size == 0) error("no user with this password")
                                         showLogin.value = false
                                     } catch (e: Exception) {

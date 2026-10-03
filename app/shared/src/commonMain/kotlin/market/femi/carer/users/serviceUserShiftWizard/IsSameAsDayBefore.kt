@@ -1,5 +1,6 @@
 package market.femi.carer.users.serviceUserShiftWizard
 
+import market.femi.NAMESPACE_CARE
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,9 +34,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
-import market.femi.CareUserServiceUserAvailabilityRoute
-import market.femi.IsCareNeededThisDayRoute
-import market.femi.IsSameAsDayBeforeRoute
 import market.femi.State
 import market.femi.models.CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE
 import market.femi.models.dayLabel
@@ -94,7 +92,7 @@ fun IsSameAsDayBefore(state: State, id: Long, slot: Int) {
                         working = true
                         error = null
                         try {
-                            val rows = state.care.listSlot(userId = id, ops = CareService.ListSlot.OPS_USER_ID_EQ)
+                            val rows = state.care.listSlot(namespace = NAMESPACE_CARE, userId = id, ops = CareService.ListSlot.OPS_USER_ID_EQ)
                             for (meal in 0 until 5) {
                                 var from = 0
                                 var into = 0
@@ -102,25 +100,23 @@ fun IsSameAsDayBefore(state: State, id: Long, slot: Int) {
                                     if ((rows.availability(row) and CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot - 5 + meal) from = row
                                     if ((rows.availability(row) and CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot + meal) into = row
                                 }
-                                state.care.patchListSlotAvailability(id = rows.id(into).toLong(), availability = (slot + meal).toUByte() or (rows.availability(from) and CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE))
-                                state.care.patchListSlotSlotType(id = rows.id(into).toLong(), slotType = rows.slotType(from))
-                                state.care.patchListSlotEarliestStart(id = rows.id(into).toLong(), earliestStart = rows.earliestStart(from))
-                                state.care.patchListSlotLatestStart(id = rows.id(into).toLong(), latestStart = rows.latestStart(from))
-                                state.care.patchListSlotIdealStart(id = rows.id(into).toLong(), idealStart = rows.idealStart(from))
-                                state.care.patchListSlotPermissionedFrom(id = rows.id(into).toLong(), permissionedFrom = rows.permissionedFrom(from))
-                                state.care.patchListSlotPermissionedTo(id = rows.id(into).toLong(), permissionedTo = rows.permissionedTo(from))
-                                state.care.patchListSlotDurationMins(id = rows.id(into).toLong(), durationMins = rows.durationMins(from))
-                                state.care.patchListSlotMaxLateMins(id = rows.id(into).toLong(), maxLateMins = rows.maxLateMins(from))
-                                state.care.patchListSlotWeight(id = rows.id(into).toLong(), weight = rows.weight(from))
-                                state.care.patchListSlotMaxEarlyLeaveMin(id = rows.id(into).toLong(), maxEarlyLeaveMin = rows.maxEarlyLeaveMin(from))
-                                state.care.patchListSlotStaffsEarlyLeaveCount(id = rows.id(into).toLong(), staffsEarlyLeaveCount = rows.staffsEarlyLeaveCount(from))
-                                state.care.patchListSlotGender(id = rows.id(into).toLong(), gender = rows.gender(from))
-                                state.care.patchListSlotStaffsRequired(id = rows.id(into).toLong(), staffsRequired = rows.staffsRequired(from))
+                                state.care.patchListSlotAvailability(namespace = NAMESPACE_CARE, id = rows.id(into).toLong(), availability = (slot + meal).toUByte() or (rows.availability(from) and CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE))
+                                state.care.patchListSlotSlotType(namespace = NAMESPACE_CARE, id = rows.id(into).toLong(), slotType = rows.slotType(from))
+                                state.care.patchListSlotEarliestStart(namespace = NAMESPACE_CARE, id = rows.id(into).toLong(), earliestStart = rows.earliestStart(from))
+                                state.care.patchListSlotLatestStart(namespace = NAMESPACE_CARE, id = rows.id(into).toLong(), latestStart = rows.latestStart(from))
+                                state.care.patchListSlotIdealStart(namespace = NAMESPACE_CARE, id = rows.id(into).toLong(), idealStart = rows.idealStart(from))
+                                state.care.patchListSlotPermissionedFrom(namespace = NAMESPACE_CARE, id = rows.id(into).toLong(), permissionedFrom = rows.permissionedFrom(from))
+                                state.care.patchListSlotPermissionedTo(namespace = NAMESPACE_CARE, id = rows.id(into).toLong(), permissionedTo = rows.permissionedTo(from))
+                                state.care.patchListSlotDurationMins(namespace = NAMESPACE_CARE, id = rows.id(into).toLong(), durationMins = rows.durationMins(from))
+                                state.care.patchListSlotMaxLateMins(namespace = NAMESPACE_CARE, id = rows.id(into).toLong(), maxLateMins = rows.maxLateMins(from))
+                                state.care.patchListSlotWeight(namespace = NAMESPACE_CARE, id = rows.id(into).toLong(), weight = rows.weight(from))
+                                state.care.patchListSlotMaxEarlyLeaveMin(namespace = NAMESPACE_CARE, id = rows.id(into).toLong(), maxEarlyLeaveMin = rows.maxEarlyLeaveMin(from))
+                                state.care.patchListSlotStaffsEarlyLeaveCount(namespace = NAMESPACE_CARE, id = rows.id(into).toLong(), staffsEarlyLeaveCount = rows.staffsEarlyLeaveCount(from))
+                                state.care.patchListSlotGender(namespace = NAMESPACE_CARE, id = rows.id(into).toLong(), gender = rows.gender(from))
+                                state.care.patchListSlotStaffsRequired(namespace = NAMESPACE_CARE, id = rows.id(into).toLong(), staffsRequired = rows.staffsRequired(from))
                             }
-                            state.nav.navigateTo(
-                                if (slot / 5 < 6) IsSameAsDayBeforeRoute(id, slot + 5)
-                                else CareUserServiceUserAvailabilityRoute(id)
-                            )
+                                if (slot / 5 < 6) state.nav.openUi("care/users/shift-wizard/is-same-as-day-before", id, "slot = ${slot + 5}")
+                                else state.nav.openUi("care/users/availability", id)
                         } catch (e: Exception) {
                             error = e.toString()
                         } finally {
@@ -134,7 +130,7 @@ fun IsSameAsDayBefore(state: State, id: Long, slot: Int) {
                 Text("Yes, the same as ${dayLabel((slot - 5).toUByte())}")
             }
                 OutlinedButton(
-                    onClick = { state.nav.navigateTo(IsCareNeededThisDayRoute(id, slot)) },
+                    onClick = { state.nav.openUi("care/users/shift-wizard/is-care-needed-this-day", id, "slot = $slot") },
                     enabled = !working,
                     modifier = Modifier.fillMaxWidth(),
                 ) {

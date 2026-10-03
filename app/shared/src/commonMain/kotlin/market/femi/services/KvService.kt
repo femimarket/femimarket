@@ -17,6 +17,8 @@ import market.femi.FS_URL_KEY
 import market.femi.LLM_URL_KEY
 import market.femi.META_URL_KEY
 import market.femi.PASSWORD_KEY
+import market.femi.MUSIC_PASSWORD_KEY
+import market.femi.TIMESHEET_PASSWORD_KEY
 import market.femi.TEST_PASSWORD
 import market.femi.TEST_USERNAME
 import market.femi.USERNAME_KEY
@@ -44,6 +46,8 @@ interface KvService: Settings {                                         // a nam
     var careLogin: Boolean
     var username: String
     var password: String
+    var musicPassword: String
+    var timesheetPassword: String
     var candidateId: String
     var matchSessionId: String
 
@@ -172,6 +176,22 @@ class RealKvService(
             putString(PASSWORD_KEY, value)
         }
 
+    private val musicPasswordState = mutableStateOf(getString(MUSIC_PASSWORD_KEY, TEST_PASSWORD))
+    override var musicPassword: String
+        get() = musicPasswordState.value
+        set(value) {
+            musicPasswordState.value = value
+            putString(MUSIC_PASSWORD_KEY, value)
+        }
+
+    private val timesheetPasswordState = mutableStateOf(getString(TIMESHEET_PASSWORD_KEY, TEST_PASSWORD))
+    override var timesheetPassword: String
+        get() = timesheetPasswordState.value
+        set(value) {
+            timesheetPasswordState.value = value
+            putString(TIMESHEET_PASSWORD_KEY, value)
+        }
+
 }
 
 
@@ -210,6 +230,12 @@ class FakeKvService : KvService {
     override var password: String
         get() = getString(PASSWORD_KEY, TEST_PASSWORD)
         set(value) = putString(PASSWORD_KEY, value)
+    override var musicPassword: String
+        get() = getString(MUSIC_PASSWORD_KEY, TEST_PASSWORD)
+        set(value) = putString(MUSIC_PASSWORD_KEY, value)
+    override var timesheetPassword: String
+        get() = getString(TIMESHEET_PASSWORD_KEY, TEST_PASSWORD)
+        set(value) = putString(TIMESHEET_PASSWORD_KEY, value)
     override var candidateId: String
         get() = getString(CANDIDATE_ID_KEY, TEST_CANDIDATE_ID)
         set(value) = putString(CANDIDATE_ID_KEY, value)

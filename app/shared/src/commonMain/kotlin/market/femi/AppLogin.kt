@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalUuidApi::class)
-
 package market.femi
 
 import androidx.compose.foundation.Image
@@ -28,6 +26,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -46,7 +45,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import femi.app.shared.generated.resources.Res
-import femi.app.shared.generated.resources.care_login_as_guest
 import femi.app.shared.generated.resources.care_login_enter
 import femi.app.shared.generated.resources.care_login_password
 import io.github.kdroidfilter.composemediaplayer.VideoPlayerSurface
@@ -54,9 +52,6 @@ import io.github.kdroidfilter.composemediaplayer.rememberVideoPlayerState
 import io.ktor.client.plugins.auth.authProviders
 import io.ktor.client.plugins.auth.providers.BearerAuthProvider
 import kotlinx.coroutines.launch
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
-import market.femi.models.USER_LIST_ID_USER_TYPE_CANDIDATE
 import market.femi.models.UserListIdRef
 import market.femi.services.UserService
 import org.jetbrains.compose.resources.DrawableResource
@@ -69,6 +64,7 @@ import kotlin.math.roundToInt
 @Composable
 fun AppLogin(
     state: State,
+    namespace: String,
     title: StringResource,
     whatTitle: StringResource,
     what: StringResource,
@@ -90,11 +86,14 @@ fun AppLogin(
 ) {
     LaunchedEffect(Unit){
         try {
-            state.userListId = if (state.kv.password.isEmpty()) UserListIdRef(ByteArray(0)) else state.user.listId(password = state.kv.password, ops = UserService.ListId.OPS_PASSWORD_EQ)
+            if (namespace == NAMESPACE_MUSIC) state.musicUserListId = if (state.kv.musicPassword.isEmpty()) UserListIdRef(ByteArray(0)) else state.user.listId(namespace = namespace, password = state.kv.musicPassword, ops = UserService.ListId.OPS_PASSWORD_EQ)
+            else state.userListId = if (state.kv.password.isEmpty()) UserListIdRef(ByteArray(0)) else state.user.listId(namespace = namespace, password = state.kv.password, ops = UserService.ListId.OPS_PASSWORD_EQ)
         } catch (e: Exception) {
             state.log.e(e) { "[AppLogin] login check failed: ${e.message}" }
         }
     }
+    val loginError = remember { mutableStateOf("") }
+    val showLogin = remember { mutableStateOf(false) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -104,6 +103,19 @@ fun AppLogin(
                         IconButton(onClick = { state.nav.goBack() }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                         }
+                    }
+                },
+                actions = {
+                    TextButton(
+                        onClick = {
+                            if ((if (namespace == NAMESPACE_MUSIC) state.musicUserListId else state.userListId).size > 0) {
+                                onEnter()
+                            } else {
+                                showLogin.value = true
+                            }
+                        },
+                    ) {
+                        Text("Continue")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -263,43 +275,19 @@ fun AppLogin(
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }
-            if (state.userListId.size > 0) {
-                Button(onClick = onEnter) {
-                    Text("Enter")
-                }
+            if ((if (namespace == NAMESPACE_MUSIC) state.musicUserListId else state.userListId).size > 0) {
                 OutlinedButton(onClick = {
                     state.scope.launch {
                         state.kv.username = ""
-                        state.kv.password = ""
+                        if (namespace == NAMESPACE_MUSIC) state.kv.musicPassword = "" else state.kv.password = ""
                         state.http.client.authProviders.filterIsInstance<BearerAuthProvider>().forEach { it.clearToken() }
-                        state.userListId = UserListIdRef(ByteArray(0))
+                        if (namespace == NAMESPACE_MUSIC) state.musicUserListId = UserListIdRef(ByteArray(0)) else state.userListId = UserListIdRef(ByteArray(0))
                     }
                 }) {
                     Text("Log out")
                 }
             } else {
-                val loginError = remember { mutableStateOf("") }
-                val showLogin = remember { mutableStateOf(false) }
                 val password = remember { mutableStateOf("") }
-                Button(
-                    onClick = {
-                        state.scope.launch {
-                            try {
-                                state.kv.password = Uuid.random().toHexString()
-                                state.http.client.authProviders.filterIsInstance<BearerAuthProvider>().forEach { it.clearToken() }
-                                state.userListId = state.user.createListId(userType = USER_LIST_ID_USER_TYPE_CANDIDATE, password = state.kv.password)
-                            } catch (e: Exception) {
-                                state.log.e(e) { "[AppLogin] ${e.message}" }
-                                loginError.value = e.toString()
-                            }
-                        }
-                    },
-                ) {
-                    Text(stringResource(Res.string.care_login_as_guest))
-                }
-                OutlinedButton(onClick = { showLogin.value = true }) {
-                    Text(stringResource(Res.string.care_login_enter))
-                }
                 if (loginError.value.isNotEmpty()) {
                     Text(loginError.value)
                 }
@@ -311,10 +299,11 @@ fun AppLogin(
                                 onClick = {
                                     state.scope.launch {
                                         try {
-                                            state.kv.password = password.value
+                                            if (namespace == NAMESPACE_MUSIC) state.kv.musicPassword = password.value else state.kv.password = password.value
                                             state.http.client.authProviders.filterIsInstance<BearerAuthProvider>().forEach { it.clearToken() }
-                                            state.userListId = state.user.listId(password = state.kv.password, ops = UserService.ListId.OPS_PASSWORD_EQ)
-                                            if (state.userListId.size == 0) error("no user with this password")
+                                            val userListId = state.user.listId(namespace = namespace, password = password.value, ops = UserService.ListId.OPS_PASSWORD_EQ)
+                                            if (namespace == NAMESPACE_MUSIC) state.musicUserListId = userListId else state.userListId = userListId
+                                            if (userListId.size == 0) error("no user with this password")
                                             showLogin.value = false
                                             onEnter()
                                         } catch (e: Exception) {

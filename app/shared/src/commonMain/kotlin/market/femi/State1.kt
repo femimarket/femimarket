@@ -29,6 +29,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
@@ -43,7 +44,6 @@ import market.femi.models.Video
 import market.femi.models.XmpItem
 import market.femi.models.getAlignedLines
 import market.femi.music.studio.MusicLinesState
-import kotlinx.serialization.json.JsonElement
 import market.femi.services.ApiService
 import market.femi.services.AssetService
 import market.femi.services.AudioService
@@ -51,6 +51,8 @@ import market.femi.carer.CarerCandidateCheckState
 import market.femi.carer.CareJobsState
 import market.femi.carer.rota.CareRotaSettingsState
 import market.femi.carer.rota.CareRotaState
+import market.femi.carer.chat.CareChatPostState
+import market.femi.carer.chat.CareChatThreadState
 import market.femi.music.studio.MusicScenesState
 import market.femi.services.CareService
 import market.femi.services.CodecService
@@ -64,31 +66,32 @@ import market.femi.services.LogService
 import market.femi.services.MetaService
 import market.femi.services.createRealApiService
 import market.femi.services.createRealAssetService
-import market.femi.services.createRealAudioService
-import market.femi.match.MatchCheckState
-import market.femi.match.MatchQuestionnaireState
-import market.femi.match.models.QuestionnaireList
-import market.femi.services.MatchService
+import market.femi.services.GraphService
+import market.femi.services.createRealGraphService
+import market.femi.services.GeoService
+import market.femi.services.createRealGeoService
+import market.femi.services.LocaleService
+import market.femi.services.createRealLocaleService
+import market.femi.services.PaymentService
+import market.femi.services.createRealPaymentService
 import market.femi.services.UiService
+import market.femi.services.createRealUiService
+import market.femi.services.UiBridge
+import market.femi.services.createRealUiBridge
+import market.femi.services.createRealAudioService
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.openFilePicker
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
-import market.femi.money.MoneyApp
 import market.femi.music.MusicSongsState
-import market.femi.music.song.extract.ExtractAssetState
-import market.femi.services.MoneyService
 import market.femi.services.MusicService
 import market.femi.services.UserService
 import market.femi.services.ChatService
-import market.femi.services.createRealMoneyService
 import market.femi.services.HttpService
 import market.femi.services.createRealHttpService
 import market.femi.services.createRealMusicService
 import market.femi.services.createRealCareService
-import market.femi.services.createRealMatchService
-import market.femi.services.createRealUiService
 import market.femi.services.createRealUserService
 import market.femi.services.createRealChatService
 import market.femi.services.createRealCodecService
@@ -116,14 +119,19 @@ interface IState {
     val log: LogService
     val llm: LlmService
     val care: CareService
-    val match: MatchService
-    val ui: UiService
     val user: UserService
     val chat: ChatService
     val musicService: MusicService
     val assetService: AssetService
-    val money: MoneyService
+    val graphService: GraphService
+    val geoService: GeoService
+    val localeService: LocaleService
+    val paymentService: PaymentService
+    val uiService: UiService
+    val uiBridge: UiBridge
     var userListId: UserListIdRef
+    var musicUserListId: UserListIdRef
+    var timesheetUserListId: UserListIdRef
 }
 
 
@@ -147,16 +155,25 @@ class State(
     override val api: ApiService = createRealApiService(kv,fs),
     override val http: HttpService = createRealHttpService(kv),
     override val care: CareService = createRealCareService(kv, http),
-    override val match: MatchService = createRealMatchService(kv),
-    override val ui: UiService = createRealUiService(kv),
     override val user: UserService = createRealUserService(kv, http),
     override val chat: ChatService = createRealChatService(kv, http),
     override val musicService: MusicService = createRealMusicService(kv, http),
     override val assetService: AssetService = createRealAssetService(kv, http),
-    override val money: MoneyService = createRealMoneyService(kv),
+    override val graphService: GraphService = createRealGraphService(kv, http),
+    override val geoService: GeoService = createRealGeoService(kv, http),
+    override val localeService: LocaleService = createRealLocaleService(kv, http),
+    override val paymentService: PaymentService = createRealPaymentService(kv, http),
+    override val uiService: UiService = createRealUiService(kv, http),
+    override val uiBridge: UiBridge = createRealUiBridge(asset = assetService, care = care, chat = chat, geo = geoService, graph = graphService, locale = localeService, music = musicService, payment = paymentService, ui = uiService, user = user),
+    val startTracking: () -> Unit = {},
+    val stopTracking: () -> Unit = {},
+    val getLocation: suspend () -> Pair<Double, Double> = { error("this platform has no getLocation") },
 //    val frameClock: FakeFrameClock = FakeFrameClock(),
 ) :  IState, ViewModel() {
     override var userListId by mutableStateOf(UserListIdRef(ByteArray(0)))
+    override var musicUserListId by mutableStateOf(UserListIdRef(ByteArray(0)))
+    override var timesheetUserListId by mutableStateOf(UserListIdRef(ByteArray(0)))
+    val tracker = MutableStateFlow(0.0 to 0.0)
     val scope get() = viewModelScope
     val data = ActiveData()
 //    val dufs: FileService = RealDufsFsService(kv)
@@ -170,9 +187,6 @@ class State(
 
     val music = MusicApp(this)
     val careApp = CareApp(this)
-    val matchApp = MatchApp(this)
-    val techApp = TechApp(this)
-    val moneyApp = MoneyApp(this)
 
 
 
@@ -518,37 +532,6 @@ class MusicApp(private val state: State){
     )
 
     val about = MusicAboutState(state)
-
-    val extractAssetState = ExtractAssetState(state)
-}
-
-class TechApp(private val state: State){
-    var list by mutableStateOf(listOf<market.femi.ui.models.Composable>())
-    var composable by mutableStateOf<JsonElement?>(null)
-
-    suspend fun getComposables() {
-        list = state.ui.getComposables()
-    }
-
-    suspend fun getComposable(composableId: Int) {
-        composable = state.ui.getComposable(composableId)
-    }
-}
-
-class MatchApp(private val state: State){
-    val sessionId by derivedStateOf { state.kv.matchSessionId }
-    var list by mutableStateOf(listOf<QuestionnaireList>())
-    var questionnaire by mutableStateOf<QuestionnaireList?>(null)
-    val questions = MatchQuestionnaireState(state)
-    val check = MatchCheckState(state)
-
-    suspend fun createSession() {
-        state.kv.matchSessionId = state.match.createSession()
-    }
-
-    suspend fun getQuestionnaires() {
-        list = state.match.getQuestionnaires()
-    }
 }
 
 class CareApp(private val state: State){
@@ -559,6 +542,10 @@ class CareApp(private val state: State){
     val jobs = CareJobsState(state)
 
     val careRotaState = CareRotaState(state)
+
+    val careChatPostState = CareChatPostState(state)
+
+    val careChatThreadState = CareChatThreadState(state)
 
     val careRotaSettingsState = CareRotaSettingsState(state)
 
@@ -584,13 +571,9 @@ class ActiveTimeline(private val state: State){
 
 
 class ActiveTheme(private val state: State) {
-    // one seed per world — the super app's front door and each shell app wear
-    // distinct schemes; navigating between them crossfades the whole palette
-    private val superAppSeed = Color(0xFF6750A4)      // the M3 default (baseline) seed
     private val careSeed = Color(0xFF00897B)          // teal — care
-    private val matchSeed = Color(0xFFEF6C00)         // amber — match
-    private val moneySeed = Color(0xFF0E7C5A)         // emerald — money
     private val musicBaselineSeed = Color(0xFFE91E63) // pink, until a song seeds it
+    private val timesheetSeed = Color(0xFF3F51B5)
 
     private val musicSeed: Color by derivedStateOf {
         state.data.audio?.current?.let { audio ->
@@ -598,19 +581,20 @@ class ActiveTheme(private val state: State) {
             Color.hsv(hue.toFloat(), 0.55f, 0.72f)
         } ?: musicBaselineSeed
     }
-    val seedColor: Color by derivedStateOf {
-        if (state.nav.isCareRoute) {
+    val uiSeeds = mutableStateMapOf<String, Color>()
+    val seedColor: Color? by derivedStateOf {
+        val route = state.nav.route
+        val own = if (route == null) null else uiSeeds[state.nav.screen(route.name)]
+        if (own != null) {
+            own
+        } else if (state.nav.isCareRoute) {
             careSeed
         } else if (state.nav.isMusicRoute) {
             musicSeed
-        } else if (state.nav.isMatchRoute) {
-            matchSeed
-        } else if (state.nav.isTechRoute) {
-            matchSeed
-        } else if (state.nav.isMoneyRoute) {
-            moneySeed
+        } else if (state.nav.isTimesheetRoute) {
+            timesheetSeed
         } else {
-            superAppSeed
+            null
         }
     }
 }
@@ -1117,6 +1101,9 @@ const val TEST_CODEC_URL = "https://codec.femi.market"
 const val TEST_META_URL = "https://meta.femi.market"
 const val TEST_LLM_URL = "https://llm.femi.market"
 const val TEST_API_URL = "https://femi.market"
+const val NAMESPACE_CARE = "care"
+const val NAMESPACE_MUSIC = "music"
+const val NAMESPACE_TIMESHEET = "timesheet"
 const val TEST_DB_USER = "admin"
 const val TEST_DB_PASS = "abc123"
 const val TEST_USERNAME = ""
@@ -1138,6 +1125,8 @@ const val MUSIC_INFO_KEY = "MUSIC_INFO_KEY$ID"
 const val CARE_LOGIN_KEY = "CARE_LOGIN_KEY$ID"
 const val USERNAME_KEY = "USERNAME_KEY$ID"
 const val PASSWORD_KEY = "PASSWORD_KEY$ID"
+const val MUSIC_PASSWORD_KEY = "MUSIC_PASSWORD_KEY$ID"
+const val TIMESHEET_PASSWORD_KEY = "TIMESHEET_PASSWORD_KEY$ID"
 const val TABLE_AUDIO = "audios"
 const val TABLE_VIDEO = "videos"
 const val TABLE_IMAGE = "images"

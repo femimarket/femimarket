@@ -1,5 +1,6 @@
 package market.femi.carer.users.serviceUserShiftWizard
 
+import market.femi.NAMESPACE_CARE
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
 import market.femi.State
-import market.femi.WhatIdealStartRoute
 import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_BEDTIME30
 import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_BEDTIME45
 import market.femi.models.CARE_LIST_SLOT_SLOT_TYPE_BEDTIME60
@@ -94,7 +94,7 @@ fun WhatSlotType(state: State, id: Long, slot: Int) {
     LaunchedEffect(id, slot) {
         if (state.userListId.size == 0) return@LaunchedEffect
         try {
-            val rows = state.care.listSlot(userId = id, ops = CareService.ListSlot.OPS_USER_ID_EQ)
+            val rows = state.care.listSlot(namespace = NAMESPACE_CARE, userId = id, ops = CareService.ListSlot.OPS_USER_ID_EQ)
             var at = 0
             for (row in 0 until rows.size) {
                 if ((rows.availability(row) and CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot) {
@@ -192,8 +192,8 @@ fun WhatSlotType(state: State, id: Long, slot: Int) {
                             working = true
                             error = null
                             try {
-                                state.care.patchListSlotSlotType(id = shift.id(index).toLong(), slotType = answer)
-                                state.nav.navigateTo(WhatIdealStartRoute(id, slot))
+                                state.care.patchListSlotSlotType(namespace = NAMESPACE_CARE, id = shift.id(index).toLong(), slotType = answer)
+                                state.nav.openUi("care/users/shift-wizard/what-ideal-start", id, "slot = $slot")
                             } catch (e: Exception) {
                                 error = e.toString()
                             } finally {
@@ -213,8 +213,8 @@ fun WhatSlotType(state: State, id: Long, slot: Int) {
                             error = null
                             try {
                                 answer = 1u
-                                state.care.patchListSlotSlotType(id = shift.id(index).toLong(), slotType = answer)
-                                state.nav.navigateTo(WhatIdealStartRoute(id, slot))
+                                state.care.patchListSlotSlotType(namespace = NAMESPACE_CARE, id = shift.id(index).toLong(), slotType = answer)
+                                state.nav.openUi("care/users/shift-wizard/what-ideal-start", id, "slot = $slot")
                             } catch (e: Exception) {
                                 error = e.toString()
                             } finally {

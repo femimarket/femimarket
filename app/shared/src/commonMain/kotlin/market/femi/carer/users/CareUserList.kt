@@ -1,5 +1,6 @@
 package market.femi.carer.users
 
+import market.femi.NAMESPACE_CARE
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,8 +45,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
-import market.femi.CareUserCreateUserNameRoute
-import market.femi.CareUserIdRoute
 import market.femi.State
 import market.femi.models.USER_LIST_ID_USER_TYPE_CANDIDATE
 import market.femi.models.USER_LIST_ID_USER_TYPE_COMPANY
@@ -66,6 +65,7 @@ fun CareUserList(state: State) {
         users = UserListIdRef(ByteArray(0))
         try {
             users = state.user.listId(
+                namespace = NAMESPACE_CARE,
                 userType = when (tab) {
                     0 -> USER_LIST_ID_USER_TYPE_SERVICE_USER
                     1 -> USER_LIST_ID_USER_TYPE_STAFF
@@ -74,7 +74,7 @@ fun CareUserList(state: State) {
                 },
                 ops = UserService.ListId.OPS_USER_TYPE_EQ,
             )
-            userListPersonal = state.user.listPersonal()
+            userListPersonal = state.user.listPersonal(namespace = NAMESPACE_CARE)
         } catch (e: Exception) {
             state.log.e(e) { "[CareUserList] ${tabs[tab].lowercase()} load failed: ${e.message}" }
         }
@@ -98,7 +98,7 @@ fun CareUserList(state: State) {
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { state.nav.backStack.add(CareUserCreateUserNameRoute(null)) }) {
+            FloatingActionButton(onClick = { state.nav.openUi("care/users/name") }) {
                 Icon(Icons.Filled.Add, contentDescription = "New service user")
             }
         },
@@ -144,7 +144,7 @@ fun CareUserList(state: State) {
                             tonalElevation = 1.dp,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
-                                .clickable { state.nav.backStack.add(CareUserIdRoute(users.id(index).toLong())) },
+                                .clickable { state.nav.openUi("care/users/id", users.id(index).toLong()) },
                         )
                     }
                 }

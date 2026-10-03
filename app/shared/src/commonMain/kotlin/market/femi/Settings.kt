@@ -16,7 +16,7 @@ fun Settings(state: State) {
             CarouselMenuItem(
                 title = stringResource(Res.string.settings_legal),
                 imagePainter = painterResource(Res.drawable.legal),
-                onClick = { state.nav.openLegal() },
+                onClick = { state.nav.openUi("legal") },
             ),
             CarouselMenuItem(
                 title = stringResource(Res.string.login_title),

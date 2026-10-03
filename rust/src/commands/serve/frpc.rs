@@ -1,7 +1,5 @@
 use super::*;
-pub fn frpc(
-    dir: &std::path::Path,
-) -> Result<tokio::process::Child, Box<dyn std::error::Error>> {
+pub fn frpc(dir: &std::path::Path) -> Result<tokio::process::Child, &'static str> {
     let mut frpc = tokio::process::Command::new("frpc")
         .args(["-c", "femi.toml"])
         .current_dir(dir)
@@ -9,7 +7,10 @@ pub fn frpc(
         .stderr(std::process::Stdio::piped())
         .kill_on_drop(true)
         .spawn()
-        .map_err(|error| format!("frpc: {error}"))?;
+        .map_err(|error| {
+            tracing::error!(% error, "frpc");
+            "frpc could not be started"
+        })?;
     let stdout = frpc.stdout.take().ok_or("frpc: no stdout")?;
     tokio::spawn(async move {
         let mut lines = tokio::io::BufReader::new(stdout).lines();

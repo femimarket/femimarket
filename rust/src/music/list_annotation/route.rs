@@ -81,8 +81,8 @@ pub(crate) async fn list_annotation(
             (&wanted as *const MusicListAnnotation as *const u8).add(8) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -144,8 +144,8 @@ pub(crate) async fn post_list_annotation(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -207,8 +207,8 @@ pub(crate) async fn put_list_annotation(
     let music_list_annotation: MusicListAnnotation = unsafe {
         std::ptr::read_unaligned(body.as_ptr() as *const MusicListAnnotation)
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -267,8 +267,8 @@ pub(crate) async fn patch_list_annotation_line_id(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -325,8 +325,8 @@ pub(crate) async fn patch_list_annotation_annotation_type(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -388,8 +388,8 @@ pub(crate) async fn patch_list_annotation_value(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const [u8; 39],
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,

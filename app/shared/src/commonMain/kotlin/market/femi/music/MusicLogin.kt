@@ -1,5 +1,6 @@
 package market.femi.music
 
+import market.femi.NAMESPACE_MUSIC
 import androidx.compose.runtime.Composable
 import femi.app.shared.generated.resources.Res
 import femi.app.shared.generated.resources.music_info_belief
@@ -14,13 +15,13 @@ import femi.app.shared.generated.resources.music_info_why
 import femi.app.shared.generated.resources.music_info_why_title
 import femi.app.shared.generated.resources.music_videos
 import market.femi.AppLogin
-import market.femi.MusicServersRoute
 import market.femi.State
 
 @Composable
 fun MusicLogin(state: State) {
     AppLogin(
         state = state,
+        namespace = NAMESPACE_MUSIC,
         title = Res.string.music_videos,
         whatTitle = Res.string.music_info_what_title,
         what = Res.string.music_info_what,
@@ -36,6 +37,6 @@ fun MusicLogin(state: State) {
         goalImage = Res.drawable.music_info_goal,
         serviceTitle = Res.string.music_info_service_title,
         service = Res.string.music_info_service,
-        onEnter = { state.nav.navigateTo(MusicServersRoute) },
+        onEnter = { state.nav.openUi("music/servers") },
     )
 }

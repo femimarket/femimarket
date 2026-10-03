@@ -1,15 +1,14 @@
 use super::*;
 pub async fn command(
     rota_id: u64,
-    shifts: Vec<CareListSlot>,
+    slots: Vec<CareListSlot>,
     whitelists: Vec<CareListWhitelist>,
     holidays: Vec<CareListHoliday>,
-    rota_shifts: Vec<CareListShift>,
+    shifts: Vec<CareListShift>,
     addresses: Vec<UserListAddress>,
     personals: Vec<UserListPersonal>,
     metas: Vec<UserListMeta>,
-    travels: Vec<TravelComputeJourneyDto>,
-    coords: Vec<GeoListGeo>,
+    travels: Vec<CareListTravel>,
     weights: Vec<CareListWeight>,
     weight_solver_max_seconds: i32,
     weight_solver_workers: i32,
@@ -21,25 +20,24 @@ pub async fn command(
         .collect::<std::collections::BTreeSet<u64>>()
         .into_iter()
         .collect::<Vec<_>>();
-    let service_users = shifts
+    let service_users = slots
         .iter()
-        .map(|shift| shift.user_id)
+        .map(|slot| slot.user_id)
         .collect::<std::collections::BTreeSet<u64>>()
         .into_iter()
         .collect::<Vec<_>>();
     let solved = solver(
             rota_id,
-            &shifts,
+            &slots,
             &staffs,
             &service_users,
             &whitelists,
             &holidays,
-            &rota_shifts,
+            &shifts,
             &addresses,
             &personals,
             &metas,
             &travels,
-            &coords,
             &weights,
             weight_solver_max_seconds,
             weight_solver_workers,
@@ -47,11 +45,10 @@ pub async fn command(
         .await?;
     solved
         .iter()
-        .for_each(|rota_shift| {
+        .for_each(|shift| {
             tracing::info!(
-                shift = rota_shift.slot_id, staff = rota_shift.staff_id, start_time =
-                rota_shift.start_time, end_time = rota_shift.end_time, status =
-                rota_shift.status
+                slot = shift.slot_id, staff = shift.staff_id, start_time = shift
+                .start_time, end_time = shift.end_time, status = shift.status
             )
         });
     Ok(solved)

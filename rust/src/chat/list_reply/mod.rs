@@ -8,7 +8,7 @@ pub struct ChatListReply {
     _header_pad: [u8; 6],
     pub post_id: u64,
     pub user_id: u64,
-    pub body_id: u64,
+    pub asset_id: u64,
     _pad: [u8; 24],
 }
 impl ChatListReply {
@@ -21,7 +21,7 @@ impl ChatListReply {
     pub const FIELD_ID: u32 = 0;
     pub const FIELD_POST_ID: u32 = 1;
     pub const FIELD_USER_ID: u32 = 2;
-    pub const FIELD_BODY_ID: u32 = 3;
+    pub const FIELD_ASSET_ID: u32 = 3;
     pub fn passes<T: PartialOrd>(ops: u64, field: u32, actual: T, wanted: T) -> bool {
         match ((ops >> (3 * field)) & 7) as u8 {
             Self::OP_NONE => true,
@@ -37,13 +37,13 @@ impl ChatListReply {
         Self::passes(ops, Self::FIELD_ID, self.id, wanted.id)
             && Self::passes(ops, Self::FIELD_POST_ID, self.post_id, wanted.post_id)
             && Self::passes(ops, Self::FIELD_USER_ID, self.user_id, wanted.user_id)
-            && Self::passes(ops, Self::FIELD_BODY_ID, self.body_id, wanted.body_id)
+            && Self::passes(ops, Self::FIELD_ASSET_ID, self.asset_id, wanted.asset_id)
     }
     pub fn list_reply(&mut self) {}
     pub fn post_list_reply(&mut self) {}
     pub fn put_list_reply(&mut self) {}
     pub fn patch_list_reply_post_id(&mut self) {}
     pub fn patch_list_reply_user_id(&mut self) {}
-    pub fn patch_list_reply_body_id(&mut self) {}
+    pub fn patch_list_reply_asset_id(&mut self) {}
 }
 pub const KIND_CHAT_LIST_REPLY: u8 = 6;

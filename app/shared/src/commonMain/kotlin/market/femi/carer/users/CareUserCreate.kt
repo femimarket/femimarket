@@ -27,11 +27,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import market.femi.State
-import market.femi.user.models.User
+import market.femi.models.UserListPersonalRef
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CareUserCreate(state: State, user: User) {
+fun CareUserCreate(state: State, user: UserListPersonalRef) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -59,7 +59,7 @@ fun CareUserCreate(state: State, user: User) {
         ) {
             ListItem(
                 headlineContent = { Text("Name") },
-                supportingContent = { Text(listOfNotNull(user.firstName, user.lastName).joinToString(" ")) },
+                supportingContent = { Text(listOfNotNull(user.firstName(), user.lastName()).joinToString(" ")) },
                 trailingContent = { Icon(Icons.Filled.Check, contentDescription = "Done") },
             )
         }

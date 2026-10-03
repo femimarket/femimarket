@@ -15,7 +15,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        val state = State()
+        val state = trackerState(this)
 
         setContent {
             App(state)

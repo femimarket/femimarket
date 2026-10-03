@@ -79,8 +79,8 @@ pub(crate) async fn list_travel(
             (&wanted as *const CareListTravel as *const u8).add(8) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -142,8 +142,8 @@ pub(crate) async fn post_list_travel(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -203,8 +203,8 @@ pub(crate) async fn put_list_travel(
     let care_list_travel: CareListTravel = unsafe {
         std::ptr::read_unaligned(body.as_ptr() as *const CareListTravel)
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -263,8 +263,8 @@ pub(crate) async fn patch_list_travel_from_user_id(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -326,8 +326,8 @@ pub(crate) async fn patch_list_travel_to_user_id(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -384,8 +384,8 @@ pub(crate) async fn patch_list_travel_car(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -442,8 +442,8 @@ pub(crate) async fn patch_list_travel_bike(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -500,8 +500,8 @@ pub(crate) async fn patch_list_travel_walk(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -558,8 +558,8 @@ pub(crate) async fn patch_list_travel_transit(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,

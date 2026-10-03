@@ -72,8 +72,8 @@ pub(crate) async fn list_part(
             (&wanted as *const MusicListPart as *const u8).add(8) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -135,8 +135,8 @@ pub(crate) async fn post_list_part(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -196,8 +196,8 @@ pub(crate) async fn put_list_part(
     let music_list_part: MusicListPart = unsafe {
         std::ptr::read_unaligned(body.as_ptr() as *const MusicListPart)
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -256,8 +256,8 @@ pub(crate) async fn patch_list_part_line_id(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -315,8 +315,8 @@ pub(crate) async fn patch_list_part_word_id(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -374,8 +374,8 @@ pub(crate) async fn patch_list_part_sort(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -433,8 +433,8 @@ pub(crate) async fn patch_list_part_start(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const f64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -492,8 +492,8 @@ pub(crate) async fn patch_list_part_end(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const f64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,

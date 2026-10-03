@@ -29,7 +29,7 @@ pub(crate) async fn upload_song(
     mut multipart: Multipart,
 ) -> Result<axum::response::Response, (StatusCode, &'static str)> {
     let span = tracing::Span::current();
-    let user = crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT, "only management may upload songs").await?;
+    let user = state.require(bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT, "only management may upload songs").await?;
 
     while let Ok(Some(field)) = multipart.next_field().await {
         if field.name() == Some("file") {

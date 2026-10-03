@@ -1,5 +1,6 @@
 package market.femi.carer.users
 
+import market.femi.NAMESPACE_CARE
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -41,10 +42,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
-import market.femi.CareUserServiceUserAvailabilityRoute
-import market.femi.CareUserCreateUserNameRoute
-import market.femi.CareUserDateOfBirthRoute
-import market.femi.IsCareNeededThisDayRoute
 import market.femi.State
 import kotlinx.datetime.LocalDate
 import market.femi.models.USER_LIST_PERSONAL_DATE_OF_BIRTH_YEAR_FROM
@@ -63,9 +60,9 @@ fun CareUserId(state: State, id: Long) {
     var serviceUser by remember { mutableStateOf(UserListIdRef(ByteArray(0))) }
     var userListPersonal by remember { mutableStateOf(UserListPersonalRef(ByteArray(0))) }
     LaunchedEffect(id) {
-        serviceUser = state.user.listId(id = id, ops = UserService.ListId.OPS_ID_EQ)
+        serviceUser = state.user.listId(namespace = NAMESPACE_CARE, id = id, ops = UserService.ListId.OPS_ID_EQ)
         userListPersonal =
-            state.user.listPersonal(userId = id, ops = UserService.ListPersonal.OPS_USER_ID_EQ)
+            state.user.listPersonal(namespace = NAMESPACE_CARE, userId = id, ops = UserService.ListPersonal.OPS_USER_ID_EQ)
     }
     Scaffold(
         topBar = {
@@ -112,11 +109,7 @@ fun CareUserId(state: State, id: Long) {
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
                         .clickable {
-                            state.nav.backStack.add(
-                                CareUserCreateUserNameRoute(
-                                    it.id().toLong()
-                                )
-                            )
+                            state.nav.openUi("care/users/name", it.id().toLong())
                         },
                 )
                 ListItem(
@@ -142,11 +135,7 @@ fun CareUserId(state: State, id: Long) {
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
                         .clickable {
-                            state.nav.backStack.add(
-                                CareUserDateOfBirthRoute(
-                                    it.id().toLong()
-                                )
-                            )
+                            state.nav.openUi("care/users/date-of-birth", it.id().toLong())
                         },
                 )
                 ListItem(
@@ -169,11 +158,7 @@ fun CareUserId(state: State, id: Long) {
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
                         .clickable {
-                            state.nav.backStack.add(
-                                CareUserServiceUserAvailabilityRoute(
-                                    it.id().toLong()
-                                )
-                            )
+                            state.nav.openUi("care/users/availability", it.id().toLong())
                         },
                 )
                 ListItem(
@@ -191,11 +176,7 @@ fun CareUserId(state: State, id: Long) {
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
                         .clickable {
-                            state.nav.backStack.add(
-                                IsCareNeededThisDayRoute(
-                                    it.id().toLong(), 0
-                                )
-                            )
+                            state.nav.openUi("care/users/shift-wizard/is-care-needed-this-day", it.id().toLong(), "slot = 0")
                         },
                 )
             }

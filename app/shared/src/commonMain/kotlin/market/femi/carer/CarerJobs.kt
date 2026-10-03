@@ -1,5 +1,6 @@
 package market.femi.carer
 
+import market.femi.NAMESPACE_CARE
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,7 +74,7 @@ class CareJobsState(private val state: State) : ActiveShowState(load = {state.is
             }
             searching = false
             working(state.scope, log, ::searchNearbyShifts.name, requireShown = false) {
-                nearby = state.care.listNearbyShift(id = 0, min = NEARBY_MIN_MINUTES.toUInt(), max = NEARBY_MAX_MINUTES.toUInt(), postcode = postcode)
+                nearby = state.care.listNearbyShift(namespace = NAMESPACE_CARE, id = 0, min = NEARBY_MIN_MINUTES.toUInt(), max = NEARBY_MAX_MINUTES.toUInt(), postcode = postcode)
             }
         }
     }

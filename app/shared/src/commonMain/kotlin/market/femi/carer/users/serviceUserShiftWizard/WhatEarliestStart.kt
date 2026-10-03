@@ -1,5 +1,6 @@
 package market.femi.carer.users.serviceUserShiftWizard
 
+import market.femi.NAMESPACE_CARE
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
 import market.femi.State
-import market.femi.WhatLatestStartRoute
 import market.femi.models.CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE
 import market.femi.models.CareListSlotRef
 import market.femi.models.dayLabel
@@ -56,7 +56,7 @@ fun WhatEarliestStart(state: State, id: Long, slot: Int) {
     LaunchedEffect(id, slot) {
         if (state.userListId.size == 0) return@LaunchedEffect
         try {
-            val rows = state.care.listSlot(userId = id, ops = CareService.ListSlot.OPS_USER_ID_EQ)
+            val rows = state.care.listSlot(namespace = NAMESPACE_CARE, userId = id, ops = CareService.ListSlot.OPS_USER_ID_EQ)
             var at = 0
             for (row in 0 until rows.size) {
                 if ((rows.availability(row) and CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot) {
@@ -128,8 +128,8 @@ fun WhatEarliestStart(state: State, id: Long, slot: Int) {
                             error = null
                             try {
                                 answer = (picker.hour * 60 + picker.minute).toUShort()
-                                state.care.patchListSlotEarliestStart(id = shift.id(index).toLong(), earliestStart = answer)
-                                state.nav.navigateTo(WhatLatestStartRoute(id, slot))
+                                state.care.patchListSlotEarliestStart(namespace = NAMESPACE_CARE, id = shift.id(index).toLong(), earliestStart = answer)
+                                state.nav.openUi("care/users/shift-wizard/what-latest-start", id, "slot = $slot")
                             } catch (e: Exception) {
                                 error = e.toString()
                             } finally {
@@ -149,8 +149,8 @@ fun WhatEarliestStart(state: State, id: Long, slot: Int) {
                             error = null
                             try {
                                 answer = 0u
-                                state.care.patchListSlotEarliestStart(id = shift.id(index).toLong(), earliestStart = answer)
-                                state.nav.navigateTo(WhatLatestStartRoute(id, slot))
+                                state.care.patchListSlotEarliestStart(namespace = NAMESPACE_CARE, id = shift.id(index).toLong(), earliestStart = answer)
+                                state.nav.openUi("care/users/shift-wizard/what-latest-start", id, "slot = $slot")
                             } catch (e: Exception) {
                                 error = e.toString()
                             } finally {

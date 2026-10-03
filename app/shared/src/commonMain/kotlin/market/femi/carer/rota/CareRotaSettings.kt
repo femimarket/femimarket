@@ -1,5 +1,6 @@
 package market.femi.carer.rota
 
+import market.femi.NAMESPACE_CARE
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -60,13 +61,13 @@ class CareRotaSettingsState(private val state: State) : ActiveShowState(load = {
 
     fun listRota() {
         working(state.scope, log, ::listRota.name, requireShown = false, setWorking = { state.isWorking = it }) {
-            val careListRotaRef = state.care.listRota()
+            val careListRotaRef = state.care.listRota(namespace = NAMESPACE_CARE)
             val shiftCounts = IntArray(careListRotaRef.size)
             val staffCounts = IntArray(careListRotaRef.size)
             coroutineScope {
                 for (index in 0 until careListRotaRef.size) {
                     launch {
-                        val careListShift = state.care.listShift(rotaId = careListRotaRef.id(index).toLong(), ops = CareService.ListShift.OPS_ROTA_ID_EQ)
+                        val careListShift = state.care.listShift(namespace = NAMESPACE_CARE, rotaId = careListRotaRef.id(index).toLong(), ops = CareService.ListShift.OPS_ROTA_ID_EQ)
                         shiftCounts[index] = careListShift.size
                         staffCounts[index] = (0 until careListShift.size).count { row ->
                             (0 until row).indexOfFirst { careListShift.staffId(it) == careListShift.staffId(row) } == -1

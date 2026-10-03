@@ -70,8 +70,8 @@ pub(crate) async fn list_doc(
             (&wanted as *const CareListDoc as *const u8).add(8) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -133,8 +133,8 @@ pub(crate) async fn post_list_doc(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -194,8 +194,8 @@ pub(crate) async fn put_list_doc(
     let care_list_doc: CareListDoc = unsafe {
         std::ptr::read_unaligned(body.as_ptr() as *const CareListDoc)
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -254,8 +254,8 @@ pub(crate) async fn patch_list_doc_user_id(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -313,8 +313,8 @@ pub(crate) async fn patch_list_doc_b_id(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -371,8 +371,8 @@ pub(crate) async fn patch_list_doc_doc_type(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,

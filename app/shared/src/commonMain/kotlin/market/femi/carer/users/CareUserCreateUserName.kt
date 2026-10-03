@@ -3,6 +3,7 @@
 package market.femi.carer.users
 
 
+import market.femi.NAMESPACE_CARE
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,7 +45,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
-import market.femi.CareUserIdRoute
 import market.femi.State
 import market.femi.models.USER_LIST_ID_USER_TYPE_SERVICE_USER
 import market.femi.models.USER_LIST_PERSONAL_GENDER_FEMALE
@@ -58,7 +58,7 @@ import kotlin.uuid.Uuid
 fun CareUserCreateUserName(state: State, id: Long?) {
     var userListPersonal by remember { mutableStateOf(UserListPersonalRef(ByteArray(0))) }
     LaunchedEffect(id) {
-        id?.let { userListPersonal = state.user.listPersonal(userId = it, ops = UserService.ListPersonal.OPS_USER_ID_EQ) }
+        id?.let { userListPersonal = state.user.listPersonal(namespace = NAMESPACE_CARE, userId = it, ops = UserService.ListPersonal.OPS_USER_ID_EQ) }
     }
     var firstName by remember(userListPersonal) { mutableStateOf(if (userListPersonal.size > 0) userListPersonal.firstName() else "") }
     var lastName by remember(userListPersonal) { mutableStateOf(if (userListPersonal.size > 0) userListPersonal.lastName() else "") }
@@ -69,9 +69,9 @@ fun CareUserCreateUserName(state: State, id: Long?) {
             working = true
             error = null
             try {
-                val user = state.user.createListId(userType = USER_LIST_ID_USER_TYPE_SERVICE_USER, password = Uuid.random().toHexString())
-                state.user.createListPersonal(userId = user.id().toLong(), dateOfBirth = 0u, gender = USER_LIST_PERSONAL_GENDER_FEMALE, firstName = firstName, lastName = lastName)
-                state.nav.backStack.add(CareUserIdRoute(user.id().toLong()))
+                val user = state.user.createListId(namespace = NAMESPACE_CARE, userType = USER_LIST_ID_USER_TYPE_SERVICE_USER, password = Uuid.random().toHexString(), assetId = 0)
+                state.user.createListPersonal(namespace = NAMESPACE_CARE, userId = user.id().toLong(), dateOfBirth = 0u, gender = USER_LIST_PERSONAL_GENDER_FEMALE, firstName = firstName, lastName = lastName)
+                state.nav.openUi("care/users/id", user.id().toLong())
             } catch (e: Exception) {
                 error = e.toString()
             } finally {

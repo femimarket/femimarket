@@ -1,28 +1,46 @@
 package market.femi
 
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
-import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import femi.app.shared.generated.resources.Res
 import femi.app.shared.generated.resources.full_company_name
 import femi.app.shared.generated.resources.music_videos
 import femi.app.shared.generated.resources.splash_care
-import femi.app.shared.generated.resources.splash_match
-import femi.app.shared.generated.resources.splash_tech
+import io.ktor.client.request.get
+import io.ktor.client.statement.readRawBytes
+import io.ktor.http.isSuccess
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.builtins.serializer
 import market.femi.services.LogService
+import market.femi.services.UiService
 import market.femi.services.createRealLogService
 import market.femi.carer.CareJobs
 import market.femi.carer.CareLogin
@@ -41,8 +59,16 @@ import market.femi.carer.register.CareSponsorship
 import market.femi.carer.register.CareChecklist
 import market.femi.carer.CarerAvailability
 import market.femi.carer.CarerAvailabilityNew
-import market.femi.carer.CareChatList
-import market.femi.carer.CareChatThread
+import market.femi.carer.chat.CareChatPost
+import market.femi.carer.chat.CareChatThread
+import market.femi.chat.ChatDemo
+import market.femi.timesheet.TimesheetEntries
+import market.femi.timesheet.TimesheetEntryEdit
+import market.femi.timesheet.TimesheetStaff
+import market.femi.timesheet.TimesheetVisitType
+import market.femi.timesheet.TimesheetLongShift
+import market.femi.timesheet.TimesheetStandardHours
+import market.femi.timesheet.TimesheetSummary
 import market.femi.carer.CarerTasks
 import market.femi.carer.CareAccount
 import market.femi.carer.CareCandidateCheck
@@ -70,11 +96,6 @@ import market.femi.carer.users.serviceUserShiftWizard.WhatSlotType
 import market.femi.carer.users.serviceUserShiftWizard.WhatStaffsEarlyLeaveCount
 import market.femi.carer.users.serviceUserShiftWizard.WhatStaffsRequired
 import market.femi.carer.users.serviceUserShiftWizard.WhatWeight
-import market.femi.match.MatchQuestionnaire
-import market.femi.match.MatchCheck
-import market.femi.match.MatchQuestionnaireList
-import market.femi.tech.TechComposable
-import market.femi.tech.TechJobs
 import market.femi.carer.register.CareNoSlots
 import market.femi.carer.register.CareShareCode
 import market.femi.carer.register.CareOverseas
@@ -91,17 +112,10 @@ import market.femi.carer.register.CareReview
 import market.femi.carer.register.CarePassword
 import market.femi.carer.register.CareAssessment
 import market.femi.carer.register.CareDone
+import market.femi.models.ASSET_LIST_FILE_MIME_HCL
+import market.femi.models.ASSET_LIST_FILE_PERMISSION_PUBLIC
 import market.femi.models.AudioLine
-import market.femi.money.MoneyHome
-import market.femi.money.MoneyAmount
-import market.femi.money.MoneyRecipient
-import market.femi.money.MoneyPhone
-import market.femi.money.MoneyIdentity
-import market.femi.money.MoneyPay
-import market.femi.money.MoneyReview
-import market.femi.money.MoneyReceipt
-import market.femi.money.MoneyTransactions
-import market.femi.money.MoneySettings
+import market.femi.services.AssetService
 import market.femi.music.MusicSelect
 import market.femi.music.MusicServers
 import market.femi.music.MusicLogin
@@ -110,22 +124,133 @@ import market.femi.music.song.ExtraProject
 import market.femi.music.song.extract.ExtraLyrics
 import market.femi.music.song.extract.ExtractGenre
 import market.femi.music.song.extract.ExtractImage
+import market.femi.music.song.extract.extracted.ExtractedGenre
+import market.femi.music.song.extract.extracted.ExtractedImage
+import market.femi.music.song.extract.extracted.ExtractedLyrics
 import market.femi.music.studio.MusicLines
 import market.femi.music.studio.MusicBlueprint
 import market.femi.music.studio.MusicFaqs
 import market.femi.music.studio.MusicScenes
+import market.femi.ui.UiArgs
+import market.femi.ui.UiBlock
+import market.femi.ui.UiRun
+import market.femi.ui.UiScreen
+import market.femi.ui.number
+import market.femi.ui.text
+import market.femi.ui.uiBody
 
 class RouterState(private val state: State): ActiveShowState() {
     private val log: LogService = createRealLogService("RouterState")
-    val backStack = mutableStateListOf<NavKey>(SplashRoute)
+    val backStack = mutableStateListOf<NavKey>()
     val route by derivedStateOf {
-        backStack.last()
+        backStack.lastOrNull() as UiRoute?
     }
+    var router by mutableStateOf<UiBlock?>(null)
+    var routerError by mutableStateOf("")
+    var routerId = 0L
+    var tap = Rect.Zero
+    val opened = mutableMapOf<NavKey, Rect>()
     fun navigateTo(route: Route) {
-        if (backStack.lastOrNull() != route) backStack.add(route)
+        if (backStack.lastOrNull() != route) {
+            opened[route] = tap
+            backStack.add(route)
+        }
     }
     fun goBack() {
         if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+    }
+
+    suspend fun readRouter() {
+        if (routerId == 0L) routerId = hclFileId("router", "")
+        val block = hclFile(routerId)
+        if (block.kind != "router") error("the router's file does not hold a router block")
+        router = block
+        if (backStack.isEmpty()) backStack.add(UiRoute(block.literal("start"), 0, ""))
+    }
+
+    suspend fun hclFile(id: Long): UiBlock {
+        val source = state.http.client.get("${state.kv.apiUrl}/$NAMESPACE_CARE/$id.hcl")
+        if (!source.status.isSuccess()) error("the hcl file $id.hcl answered ${source.status}")
+        val block = uiBody(AppJson.parseToJsonElement(state.uiService.hclToAst(namespace = NAMESPACE_CARE, bytes = source.readRawBytes()).decodeToString())).single { it is UiBlock }
+        if (block !is UiBlock) error("the hcl file $id.hcl holds no block")
+        return block
+    }
+
+    suspend fun hclFileId(kind: String, label: String): Long {
+        val publicFiles = state.assetService.listFile(namespace = NAMESPACE_CARE, mime = ASSET_LIST_FILE_MIME_HCL, permission = ASSET_LIST_FILE_PERMISSION_PUBLIC, ops = AssetService.ListFile.OPS_MIME_EQ or AssetService.ListFile.OPS_PERMISSION_EQ)
+        for (index in 0 until publicFiles.size) {
+            val block = hclFile(publicFiles.id(index).toLong())
+            if (block.kind == kind && (label.isEmpty() || block.label == label)) return publicFiles.id(index).toLong()
+        }
+        val files = state.assetService.listFile(namespace = NAMESPACE_CARE, mime = ASSET_LIST_FILE_MIME_HCL, ops = AssetService.ListFile.OPS_MIME_EQ)
+        for (index in 0 until files.size) {
+            if (files.permission(index) == ASSET_LIST_FILE_PERMISSION_PUBLIC) continue
+            val block = hclFile(files.id(index).toLong())
+            if (block.kind == kind && (label.isEmpty() || block.label == label)) return files.id(index).toLong()
+        }
+        error("none of the ${files.size} hcl files listed holds a $kind block $label")
+    }
+
+    fun screen(name: String): String {
+        val router = router
+        if (router == null) return name
+        val named = router.blocks("route").singleOrNull { it.label == name }
+        return if (named == null || named.attr("screen") == null) name else named.literal("screen")
+    }
+
+    fun transition(name: String?): UiBlock {
+        val router = router
+        if (router == null) error("the router is not read yet")
+        val named = if (name == null) null else router.blocks("route").singleOrNull { it.label == name }
+        val wanted = if (named == null) router.literal("default") else named.literal("transition")
+        val found = router.blocks("transition").singleOrNull { it.label == wanted }
+        if (found == null) error("no transition named $wanted in the router")
+        return found
+    }
+
+    fun push(transition: UiBlock, key: NavKey?): ContentTransform = enter(transition, "enter", key) togetherWith exit(transition, "exit", key)
+
+    fun pop(transition: UiBlock, key: NavKey?): ContentTransform = enter(transition, "pop_enter", key) togetherWith exit(transition, "pop_exit", key)
+
+    private fun words(transition: UiBlock, name: String): List<String> {
+        val value = UiRun(state, "router", 0, "").scope.eval(transition.required(name))
+        return if (value is List<*>) value.map { text(it) } else listOf(text(value))
+    }
+
+    private fun millis(transition: UiBlock): Int = number(UiRun(state, "router", 0, "").scope.eval(transition.required("millis"))).toInt()
+
+    private fun enter(transition: UiBlock, name: String, key: NavKey?): EnterTransition {
+        val millis = millis(transition)
+        return words(transition, name).fold(EnterTransition.None) { all, word ->
+            all + when (word) {
+                "grow_in" -> {
+                    if (key == null) error("grow_in needs the route it opens")
+                    val from = opened.getValue(key)
+                    scaleIn(tween(millis), initialScale = from.width, transformOrigin = TransformOrigin(from.center.x, from.center.y))
+                }
+                "fade_in" -> fadeIn(tween(millis))
+                "slide_in_from_end" -> slideInHorizontally(tween(millis)) { it }
+                "slide_in_from_start" -> slideInHorizontally(tween(millis)) { -it }
+                else -> error("no enter transition named $word")
+            }
+        }
+    }
+
+    private fun exit(transition: UiBlock, name: String, key: NavKey?): ExitTransition {
+        val millis = millis(transition)
+        return words(transition, name).fold(ExitTransition.None) { all, word ->
+            all + when (word) {
+                "shrink_out" -> {
+                    if (key == null) error("shrink_out needs the route it closes")
+                    val from = opened.getValue(key)
+                    scaleOut(tween(millis), targetScale = from.width, transformOrigin = TransformOrigin(from.center.x, from.center.y))
+                }
+                "fade_out" -> fadeOut(tween(millis))
+                "slide_out_to_end" -> slideOutHorizontally(tween(millis)) { it }
+                "slide_out_to_start" -> slideOutHorizontally(tween(millis)) { -it }
+                else -> error("no exit transition named $word")
+            }
+        }
     }
 
     val title by derivedStateOf {
@@ -133,373 +258,329 @@ class RouterState(private val state: State): ActiveShowState() {
             Res.string.music_videos
         } else if (isCareRoute) {
             Res.string.splash_care
-        } else if (isMatchRoute) {
-            Res.string.splash_match
-        } else if (isTechRoute) {
-            Res.string.splash_tech
         } else {
             Res.string.full_company_name
         }
     }
     val subtitle by derivedStateOf {
-        if (route is SplashRoute) {
-            null
-        } else {
-            Res.string.full_company_name
-        }
-
-    }
-
-    val isSuperApp by derivedStateOf {
-        when (backStack.last()) {
-            SplashRoute, LegalInfoRoute -> true
-            else -> false
-        }
+        Res.string.full_company_name
     }
     val isCareRegisterRoute by derivedStateOf {
-        when (route) {
-            CareNamesRoute, CareContactRoute, CareRightToWorkRoute, CareSponsorshipRoute, CareShareCodeRoute, CareOverseasRoute, CareDbsRoute, CareTradingRoute, CareBankRoute, CareDocumentsRoute, CareHistoryRoute, CareReferencesRoute, CareHealthRoute, CareEqualityRoute, CareVideoRoute, CareReviewRoute, CarePasswordRoute, CareAssessmentRoute, CareChecklistRoute, CareNoSlotsRoute, CareDoneRoute -> true
-            else -> false
-        }
+        val name = route?.name
+        name != null && name.startsWith("care/register/")
     }
     val isCareRoute by derivedStateOf {
-        route is CareRoute
+        val name = route?.name
+        name != null && (name == "care" || name.startsWith("care/"))
     }
     val isMusicRoute by derivedStateOf {
-        route is MusicRoute
+        val name = route?.name
+        name != null && (name == "music" || name.startsWith("music/"))
     }
-    val isMatchRoute by derivedStateOf {
-        route is MatchRoute
-    }
-    val isTechRoute by derivedStateOf {
-        route is TechRoute
-    }
-    val isMoneyRoute by derivedStateOf {
-        route is MoneyRoute
+    val isTimesheetRoute by derivedStateOf {
+        val name = route?.name
+        name != null && (name == "timesheet" || name.startsWith("timesheet/"))
     }
 
     fun openMusicApp() {
-        navigateTo(MusicAppRoute)
+        openUi("music")
     }
     fun openMusicLogin() {
-        navigateTo(MusicLoginRoute)
+        openUi("music/login")
     }
     fun openLogin() {
-        navigateTo(LoginRoute)
+        openUi("login")
     }
     fun openCare() {
-        navigateTo(CareLoginRoute)
+        openUi("care/login")
     }
-    fun openMatchApp() {
-        navigateTo(MatchCheckRoute)
-        state.matchApp.check.check()
-    }
-    fun openTechApp() {
-        navigateTo(TechJobsRoute)
-    }
-    fun openMoneyHome() {
-        navigateTo(MoneyHomeRoute)
-    }
-    fun openMoneyAmount() {
-        navigateTo(MoneyAmountRoute)
-    }
-    fun openMoneyRecipient() {
-        navigateTo(MoneyRecipientRoute)
-    }
-    fun openMoneyPhone() {
-        navigateTo(MoneyPhoneRoute)
-    }
-    fun openMoneyIdentity() {
-        navigateTo(MoneyIdentityRoute)
-    }
-    fun openMoneyPay() {
-        navigateTo(MoneyPayRoute)
-    }
-    fun openMoneyReview() {
-        navigateTo(MoneyReviewRoute)
-    }
-    fun openMoneyReceipt() {
-        navigateTo(MoneyReceiptRoute)
-    }
-    fun openMoneyTransactions() {
-        navigateTo(MoneyTransactionsRoute)
-    }
-    fun openMoneySettings() {
-        navigateTo(MoneySettingsRoute)
+    fun openUi(name: String, a: Long = 0, b: String = "") {
+        navigateTo(UiRoute(name, a, b))
     }
     fun openSettings() {
-        navigateTo(SettingsRoute)
-    }
-    fun openTechComposable(composableId: Int) {
-        navigateTo(TechComposableRoute(composableId))
-    }
-    fun openMatchQuestionnaireList() {
-        navigateTo(MatchQuestionnaireListRoute)
-    }
-    fun openMatchQuestionnaire(questionnaire: JsonElement) {
-        navigateTo(MatchQuestionnaireRoute(questionnaire))
+        openUi("settings")
     }
     fun openCareAccount() {
-        navigateTo(CareAccountRoute)
+        openUi("care/account")
     }
     fun openCareRota() {
-        navigateTo(CareRotaRoute)
+        openUi("care/rota")
     }
     fun openCareRotaSettings() {
-        navigateTo(CareRotaSettingsRoute)
+        openUi("care/rota/settings")
     }
 
     fun openCareJobsExperience() {
-        navigateTo(CareJobsExperienceRoute)
+        openUi("care/jobs/experience")
     }
     fun openCareJobsSkills() {
-        navigateTo(CareJobsSkillsRoute)
+        openUi("care/jobs/skills")
     }
     fun openCareJobsHours() {
-        navigateTo(CareJobsHoursRoute)
+        openUi("care/jobs/hours")
     }
     fun openCareNames() {
-        navigateTo(CareNamesRoute)
+        openUi("care/register/names")
     }
     fun openCareJobsShifts() {
-        navigateTo(CareJobsShiftsRoute)
+        openUi("care/jobs/shifts")
     }
     fun openCareUncovered() {
-        navigateTo(CareUncoveredRoute)
+        openUi("care/uncovered")
     }
     fun openCareAvailability() {
-        navigateTo(CareAvailabilityRoute)
+        openUi("care/availability")
     }
     fun openCareAvailabilityNew() {
-        navigateTo(CareAvailabilityNewRoute)
+        openUi("care/availability/new")
     }
     fun openCareServers() {
-        navigateTo(CareServersRoute)
+        openUi("care/servers")
     }
     fun openCareUserList() {
-        navigateTo(CareUserListRoute)
+        openUi("care/users")
     }
     fun openCareTasks() {
-        navigateTo(CareTasksRoute)
+        openUi("care/tasks")
     }
-    fun openCareChatList() {
-        navigateTo(CareChatListRoute)
+    fun openCareChatPost(chatId: Long, name: String, graphLinkType: UByte) {
+        openUi("care/chat", chatId, "name = ${AppJson.encodeToString(String.serializer(), name)}\ngraph_link_type = $graphLinkType")
     }
-    fun openCareChatThread(id: Long?) {
-        navigateTo(CareChatThreadRoute(id))
+    fun openCareChatThread(postId: Long) {
+        openUi("care/chat/thread", postId)
     }
     fun openCareResume() {
-        navigateTo(CareCandidateCheckRoute)
+        openUi("care/register/names")
     }
     fun openCareContact() {
-        navigateTo(CareContactRoute)
+        openUi("care/register/contact")
     }
     fun openCareRightToWork() {
-        navigateTo(CareRightToWorkRoute)
+        openUi("care/register/right-to-work")
     }
     fun openCareSponsorship() {
-        navigateTo(CareSponsorshipRoute)
+        openUi("care/register/sponsorship")
     }
     fun openCareShareCode() {
-        navigateTo(CareShareCodeRoute)
+        openUi("care/register/share-code")
     }
     fun openCareOverseas() {
-        navigateTo(CareOverseasRoute)
+        openUi("care/register/overseas")
     }
     fun openCareDbs() {
-        navigateTo(CareDbsRoute)
+        openUi("care/register/dbs")
     }
     fun openCareTrading() {
-        navigateTo(CareTradingRoute)
+        openUi("care/register/trading")
     }
     fun openCareBank() {
-        navigateTo(CareBankRoute)
+        openUi("care/register/bank")
     }
     fun openCareDocuments() {
-        navigateTo(CareDocumentsRoute)
+        openUi("care/register/documents")
     }
     fun openCareHistory() {
-        navigateTo(CareHistoryRoute)
+        openUi("care/register/history")
     }
     fun openCareReferences() {
-        navigateTo(CareReferencesRoute)
+        openUi("care/register/references")
     }
     fun openCareHealth() {
-        navigateTo(CareHealthRoute)
+        openUi("care/register/health")
     }
     fun openCareEquality() {
-        navigateTo(CareEqualityRoute)
+        openUi("care/register/equality")
     }
     fun openCareVideo() {
-        navigateTo(CareVideoRoute)
+        openUi("care/register/video")
     }
     fun openCareReview() {
-        navigateTo(CareReviewRoute)
+        openUi("care/register/review")
     }
     fun openCarePassword() {
-        navigateTo(CarePasswordRoute)
+        openUi("care/register/password")
     }
     fun openCareAssessment() {
-        navigateTo(CareAssessmentRoute)
+        openUi("care/register/assessment")
     }
     fun openCareChecklist() {
-        navigateTo(CareChecklistRoute)
+        openUi("care/register/checklist")
     }
     fun openCareNoSlots() {
-        navigateTo(CareNoSlotsRoute)
+        openUi("care/register/no-slots")
     }
     fun openCareDone() {
-        navigateTo(CareDoneRoute)
+        openUi("care/register/done")
     }
     fun openMusicLyrics() {
-        navigateTo(MusicLyricsRoute)
-    }
-    fun openMusicLine(id: Int) {
-        navigateTo(LineRoute(id))
+        openUi("music/lyrics")
     }
     fun openMusicStudio() {
-        navigateTo(MusicStudioRoute)
+        openUi("music/studio")
     }
     fun openMusicServer() {
-        navigateTo(MusicServersRoute)
+        openUi("music/servers")
     }
     fun openMusicSongs() {
-        navigateTo(MusicSongsRoute)
+        openUi("music/songs")
     }
     fun openMusicThemes(line: AudioLine) {
         state.scenes.pickLine(line)
-        navigateTo(MusicScenesRoute)
-    }
-    fun openLegal() {
-        navigateTo(LegalInfoRoute)
+        openUi("music/scenes")
     }
 
     fun openInfo(){
-        if (isCareRoute) {
-            navigateTo(CareInfoRoute)
-        } else if (isMusicRoute) {
+        if (isMusicRoute) {
             openMusicStudio()
-        } else {
+        } else if (!isCareRoute) {
             openSettings()
         }
     }
 
+    val careChatPost by derivedStateOf {
+        backStack.filterIsInstance<UiRoute>().lastOrNull { it.name == "care/chat" }
+    }
+
     val lineRouteAudioLine by derivedStateOf {
-        val route = backStack.lastOrNull() as? LineRoute ?: return@derivedStateOf null
-        state.data.audio?.lines?.getOrNull(route.id)
+        val route = route ?: return@derivedStateOf null
+        if (route.name != "line") return@derivedStateOf null
+        state.data.audio?.lines?.getOrNull(route.a.toInt())
     }
 }
 
+val kotlinPages: Map<String, @Composable (State, UiRoute) -> Unit> = mapOf(
+    "music" to { state, _ -> MusicLines(state) },
+    "music/studio" to { state, _ -> MusicStudio(state) },
+    "music/songs" to { state, _ -> MusicSelect(state) },
+    "music/song/extract-genre" to { state, route -> ExtractGenre(state, route.a) },
+    "music/song/extract-image" to { state, route -> ExtractImage(state, route.a) },
+    "music/song/extra-lyrics" to { state, route -> ExtraLyrics(state, route.a) },
+    "music/song/extra-project" to { state, route -> ExtraProject(state, route.a) },
+    "music/song/extracted-genre" to { state, route -> ExtractedGenre(state, route.a) },
+    "music/song/extracted-image" to { state, route -> ExtractedImage(state, route.a) },
+    "music/song/extracted-lyrics" to { state, route -> ExtractedLyrics(state, route.a) },
+    "music/servers" to { state, _ -> MusicServers(state) },
+    "music/lyrics" to { state, _ -> MusicLines(state) },
+    "music/faqs" to { state, _ -> MusicFaqs(state) },
+    "music/blueprint" to { state, _ -> MusicBlueprint(state) },
+    "music/scenes" to { state, _ -> MusicScenes(state) },
+    "login" to { state, _ -> Login(state) },
+    "music/login" to { state, _ -> MusicLogin(state) },
+    "care/login" to { state, _ -> CareLogin(state) },
+    "care/rules" to { state, _ -> CarerRules(state) },
+    "settings" to { state, _ -> Settings(state) },
+    "care/rota" to { state, _ -> CarerRota(state) },
+    "timesheet" to { state, _ -> TimesheetEntries(state) },
+    "timesheet/entry" to { state, route -> TimesheetEntryEdit(state, route.a) },
+    "timesheet/entry/visit-type" to { state, _ -> TimesheetVisitType(state) },
+    "timesheet/entry/long-shift" to { state, _ -> TimesheetLongShift(state) },
+    "timesheet/entry/standard-hours" to { state, _ -> TimesheetStandardHours(state) },
+    "timesheet/staff" to { state, _ -> TimesheetStaff(state) },
+    "timesheet/summary" to { state, _ -> TimesheetSummary(state) },
+    "care/rota/settings" to { state, _ -> CareRotaSettings(state) },
+    "care/jobs" to { state, _ -> CareJobs(state) },
+    "care/jobs/experience" to { state, _ -> CarerJobsExperience(state) },
+    "care/jobs/skills" to { state, _ -> CarerJobsSkills(state) },
+    "care/jobs/hours" to { state, _ -> CarerJobsHours(state) },
+    "care/jobs/shifts" to { state, _ -> CarerJobsShifts(state) },
+    "care/uncovered" to { state, _ -> CarerUncovered(state) },
+    "care/availability" to { state, _ -> CarerAvailability(state) },
+    "care/availability/new" to { state, _ -> CarerAvailabilityNew(state) },
+    "care/servers" to { state, _ -> CareServers(state) },
+    "care/users" to { state, _ -> CareUserList(state) },
+    "care/tasks" to { state, _ -> CarerTasks(state) },
+    "care/chat" to { state, route -> UiArgs(state, route) { args -> CareChatPost(state, args) } },
+    "chat-demo" to { state, _ -> ChatDemo(state) },
+    "chat-demo-1" to { state, _ -> market.femi.chat.ChatDemoFilterPage(state) },
+    "chat-demo-2" to { state, _ -> market.femi.chat.ChatDemoSearchTokens(state) },
+    "chat-demo-3" to { state, _ -> market.femi.chat.ChatDemoViews(state) },
+    "care/account" to { state, _ -> CareAccount(state) },
+    "care/candidate-check" to { state, _ -> CareCandidateCheck(state) },
+    "care/register/names" to { state, _ -> CareNames(state) },
+    "care/register/contact" to { state, _ -> CareContact(state) },
+    "care/register/right-to-work" to { state, _ -> CareRightToWork(state) },
+    "care/register/sponsorship" to { state, _ -> CareSponsorship(state) },
+    "care/register/share-code" to { state, _ -> CareShareCode(state) },
+    "care/register/overseas" to { state, _ -> CareOverseas(state) },
+    "care/register/dbs" to { state, _ -> CareDbs(state) },
+    "care/register/trading" to { state, _ -> CareTrading(state) },
+    "care/register/bank" to { state, _ -> CareBank(state) },
+    "care/register/documents" to { state, _ -> CareDocuments(state) },
+    "care/register/history" to { state, _ -> CareHistory(state) },
+    "care/register/references" to { state, _ -> CareReferences(state) },
+    "care/register/health" to { state, _ -> CareHealth(state) },
+    "care/register/equality" to { state, _ -> CareEquality(state) },
+    "care/register/video" to { state, _ -> CareVideo(state) },
+    "care/register/review" to { state, _ -> CareReview(state) },
+    "care/register/password" to { state, _ -> CarePassword(state) },
+    "care/register/assessment" to { state, _ -> CareAssessment(state) },
+    "care/register/checklist" to { state, _ -> CareChecklist(state) },
+    "care/register/no-slots" to { state, _ -> CareNoSlots(state) },
+    "care/register/done" to { state, _ -> CareDone(state) },
+    "care/carer-jobs" to { state, _ -> CareJobs(state) },
+    "care/users/id" to { state, route -> CareUserId(state, route.a) },
+    "care/chat/thread" to { state, route -> CareChatThread(state, route.a) },
+    "care/users/name" to { state, route -> CareUserCreateUserName(state, if (route.a == 0L) null else route.a) },
+    "care/users/date-of-birth" to { state, route -> CareUserDateOfBirth(state, route.a) },
+    "care/users/availability" to { state, route -> CareUserServiceUserAvailability(state, route.a) },
+    "care/users/shift" to { state, route -> CareUserServiceUserShift(state, route.a) },
+    "care/users/shift-wizard/is-same-as-day-before" to { state, route -> UiArgs(state, route) { args -> IsSameAsDayBefore(state, route.a, number(args.getValue("slot")).toInt()) } },
+    "care/users/shift-wizard/is-care-needed-this-day" to { state, route -> UiArgs(state, route) { args -> IsCareNeededThisDay(state, route.a, number(args.getValue("slot")).toInt()) } },
+    "care/users/shift-wizard/is-care-needed-this-time" to { state, route -> UiArgs(state, route) { args -> IsCareNeededThisTime(state, route.a, number(args.getValue("slot")).toInt()) } },
+    "care/users/shift-wizard/what-slot-type" to { state, route -> UiArgs(state, route) { args -> WhatSlotType(state, route.a, number(args.getValue("slot")).toInt()) } },
+    "care/users/shift-wizard/what-ideal-start" to { state, route -> UiArgs(state, route) { args -> WhatIdealStart(state, route.a, number(args.getValue("slot")).toInt()) } },
+    "care/users/shift-wizard/what-earliest-start" to { state, route -> UiArgs(state, route) { args -> WhatEarliestStart(state, route.a, number(args.getValue("slot")).toInt()) } },
+    "care/users/shift-wizard/what-latest-start" to { state, route -> UiArgs(state, route) { args -> WhatLatestStart(state, route.a, number(args.getValue("slot")).toInt()) } },
+    "care/users/shift-wizard/what-duration-mins" to { state, route -> UiArgs(state, route) { args -> WhatDurationMins(state, route.a, number(args.getValue("slot")).toInt()) } },
+    "care/users/shift-wizard/what-staffs-required" to { state, route -> UiArgs(state, route) { args -> WhatStaffsRequired(state, route.a, number(args.getValue("slot")).toInt()) } },
+    "care/users/shift-wizard/what-gender" to { state, route -> UiArgs(state, route) { args -> WhatGender(state, route.a, number(args.getValue("slot")).toInt()) } },
+    "care/users/shift-wizard/what-max-late-mins" to { state, route -> UiArgs(state, route) { args -> WhatMaxLateMins(state, route.a, number(args.getValue("slot")).toInt()) } },
+    "care/users/shift-wizard/what-max-early-leave-min" to { state, route -> UiArgs(state, route) { args -> WhatMaxEarlyLeaveMin(state, route.a, number(args.getValue("slot")).toInt()) } },
+    "care/users/shift-wizard/what-staffs-early-leave-count" to { state, route -> UiArgs(state, route) { args -> WhatStaffsEarlyLeaveCount(state, route.a, number(args.getValue("slot")).toInt()) } },
+    "care/users/shift-wizard/what-permissioned-from" to { state, route -> UiArgs(state, route) { args -> WhatPermissionedFrom(state, route.a, number(args.getValue("slot")).toInt()) } },
+    "care/users/shift-wizard/what-permissioned-to" to { state, route -> UiArgs(state, route) { args -> WhatPermissionedTo(state, route.a, number(args.getValue("slot")).toInt()) } },
+    "care/users/shift-wizard/what-weight" to { state, route -> UiArgs(state, route) { args -> WhatWeight(state, route.a, number(args.getValue("slot")).toInt()) } },
+    "care/users/shift-wizard/what-reason" to { state, route -> UiArgs(state, route) { args -> WhatReason(state, route.a, number(args.getValue("slot")).toInt()) } },
+)
+
 @Composable
 fun Router(state: State){
+    val nav = state.nav
+    val top = nav.backStack.lastOrNull()
+    LaunchedEffect(top) {
+        try {
+            nav.readRouter()
+        } catch (e: Exception) {
+            state.log.e(e) { "[Router] ${e.message}" }
+            nav.routerError = e.toString()
+        }
+    }
+    if (nav.router == null) {
+        if (nav.routerError.isNotEmpty()) Text(nav.routerError, color = MaterialTheme.colorScheme.error)
+        return
+    }
+    if (nav.backStack.isEmpty()) return
     NavDisplay(
-        transitionSpec = {
-            (slideInHorizontally(tween(600)) { it } + fadeIn(tween(600))) togetherWith fadeOut(tween(600))
-        },
-        popTransitionSpec = {       // back: the push in reverse, same clock
-            fadeIn(tween(600)) togetherWith (slideOutHorizontally(tween(600)) { it } + fadeOut(tween(600)))
-        },
-        predictivePopTransitionSpec = {  // gesture-back, same as pop
-            fadeIn(tween(600)) togetherWith (slideOutHorizontally(tween(600)) { it } + fadeOut(tween(600)))
-        },
-        backStack = state.nav.backStack,
-        onBack = { state.nav.goBack() },
-        entryProvider = entryProvider {
-            entry<SplashRoute> { Splash(state) }
-            entry<MusicAppRoute> { MusicLines(state) }
-            entry<MusicStudioRoute> { MusicStudio(state) }
-            entry<MusicSongsRoute> { MusicSelect(state) }
-            entry<ExtractGenreRoute> { route -> ExtractGenre(state, route.songId) }
-            entry<ExtractImageRoute> { route -> ExtractImage(state, route.songId) }
-            entry<ExtraLyricsRoute> { route -> ExtraLyrics(state, route.songId) }
-            entry<ExtraProjectRoute> { route -> ExtraProject(state, route.songId) }
-            entry<MusicServersRoute> { MusicServers(state) }
-            entry<MusicLyricsRoute> { MusicLines(state) }
-            entry<MusicFaqsRoute> { MusicFaqs(state) }
-            entry<MusicBlueprintRoute> { MusicBlueprint(state) }
-            entry<MusicScenesRoute> { MusicScenes(state) }
-            entry<LegalInfoRoute> { Legal(state) }
-            entry<LoginRoute> { Login(state) }
-            entry<MusicLoginRoute> { MusicLogin(state) }
-            entry<CareLoginRoute> { CareLogin(state) }
-            entry<CareRulesRoute> { CarerRules(state) }
-            entry<MatchCheckRoute> { MatchCheck(state) }
-            entry<MatchQuestionnaireListRoute> { MatchQuestionnaireList(state) }
-            entry<TechJobsRoute> { TechJobs(state) }
-            entry<SettingsRoute> { Settings(state) }
-            entry<CareRotaRoute> { CarerRota(state) }
-            entry<CareRotaSettingsRoute> { CareRotaSettings(state) }
-            entry<CareJobsRoute> { CareJobs(state) }
-            entry<CareJobsExperienceRoute> { CarerJobsExperience(state) }
-            entry<CareJobsSkillsRoute> { CarerJobsSkills(state) }
-            entry<CareJobsHoursRoute> { CarerJobsHours(state) }
-            entry<CareJobsShiftsRoute> { CarerJobsShifts(state) }
-            entry<CareUncoveredRoute> { CarerUncovered(state) }
-            entry<CareAvailabilityRoute> { CarerAvailability(state) }
-            entry<CareAvailabilityNewRoute> { CarerAvailabilityNew(state) }
-            entry<CareServersRoute> { CareServers(state) }
-            entry<CareUserListRoute> { CareUserList(state) }
-            entry<CareTasksRoute> { CarerTasks(state) }
-            entry<CareChatListRoute> { CareChatList(state) }
-            entry<CareAccountRoute> { CareAccount(state) }
-            entry<CareCandidateCheckRoute> { CareCandidateCheck(state) }
-            entry<CareNamesRoute> { CareNames(state) }
-            entry<CareContactRoute> { CareContact(state) }
-            entry<CareRightToWorkRoute> { CareRightToWork(state) }
-            entry<CareSponsorshipRoute> { CareSponsorship(state) }
-            entry<CareShareCodeRoute> { CareShareCode(state) }
-            entry<CareOverseasRoute> { CareOverseas(state) }
-            entry<CareDbsRoute> { CareDbs(state) }
-            entry<CareTradingRoute> { CareTrading(state) }
-            entry<CareBankRoute> { CareBank(state) }
-            entry<CareDocumentsRoute> { CareDocuments(state) }
-            entry<CareHistoryRoute> { CareHistory(state) }
-            entry<CareReferencesRoute> { CareReferences(state) }
-            entry<CareHealthRoute> { CareHealth(state) }
-            entry<CareEqualityRoute> { CareEquality(state) }
-            entry<CareVideoRoute> { CareVideo(state) }
-            entry<CareReviewRoute> { CareReview(state) }
-            entry<CarePasswordRoute> { CarePassword(state) }
-            entry<CareAssessmentRoute> { CareAssessment(state) }
-            entry<CareChecklistRoute> { CareChecklist(state) }
-            entry<CareNoSlotsRoute> { CareNoSlots(state) }
-            entry<CareDoneRoute> { CareDone(state) }
-            entry<CarerJobsRoute> { CareJobs(state) }
-            entry<MoneyHomeRoute> { MoneyHome(state) }
-            entry<MoneyAmountRoute> { MoneyAmount(state) }
-            entry<MoneyRecipientRoute> { MoneyRecipient(state) }
-            entry<MoneyPhoneRoute> { MoneyPhone(state) }
-            entry<MoneyIdentityRoute> { MoneyIdentity(state) }
-            entry<MoneyPayRoute> { MoneyPay(state) }
-            entry<MoneyReviewRoute> { MoneyReview(state) }
-            entry<MoneyReceiptRoute> { MoneyReceipt(state) }
-            entry<MoneyTransactionsRoute> { MoneyTransactions(state) }
-            entry<MoneySettingsRoute> { MoneySettings(state) }
-            entry<MatchQuestionnaireRoute> { route -> MatchQuestionnaire(state, route.questionnaire) }
-            entry<TechComposableRoute> { route -> TechComposable(state, route.composableId) }
-            entry<CareUserIdRoute> { route -> CareUserId(state, route.id) }
-            entry<CareChatThreadRoute> { route -> CareChatThread(state, route.id) }
-            entry<CareUserCreateUserNameRoute> { route -> CareUserCreateUserName(state, route.id) }
-            entry<CareUserDateOfBirthRoute> { route -> CareUserDateOfBirth(state, route.id) }
-            entry<CareUserServiceUserAvailabilityRoute> { route -> CareUserServiceUserAvailability(state, route.id) }
-            entry<CareUserServiceUserShiftRoute> { route -> CareUserServiceUserShift(state, route.id) }
-            entry<IsSameAsDayBeforeRoute> { route -> IsSameAsDayBefore(state, route.id, route.slot) }
-            entry<IsCareNeededThisDayRoute> { route -> IsCareNeededThisDay(state, route.id, route.slot) }
-            entry<IsCareNeededThisTimeRoute> { route -> IsCareNeededThisTime(state, route.id, route.slot) }
-            entry<WhatSlotTypeRoute> { route -> WhatSlotType(state, route.id, route.slot) }
-            entry<WhatIdealStartRoute> { route -> WhatIdealStart(state, route.id, route.slot) }
-            entry<WhatEarliestStartRoute> { route -> WhatEarliestStart(state, route.id, route.slot) }
-            entry<WhatLatestStartRoute> { route -> WhatLatestStart(state, route.id, route.slot) }
-            entry<WhatDurationMinsRoute> { route -> WhatDurationMins(state, route.id, route.slot) }
-            entry<WhatStaffsRequiredRoute> { route -> WhatStaffsRequired(state, route.id, route.slot) }
-            entry<WhatGenderRoute> { route -> WhatGender(state, route.id, route.slot) }
-            entry<WhatMaxLateMinsRoute> { route -> WhatMaxLateMins(state, route.id, route.slot) }
-            entry<WhatMaxEarlyLeaveMinRoute> { route -> WhatMaxEarlyLeaveMin(state, route.id, route.slot) }
-            entry<WhatStaffsEarlyLeaveCountRoute> { route -> WhatStaffsEarlyLeaveCount(state, route.id, route.slot) }
-            entry<WhatPermissionedFromRoute> { route -> WhatPermissionedFrom(state, route.id, route.slot) }
-            entry<WhatPermissionedToRoute> { route -> WhatPermissionedTo(state, route.id, route.slot) }
-            entry<WhatWeightRoute> { route -> WhatWeight(state, route.id, route.slot) }
-            entry<WhatReasonRoute> { route -> WhatReason(state, route.id, route.slot) }
+        transitionSpec = { nav.push(nav.transition(null), null) },
+        popTransitionSpec = { nav.pop(nav.transition(null), null) },
+        predictivePopTransitionSpec = { nav.pop(nav.transition(null), null) },
+        backStack = nav.backStack,
+        onBack = { nav.goBack() },
+        entryProvider = { key ->
+            val route = key as UiRoute
+            val transition = nav.transition(route.name)
+            NavEntry(
+                key,
+                metadata = NavDisplay.transitionSpec { nav.push(transition, key) } +
+                    NavDisplay.popTransitionSpec { nav.pop(transition, key) } +
+                    NavDisplay.predictivePopTransitionSpec { _ -> nav.pop(transition, key) },
+            ) {
+                val screen = nav.screen(route.name)
+                val page = if (screen == route.name) kotlinPages[route.name] else null
+                Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    if (page != null) page(state, route) else UiScreen(state, screen, route.a, route.b)
+                }
+            }
         },
     )
 }
@@ -507,118 +588,4 @@ fun Router(state: State){
 
 @Serializable sealed interface Route : NavKey
 
-@Serializable sealed interface MusicRoute : Route
-
-@Serializable sealed interface CareRoute : Route
-
-@Serializable sealed interface TechRoute : Route
-
-@Serializable sealed interface MatchRoute : Route
-
-@Serializable sealed interface MoneyRoute : Route
-
-@Serializable @SerialName("splash") data object SplashRoute : Route
-@Serializable @SerialName("music") data object MusicAppRoute : MusicRoute
-@Serializable @SerialName("music/servers") data object MusicServersRoute : MusicRoute
-@Serializable @SerialName("music/lyrics") data object MusicLyricsRoute : MusicRoute
-@Serializable @SerialName("legal") data object LegalInfoRoute : Route
-@Serializable @SerialName("music/studio") data object MusicStudioRoute : MusicRoute
-@Serializable @SerialName("music/faqs") data object MusicFaqsRoute : MusicRoute
-@Serializable @SerialName("music/blueprint") data object MusicBlueprintRoute : MusicRoute
-@Serializable @SerialName("music/scenes") data object MusicScenesRoute : MusicRoute
-@Serializable @SerialName("care") data object CareInfoRoute : CareRoute
-@Serializable @SerialName("care/carer-jobs") data object CarerJobsRoute : CareRoute
-@Serializable @SerialName("login") data object LoginRoute : Route
-@Serializable @SerialName("music/login") data object MusicLoginRoute : Route
-@Serializable @SerialName("match/questionnaire") data class MatchQuestionnaireRoute(val questionnaire: JsonElement) : MatchRoute
-@Serializable @SerialName("match/check") data object MatchCheckRoute : MatchRoute
-@Serializable @SerialName("match/questionnaires") data object MatchQuestionnaireListRoute : MatchRoute
-@Serializable @SerialName("settings") data object SettingsRoute : Route
-@Serializable @SerialName("tech/jobs") data object TechJobsRoute : TechRoute
-@Serializable @SerialName("tech/composable") data class TechComposableRoute(val composableId: Int) : TechRoute
-
-@Serializable @SerialName("music/songs") data object MusicSongsRoute : MusicRoute
-@Serializable @SerialName("music/song/extract-genre") data class ExtractGenreRoute(val songId: Long) : MusicRoute
-@Serializable @SerialName("music/song/extract-image") data class ExtractImageRoute(val songId: Long) : MusicRoute
-@Serializable @SerialName("music/song/extra-lyrics") data class ExtraLyricsRoute(val songId: Long) : MusicRoute
-@Serializable @SerialName("music/song/extra-project") data class ExtraProjectRoute(val songId: Long) : MusicRoute
-
-@Serializable @SerialName("setup") data object SetupRoute : Route
-
-@Serializable @SerialName("care/login") data object CareLoginRoute : CareRoute
-@Serializable @SerialName("care/rules") data object CareRulesRoute : CareRoute
-@Serializable @SerialName("care/rota") data object CareRotaRoute : CareRoute
-@Serializable @SerialName("care/rota/settings") data object CareRotaSettingsRoute : CareRoute
-@Serializable @SerialName("care/jobs") data object CareJobsRoute : CareRoute
-@Serializable @SerialName("care/jobs/experience") data object CareJobsExperienceRoute : CareRoute
-@Serializable @SerialName("care/jobs/skills") data object CareJobsSkillsRoute : CareRoute
-@Serializable @SerialName("care/jobs/hours") data object CareJobsHoursRoute : CareRoute
-@Serializable @SerialName("care/jobs/shifts") data object CareJobsShiftsRoute : CareRoute
-@Serializable @SerialName("care/uncovered") data object CareUncoveredRoute : CareRoute
-@Serializable @SerialName("care/availability") data object CareAvailabilityRoute : CareRoute
-@Serializable @SerialName("care/availability/new") data object CareAvailabilityNewRoute : CareRoute
-@Serializable @SerialName("care/servers") data object CareServersRoute : CareRoute
-@Serializable @SerialName("care/users") data object CareUserListRoute : CareRoute
-@Serializable @SerialName("care/users/name") data class CareUserCreateUserNameRoute(val id: Long?) : CareRoute
-@Serializable @SerialName("care/users/id") data class CareUserIdRoute(val id: Long) : CareRoute
-@Serializable @SerialName("care/users/date-of-birth") data class CareUserDateOfBirthRoute(val id: Long) : CareRoute
-@Serializable @SerialName("care/users/availability") data class CareUserServiceUserAvailabilityRoute(val id: Long) : CareRoute
-@Serializable @SerialName("care/users/shift") data class CareUserServiceUserShiftRoute(val id: Long) : CareRoute
-@Serializable @SerialName("care/users/shift-wizard/is-same-as-day-before") data class IsSameAsDayBeforeRoute(val id: Long, val slot: Int) : CareRoute
-@Serializable @SerialName("care/users/shift-wizard/is-care-needed-this-day") data class IsCareNeededThisDayRoute(val id: Long, val slot: Int) : CareRoute
-@Serializable @SerialName("care/users/shift-wizard/is-care-needed-this-time") data class IsCareNeededThisTimeRoute(val id: Long, val slot: Int) : CareRoute
-@Serializable @SerialName("care/users/shift-wizard/what-slot-type") data class WhatSlotTypeRoute(val id: Long, val slot: Int) : CareRoute
-@Serializable @SerialName("care/users/shift-wizard/what-ideal-start") data class WhatIdealStartRoute(val id: Long, val slot: Int) : CareRoute
-@Serializable @SerialName("care/users/shift-wizard/what-earliest-start") data class WhatEarliestStartRoute(val id: Long, val slot: Int) : CareRoute
-@Serializable @SerialName("care/users/shift-wizard/what-latest-start") data class WhatLatestStartRoute(val id: Long, val slot: Int) : CareRoute
-@Serializable @SerialName("care/users/shift-wizard/what-duration-mins") data class WhatDurationMinsRoute(val id: Long, val slot: Int) : CareRoute
-@Serializable @SerialName("care/users/shift-wizard/what-staffs-required") data class WhatStaffsRequiredRoute(val id: Long, val slot: Int) : CareRoute
-@Serializable @SerialName("care/users/shift-wizard/what-gender") data class WhatGenderRoute(val id: Long, val slot: Int) : CareRoute
-@Serializable @SerialName("care/users/shift-wizard/what-max-late-mins") data class WhatMaxLateMinsRoute(val id: Long, val slot: Int) : CareRoute
-@Serializable @SerialName("care/users/shift-wizard/what-max-early-leave-min") data class WhatMaxEarlyLeaveMinRoute(val id: Long, val slot: Int) : CareRoute
-@Serializable @SerialName("care/users/shift-wizard/what-staffs-early-leave-count") data class WhatStaffsEarlyLeaveCountRoute(val id: Long, val slot: Int) : CareRoute
-@Serializable @SerialName("care/users/shift-wizard/what-permissioned-from") data class WhatPermissionedFromRoute(val id: Long, val slot: Int) : CareRoute
-@Serializable @SerialName("care/users/shift-wizard/what-permissioned-to") data class WhatPermissionedToRoute(val id: Long, val slot: Int) : CareRoute
-@Serializable @SerialName("care/users/shift-wizard/what-weight") data class WhatWeightRoute(val id: Long, val slot: Int) : CareRoute
-@Serializable @SerialName("care/users/shift-wizard/what-reason") data class WhatReasonRoute(val id: Long, val slot: Int) : CareRoute
-@Serializable @SerialName("care/tasks") data object CareTasksRoute : CareRoute
-@Serializable @SerialName("care/chat") data object CareChatListRoute : CareRoute
-@Serializable @SerialName("care/chat/thread") data class CareChatThreadRoute(val id: Long?) : CareRoute
-@Serializable @SerialName("care/account") data object CareAccountRoute : CareRoute
-@Serializable @SerialName("care/candidate-check") data object CareCandidateCheckRoute : CareRoute
-@Serializable @SerialName("care/register/names") data object CareNamesRoute : CareRoute
-@Serializable @SerialName("care/register/contact") data object CareContactRoute : CareRoute
-@Serializable @SerialName("care/register/right-to-work") data object CareRightToWorkRoute : CareRoute
-@Serializable @SerialName("care/register/sponsorship") data object CareSponsorshipRoute : CareRoute
-@Serializable @SerialName("care/register/share-code") data object CareShareCodeRoute : CareRoute
-@Serializable @SerialName("care/register/overseas") data object CareOverseasRoute : CareRoute
-@Serializable @SerialName("care/register/dbs") data object CareDbsRoute : CareRoute
-@Serializable @SerialName("care/register/trading") data object CareTradingRoute : CareRoute
-@Serializable @SerialName("care/register/bank") data object CareBankRoute : CareRoute
-@Serializable @SerialName("care/register/documents") data object CareDocumentsRoute : CareRoute
-@Serializable @SerialName("care/register/history") data object CareHistoryRoute : CareRoute
-@Serializable @SerialName("care/register/references") data object CareReferencesRoute : CareRoute
-@Serializable @SerialName("care/register/health") data object CareHealthRoute : CareRoute
-@Serializable @SerialName("care/register/equality") data object CareEqualityRoute : CareRoute
-@Serializable @SerialName("care/register/video") data object CareVideoRoute : CareRoute
-@Serializable @SerialName("care/register/review") data object CareReviewRoute : CareRoute
-@Serializable @SerialName("care/register/password") data object CarePasswordRoute : CareRoute
-@Serializable @SerialName("care/register/assessment") data object CareAssessmentRoute : CareRoute
-@Serializable @SerialName("care/register/checklist") data object CareChecklistRoute : CareRoute
-@Serializable @SerialName("care/register/no-slots") data object CareNoSlotsRoute : CareRoute
-@Serializable @SerialName("care/register/done") data object CareDoneRoute : CareRoute
-
-@Serializable @SerialName("money") data object MoneyHomeRoute : MoneyRoute
-@Serializable @SerialName("money/amount") data object MoneyAmountRoute : MoneyRoute
-@Serializable @SerialName("money/recipient") data object MoneyRecipientRoute : MoneyRoute
-@Serializable @SerialName("money/phone") data object MoneyPhoneRoute : MoneyRoute
-@Serializable @SerialName("money/identity") data object MoneyIdentityRoute : MoneyRoute
-@Serializable @SerialName("money/pay") data object MoneyPayRoute : MoneyRoute
-@Serializable @SerialName("money/review") data object MoneyReviewRoute : MoneyRoute
-@Serializable @SerialName("money/receipt") data object MoneyReceiptRoute : MoneyRoute
-@Serializable @SerialName("money/transactions") data object MoneyTransactionsRoute : MoneyRoute
-@Serializable @SerialName("money/settings") data object MoneySettingsRoute : MoneyRoute
-
-@Serializable @SerialName("editor") data object EditorRoute : Route
-
-@Serializable @SerialName("line") data class LineRoute(val id: Int) : Route
+@Serializable @SerialName("ui") data class UiRoute(val name: String, val a: Long, val b: String) : Route

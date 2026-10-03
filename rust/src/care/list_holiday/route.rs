@@ -79,8 +79,8 @@ pub(crate) async fn list_holiday(
             (&wanted as *const CareListHoliday as *const u8).add(8) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -142,8 +142,8 @@ pub(crate) async fn post_list_holiday(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -203,8 +203,8 @@ pub(crate) async fn put_list_holiday(
     let care_list_holiday: CareListHoliday = unsafe {
         std::ptr::read_unaligned(body.as_ptr() as *const CareListHoliday)
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -263,8 +263,8 @@ pub(crate) async fn patch_list_holiday_staff_id(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -321,8 +321,8 @@ pub(crate) async fn patch_list_holiday_availability(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -383,8 +383,8 @@ pub(crate) async fn patch_list_holiday_is_on(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -442,8 +442,8 @@ pub(crate) async fn patch_list_holiday_reason(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const [u8; 32],
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,

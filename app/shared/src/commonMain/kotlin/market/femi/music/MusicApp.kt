@@ -64,7 +64,7 @@ fun MusicApp(
                 }
 
                 ListItem(
-                    modifier = Modifier.clickable { state.musicLines.set(index); state.nav.openMusicLine(index) },
+                    modifier = Modifier.clickable { state.musicLines.set(index) },
                     headlineContent = {
                         Text(
                             text = lineItem.text,

@@ -1,3 +1,4 @@
+use crate::user::list_id::UserListId;
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
@@ -42,10 +43,14 @@ pub(crate) fn route() -> Router<AppState> {
     ),
 )]
 pub(crate) async fn list_personal(
-    State(state): State<AppState>,
-    TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
-    headers: HeaderMap,
-) -> Result<axum::response::Response, (StatusCode, &'static str)> {
+    axum::extract::State(state): axum::extract::State<crate::commands::serve::AppState>,
+    axum_extra::TypedHeader(
+        axum_extra::headers::Authorization(bearer),
+    ): axum_extra::TypedHeader<
+        axum_extra::headers::Authorization<axum_extra::headers::authorization::Bearer>,
+    >,
+    headers: axum::http::HeaderMap,
+) -> Result<axum::response::Response, (axum::http::StatusCode, &'static str)> {
     let span = tracing::Span::current();
     let mut wanted: UserListPersonal = unsafe { std::mem::zeroed() };
     if let Some(filter) = headers.get("filter") {
@@ -62,7 +67,7 @@ pub(crate) async fn list_personal(
                     ),
                 );
             return Err((
-                StatusCode::BAD_REQUEST,
+                axum::http::StatusCode::BAD_REQUEST,
                 "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
             ));
         }
@@ -78,7 +83,7 @@ pub(crate) async fn list_personal(
             .map_err(|error| {
                 span.record("status", 400)
                     .record("message", tracing::field::display(&error));
-                (StatusCode::BAD_REQUEST, "FILTER_NOT_HEX")
+                (axum::http::StatusCode::BAD_REQUEST, "FILTER_NOT_HEX")
             })?;
     }
     let ops: u64 = unsafe {
@@ -86,12 +91,12 @@ pub(crate) async fn list_personal(
             (&wanted as *const UserListPersonal as *const u8).add(8) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    let user_list_id = state
+        .require(
             bearer.token(),
             &span,
-            crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
-            "only management may list personals",
+            UserListId::MASK_USER_TYPE_MANAGEMENT | UserListId::MASK_USER_TYPE_STAFF,
+            "only management and staff may list personals",
         )
         .await?;
     let mut found: [std::mem::MaybeUninit<UserListPersonal>; 1000] = unsafe {
@@ -99,6 +104,8 @@ pub(crate) async fn list_personal(
     };
     let count = super::handle::list_personal(
             state.database.as_ref(),
+            user_list_id.id,
+            user_list_id.user_type,
             &wanted,
             ops,
             &mut found,
@@ -106,16 +113,22 @@ pub(crate) async fn list_personal(
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
+            (axum::http::StatusCode::INTERNAL_SERVER_ERROR, error)
         })?;
     span.record("status", 200);
-    let bytes = unsafe {
-        std::slice::from_raw_parts(
-            found.as_ptr() as *const u8,
-            count * std::mem::size_of::<UserListPersonal>(),
-        )
-    };
-    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+    Ok(
+        axum::response::Response::new(
+            axum::body::Body::from(
+                unsafe {
+                    std::slice::from_raw_parts(
+                        found.as_ptr() as *const u8,
+                        count * std::mem::size_of::<UserListPersonal>(),
+                    )
+                }
+                    .to_vec(),
+            ),
+        ),
+    )
 }
 #[tracing::instrument(
     skip_all,
@@ -149,8 +162,8 @@ pub(crate) async fn post_list_personal(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -210,8 +223,8 @@ pub(crate) async fn put_list_personal(
     let user_list_personal: UserListPersonal = unsafe {
         std::ptr::read_unaligned(body.as_ptr() as *const UserListPersonal)
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -270,8 +283,8 @@ pub(crate) async fn patch_list_personal_user_id(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -329,8 +342,8 @@ pub(crate) async fn patch_list_personal_date_of_birth(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -391,8 +404,8 @@ pub(crate) async fn patch_list_personal_gender(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -450,8 +463,8 @@ pub(crate) async fn patch_list_personal_first_name(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const [u8; 12],
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -513,8 +526,8 @@ pub(crate) async fn patch_list_personal_last_name(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const [u8; 12],
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,

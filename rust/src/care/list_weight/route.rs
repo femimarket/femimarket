@@ -115,8 +115,8 @@ pub(crate) async fn list_weight(
             (&wanted as *const CareListWeight as *const u8).add(8) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -178,8 +178,8 @@ pub(crate) async fn post_list_weight(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -239,8 +239,8 @@ pub(crate) async fn put_list_weight(
     let care_list_weight: CareListWeight = unsafe {
         std::ptr::read_unaligned(body.as_ptr() as *const CareListWeight)
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -299,8 +299,8 @@ pub(crate) async fn patch_list_weight_weight_penalty_uncovered_high_priority_mul
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const f64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -362,8 +362,8 @@ pub(crate) async fn patch_list_weight_weight_min_same_client_gap_mins(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -425,8 +425,8 @@ pub(crate) async fn patch_list_weight_weight_penalty_non_preferred_worker(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -488,8 +488,8 @@ pub(crate) async fn patch_list_weight_weight_penalty_partial_double_up(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -551,8 +551,8 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_early_leave(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -614,8 +614,8 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_late(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -677,8 +677,8 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_permissioned_str
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -740,8 +740,8 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_start_moved(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -803,8 +803,8 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_travel(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -866,8 +866,8 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_taxi_journey(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -929,8 +929,8 @@ pub(crate) async fn patch_list_weight_weight_penalty_uncovered_visit(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,

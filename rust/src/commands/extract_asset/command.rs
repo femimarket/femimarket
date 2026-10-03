@@ -9,13 +9,9 @@ pub async fn command(
         Some(song) if song.kind == u16::from(KIND_ASSET_LIST_FILE) => song,
         _ => return Err("no file"),
     };
-    let song_name_len = match song.name.iter().position(|byte| *byte == 0) {
-        Some(len) => len,
-        None => song.name.len(),
-    };
-    let song_name = std::str::from_utf8(&song.name[..song_name_len])
-        .map_err(|_| "asset name is not utf-8")?;
-    let tag = id3::Tag::read_from_path(std::path::Path::new(media_dir).join(song_name))
+    let mut file_name_bytes = [0u8; 24];
+    let file_name = song.file_name(&mut file_name_bytes)?;
+    let tag = id3::Tag::read_from_path(std::path::Path::new(media_dir).join(file_name))
         .map_err(|error| {
             tracing::Span::current().record("message", tracing::field::display(&error));
             "failed to read ID3 tag"
@@ -39,9 +35,46 @@ pub async fn command(
             }
         }
         MusicExtractAssetDto::EXTRACT_TYPE_LYRICS => {
-            match tag.lyrics().next() {
-                Some(lyrics) => Ok(lyrics.text.clone().into_bytes()),
-                None => Err("no lyrics to extract from this song"),
+            match (tag.synchronised_lyrics().next(), tag.lyrics().next()) {
+                (Some(synchronised_lyrics), _) => {
+                    let lines = synchronised_lyrics
+                        .content
+                        .chunk_by(|(_, text), _| {
+                            !(text.contains('\n') && text.trim().is_empty())
+                        })
+                        .map(|line| {
+                            line.iter()
+                                .enumerate()
+                                .filter(|(_, (_, text))| !text.trim().is_empty())
+                                .map(|(index, (start, text))| {
+                                    let end = match line.get(index + 1) {
+                                        Some((next, _)) => *next,
+                                        None => start + MusicExtractAssetDto::LAST_END_MS,
+                                    };
+                                    format!(
+                                        "{start}{part}{end}{part}{text}", part =
+                                        char::from(MusicExtractAssetDto::SEPARATOR_PART)
+                                    )
+                                        .into_bytes()
+                                })
+                                .collect::<Vec<_>>()
+                                .join(&[MusicExtractAssetDto::SEPARATOR_WORD][..])
+                        })
+                        .filter(|line| !line.is_empty())
+                        .collect::<Vec<_>>()
+                        .join(&[MusicExtractAssetDto::SEPARATOR_LINE][..]);
+                    Ok([&[MusicExtractAssetDto::HEADER_SYLT][..], &lines[..]].concat())
+                }
+                (None, Some(lyrics)) => {
+                    Ok(
+                        [
+                            &[MusicExtractAssetDto::HEADER_USLT][..],
+                            lyrics.text.as_bytes(),
+                        ]
+                            .concat(),
+                    )
+                }
+                (None, None) => Err("no lyrics to extract from this song"),
             }
         }
         _ => Err("unknown extract type"),

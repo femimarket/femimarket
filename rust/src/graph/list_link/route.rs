@@ -1,3 +1,4 @@
+use crate::db_service::DbService;
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
@@ -28,7 +29,7 @@ pub(crate) fn route() -> Router<AppState> {
 pub(crate) async fn list_link(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
-    headers: HeaderMap,
+    headers: axum::http::HeaderMap,
 ) -> Result<axum::response::Response, (StatusCode, &'static str)> {
     let span = tracing::Span::current();
     let mut wanted: GraphListLink = unsafe { std::mem::zeroed() };
@@ -55,7 +56,7 @@ pub(crate) async fn list_link(
                 unsafe {
                     std::slice::from_raw_parts_mut(
                         &mut wanted as *mut GraphListLink as *mut u8,
-                        64,
+                        std::mem::size_of::<GraphListLink>(),
                     )
                 },
             )
@@ -70,12 +71,13 @@ pub(crate) async fn list_link(
             (&wanted as *const GraphListLink as *const u8).add(8) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    let user_list_id = state
+        .require(
             bearer.token(),
             &span,
-            crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
-            "only management may list links",
+            crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT
+                | crate::user::list_id::UserListId::MASK_USER_TYPE_STAFF,
+            "only management and staff may list links",
         )
         .await?;
     let mut found: [std::mem::MaybeUninit<GraphListLink>; 1000] = unsafe {
@@ -83,6 +85,8 @@ pub(crate) async fn list_link(
     };
     let count = super::handle::list_link(
             state.database.as_ref(),
+            user_list_id.id,
+            user_list_id.user_type,
             &wanted,
             ops,
             &mut found,
@@ -93,13 +97,19 @@ pub(crate) async fn list_link(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?;
     span.record("status", 200);
-    let bytes = unsafe {
-        std::slice::from_raw_parts(
-            found.as_ptr() as *const u8,
-            count * std::mem::size_of::<GraphListLink>(),
-        )
-    };
-    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+    Ok(
+        axum::response::Response::new(
+            axum::body::Body::from(
+                unsafe {
+                    std::slice::from_raw_parts(
+                        found.as_ptr() as *const u8,
+                        count * std::mem::size_of::<GraphListLink>(),
+                    )
+                }
+                    .to_vec(),
+            ),
+        ),
+    )
 }
 #[tracing::instrument(
     skip_all,
@@ -115,16 +125,14 @@ pub(crate) async fn post_list_link(
     body: Bytes,
 ) -> Result<axum::response::Response, (StatusCode, &'static str)> {
     let span = tracing::Span::current();
-    let expected_stride = std::mem::size_of::<GraphListLink>();
-    if body.len() != expected_stride {
+    if body.len() != std::mem::size_of::<GraphListLink>() {
         span.record("status", 400)
             .record(
                 "message",
                 tracing::field::display(
                     format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride", body
-                        .len()
+                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride, got {}",
+                        body.len()
                     ),
                 ),
             );
@@ -133,16 +141,19 @@ pub(crate) async fn post_list_link(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    let user_list_id = state
+        .require(
             bearer.token(),
             &span,
-            crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
-            "only management may create links",
+            crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT
+                | crate::user::list_id::UserListId::MASK_USER_TYPE_STAFF,
+            "only management and staff may create links",
         )
         .await?;
     let graph_list_link = super::handle::post_list_link(
             state.database.as_ref(),
+            user_list_id.id,
+            user_list_id.user_type,
             unsafe { std::ptr::read_unaligned(body.as_ptr() as *const GraphListLink) },
         )
         .await
@@ -151,13 +162,19 @@ pub(crate) async fn post_list_link(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?;
     span.record("status", 200);
-    let bytes = unsafe {
-        std::slice::from_raw_parts(
-            &graph_list_link as *const GraphListLink as *const u8,
-            std::mem::size_of::<GraphListLink>(),
-        )
-    };
-    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+    Ok(
+        axum::response::Response::new(
+            axum::body::Body::from(
+                unsafe {
+                    std::slice::from_raw_parts(
+                        &graph_list_link as *const GraphListLink as *const u8,
+                        std::mem::size_of::<GraphListLink>(),
+                    )
+                }
+                    .to_vec(),
+            ),
+        ),
+    )
 }
 #[tracing::instrument(
     skip_all,
@@ -194,8 +211,8 @@ pub(crate) async fn put_list_link(
     let graph_list_link: GraphListLink = unsafe {
         std::ptr::read_unaligned(body.as_ptr() as *const GraphListLink)
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -254,8 +271,8 @@ pub(crate) async fn patch_list_link_a_id(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -313,8 +330,8 @@ pub(crate) async fn patch_list_link_b_id(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -371,8 +388,8 @@ pub(crate) async fn patch_list_link_link_type(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,

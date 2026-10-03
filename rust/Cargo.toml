@@ -4,7 +4,6 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-motis-service = { path = "motis-service" }
 wordpress-service = { path = "wordpress-service" }
 futures = { workspace = true }
 tokio = { workspace = true }
@@ -13,6 +12,7 @@ clap-verbosity-flag = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
 reqwest = { workspace = true, features = ["stream", "multipart"] }
 serde = { workspace = true }
+serde_json = { workspace = true }
 zip = { workspace = true }
 csv = { workspace = true }
 axum = { workspace = true, features = ["multipart"] }
@@ -35,10 +35,11 @@ url = { version = "2.5.8" }
 hex = "0.4.3"
 memmap2 = "0.5.10"
 tokio-util = { version = "0.7", features = ["io"] }
+hcl-edit = "0.9.8"
 
 [workspace]
 resolver = "3"
-members = ["id3-write-protagonist", "id3-extract-protagonist", "id3-write-sylt", "id3-read", "fal-z-image-turbo", "meta-service", "motis-service",  "wordpress-service", "zinc-service",  "gen-service"]
+members = ["id3-write-protagonist", "id3-extract-protagonist", "id3-write-sylt", "id3-read", "fal-z-image-turbo", "meta-service",  "wordpress-service", "zinc-service",  "gen-service", "solver-service"]
 
 
 [workspace.dependencies]

@@ -33,7 +33,7 @@ pub(crate) async fn extract_genre(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     span.record("id", id);
-    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT, "only management may extract genres").await?;
+    crate::user::middleware::require(state.database.as_ref(),bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT, "only management may extract genres").await?;
 
     let genre = super::handle::extract_genre(&state, id)
         .await

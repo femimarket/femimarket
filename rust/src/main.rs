@@ -20,14 +20,10 @@ enum Command {
         database_dir: String,
         #[arg(long, env = "DATABASE_CAPACITY_BYTES")]
         database_capacity_bytes: u64,
-        #[arg(long, env = "MOTIS_URL")]
-        motis_url: String,
         #[arg(long, env = "UI_DATABASE_URL")]
         ui_database_url: String,
         #[arg(long, env = "LOCALISATION_DATABASE_URL")]
         localisation_database_url: String,
-        #[arg(long, env = "GEO_DATABASE_URL")]
-        geo_database_url: String,
         #[arg(long, env = "USER_URL")]
         user_url: String,
         #[arg(long, env = "WEB_DIR")]
@@ -42,10 +38,26 @@ enum Command {
         postgres_datadir: std::path::PathBuf,
         #[arg(long, env = "FRPC_DIR")]
         frpc_dir: std::path::PathBuf,
-        #[arg(long, env = "WEIGHT_SOLVER_MAX_SECONDS")]
-        weight_solver_max_seconds: i32,
-        #[arg(long, env = "WEIGHT_SOLVER_WORKERS")]
-        weight_solver_workers: i32,
+        #[arg(long, env = "ANTHROPIC_URL")]
+        anthropic_url: String,
+        #[arg(long, env = "ANTHROPIC_API_KEY", default_value = "", value_parser = |path: &str| Ok::<_, std::convert::Infallible>(std::path::PathBuf::from(path)))]
+        anthropic_api_key: std::path::PathBuf,
+        #[arg(long, env = "ANTHROPIC_MODEL")]
+        anthropic_model: String,
+    },
+    BuildUi {
+        #[arg(long, env = "DATABASE_DIR", value_parser = |dir: &str| { let mut database_dir = [0u8; 1024]; database_dir.get_mut(..dir.len()).ok_or("DATABASE_DIR is longer than 1024 bytes")?.copy_from_slice(dir.as_bytes()); Ok::<_, &str>(database_dir) })]
+        database_dir: [u8; 1024],
+        #[arg(long, env = "DATABASE_CAPACITY_BYTES")]
+        database_capacity_bytes: u64,
+        #[arg(long, env = "MEDIA_DIR")]
+        media_dir: std::path::PathBuf,
+        #[arg(long, env = "UI_DIR")]
+        ui_dir: std::path::PathBuf,
+        #[arg(long, env = "UI_PUBLIC", value_parser = |names: &str| { let mut ui_public = [0u8; 1024]; ui_public.get_mut(..names.len()).ok_or("UI_PUBLIC is longer than 1024 bytes")?.copy_from_slice(names.as_bytes()); Ok::<_, &str>(ui_public) })]
+        ui_public: [u8; 1024],
+        #[arg(long, env = "ASSET_DIR")]
+        asset_dir: std::path::PathBuf,
     },
     InitGeo {
         #[arg(long, env = "DATABASE_DIR")]
@@ -82,14 +94,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::registry().with(filter).with(f).init();
 
     match cli.command {
-        Command::Init { root_dir } => rust::commands::build_web::command::command(&root_dir).await,
+        Command::Init { root_dir } => Ok(rust::commands::build_web::command::command(&root_dir).await?),
         Command::Serve {
             database_dir,
             database_capacity_bytes,
-            motis_url,
             ui_database_url,
             localisation_database_url,
-            geo_database_url,
             user_url,
             web_dir,
             media_dir,
@@ -97,16 +107,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             php_fpm,
             postgres_datadir,
             frpc_dir,
-            weight_solver_max_seconds,
-            weight_solver_workers,
+            anthropic_url,
+            anthropic_api_key,
+            anthropic_model,
         } => {
+            let anthropic_api_key_text = match anthropic_api_key.as_os_str().is_empty() {
+                true => String::new(),
+                false => std::fs::read_to_string(&anthropic_api_key)?,
+            };
             rust::commands::serve::command::command(
                 rust::commands::serve::route::route,
-                rust::file::FileDbService::new(&database_dir, database_capacity_bytes).await?,
-                &motis_url,
+                rust::file::FileDbService::new(&database_dir, "64care", database_capacity_bytes).await?,
+                rust::file::FileDbService::new(&database_dir, "64music", database_capacity_bytes).await?,
+                rust::file::FileDbService::new(&database_dir, "64timesheet", database_capacity_bytes).await?,
                 &ui_database_url,
                 &localisation_database_url,
-                &geo_database_url,
                 &user_url,
                 &web_dir,
                 &media_dir,
@@ -114,21 +129,39 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 &php_fpm,
                 &postgres_datadir,
                 &frpc_dir,
-                weight_solver_max_seconds,
-                weight_solver_workers,
+                &anthropic_url,
+                anthropic_api_key_text.trim(),
+                &anthropic_model,
             )
-            .await
+            .await?;
+            Ok(())
+        }
+        Command::BuildUi { database_dir, database_capacity_bytes, media_dir, ui_dir, ui_public, asset_dir } => {
+            let mut care_media = [0u8; 1024];
+            let mut unwritten = &mut care_media[..];
+            std::io::Write::write_fmt(&mut unwritten, format_args!("{}/care", media_dir.display())).map_err(|_| "MEDIA_DIR/care is longer than 1024 bytes")?;
+            let written = 1024 - unwritten.len();
+            rust::commands::init_ui::command::command(
+                &rust::file::FileDbService::new(std::str::from_utf8(&database_dir)?.trim_end_matches('\0'), "64care", database_capacity_bytes).await?,
+                std::str::from_utf8(&care_media[..written])?,
+                &ui_dir,
+                std::str::from_utf8(&ui_public)?.trim_end_matches('\0'),
+                &asset_dir,
+            )
+            .await?;
+            Ok(())
         }
         Command::InitGeo { database_dir, database_capacity_bytes, files, postcode, lat, long, country } => {
             rust::commands::init_geo::command::command(
-                &rust::file::FileDbService::new(&database_dir, database_capacity_bytes).await?,
+                &rust::file::FileDbService::new(&database_dir, "64care", database_capacity_bytes).await?,
                 &files,
                 &postcode,
                 &lat,
                 &long,
                 country,
             )
-            .await
+            .await?;
+            Ok(())
         }
     }
 }

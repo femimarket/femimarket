@@ -89,18 +89,8 @@ pub(crate) async fn solve_rota(
                 .record("message", "only management may solve a rota");
             (StatusCode::FORBIDDEN, "only management may solve a rota")
         })?;
-    let rota_shifts = super::handle::solve_rota(
+    let shifts = super::handle::solve_rota(
             state.database.as_ref(),
-            state.database.as_ref(),
-            state.database.as_ref(),
-            state.database.as_ref(),
-            state.database.as_ref(),
-            state.database.as_ref(),
-            state.database.as_ref(),
-            state.database.as_ref(),
-            state.database.as_ref(),
-            state.database.as_ref(),
-            &state.motis_url,
             org_id,
             care_solve_rota_dto.id,
             care_solve_rota_dto.availability,
@@ -114,10 +104,7 @@ pub(crate) async fn solve_rota(
         })?;
     span.record("status", 200);
     let bytes = unsafe {
-        std::slice::from_raw_parts(
-            rota_shifts.as_ptr() as *const u8,
-            rota_shifts.len() * 64,
-        )
+        std::slice::from_raw_parts(shifts.as_ptr() as *const u8, shifts.len() * 64)
     };
     Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
 }

@@ -13,9 +13,10 @@ pub struct FileDbService {
 impl FileDbService {
     pub async fn new(
         base_dir: &str,
+        file_name: &str,
         capacity_bytes: u64,
     ) -> Result<Self, std::io::Error> {
-        let path = PathBuf::from(base_dir).join("64");
+        let path = PathBuf::from(base_dir).join(file_name);
         if let Some(parent) = path.parent() {
             if !parent.exists() && !parent.as_os_str().is_empty() {
                 tokio::fs::create_dir_all(parent).await?;

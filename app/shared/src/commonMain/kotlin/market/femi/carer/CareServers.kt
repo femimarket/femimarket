@@ -1,5 +1,6 @@
 package market.femi.carer
 
+import market.femi.NAMESPACE_CARE
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,7 +33,7 @@ import market.femi.services.UserService
 fun CareServers(state: State) {
     LaunchedEffect(Unit) {
         try {
-            state.userListId = if (state.kv.password.isEmpty()) UserListIdRef(ByteArray(0)) else state.user.listId(password = state.kv.password, ops = UserService.ListId.OPS_PASSWORD_EQ)
+            state.userListId = if (state.kv.password.isEmpty()) UserListIdRef(ByteArray(0)) else state.user.listId(namespace = NAMESPACE_CARE, password = state.kv.password, ops = UserService.ListId.OPS_PASSWORD_EQ)
         } catch (e: Exception) {
             state.log.e(e) { "[CareServers] care user load failed: ${e.message}" }
         }

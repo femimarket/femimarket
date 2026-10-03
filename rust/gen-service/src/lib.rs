@@ -1,5 +1,6 @@
 use quote::{format_ident, quote};
 use ra_ap_hir as hir;
+use std::io::Write as _;
 
 pub type Failure = Box<dyn std::error::Error>;
 
@@ -755,7 +756,8 @@ pub fn kotlin_head(lead: &str, name: &str, params: &[String], returns: Option<&s
 
 pub fn kotlin_check(name: &str, imports: &mut Vec<String>) -> String {
     imports.push("io.ktor.http.isSuccess".to_string());
-    format!("        if (!response.status.isSuccess()) {{\n            log.e {{ \"[{name}] ${{response.status}}\" }}\n            error(\"[{name}] ${{response.status}}\")\n        }}\n")
+    imports.push("io.ktor.client.statement.bodyAsText".to_string());
+    format!("        if (!response.status.isSuccess()) {{\n            val reason = response.bodyAsText()\n            log.e {{ \"[{name}] ${{response.status}}: $reason\" }}\n            error(\"[{name}] ${{response.status}}: $reason\")\n        }}\n")
 }
 
 pub fn kotlin_received(returns: &Option<(String, bool)>, models: &str, imports: &mut Vec<String>) -> String {
@@ -777,19 +779,21 @@ pub fn kotlin_received(returns: &Option<(String, bool)>, models: &str, imports: 
     }
 }
 
-pub fn kotlin_method(models: &str, name: &str, defaulted: bool, fields: &[&(String, Wire, u64, u64)], ops_offset: Option<u64>, returns: &Option<(String, bool)>, verb: &str, path: &str, size: u64, interface: &mut Vec<KotlinMember>, class: &mut Vec<KotlinMember>, imports: &mut Vec<String>) {
+pub fn kotlin_method(models: &str, name: &str, defaulted: bool, fields: &[&(String, Wire, u64, u64)], ops_offset: Option<u64>, returns: &Option<(String, bool)>, verb: &str, path: &str, size: u64, part: Option<&str>, extras: &[String], interface: &mut Vec<KotlinMember>, class: &mut Vec<KotlinMember>, imports: &mut Vec<String>) {
+    if let Some(part) = part {
+        return kotlin_multipart(models, name, verb, path, part, fields.iter().any(|(field, _, _, _)| field == "id"), extras, returns, interface, class, imports);
+    }
     let target = match ops_offset {
         Some(_) => "filter",
         None => "body",
     };
-    let mut declared = fields
-        .iter()
-        .map(|(field, wire, _, _)| match defaulted {
+    let mut declared = std::iter::once("namespace: String".to_string())
+        .chain(fields.iter().map(|(field, wire, _, _)| match defaulted {
             true => format!("{}: {} = {}", camel(field), wire.param(), wire.zero()),
             false => format!("{}: {}", camel(field), wire.param()),
-        })
+        }))
         .collect::<Vec<_>>();
-    let mut params = fields.iter().map(|(field, wire, _, _)| format!("{}: {}", camel(field), wire.param())).collect::<Vec<_>>();
+    let mut params = std::iter::once("namespace: String".to_string()).chain(fields.iter().map(|(field, wire, _, _)| format!("{}: {}", camel(field), wire.param()))).collect::<Vec<_>>();
     if ops_offset.is_some() {
         declared.push("ops: ULong = 0uL".to_string());
         params.push("ops: ULong".to_string());
@@ -805,7 +809,7 @@ pub fn kotlin_method(models: &str, name: &str, defaulted: bool, fields: &[&(Stri
             imports.push(format!("{models}.{helper}"));
         }
     }
-    text.push_str(&format!("        val response = http.client.{verb}(\"$url{path}\") {{\n"));
+    text.push_str(&format!("        val response = http.client.{verb}(\"$url/api/$namespace{path}\") {{\n"));
     imports.push(format!("io.ktor.client.request.{verb}"));
     match ops_offset {
         Some(ops_offset) => {
@@ -829,34 +833,48 @@ pub fn kotlin_method(models: &str, name: &str, defaulted: bool, fields: &[&(Stri
     class.push((format!("fun {name}"), text));
 }
 
-pub fn kotlin_multipart(models: &str, name: &str, path: &str, part: &str, returns: &Option<(String, bool)>, interface: &mut Vec<KotlinMember>, class: &mut Vec<KotlinMember>, imports: &mut Vec<String>) {
-    let params = ["name: String".to_string(), "bytes: ByteArray".to_string()];
+pub fn kotlin_multipart(models: &str, name: &str, verb: &str, path: &str, part: &str, identified: bool, extras: &[String], returns: &Option<(String, bool)>, interface: &mut Vec<KotlinMember>, class: &mut Vec<KotlinMember>, imports: &mut Vec<String>) {
+    let mut params = match identified {
+        true => vec!["namespace: String".to_string(), "id: Long".to_string(), "bytes: ByteArray".to_string()],
+        false => vec!["namespace: String".to_string(), "bytes: ByteArray".to_string()],
+    };
+    let mut declared = params.clone();
+    for extra in extras {
+        declared.push(format!("{}: String? = null", camel(extra)));
+        params.push(format!("{}: String?", camel(extra)));
+    }
     let returned = returns.as_ref().map(|(returned, _)| returned.as_str());
-    interface.push((format!("fun {name}"), format!("{}\n", kotlin_head("suspend ", name, &params, returned))));
+    interface.push((format!("fun {name}"), format!("{}\n", kotlin_head("suspend ", name, &declared, returned))));
     let mut text = format!("{} {{\n", kotlin_head("override suspend ", name, &params, returned));
     text.push_str("        val response = http.client.submitFormWithBinaryData(\n");
-    text.push_str(&format!("            url = \"$url{path}\",\n"));
+    text.push_str(&format!("            url = \"$url/api/$namespace{path}\",\n"));
     text.push_str("            formData = formData {\n");
+    if identified {
+        text.push_str("                append(\"id\", id.toString())\n");
+    }
+    for extra in extras {
+        text.push_str(&format!("                if ({} != null) append(\"{extra}\", {})\n", camel(extra), camel(extra)));
+    }
     text.push_str("                append(\n");
     text.push_str(&format!("                    \"{part}\",\n"));
     text.push_str("                    InputProvider(bytes.size.toLong()) { ByteReadPacket(bytes) },\n");
-    text.push_str("                    Headers.build { append(HttpHeaders.ContentDisposition, \"filename=\\\"$name\\\"\") },\n");
     text.push_str("                )\n");
     text.push_str("            },\n");
-    text.push_str("        )\n");
+    text.push_str(&format!("        ) {{\n            method = HttpMethod.{}\n        }}\n", pascal(verb)));
     text.push_str(&kotlin_check(name, imports));
     text.push_str(&kotlin_received(returns, models, imports));
     text.push_str("    }\n");
     class.push((format!("fun {name}"), text));
-    for import in ["io.ktor.client.request.forms.InputProvider", "io.ktor.client.request.forms.formData", "io.ktor.client.request.forms.submitFormWithBinaryData", "io.ktor.http.Headers", "io.ktor.http.HttpHeaders", "io.ktor.utils.io.core.ByteReadPacket"] {
+    for import in ["io.ktor.http.HttpMethod", "io.ktor.client.request.forms.InputProvider", "io.ktor.client.request.forms.formData", "io.ktor.client.request.forms.submitFormWithBinaryData", "io.ktor.utils.io.core.ByteReadPacket"] {
         imports.push(import.to_string());
     }
 }
 
-pub fn kotlin_record(models: &str, dir_name: &str, record_ref: &str, size: u64, fields: &[(String, Wire, u64, u64)], ops: &[(String, u64)], id_size: u64, ops_offset: u64, multipart: &[(String, String)], interface: &mut Vec<KotlinMember>, class: &mut Vec<KotlinMember>, imports: &mut Vec<String>) {
+pub fn kotlin_record(models: &str, module_name: &str, dir_name: &str, record_ref: &str, size: u64, fields: &[(String, Wire, u64, u64)], ops: &[(String, u64)], id_size: u64, ops_offset: u64, multipart: &[(String, String)], extra: &[(String, String)], interface: &mut Vec<KotlinMember>, class: &mut Vec<KotlinMember>, imports: &mut Vec<String>) {
     let name = pascal(dir_name);
-    let path = format!("/{}", dir_name.replace('_', "-"));
+    let path = format!("/{module_name}/{}", dir_name.replace('_', "-"));
     let part_of = |handler: &str| multipart.iter().find(|(multipart_handler, _)| multipart_handler == handler).map(|(_, part)| part.as_str());
+    let extras_of = |handler: &str| extra.iter().filter(|(extra_handler, _)| extra_handler == handler).map(|(_, part)| part.clone()).collect::<Vec<_>>();
     let returns = Some((record_ref.to_string(), false));
     let every = fields.iter().collect::<Vec<_>>();
     let payload = fields.iter().filter(|(field, _, _, _)| field != "id").collect::<Vec<_>>();
@@ -873,31 +891,61 @@ pub fn kotlin_record(models: &str, dir_name: &str, record_ref: &str, size: u64, 
         (format!("create{name}"), format!("post_{dir_name}"), false, &payload, None, returns.clone(), "post"),
         (format!("update{name}"), format!("put_{dir_name}"), false, &every, None, None, "put"),
     ] {
-        match part_of(&handler) {
-            Some(part) => kotlin_multipart(models, &method, &path, part, &returns, interface, class, imports),
-            None => kotlin_method(models, &method, defaulted, sent, ops_offset, &returns, verb, &path, size, interface, class, imports),
-        }
+        kotlin_method(models, &method, defaulted, sent, ops_offset, &returns, verb, &path, size, part_of(&handler), &extras_of(&handler), interface, class, imports);
     }
     for field in &payload {
         let (field_name, wire, field_size, _) = field;
         let method = format!("patch{name}{}", pascal(field_name));
         let field_path = format!("{path}/{}", field_name.replace('_', "-"));
-        match part_of(&format!("patch_{dir_name}_{field_name}")) {
-            Some(part) => kotlin_multipart(models, &method, &field_path, part, &None, interface, class, imports),
-            None => {
-                let sent = [("id".to_string(), Wire::Id, id_size, 0), (field_name.clone(), *wire, *field_size, id_size)];
-                kotlin_method(models, &method, false, &sent.iter().collect::<Vec<_>>(), None, &None, "patch", &field_path, id_size + field_size, interface, class, imports);
-            }
-        }
+        let sent = [("id".to_string(), Wire::Id, id_size, 0), (field_name.clone(), *wire, *field_size, id_size)];
+        kotlin_method(models, &method, false, &sent.iter().collect::<Vec<_>>(), None, &None, "patch", &field_path, id_size + field_size, part_of(&format!("patch_{dir_name}_{field_name}")), &extras_of(&format!("patch_{dir_name}_{field_name}")), interface, class, imports);
     }
 }
 
-pub fn kotlin_dto(models: &str, dir_name: &str, size: u64, fields: &[(String, Wire, u64, u64)], returns: &Option<(String, bool)>, multipart: Option<&str>, interface: &mut Vec<KotlinMember>, class: &mut Vec<KotlinMember>, imports: &mut Vec<String>) {
+pub fn kotlin_dto(models: &str, module_name: &str, dir_name: &str, size: u64, fields: &[(String, Wire, u64, u64)], returns: &Option<(String, bool)>, multipart: Option<&str>, interface: &mut Vec<KotlinMember>, class: &mut Vec<KotlinMember>, imports: &mut Vec<String>) {
     let method = camel(dir_name);
-    let path = format!("/{}", dir_name.replace('_', "-"));
+    let path = format!("/{module_name}/{}", dir_name.replace('_', "-"));
     match multipart {
-        Some(part) => kotlin_multipart(models, &method, &path, part, returns, interface, class, imports),
-        None => kotlin_method(models, &method, false, &fields.iter().collect::<Vec<_>>(), None, returns, "post", &path, size, interface, class, imports),
+        Some(part) => kotlin_dto_multipart(models, &method, &path, size, part, fields, returns, interface, class, imports),
+        None => kotlin_method(models, &method, false, &fields.iter().collect::<Vec<_>>(), None, returns, "post", &path, size, None, &[], interface, class, imports),
+    }
+}
+
+pub fn kotlin_dto_multipart(models: &str, name: &str, path: &str, size: u64, part: &str, fields: &[(String, Wire, u64, u64)], returns: &Option<(String, bool)>, interface: &mut Vec<KotlinMember>, class: &mut Vec<KotlinMember>, imports: &mut Vec<String>) {
+    let params = std::iter::once("namespace: String".to_string())
+        .chain(fields.iter().map(|(field, wire, _, _)| format!("{}: {}", camel(field), wire.param())))
+        .chain(std::iter::once("bytes: ByteArray".to_string()))
+        .collect::<Vec<_>>();
+    let returned = returns.as_ref().map(|(returned, _)| returned.as_str());
+    interface.push((format!("fun {name}"), format!("{}\n", kotlin_head("suspend ", name, &params, returned))));
+    let mut text = format!("{} {{\n", kotlin_head("override suspend ", name, &params, returned));
+    text.push_str(&format!("        val body = ByteArray({size})\n"));
+    for (field, wire, field_size, at) in fields {
+        let (written, helper) = wire.send("body", *at, *field_size, &camel(field));
+        text.push_str(&format!("        {written}\n"));
+        if let Some(helper) = helper {
+            imports.push(format!("{models}.{helper}"));
+        }
+    }
+    text.push_str("        val response = http.client.submitFormWithBinaryData(\n");
+    text.push_str(&format!("            url = \"$url/api/$namespace{path}\",\n"));
+    text.push_str("            formData = formData {\n");
+    text.push_str("                append(\n");
+    text.push_str("                    \"dto\",\n");
+    text.push_str("                    InputProvider(body.size.toLong()) { ByteReadPacket(body) },\n");
+    text.push_str("                )\n");
+    text.push_str("                append(\n");
+    text.push_str(&format!("                    \"{part}\",\n"));
+    text.push_str("                    InputProvider(bytes.size.toLong()) { ByteReadPacket(bytes) },\n");
+    text.push_str("                )\n");
+    text.push_str("            },\n");
+    text.push_str("        ) {\n            method = HttpMethod.Post\n        }\n");
+    text.push_str(&kotlin_check(name, imports));
+    text.push_str(&kotlin_received(returns, models, imports));
+    text.push_str("    }\n");
+    class.push((format!("fun {name}"), text));
+    for import in ["io.ktor.http.HttpMethod", "io.ktor.client.request.forms.InputProvider", "io.ktor.client.request.forms.formData", "io.ktor.client.request.forms.submitFormWithBinaryData", "io.ktor.utils.io.core.ByteReadPacket"] {
+        imports.push(import.to_string());
     }
 }
 
@@ -918,7 +966,7 @@ pub fn handle_returns(struct_name: &str, function: &syn::ImplItemFn, records: &[
         _ => None,
     };
     let sent = inner(returned, "Result").ok_or_else(refused)?;
-    let bytes = inner(&sent, "Vec").is_some_and(|element| last_ident(&element) == "u8");
+    let bytes = inner(&sent, "Vec").is_some_and(|element| last_ident(&element) == "u8") || last_ident(&sent) == "Bytes";
     let sent = match inner(&sent, "Vec") {
         Some(element) => element,
         None => sent,
@@ -957,6 +1005,34 @@ pub fn named_part(tokens: proc_macro2::TokenStream) -> Result<Option<String>, Fa
         }
     }
     Ok(None)
+}
+
+pub fn named_parts(tokens: proc_macro2::TokenStream, found: &mut Vec<String>) -> Result<(), Failure> {
+    let trees = tokens.into_iter().collect::<Vec<_>>();
+    for (index, tree) in trees.iter().enumerate() {
+        match (tree, trees.get(index + 1), trees.get(index + 2), trees.get(index + 3), trees.get(index + 4), trees.get(index + 5)) {
+            (
+                proc_macro2::TokenTree::Ident(name),
+                Some(proc_macro2::TokenTree::Group(called)),
+                Some(proc_macro2::TokenTree::Punct(first)),
+                Some(proc_macro2::TokenTree::Punct(second)),
+                Some(proc_macro2::TokenTree::Ident(some)),
+                Some(proc_macro2::TokenTree::Group(wanted)),
+            ) if name == "name" && called.stream().is_empty() && first.as_char() == '=' && second.as_char() == '=' && some == "Some" => {
+                found.push(syn::parse2::<syn::LitStr>(wanted.stream())?.value());
+            }
+            (proc_macro2::TokenTree::Group(group), ..) => named_parts(group.stream(), found)?,
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+pub fn extra_parts(function: &syn::ImplItemFn) -> Result<Vec<String>, Failure> {
+    let block = &function.block;
+    let mut found = Vec::new();
+    named_parts(quote! { #block }, &mut found)?;
+    Ok(found.into_iter().skip(1).filter(|part| part != "id" && part != "dto").collect())
 }
 
 pub fn multipart_part(struct_name: &str, function: &syn::ImplItemFn) -> Result<Option<String>, Failure> {
@@ -1141,11 +1217,301 @@ pub fn kotlin_service(package: &str, module_name: &str, interface: &[KotlinMembe
         text.push_str(member);
     }
     text.push_str(&format!("}}\n\nfun create{class_name}(kv: KvService, http: HttpService): {interface_name} = {class_name}(kv, http)\n\n"));
-    text.push_str(&format!("class {class_name}(\n    private val kv: KvService,\n    private val http: HttpService,\n    private val log: LogService = createRealLogService(\"{class_name}\"),\n    private val url: String = \"${{kv.apiUrl}}/api/{module_name}\",\n) : {interface_name} {{\n"));
+    text.push_str(&format!("class {class_name}(\n    private val kv: KvService,\n    private val http: HttpService,\n    private val log: LogService = createRealLogService(\"{class_name}\"),\n    private val url: String = kv.apiUrl,\n) : {interface_name} {{\n"));
     for (_, member) in class {
         text.push('\n');
         text.push_str(member);
     }
     text.push_str("}\n");
     Ok(text)
+}
+
+impl Wire {
+    pub fn arg(self) -> &'static str {
+        match self {
+            Wire::Id | Wire::I64 => "long",
+            Wire::U64 => "ulong",
+            Wire::U32 => "uint",
+            Wire::I32 => "int",
+            Wire::U16 => "ushort",
+            Wire::I16 => "short",
+            Wire::U8 => "ubyte",
+            Wire::I8 => "byte",
+            Wire::F64 => "double",
+            Wire::F32 => "float",
+            Wire::Text => "text",
+        }
+    }
+}
+
+pub const BRIDGE_PARTS: [&str; 10] = [
+    r#"
+interface UiBridge {
+    suspend fun call(name: String, namespace: String, args: Map<String, Any?>): Any?
+    fun field(ref: Any?, name: String, index: Int): Any?
+    fun size(ref: Any?): Int
+    fun fields(ref: Any?): List<String>
+    fun ops(name: String, ops: List<String>): ULong
+    fun constant(name: String): Any
+}
+
+fun createRealUiBridge(
+"#,
+    r#"): UiBridge = RealUiBridge(
+"#,
+    r#")
+
+class RealUiBridge(
+"#,
+    r#") : UiBridge {
+    override suspend fun call(name: String, namespace: String, args: Map<String, Any?>): Any? = when (name) {
+"#,
+    r#"        else -> error("no service call named $name")
+    }
+
+    override fun field(ref: Any?, name: String, index: Int): Any? = when (ref) {
+"#,
+    r#"        else -> error("not a ref: $ref")
+    }
+
+    override fun size(ref: Any?): Int = when (ref) {
+"#,
+    r#"        else -> error("not a ref: $ref")
+    }
+
+    override fun fields(ref: Any?): List<String> = when (ref) {
+"#,
+    r#"        else -> error("not a ref: $ref")
+    }
+
+    override fun ops(name: String, ops: List<String>): ULong = when (name) {
+"#,
+    r#"        else -> error("no ops for $name")
+    }
+
+    override fun constant(name: String): Any = when (name) {
+"#,
+    r#"        else -> error("no constant named $name")
+    }
+}
+
+private fun Map<String, Any?>.number(key: String): Double = when (val value = this[key]) {
+    is Double -> value
+    is Float -> value.toDouble()
+    is Long -> value.toDouble()
+    is Int -> value.toDouble()
+    is Short -> value.toDouble()
+    is Byte -> value.toDouble()
+    is ULong -> value.toDouble()
+    is UInt -> value.toDouble()
+    is UShort -> value.toDouble()
+    is UByte -> value.toDouble()
+    null -> error("the call has no $key")
+    else -> error("$key is not a number")
+}
+
+private fun Map<String, Any?>.long(key: String): Long = number(key).toLong()
+private fun Map<String, Any?>.long(key: String, absent: Long): Long = if (containsKey(key)) long(key) else absent
+private fun Map<String, Any?>.ulong(key: String): ULong = number(key).toULong()
+private fun Map<String, Any?>.ulong(key: String, absent: ULong): ULong = if (containsKey(key)) ulong(key) else absent
+private fun Map<String, Any?>.uint(key: String): UInt = number(key).toUInt()
+private fun Map<String, Any?>.uint(key: String, absent: UInt): UInt = if (containsKey(key)) uint(key) else absent
+private fun Map<String, Any?>.int(key: String): Int = number(key).toInt()
+private fun Map<String, Any?>.int(key: String, absent: Int): Int = if (containsKey(key)) int(key) else absent
+private fun Map<String, Any?>.ushort(key: String): UShort = number(key).toInt().toUShort()
+private fun Map<String, Any?>.ushort(key: String, absent: UShort): UShort = if (containsKey(key)) ushort(key) else absent
+private fun Map<String, Any?>.short(key: String): Short = number(key).toInt().toShort()
+private fun Map<String, Any?>.short(key: String, absent: Short): Short = if (containsKey(key)) short(key) else absent
+private fun Map<String, Any?>.ubyte(key: String): UByte = number(key).toInt().toUByte()
+private fun Map<String, Any?>.ubyte(key: String, absent: UByte): UByte = if (containsKey(key)) ubyte(key) else absent
+private fun Map<String, Any?>.byte(key: String): Byte = number(key).toInt().toByte()
+private fun Map<String, Any?>.byte(key: String, absent: Byte): Byte = if (containsKey(key)) byte(key) else absent
+private fun Map<String, Any?>.double(key: String): Double = number(key)
+private fun Map<String, Any?>.double(key: String, absent: Double): Double = if (containsKey(key)) double(key) else absent
+private fun Map<String, Any?>.float(key: String): Float = number(key).toFloat()
+private fun Map<String, Any?>.float(key: String, absent: Float): Float = if (containsKey(key)) float(key) else absent
+private fun Map<String, Any?>.text(key: String): String = when (val value = this[key]) {
+    is String -> value
+    null -> error("the call has no $key")
+    else -> error("$key is not text")
+}
+private fun Map<String, Any?>.text(key: String, absent: String): String = if (containsKey(key)) text(key) else absent
+private fun Map<String, Any?>.bytes(key: String): ByteArray = when (val value = this[key]) {
+    is ByteArray -> value
+    is String -> value.encodeToByteArray()
+    null -> error("the call has no $key")
+    else -> error("$key is not bytes")
+}
+private fun Map<String, Any?>.list(key: String): List<String> = when (val value = this[key]) {
+    is List<*> -> value.map { item -> if (item is String) item else error("$key holds something that is not text") }
+    null -> emptyList()
+    else -> error("$key is not a list")
+}
+"#,
+];
+
+pub fn bridge_part(dir: &std::path::Path, name: &str) -> Result<std::io::BufWriter<std::fs::File>, Failure> {
+    let mut path = dir.to_path_buf();
+    path.push(name);
+    Ok(std::io::BufWriter::new(std::fs::File::create(path)?))
+}
+
+pub fn bridge_copy(dir: &std::path::Path, name: &str, out: &mut impl std::io::Write) -> Result<(), Failure> {
+    let mut path = dir.to_path_buf();
+    path.push(name);
+    std::io::copy(&mut std::fs::File::open(&path)?, out)?;
+    std::fs::remove_file(&path)?;
+    Ok(())
+}
+
+pub fn bridge_ref<N: AsRef<str>>(refs: &mut impl std::io::Write, sizes: &mut impl std::io::Write, names: &mut impl std::io::Write, imports: &mut impl std::io::Write, models: &str, struct_ref: &str, fields: &[(N, Wire, bool, u64, u64)]) -> Result<(), Failure> {
+    writeln!(imports, "import {models}.{struct_ref}")?;
+    writeln!(refs, "        is {struct_ref} -> when (name) {{")?;
+    for (name, _, public, _, _) in fields {
+        if !*public || name.as_ref() == "kind" {
+            continue;
+        }
+        writeln!(refs, "            \"{}\" -> ref.{}(index)", name.as_ref(), camel(name.as_ref()))?;
+    }
+    writeln!(refs, "            else -> error(\"no field $name on {struct_ref}\")")?;
+    writeln!(refs, "        }}")?;
+    writeln!(sizes, "        is {struct_ref} -> ref.size")?;
+    write!(names, "        is {struct_ref} -> listOf(")?;
+    for (index, (name, _, _, _, _)) in fields.iter().filter(|(name, _, public, _, _)| *public && name.as_ref() != "kind").enumerate() {
+        if index > 0 {
+            write!(names, ", ")?;
+        }
+        write!(names, "\"{}\"", name.as_ref())?;
+    }
+    writeln!(names, ")")?;
+    Ok(())
+}
+
+pub fn bridge_consts<N: AsRef<str>>(consts: &mut impl std::io::Write, imports: &mut impl std::io::Write, models: &str, upper: &str, mirrored: &[(N, Wire, i128, bool)]) -> Result<(), Failure> {
+    for (name, _, _, _) in mirrored {
+        writeln!(imports, "import {models}.{upper}_{}", name.as_ref())?;
+        writeln!(consts, "        \"{upper}_{}\" -> {upper}_{}", name.as_ref(), name.as_ref())?;
+    }
+    Ok(())
+}
+
+pub fn bridge_args<N: AsRef<str>>(calls: &mut impl std::io::Write, fields: &[(N, Wire, u64, u64)], defaulted: bool, skip_id: bool) -> Result<(), Failure> {
+    for (name, wire, _, _) in fields {
+        if skip_id && name.as_ref() == "id" {
+            continue;
+        }
+        match defaulted {
+            true => write!(calls, ", {} = args.{}(\"{}\", {})", camel(name.as_ref()), wire.arg(), name.as_ref(), wire.zero())?,
+            false => write!(calls, ", {} = args.{}(\"{}\")", camel(name.as_ref()), wire.arg(), name.as_ref())?,
+        }
+    }
+    Ok(())
+}
+
+pub fn bridge_record<N: AsRef<str>, O: AsRef<str>, H: AsRef<str>, P: AsRef<str>>(calls: &mut impl std::io::Write, ops_out: &mut impl std::io::Write, module_name: &str, dir_name: &str, fields: &[(N, Wire, u64, u64)], ops: &[(O, u64)], multipart: &[(H, P)], extra: &[(String, String)]) -> Result<(), Failure> {
+    let extras = |calls: &mut dyn std::io::Write, handler: &str| -> Result<(), Failure> {
+        for (_, part) in extra.iter().filter(|(extra_handler, _)| extra_handler == handler) {
+            write!(calls, ", {} = if (args.containsKey(\"{part}\")) args.text(\"{part}\") else null", camel(part))?;
+        }
+        Ok(())
+    };
+    let is_part = |prefix: &str, field: Option<&str>| {
+        multipart.iter().any(|(handler, _)| {
+            handler.as_ref().strip_prefix(prefix).and_then(|rest| rest.strip_prefix(dir_name)).is_some_and(|rest| match field {
+                Some(field) => rest.strip_prefix('_') == Some(field),
+                None => rest.is_empty(),
+            })
+        })
+    };
+    write!(calls, "        \"{module_name}.{dir_name}\" -> {module_name}.{}(namespace = namespace", camel(dir_name))?;
+    bridge_args(calls, fields, true, false)?;
+    writeln!(calls, ", ops = ops(\"{module_name}.{dir_name}\", args.list(\"ops\")))")?;
+    write!(calls, "        \"{module_name}.create_{dir_name}\" -> {module_name}.create{}(namespace = namespace", pascal(dir_name))?;
+    match is_part("post_", None) {
+        true => {
+            write!(calls, ", bytes = args.bytes(\"bytes\")")?;
+            extras(calls, &format!("post_{dir_name}"))?;
+        }
+        false => bridge_args(calls, fields, false, true)?,
+    }
+    writeln!(calls, ")")?;
+    write!(calls, "        \"{module_name}.update_{dir_name}\" -> {module_name}.update{}(namespace = namespace", pascal(dir_name))?;
+    match is_part("put_", None) {
+        true => {
+            write!(calls, ", id = args.long(\"id\"), bytes = args.bytes(\"bytes\")")?;
+            extras(calls, &format!("put_{dir_name}"))?;
+        }
+        false => bridge_args(calls, fields, false, false)?,
+    }
+    writeln!(calls, ")")?;
+    for (name, wire, _, _) in fields {
+        if name.as_ref() == "id" {
+            continue;
+        }
+        write!(calls, "        \"{module_name}.patch_{dir_name}_{}\" -> {module_name}.patch{}{}(namespace = namespace, id = args.long(\"id\")", name.as_ref(), pascal(dir_name), pascal(name.as_ref()))?;
+        match is_part("patch_", Some(name.as_ref())) {
+            true => writeln!(calls, ", bytes = args.bytes(\"bytes\"))")?,
+            false => writeln!(calls, ", {} = args.{}(\"{}\"))", camel(name.as_ref()), wire.arg(), name.as_ref())?,
+        }
+    }
+    writeln!(ops_out, "        \"{module_name}.{dir_name}\" -> ops.fold(0uL) {{ acc, op -> acc or when (op) {{")?;
+    for (op_name, _) in ops {
+        let short = op_name.as_ref().strip_prefix("OPS_").ok_or("an ops constant without OPS_")?;
+        writeln!(ops_out, "            \"{}\" -> {}Service.{}.{}", short.to_ascii_lowercase(), pascal(module_name), pascal(dir_name), op_name.as_ref())?;
+    }
+    writeln!(ops_out, "            else -> error(\"no op $op on {module_name}.{dir_name}\")")?;
+    writeln!(ops_out, "        }} }}")?;
+    Ok(())
+}
+
+pub fn bridge_dto<N: AsRef<str>>(calls: &mut impl std::io::Write, module_name: &str, dir_name: &str, fields: &[(N, Wire, u64, u64)], multipart: bool) -> Result<(), Failure> {
+    write!(calls, "        \"{module_name}.{dir_name}\" -> {module_name}.{}(namespace = namespace", camel(dir_name))?;
+    bridge_args(calls, fields, false, false)?;
+    if multipart {
+        write!(calls, ", bytes = args.bytes(\"bytes\")")?;
+    }
+    writeln!(calls, ")")?;
+    Ok(())
+}
+
+pub fn bridge_modules(dir: &std::path::Path, out: &mut impl std::io::Write, lead: &str, typed: bool) -> Result<(), Failure> {
+    let mut path = dir.to_path_buf();
+    path.push("UiBridge.modules.part");
+    for line in std::io::BufRead::lines(std::io::BufReader::new(std::fs::File::open(&path)?)) {
+        let module_name = line?;
+        match typed {
+            true => writeln!(out, "{lead}{module_name}: {}Service,", pascal(&module_name))?,
+            false => writeln!(out, "{lead}{module_name},")?,
+        }
+    }
+    Ok(())
+}
+
+pub fn bridge_close(dir: &std::path::Path, package: &str) -> Result<(), Failure> {
+    let mut out = bridge_part(dir, "UiBridge.kt")?;
+    writeln!(out, "package {package}\n")?;
+    bridge_copy(dir, "UiBridge.imports.part", &mut out)?;
+    write!(out, "{}", BRIDGE_PARTS[0])?;
+    bridge_modules(dir, &mut out, "    ", true)?;
+    write!(out, "{}", BRIDGE_PARTS[1])?;
+    bridge_modules(dir, &mut out, "    ", false)?;
+    write!(out, "{}", BRIDGE_PARTS[2])?;
+    bridge_modules(dir, &mut out, "    private val ", true)?;
+    write!(out, "{}", BRIDGE_PARTS[3])?;
+    bridge_copy(dir, "UiBridge.calls.part", &mut out)?;
+    write!(out, "{}", BRIDGE_PARTS[4])?;
+    bridge_copy(dir, "UiBridge.refs.part", &mut out)?;
+    write!(out, "{}", BRIDGE_PARTS[5])?;
+    bridge_copy(dir, "UiBridge.sizes.part", &mut out)?;
+    write!(out, "{}", BRIDGE_PARTS[6])?;
+    bridge_copy(dir, "UiBridge.names.part", &mut out)?;
+    write!(out, "{}", BRIDGE_PARTS[7])?;
+    bridge_copy(dir, "UiBridge.ops.part", &mut out)?;
+    write!(out, "{}", BRIDGE_PARTS[8])?;
+    bridge_copy(dir, "UiBridge.consts.part", &mut out)?;
+    write!(out, "{}", BRIDGE_PARTS[9])?;
+    let mut modules = dir.to_path_buf();
+    modules.push("UiBridge.modules.part");
+    std::fs::remove_file(&modules)?;
+    Ok(())
 }

@@ -1,5 +1,6 @@
 package market.femi.carer.users
 
+import market.femi.NAMESPACE_CARE
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -107,7 +108,7 @@ fun CareUserServiceUserShift(state: State, id: Long) {
     var permissionedToDialog by remember { mutableStateOf(false) }
     var rev by remember { mutableIntStateOf(0) }
     LaunchedEffect(id) {
-        val shiftRef = state.care.listSlot(id = id, ops = CareService.ListSlot.OPS_ID_EQ)
+        val shiftRef = state.care.listSlot(namespace = NAMESPACE_CARE, id = id, ops = CareService.ListSlot.OPS_ID_EQ)
         shift = shiftRef
         draftShift = CareListSlotRef(shiftRef.bytes.copyOf())
     }
@@ -850,22 +851,22 @@ fun CareUserServiceUserShift(state: State, id: Long) {
                         state.scope.launch {
                             if (draftShift.size > 0) {
                                 val draft = draftShift
-                                state.care.patchListSlotSlotType(id = draft.id().toLong(), slotType = draft.slotType())
-                                state.care.patchListSlotEarliestStart(id = draft.id().toLong(), earliestStart = draft.earliestStart())
-                                state.care.patchListSlotLatestStart(id = draft.id().toLong(), latestStart = draft.latestStart())
-                                state.care.patchListSlotIdealStart(id = draft.id().toLong(), idealStart = draft.idealStart())
-                                state.care.patchListSlotPermissionedFrom(id = draft.id().toLong(), permissionedFrom = draft.permissionedFrom())
-                                state.care.patchListSlotPermissionedTo(id = draft.id().toLong(), permissionedTo = draft.permissionedTo())
-                                state.care.patchListSlotDurationMins(id = draft.id().toLong(), durationMins = draft.durationMins())
-                                state.care.patchListSlotMaxLateMins(id = draft.id().toLong(), maxLateMins = draft.maxLateMins())
-                                state.care.patchListSlotWeight(id = draft.id().toLong(), weight = draft.weight())
-                                state.care.patchListSlotMaxEarlyLeaveMin(id = draft.id().toLong(), maxEarlyLeaveMin = draft.maxEarlyLeaveMin())
-                                state.care.patchListSlotStaffsEarlyLeaveCount(id = draft.id().toLong(), staffsEarlyLeaveCount = draft.staffsEarlyLeaveCount())
-                                state.care.patchListSlotGender(id = draft.id().toLong(), gender = draft.gender())
-                                state.care.patchListSlotStaffsRequired(id = draft.id().toLong(), staffsRequired = draft.staffsRequired())
-                                state.care.createListDoc(userId = state.userListId.id().toLong(), bId = draft.id().toLong(), docType = CARE_LIST_DOC_DOC_TYPE_SLOT)
+                                state.care.patchListSlotSlotType(namespace = NAMESPACE_CARE, id = draft.id().toLong(), slotType = draft.slotType())
+                                state.care.patchListSlotEarliestStart(namespace = NAMESPACE_CARE, id = draft.id().toLong(), earliestStart = draft.earliestStart())
+                                state.care.patchListSlotLatestStart(namespace = NAMESPACE_CARE, id = draft.id().toLong(), latestStart = draft.latestStart())
+                                state.care.patchListSlotIdealStart(namespace = NAMESPACE_CARE, id = draft.id().toLong(), idealStart = draft.idealStart())
+                                state.care.patchListSlotPermissionedFrom(namespace = NAMESPACE_CARE, id = draft.id().toLong(), permissionedFrom = draft.permissionedFrom())
+                                state.care.patchListSlotPermissionedTo(namespace = NAMESPACE_CARE, id = draft.id().toLong(), permissionedTo = draft.permissionedTo())
+                                state.care.patchListSlotDurationMins(namespace = NAMESPACE_CARE, id = draft.id().toLong(), durationMins = draft.durationMins())
+                                state.care.patchListSlotMaxLateMins(namespace = NAMESPACE_CARE, id = draft.id().toLong(), maxLateMins = draft.maxLateMins())
+                                state.care.patchListSlotWeight(namespace = NAMESPACE_CARE, id = draft.id().toLong(), weight = draft.weight())
+                                state.care.patchListSlotMaxEarlyLeaveMin(namespace = NAMESPACE_CARE, id = draft.id().toLong(), maxEarlyLeaveMin = draft.maxEarlyLeaveMin())
+                                state.care.patchListSlotStaffsEarlyLeaveCount(namespace = NAMESPACE_CARE, id = draft.id().toLong(), staffsEarlyLeaveCount = draft.staffsEarlyLeaveCount())
+                                state.care.patchListSlotGender(namespace = NAMESPACE_CARE, id = draft.id().toLong(), gender = draft.gender())
+                                state.care.patchListSlotStaffsRequired(namespace = NAMESPACE_CARE, id = draft.id().toLong(), staffsRequired = draft.staffsRequired())
+                                state.care.createListDoc(namespace = NAMESPACE_CARE, userId = state.userListId.id().toLong(), bId = draft.id().toLong(), docType = CARE_LIST_DOC_DOC_TYPE_SLOT)
                             }
-                            val shiftRef = state.care.listSlot(id = id, ops = CareService.ListSlot.OPS_ID_EQ)
+                            val shiftRef = state.care.listSlot(namespace = NAMESPACE_CARE, id = id, ops = CareService.ListSlot.OPS_ID_EQ)
                             shift = shiftRef
                             draftShift = CareListSlotRef(shiftRef.bytes.copyOf())
                             rev = 0

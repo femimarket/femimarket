@@ -96,6 +96,9 @@ fn main() -> Result<(), Failure> {
         )]
     };
 
+    std::fs::create_dir_all(&cli.kotlin_dir)?;
+    let mut bridge_imports = bridge_part(&cli.kotlin_dir, "UiBridge.imports.part")?;
+    let mut bridge_constants = bridge_part(&cli.kotlin_dir, "UiBridge.consts.part")?;
     for item in &db.items {
         let syn::Item::Mod(module) = item else { continue };
         let items = &module.content.as_ref().ok_or("a conf module without a body")?.1;
@@ -139,6 +142,7 @@ fn main() -> Result<(), Failure> {
             false => "new",
         };
         let (written, labels) = kotlin_constants(&kotlin_package(&cli.kotlin_models_dir)?, &module_name, &mirrored)?;
+        bridge_consts(&mut bridge_constants, &mut bridge_imports, &kotlin_package(&cli.kotlin_models_dir)?, &module_name.to_uppercase(), &mirrored)?;
         std::fs::create_dir_all(&cli.kotlin_models_dir)?;
         std::fs::write(&constants_written, written)?;
         println!("{constants_file} constants, {} constants, {labels} labels, {constants_state}", mirrored.len());
@@ -146,6 +150,13 @@ fn main() -> Result<(), Failure> {
 
     let kotlin_services = kotlin_package(&cli.kotlin_dir)?;
     let kotlin_models = kotlin_package(&cli.kotlin_models_dir)?;
+    std::fs::create_dir_all(&cli.kotlin_dir)?;
+    let mut bridge_calls = bridge_part(&cli.kotlin_dir, "UiBridge.calls.part")?;
+    let mut bridge_refs = bridge_part(&cli.kotlin_dir, "UiBridge.refs.part")?;
+    let mut bridge_sizes = bridge_part(&cli.kotlin_dir, "UiBridge.sizes.part")?;
+    let mut bridge_names = bridge_part(&cli.kotlin_dir, "UiBridge.names.part")?;
+    let mut bridge_ops = bridge_part(&cli.kotlin_dir, "UiBridge.ops.part")?;
+    let mut bridge_modules = bridge_part(&cli.kotlin_dir, "UiBridge.modules.part")?;
     for item in &db.items {
         let syn::Item::Mod(module) = item else { continue };
         let module_name = module.ident.to_string();
@@ -213,6 +224,8 @@ fn main() -> Result<(), Failure> {
             std::fs::create_dir_all(&cli.kotlin_models_dir)?;
             std::fs::write(&model_written, kotlin_model_file(&kotlin_models, &struct_ref, &model_top, &model_members, &model_labels))?;
             println!("{model_file} model, {} constants, {} labels, {model_state}", mirrored.len(), model_labels.len());
+            bridge_ref(&mut bridge_refs, &mut bridge_sizes, &mut bridge_names, &mut bridge_imports, &kotlin_models, &struct_ref, &wired)?;
+            bridge_consts(&mut bridge_constants, &mut bridge_imports, &kotlin_models, &upper, &mirrored)?;
             let sent = wired
                 .iter()
                 .filter(|(name, _, public, _, _)| *public && name != "kind")
@@ -297,7 +310,8 @@ fn main() -> Result<(), Failure> {
                 println!("{module_name}/{dir_name} {size} bytes dto");
                 let endpoint = overrides.iter().find(|function| function.sig.ident == format!("endpoint_{dir_name}")).ok_or(format!("conf dto {module_name}::{struct_name} has no endpoint_{dir_name}"))?;
                 let handle = overrides.iter().find(|function| function.sig.ident == format!("handle_{dir_name}")).ok_or(format!("conf dto {module_name}::{struct_name} has no handle_{dir_name}"))?;
-                kotlin_dto(&kotlin_models, &dir_name, *size, &sent, &handle_returns(&struct_name, handle, &records)?, multipart_part(&struct_name, endpoint)?.as_deref(), &mut service_interface, &mut service_class, &mut service_imports);
+                bridge_dto(&mut bridge_calls, &module_name, &dir_name, &sent, multipart_part(&struct_name, endpoint)?.is_some())?;
+                kotlin_dto(&kotlin_models, &module_name, &dir_name, *size, &sent, &handle_returns(&struct_name, handle, &records)?, multipart_part(&struct_name, endpoint)?.as_deref(), &mut service_interface, &mut service_class, &mut service_imports);
                 continue;
             }
 
@@ -356,6 +370,7 @@ fn main() -> Result<(), Failure> {
             let mut impl_items = Vec::new();
             let mut overrides = Vec::new();
             let mut multipart = Vec::new();
+            let mut extra = Vec::new();
             for item in items {
                 let syn::Item::Impl(block) = item else { continue };
                 let syn::Type::Path(self_type) = &*block.self_ty else { continue };
@@ -367,6 +382,9 @@ fn main() -> Result<(), Failure> {
                         syn::ImplItem::Fn(function) if function.sig.ident.to_string().starts_with("endpoint_") || function.sig.ident.to_string().starts_with("handle_") => {
                             if let (Some(handler), Some(part)) = (function.sig.ident.to_string().strip_prefix("endpoint_"), multipart_part(&struct_name, function)?) {
                                 multipart.push((handler.to_string(), part));
+                                for part in extra_parts(function)? {
+                                    extra.push((handler.to_string(), part));
+                                }
                             }
                             overrides.push(syn::parse2::<syn::ImplItemFn>(crate_paths(quote! { #function }, &conf_path, &records, names)?)?);
                             continue;
@@ -523,7 +541,7 @@ fn main() -> Result<(), Failure> {
                         })?;
                     }
                     let ops: u64 = unsafe { std::ptr::read_unaligned((&wanted as *const #full as *const u8).add(8) as *const u64) };
-                    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT, #list_message).await?;
+                    state.require(bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT, #list_message).await?;
                     let mut found: [std::mem::MaybeUninit<#full>; 1000] = unsafe { std::mem::MaybeUninit::uninit().assume_init() };
                     let count = super::handle::#dir(state.database.as_ref(), &wanted, ops, &mut found)
                         .await
@@ -548,7 +566,7 @@ fn main() -> Result<(), Failure> {
                         span.record("status", 400).record("message", tracing::field::display(format_args!("{} got {}", #payload_mismatch, body.len())));
                         return Err((StatusCode::BAD_REQUEST, #payload_mismatch));
                     }
-                    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT, #create_message).await?;
+                    state.require(bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT, #create_message).await?;
                     let #var = super::handle::#post_fn(state.database.as_ref(), unsafe { std::ptr::read_unaligned(body.as_ptr() as *const #full) })
                         .await
                         .map_err(|error| {
@@ -573,7 +591,7 @@ fn main() -> Result<(), Failure> {
                         return Err((StatusCode::BAD_REQUEST, #payload_mismatch));
                     }
                     let #var: #full = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const #full) };
-                    crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT, #update_message).await?;
+                    state.require(bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT, #update_message).await?;
                     super::handle::#put_fn(state.database.as_ref(), #var)
                         .await
                         .map_err(|error| {
@@ -603,7 +621,7 @@ fn main() -> Result<(), Failure> {
                         }
                         let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
                         let #patch_names: #patch_types = unsafe { std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const #patch_types) };
-                        crate::user::middleware::require(state.database.as_ref(), bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT, #patch_message).await?;
+                        state.require(bearer.token(), &span, crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT, #patch_message).await?;
                         super::handle::#patch_fns(state.database.as_ref(), id, #patch_names)
                             .await
                             .map_err(|error| {
@@ -723,7 +741,9 @@ fn main() -> Result<(), Failure> {
             println!("{module_name}/{dir_name} {size} bytes");
 
             let (_, _, _, _, ops_offset) = wired.iter().find(|(name, _, _, _, _)| name == "kind").ok_or(format!("conf {struct_name} has no kind"))?;
-            kotlin_record(&kotlin_models, &dir_name, &struct_ref, *size, &sent, &kotlin_ops(&struct_name, &sent, &mirrored)?, id_size, *ops_offset, &multipart, &mut service_interface, &mut service_class, &mut service_imports);
+            let ops = kotlin_ops(&struct_name, &sent, &mirrored)?;
+            bridge_record(&mut bridge_calls, &mut bridge_ops, &module_name, &dir_name, &sent, &ops, &multipart, &extra)?;
+            kotlin_record(&kotlin_models, &module_name, &dir_name, &struct_ref, *size, &sent, &ops, id_size, *ops_offset, &multipart, &extra, &mut service_interface, &mut service_class, &mut service_imports);
         }
         let mut declarations = Vec::new();
         for (_, _, dir_name) in records.iter().filter(|(record_module, _, _)| *record_module == module_name) {
@@ -745,6 +765,17 @@ fn main() -> Result<(), Failure> {
         std::fs::create_dir_all(&cli.kotlin_dir)?;
         std::fs::write(&service_written, kotlin_service(&kotlin_services, &module_name, &service_interface, &service_class, &service_imports)?)?;
         println!("{service_file} service, {} methods, {service_state}", service_interface.iter().filter(|(key, _)| key.starts_with("fun ")).count());
+        std::io::Write::write_fmt(&mut bridge_modules, format_args!("{module_name}\n"))?;
     }
+    drop(bridge_calls);
+    drop(bridge_refs);
+    drop(bridge_sizes);
+    drop(bridge_names);
+    drop(bridge_imports);
+    drop(bridge_ops);
+    drop(bridge_modules);
+    drop(bridge_constants);
+    bridge_close(&cli.kotlin_dir, &kotlin_services)?;
+    println!("UiBridge.kt bridge, every service call, ref field and op by name");
     Ok(())
 }

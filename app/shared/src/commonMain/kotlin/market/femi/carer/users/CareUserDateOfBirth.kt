@@ -1,5 +1,6 @@
 package market.femi.carer.users
 
+import market.femi.NAMESPACE_CARE
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -58,7 +59,7 @@ import market.femi.services.UserService
 fun CareUserDateOfBirth(state: State, id: Long) {
     var userListPersonal by remember { mutableStateOf(UserListPersonalRef(ByteArray(0))) }
     LaunchedEffect(id) {
-        userListPersonal = state.user.listPersonal(userId = id, ops = UserService.ListPersonal.OPS_USER_ID_EQ)
+        userListPersonal = state.user.listPersonal(namespace = NAMESPACE_CARE, userId = id, ops = UserService.ListPersonal.OPS_USER_ID_EQ)
     }
     var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -71,6 +72,7 @@ fun CareUserDateOfBirth(state: State, id: Long) {
                 try {
                     val date = Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.UTC).date
                     state.user.patchListPersonalDateOfBirth(
+                        namespace = NAMESPACE_CARE,
                         id = userListPersonal.id().toLong(),
                         dateOfBirth = ((date.year - USER_LIST_PERSONAL_DATE_OF_BIRTH_YEAR_FROM.toInt()) shl USER_LIST_PERSONAL_SHIFT_DATE_OF_BIRTH_YEAR.toInt() or (date.month.number shl USER_LIST_PERSONAL_SHIFT_DATE_OF_BIRTH_MONTH.toInt()) or date.day).toUShort(),
                     )

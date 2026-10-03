@@ -7,6 +7,8 @@ import io.ktor.client.plugins.auth.providers.bearer
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.serialization.kotlinx.json.json
 import market.femi.AppJson
+import market.femi.NAMESPACE_MUSIC
+import market.femi.NAMESPACE_TIMESHEET
 
 interface HttpService {
     val client: HttpClient
@@ -26,6 +28,19 @@ class RealHttpService(
                 loadTokens {
                     BearerTokens(kv.password, null)
                 }
+                sendWithoutRequest { request -> NAMESPACE_MUSIC !in request.url.pathSegments && NAMESPACE_TIMESHEET !in request.url.pathSegments }
+            }
+            bearer {
+                loadTokens {
+                    BearerTokens(kv.musicPassword, null)
+                }
+                sendWithoutRequest { request -> NAMESPACE_MUSIC in request.url.pathSegments }
+            }
+            bearer {
+                loadTokens {
+                    BearerTokens(kv.timesheetPassword, null)
+                }
+                sendWithoutRequest { request -> NAMESPACE_TIMESHEET in request.url.pathSegments }
             }
         }
     }

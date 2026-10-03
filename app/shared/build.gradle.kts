@@ -32,25 +32,25 @@ kotlin {
             )
         }
     }
-    
+
     jvm()
-    
+
     js {
         browser()
         useEsModules()
     }
-    
+
     @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
         browser()
         useEsModules()
     }
-    
+
     androidLibrary {
        namespace = "market.femi.app.shared"
        compileSdk = libs.versions.android.compileSdk.get().toInt()
        minSdk = libs.versions.android.minSdk.get().toInt()
-    
+
        compilerOptions {
            jvmTarget = JvmTarget.JVM_17
        }
@@ -90,7 +90,7 @@ kotlin {
 //        libs.supabase.postgrest,
     )
 
-    
+
     sourceSets {
         commonMain {
             kotlin.srcDirs(
@@ -108,6 +108,7 @@ kotlin {
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.androidx.documentfile)
             implementation(libs.ktor.client.okhttp)
+            implementation("com.google.android.gms:play-services-location:21.3.0")
         }
         commonMain.dependencies {
             api(projects.core)
@@ -143,6 +144,7 @@ kotlin {
             implementation(libs.material.kolor)
 
             implementation(libs.human.readable)
+
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

@@ -27,7 +27,7 @@ pub(crate) fn route() -> Router<AppState> {
 pub(crate) async fn list_rota(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
-    headers: HeaderMap,
+    headers: axum::http::HeaderMap,
 ) -> Result<axum::response::Response, (StatusCode, &'static str)> {
     let span = tracing::Span::current();
     let mut wanted: CareListRota = unsafe { std::mem::zeroed() };
@@ -69,12 +69,13 @@ pub(crate) async fn list_rota(
             (&wanted as *const CareListRota as *const u8).add(8) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
-            crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
-            "only management may list rotas",
+            crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT
+                | crate::user::list_id::UserListId::MASK_USER_TYPE_STAFF,
+            "only management and staff may list rotas",
         )
         .await?;
     let mut found: [std::mem::MaybeUninit<CareListRota>; 1000] = unsafe {
@@ -92,13 +93,19 @@ pub(crate) async fn list_rota(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?;
     span.record("status", 200);
-    let bytes = unsafe {
-        std::slice::from_raw_parts(
-            found.as_ptr() as *const u8,
-            count * std::mem::size_of::<CareListRota>(),
-        )
-    };
-    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+    Ok(
+        axum::response::Response::new(
+            axum::body::Body::from(
+                unsafe {
+                    std::slice::from_raw_parts(
+                        found.as_ptr() as *const u8,
+                        count * std::mem::size_of::<CareListRota>(),
+                    )
+                }
+                    .to_vec(),
+            ),
+        ),
+    )
 }
 #[tracing::instrument(
     skip_all,
@@ -132,8 +139,8 @@ pub(crate) async fn post_list_rota(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -193,8 +200,8 @@ pub(crate) async fn put_list_rota(
     let care_list_rota: CareListRota = unsafe {
         std::ptr::read_unaligned(body.as_ptr() as *const CareListRota)
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -253,8 +260,8 @@ pub(crate) async fn patch_list_rota_user_id(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -312,8 +319,8 @@ pub(crate) async fn patch_list_rota_timestamp(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,

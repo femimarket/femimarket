@@ -1,91 +1,75 @@
 use super::*;
 pub async fn solver(
     rota_id: u64,
-    shifts: &[CareListSlot],
+    slots: &[CareListSlot],
     staffs: &[u64],
     service_users: &[u64],
     whitelists: &[CareListWhitelist],
     holidays: &[CareListHoliday],
-    rota_shifts: &[CareListShift],
+    shifts: &[CareListShift],
     addresses: &[UserListAddress],
     personals: &[UserListPersonal],
     metas: &[UserListMeta],
-    travels: &[TravelComputeJourneyDto],
-    coords: &[GeoListGeo],
+    travels: &[CareListTravel],
     weights: &[CareListWeight],
     weight_solver_max_seconds: i32,
     weight_solver_workers: i32,
 ) -> Result<Vec<CareListShift>, &'static str> {
     let weight = weights.first().ok_or("weights has no row")?;
-    let time = |value: u16| (value != u16::MAX).then(|| i64::from(value));
-    let rule = |value: u8| (value != u8::MAX).then(|| i64::from(value));
+    let time = |value: u16| (value != 0).then(|| i64::from(value));
+    let rule = |value: u8| (value != 0).then(|| i64::from(value));
     let staff_position = |id: u64| {
         staffs.iter().position(|staff| *staff == id).map(|position| position as i64 + 1)
     };
-    let shift_position = |id: u64| {
-        shifts
-            .iter()
-            .position(|shift| shift.id == id)
-            .map(|position| position as i64 + 1)
+    let slot_position = |id: u64| {
+        slots.iter().position(|slot| slot.id == id).map(|position| position as i64 + 1)
     };
-    let point = |lat: f64, long: f64| {
-        coords
-            .iter()
-            .position(|geo| geo.lat == lat && geo.long == long)
-            .map(|position| position as i64 + 1)
-    };
-    let home = |user_id: u64| {
+    let places = addresses
+        .iter()
+        .filter(|address| address.postcode[0] != 0)
+        .map(|address| (address.country, address.postcode))
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    let point = |user_id: u64| {
         addresses
             .iter()
             .find(|address| address.user_id == user_id && address.postcode[0] != 0)
             .and_then(|address| {
-                coords
+                places
                     .iter()
-                    .find(|geo| {
-                        geo.country == address.country
-                            && geo
-                                .postcode
-                                .iter()
-                                .filter(|byte| **byte != 0)
-                                .eq(
-                                    address
-                                        .postcode
-                                        .iter()
-                                        .filter(|byte| **byte != 0 && !byte.is_ascii_whitespace()),
-                                )
-                    })
+                    .position(|place| *place == (address.country, address.postcode))
             })
-            .and_then(|geo| point(geo.lat, geo.long))
-            .map(Some)
+            .map(|position| position as i64 + 1)
             .ok_or_else(|| {
                 tracing::Span::current()
                     .record(
                         "message",
                         tracing::field::display(
-                            format_args!("user {user_id} has no postcode in coords"),
+                            format_args!("user {user_id} has no postcode"),
                         ),
                     );
-                "a user has no postcode in coords"
+                "a user has no postcode"
             })
     };
-    let pinned = |shift: &CareListSlot, nth: usize| {
-        rota_shifts
+    let home = |user_id: u64| point(user_id).map(Some);
+    let pinned = |slot: &CareListSlot, nth: usize| {
+        shifts
             .iter()
-            .filter(|rota_shift| {
-                rota_shift.slot_id == shift.id
-                    && rota_shift.status == CareListShift::STATUS_TRUE
+            .filter(|shift| {
+                shift.slot_id == slot.id && shift.status == CareListShift::STATUS_TRUE
             })
             .nth(nth)
-            .map(|rota_shift| {
-                staff_position(rota_shift.staff_id)
+            .map(|shift| {
+                staff_position(shift.staff_id)
                     .ok_or_else(|| {
                         tracing::Span::current()
                             .record(
                                 "message",
                                 tracing::field::display(
                                     format_args!(
-                                        "shift {} pins staff {} who is not whitelisted", shift.id,
-                                        rota_shift.staff_id
+                                        "a shift of slot {} pins staff {} who is not whitelisted",
+                                        slot.id, shift.staff_id
                                     ),
                                 ),
                             );
@@ -99,7 +83,7 @@ pub async fn solver(
         .filter(|whitelist| whitelist.b_kind == CareListWhitelist::B_KIND_SHIFT)
         .filter_map(|whitelist| Some((
             staff_position(whitelist.staff_id)?,
-            shift_position(whitelist.b_id)?,
+            slot_position(whitelist.b_id)?,
             i64::from(whitelist.b_kind) + 1,
         )))
         .chain(
@@ -121,241 +105,208 @@ pub async fn solver(
             i64::from(holiday.is_on != 0),
         )))
         .collect::<Vec<_>>();
-    let routes = travels
+    let legs = travels
         .iter()
         .map(|travel| {
-            Ok((
-                point(travel.from_lat, travel.from_long)
-                    .ok_or("a travel starts at no postcode in coords")?,
-                point(travel.to_lat, travel.to_long)
-                    .ok_or("a travel ends at no postcode in coords")?,
-            ))
+            let from = point(travel.from_user_id)?;
+            let to = point(travel.to_user_id)?;
+            Ok(
+                [
+                    (TRANSPORT_CAR1, travel.car),
+                    (TRANSPORT_SCOOTER0, travel.car),
+                    (TRANSPORT_BIKE0, travel.bike),
+                    (UserListMeta::TRANSPORT_PUBLIC, travel.walk),
+                    (UserListMeta::TRANSPORT_PUBLIC, travel.transit),
+                ]
+                    .into_iter()
+                    .filter(|(_, mins)| *mins != 0)
+                    .map(move |(transport, mins)| (
+                        from,
+                        to,
+                        i64::from(transport) + 1,
+                        i64::from(mins),
+                    ))
+                    .collect::<Vec<_>>(),
+            )
         })
-        .collect::<Result<Vec<_>, &str>>()?;
+        .collect::<Result<Vec<_>, &str>>()?
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>();
     let lists = std::collections::BTreeMap::from([
         (
-            "shifts_service_user_id",
-            shifts
+            "slots_service_user_id",
+            slots
                 .iter()
-                .map(|shift| {
+                .map(|slot| {
                     service_users
                         .iter()
-                        .position(|service_user| *service_user == shift.user_id)
+                        .position(|service_user| *service_user == slot.user_id)
                         .map(|position| Some(position as i64 + 1))
                         .ok_or_else(|| {
                             tracing::Span::current()
                                 .record(
                                     "message",
                                     tracing::field::display(
-                                        format_args!("shift {} has no service user", shift.id),
+                                        format_args!("slot {} has no service user", slot.id),
                                     ),
                                 );
-                            "a shift has no service user"
+                            "a slot has no service user"
                         })
                 })
                 .collect::<Result<Vec<_>, &str>>()?,
         ),
         (
-            "shifts_availability",
-            shifts.iter().map(|shift| Some(i64::from(shift.availability) + 1)).collect(),
+            "slots_availability",
+            slots.iter().map(|slot| Some(i64::from(slot.availability) + 1)).collect(),
         ),
         (
-            "shifts_earliest_start",
-            shifts
+            "slots_earliest_start",
+            slots
                 .iter()
-                .map(|shift| {
-                    time(shift.earliest_start)
+                .map(|slot| {
+                    time(slot.earliest_start)
                         .map(Some)
                         .ok_or_else(|| {
                             tracing::Span::current()
                                 .record(
                                     "message",
                                     tracing::field::display(
-                                        format_args!("shift {} has no earliest_start", shift.id),
+                                        format_args!("slot {} has no earliest_start", slot.id),
                                     ),
                                 );
-                            "a shift has no earliest_start"
+                            "a slot has no earliest_start"
                         })
                 })
                 .collect::<Result<Vec<_>, &str>>()?,
         ),
         (
-            "shifts_latest_start",
-            shifts
+            "slots_latest_start",
+            slots
                 .iter()
-                .map(|shift| {
-                    time(shift.latest_start)
+                .map(|slot| {
+                    time(slot.latest_start)
                         .map(Some)
                         .ok_or_else(|| {
                             tracing::Span::current()
                                 .record(
                                     "message",
                                     tracing::field::display(
-                                        format_args!("shift {} has no latest_start", shift.id),
+                                        format_args!("slot {} has no latest_start", slot.id),
                                     ),
                                 );
-                            "a shift has no latest_start"
+                            "a slot has no latest_start"
                         })
                 })
                 .collect::<Result<Vec<_>, &str>>()?,
         ),
+        ("slots_ideal_start", slots.iter().map(|slot| time(slot.ideal_start)).collect()),
         (
-            "shifts_ideal_start",
-            shifts.iter().map(|shift| time(shift.ideal_start)).collect(),
+            "slots_permissioned_from",
+            slots.iter().map(|slot| time(slot.permissioned_from)).collect(),
         ),
         (
-            "shifts_permissioned_from",
-            shifts.iter().map(|shift| time(shift.permissioned_from)).collect(),
+            "slots_permissioned_to",
+            slots.iter().map(|slot| time(slot.permissioned_to)).collect(),
         ),
         (
-            "shifts_permissioned_to",
-            shifts.iter().map(|shift| time(shift.permissioned_to)).collect(),
-        ),
-        (
-            "shifts_duration_mins",
-            shifts
+            "slots_duration_mins",
+            slots
                 .iter()
-                .map(|shift| {
-                    time(shift.duration_mins)
+                .map(|slot| {
+                    time(slot.duration_mins)
                         .map(Some)
                         .ok_or_else(|| {
                             tracing::Span::current()
                                 .record(
                                     "message",
                                     tracing::field::display(
-                                        format_args!("shift {} has no duration_mins", shift.id),
+                                        format_args!("slot {} has no duration_mins", slot.id),
                                     ),
                                 );
-                            "a shift has no duration_mins"
+                            "a slot has no duration_mins"
                         })
                 })
                 .collect::<Result<Vec<_>, &str>>()?,
         ),
         (
-            "shifts_max_late_mins",
-            shifts
-                .iter()
-                .map(|shift| {
-                    rule(shift.max_late_mins)
-                        .map(Some)
-                        .ok_or_else(|| {
-                            tracing::Span::current()
-                                .record(
-                                    "message",
-                                    tracing::field::display(
-                                        format_args!("shift {} has no max_late_mins", shift.id),
-                                    ),
-                                );
-                            "a shift has no max_late_mins"
-                        })
-                })
-                .collect::<Result<Vec<_>, &str>>()?,
+            "slots_max_late_mins",
+            slots.iter().map(|slot| Some(i64::from(slot.max_late_mins))).collect(),
         ),
         (
             "shifts_start_time",
-            shifts.iter().map(|shift| time(shift.start_time)).collect(),
-        ),
-        (
-            "shifts_weight",
-            shifts
+            slots
                 .iter()
-                .map(|shift| {
-                    rule(shift.weight)
-                        .map(Some)
-                        .ok_or_else(|| {
-                            tracing::Span::current()
-                                .record(
-                                    "message",
-                                    tracing::field::display(
-                                        format_args!("shift {} has no weight", shift.id),
-                                    ),
-                                );
-                            "a shift has no weight"
+                .map(|slot| {
+                    shifts
+                        .iter()
+                        .find(|shift| {
+                            shift.slot_id == slot.id
+                                && shift.status == CareListShift::STATUS_TRUE
                         })
+                        .map(|shift| i64::from(shift.start_time / 60))
                 })
-                .collect::<Result<Vec<_>, &str>>()?,
-        ),
-        (
-            "shifts_max_early_leave_min",
-            shifts
-                .iter()
-                .map(|shift| {
-                    rule(shift.max_early_leave_min)
-                        .map(Some)
-                        .ok_or_else(|| {
-                            tracing::Span::current()
-                                .record(
-                                    "message",
-                                    tracing::field::display(
-                                        format_args!(
-                                            "shift {} has no max_early_leave_min", shift.id
-                                        ),
-                                    ),
-                                );
-                            "a shift has no max_early_leave_min"
-                        })
-                })
-                .collect::<Result<Vec<_>, &str>>()?,
-        ),
-        (
-            "shifts_staffs_early_leave_count",
-            shifts
-                .iter()
-                .map(|shift| {
-                    rule(shift.staffs_early_leave_count)
-                        .map(Some)
-                        .ok_or_else(|| {
-                            tracing::Span::current()
-                                .record(
-                                    "message",
-                                    tracing::field::display(
-                                        format_args!(
-                                            "shift {} has no staffs_early_leave_count", shift.id
-                                        ),
-                                    ),
-                                );
-                            "a shift has no staffs_early_leave_count"
-                        })
-                })
-                .collect::<Result<Vec<_>, &str>>()?,
-        ),
-        (
-            "shifts_gender",
-            shifts
-                .iter()
-                .map(|shift| rule(shift.gender).map(|gender| gender + 1))
                 .collect(),
         ),
         (
-            "shifts_staff1_id",
-            shifts
+            "slots_weight",
+            slots
                 .iter()
-                .map(|shift| pinned(shift, 0))
-                .collect::<Result<Vec<_>, &str>>()?,
-        ),
-        (
-            "shifts_staff2_id",
-            shifts
-                .iter()
-                .map(|shift| pinned(shift, 1))
-                .collect::<Result<Vec<_>, &str>>()?,
-        ),
-        (
-            "shifts_staffs_required",
-            shifts
-                .iter()
-                .map(|shift| {
-                    rule(shift.staffs_required)
+                .map(|slot| {
+                    rule(slot.weight)
                         .map(Some)
                         .ok_or_else(|| {
                             tracing::Span::current()
                                 .record(
                                     "message",
                                     tracing::field::display(
-                                        format_args!("shift {} has no staffs_required", shift.id),
+                                        format_args!("slot {} has no weight", slot.id),
                                     ),
                                 );
-                            "a shift has no staffs_required"
+                            "a slot has no weight"
+                        })
+                })
+                .collect::<Result<Vec<_>, &str>>()?,
+        ),
+        (
+            "slots_max_early_leave_min",
+            slots.iter().map(|slot| Some(i64::from(slot.max_early_leave_min))).collect(),
+        ),
+        (
+            "slots_staffs_early_leave_count",
+            slots
+                .iter()
+                .map(|slot| Some(i64::from(slot.staffs_early_leave_count)))
+                .collect(),
+        ),
+        (
+            "slots_gender",
+            slots.iter().map(|slot| Some(i64::from(slot.gender) + 1)).collect(),
+        ),
+        (
+            "shifts_staff1_id",
+            slots.iter().map(|slot| pinned(slot, 0)).collect::<Result<Vec<_>, &str>>()?,
+        ),
+        (
+            "shifts_staff2_id",
+            slots.iter().map(|slot| pinned(slot, 1)).collect::<Result<Vec<_>, &str>>()?,
+        ),
+        (
+            "slots_staffs_required",
+            slots
+                .iter()
+                .map(|slot| {
+                    rule(slot.staffs_required)
+                        .map(Some)
+                        .ok_or_else(|| {
+                            tracing::Span::current()
+                                .record(
+                                    "message",
+                                    tracing::field::display(
+                                        format_args!("slot {} has no staffs_required", slot.id),
+                                    ),
+                                );
+                            "a slot has no staffs_required"
                         })
                 })
                 .collect::<Result<Vec<_>, &str>>()?,
@@ -372,8 +323,7 @@ pub async fn solver(
                     personals
                         .iter()
                         .find(|personal| personal.user_id == *staff)
-                        .and_then(|personal| rule(personal.gender))
-                        .map(|gender| gender + 1)
+                        .map(|personal| i64::from(personal.gender) + 1)
                 })
                 .collect(),
         ),
@@ -385,8 +335,7 @@ pub async fn solver(
                     metas
                         .iter()
                         .find(|meta| meta.user_id == *staff)
-                        .and_then(|meta| rule(meta.transport))
-                        .map(|transport| Some(transport + 1))
+                        .map(|meta| Some(i64::from(meta.transport) + 1))
                         .ok_or_else(|| {
                             tracing::Span::current()
                                 .record(
@@ -492,27 +441,17 @@ pub async fn solver(
             away.iter().map(|(_, availability, _)| Some(*availability)).collect(),
         ),
         ("holidays_is_on", away.iter().map(|(_, _, is_on)| Some(*is_on)).collect()),
-        ("travels_from", routes.iter().map(|(from, _)| Some(*from)).collect()),
-        ("travels_to", routes.iter().map(|(_, to)| Some(*to)).collect()),
+        ("travels_from", legs.iter().map(|(from, _, _, _)| Some(*from)).collect()),
+        ("travels_to", legs.iter().map(|(_, to, _, _)| Some(*to)).collect()),
         (
             "travels_transport",
-            travels.iter().map(|travel| Some(i64::from(travel.transport) + 1)).collect(),
+            legs.iter().map(|(_, _, transport, _)| Some(*transport)).collect(),
         ),
         (
             "travels_travel_mins",
-            travels.iter().map(|travel| Some(i64::from(travel.travel_mins))).collect(),
+            legs.iter().map(|(_, _, _, mins)| Some(*mins)).collect(),
         ),
-        (
-            "travels_departure_time",
-            travels
-                .iter()
-                .map(|travel| {
-                    travel
-                        .departure_time()
-                        .map(|time| time.rem_euclid(24 * 60 * 60) / 60)
-                })
-                .collect(),
-        ),
+        ("travels_departure_time", legs.iter().map(|_| None).collect()),
     ]);
     let scalars = std::collections::BTreeMap::from([
         ("weight_min_same_client_gap_mins", weight.weight_min_same_client_gap_mins),
@@ -563,6 +502,7 @@ pub async fn solver(
         })?;
     let solved = tokio::process::Command::new("minizinc")
         .args(["--solver", "cp-sat"])
+        .arg("--intermediate-solutions")
         .arg("--time-limit")
         .arg((i64::from(weight_solver_max_seconds) * 1000).to_string())
         .arg("--parallel")
@@ -641,7 +581,7 @@ pub async fn solver(
     placements
         .iter()
         .map(|(placed, staff, minute)| {
-            let shift = shifts
+            let slot = slots
                 .get(placed - 1)
                 .ok_or_else(|| {
                     tracing::Span::current()
@@ -649,11 +589,11 @@ pub async fn solver(
                             "message",
                             tracing::field::display(
                                 format_args!(
-                                    "minizinc placed shift {placed} which is not in the list"
+                                    "minizinc placed slot {placed} which is not in the list"
                                 ),
                             ),
                         );
-                    "minizinc placed a shift which is not in the list"
+                    "minizinc placed a slot which is not in the list"
                 })?;
             let staff = staffs
                 .get(staff - 1)
@@ -669,44 +609,42 @@ pub async fn solver(
                         );
                     "minizinc placed a staff who is not in the list"
                 })?;
-            let duration_mins = time(shift.duration_mins)
+            let duration_mins = time(slot.duration_mins)
                 .ok_or_else(|| {
                     tracing::Span::current()
                         .record(
                             "message",
                             tracing::field::display(
-                                format_args!("shift {} has no duration_mins", shift.id),
+                                format_args!("slot {} has no duration_mins", slot.id),
                             ),
                         );
-                    "a shift has no duration_mins"
+                    "a slot has no duration_mins"
                 })?;
             Ok(
-                match rota_shifts
+                match shifts
                     .iter()
-                    .find(|rota_shift| {
-                        rota_shift.slot_id == shift.id && rota_shift.staff_id == *staff
-                            && rota_shift.status == CareListShift::STATUS_TRUE
+                    .find(|shift| {
+                        shift.slot_id == slot.id && shift.staff_id == *staff
+                            && shift.status == CareListShift::STATUS_TRUE
                     })
                 {
-                    Some(pinned_rota_shift) => *pinned_rota_shift,
+                    Some(pinned_shift) => *pinned_shift,
                     None => {
-                        let mut rota_shift: CareListShift = unsafe {
-                            std::mem::zeroed()
-                        };
-                        rota_shift.kind = u16::from(KIND_CARE_LIST_SHIFT);
-                        rota_shift.rota_id = rota_id;
-                        rota_shift.staff_id = *staff;
-                        rota_shift.slot_id = shift.id;
-                        rota_shift.start_time = minute * 60;
-                        rota_shift.end_time = (minute
+                        let mut shift: CareListShift = unsafe { std::mem::zeroed() };
+                        shift.kind = u16::from(KIND_CARE_LIST_SHIFT);
+                        shift.rota_id = rota_id;
+                        shift.staff_id = *staff;
+                        shift.slot_id = slot.id;
+                        shift.start_time = minute * 60;
+                        shift.end_time = (minute
                             + u32::try_from(duration_mins)
                                 .map_err(|error| {
                                     tracing::Span::current()
                                         .record("message", tracing::field::display(&error));
-                                    "a shift's duration_mins is out of range"
+                                    "a slot's duration_mins is out of range"
                                 })?) * 60 % (24 * 60 * 60);
-                        rota_shift.status = CareListShift::STATUS_FALSE;
-                        rota_shift
+                        shift.status = CareListShift::STATUS_FALSE;
+                        shift
                     }
                 },
             )

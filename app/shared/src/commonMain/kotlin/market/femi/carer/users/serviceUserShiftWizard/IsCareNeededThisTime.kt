@@ -1,5 +1,6 @@
 package market.femi.carer.users.serviceUserShiftWizard
 
+import market.femi.NAMESPACE_CARE
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,11 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
-import market.femi.CareUserServiceUserAvailabilityRoute
-import market.femi.IsCareNeededThisTimeRoute
-import market.femi.IsSameAsDayBeforeRoute
 import market.femi.State
-import market.femi.WhatSlotTypeRoute
 import market.femi.models.CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE
 import market.femi.models.CareListSlotRef
 import market.femi.models.dayLabel
@@ -58,7 +55,7 @@ fun IsCareNeededThisTime(state: State, id: Long, slot: Int) {
     LaunchedEffect(id, slot) {
         if (state.userListId.size == 0) return@LaunchedEffect
         try {
-            val rows = state.care.listSlot(userId = id, ops = CareService.ListSlot.OPS_USER_ID_EQ)
+            val rows = state.care.listSlot(namespace = NAMESPACE_CARE, userId = id, ops = CareService.ListSlot.OPS_USER_ID_EQ)
             var at = 0
             for (row in 0 until rows.size) {
                 if ((rows.availability(row) and CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot) {
@@ -134,8 +131,8 @@ fun IsCareNeededThisTime(state: State, id: Long, slot: Int) {
                             working = true
                             error = null
                             try {
-                                state.care.patchListSlotAvailability(id = shift.id(index).toLong(), availability = slot.toUByte())
-                                state.nav.navigateTo(WhatSlotTypeRoute(id, slot))
+                                state.care.patchListSlotAvailability(namespace = NAMESPACE_CARE, id = shift.id(index).toLong(), availability = slot.toUByte())
+                                state.nav.openUi("care/users/shift-wizard/what-slot-type", id, "slot = $slot")
                             } catch (e: Exception) {
                                 error = e.toString()
                             } finally {
@@ -154,12 +151,10 @@ fun IsCareNeededThisTime(state: State, id: Long, slot: Int) {
                             working = true
                             error = null
                             try {
-                                state.care.patchListSlotAvailability(id = shift.id(index).toLong(), availability = slot.toUByte() or CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE)
-                                state.nav.navigateTo(
-                                    if (slot % 5 < 4) IsCareNeededThisTimeRoute(id, slot + 1)
-                                    else if (slot / 5 < 6) IsSameAsDayBeforeRoute(id, slot + 1)
-                                    else CareUserServiceUserAvailabilityRoute(id)
-                                )
+                                state.care.patchListSlotAvailability(namespace = NAMESPACE_CARE, id = shift.id(index).toLong(), availability = slot.toUByte() or CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE)
+                                    if (slot % 5 < 4) state.nav.openUi("care/users/shift-wizard/is-care-needed-this-time", id, "slot = ${slot + 1}")
+                                    else if (slot / 5 < 6) state.nav.openUi("care/users/shift-wizard/is-same-as-day-before", id, "slot = ${slot + 1}")
+                                    else state.nav.openUi("care/users/availability", id)
                             } catch (e: Exception) {
                                 error = e.toString()
                             } finally {

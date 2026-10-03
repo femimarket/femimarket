@@ -1,16 +1,21 @@
 package market.femi.services
 
+import io.ktor.client.request.forms.InputProvider
+import io.ktor.client.request.forms.formData
+import io.ktor.client.request.forms.submitFormWithBinaryData
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
+import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
-import market.femi.models.UserListAddressRef
+import io.ktor.utils.io.core.ByteReadPacket
 import market.femi.models.UserListIdRef
 import market.femi.models.UserListMetaRef
 import market.femi.models.UserListOrgLinkRef
@@ -32,18 +37,22 @@ interface UserService {
         const val OPS_NAME_CONTAINS: ULong = 0x38uL
     }
     suspend fun listOrg(
+        namespace: String,
         id: Long = 0,
         name: String = "",
         ops: ULong = 0uL,
     ): UserListOrgRef
     suspend fun createListOrg(
+        namespace: String,
         name: String,
     ): UserListOrgRef
     suspend fun updateListOrg(
+        namespace: String,
         id: Long,
         name: String,
     )
     suspend fun patchListOrgName(
+        namespace: String,
         id: Long,
         name: String,
     )
@@ -61,29 +70,47 @@ interface UserService {
         const val OPS_PASSWORD_EQ: ULong = 0x40uL
         const val OPS_PASSWORD_STARTS_WITH: ULong = 0x180uL
         const val OPS_PASSWORD_CONTAINS: ULong = 0x1C0uL
+        const val OPS_ASSET_ID_EQ: ULong = 0x200uL
+        const val OPS_ASSET_ID_GT: ULong = 0x400uL
+        const val OPS_ASSET_ID_GTE: ULong = 0x600uL
+        const val OPS_ASSET_ID_LT: ULong = 0x800uL
+        const val OPS_ASSET_ID_LTE: ULong = 0xA00uL
     }
     suspend fun listId(
+        namespace: String,
         id: Long = 0,
         userType: UByte = 0u,
         password: String = "",
+        assetId: Long = 0,
         ops: ULong = 0uL,
     ): UserListIdRef
     suspend fun createListId(
+        namespace: String,
         userType: UByte,
         password: String,
+        assetId: Long,
     ): UserListIdRef
     suspend fun updateListId(
+        namespace: String,
         id: Long,
         userType: UByte,
         password: String,
+        assetId: Long,
     )
     suspend fun patchListIdUserType(
+        namespace: String,
         id: Long,
         userType: UByte,
     )
     suspend fun patchListIdPassword(
+        namespace: String,
         id: Long,
         password: String,
+    )
+    suspend fun patchListIdAssetId(
+        namespace: String,
+        id: Long,
+        assetId: Long,
     )
     object ListOrgLink {
         const val OPS_ID_EQ: ULong = 0x1uL
@@ -108,6 +135,7 @@ interface UserService {
         const val OPS_B_KIND_LTE: ULong = 0xA00uL
     }
     suspend fun listOrgLink(
+        namespace: String,
         id: Long = 0,
         orgId: Long = 0,
         bId: Long = 0,
@@ -115,25 +143,30 @@ interface UserService {
         ops: ULong = 0uL,
     ): UserListOrgLinkRef
     suspend fun createListOrgLink(
+        namespace: String,
         orgId: Long,
         bId: Long,
         bKind: UByte,
     ): UserListOrgLinkRef
     suspend fun updateListOrgLink(
+        namespace: String,
         id: Long,
         orgId: Long,
         bId: Long,
         bKind: UByte,
     )
     suspend fun patchListOrgLinkOrgId(
+        namespace: String,
         id: Long,
         orgId: Long,
     )
     suspend fun patchListOrgLinkBId(
+        namespace: String,
         id: Long,
         bId: Long,
     )
     suspend fun patchListOrgLinkBKind(
+        namespace: String,
         id: Long,
         bKind: UByte,
     )
@@ -166,6 +199,7 @@ interface UserService {
         const val OPS_LAST_NAME_CONTAINS: ULong = 0x38000uL
     }
     suspend fun listPersonal(
+        namespace: String,
         id: Long = 0,
         userId: Long = 0,
         dateOfBirth: UShort = 0u,
@@ -175,6 +209,7 @@ interface UserService {
         ops: ULong = 0uL,
     ): UserListPersonalRef
     suspend fun createListPersonal(
+        namespace: String,
         userId: Long,
         dateOfBirth: UShort,
         gender: UByte,
@@ -182,6 +217,7 @@ interface UserService {
         lastName: String,
     ): UserListPersonalRef
     suspend fun updateListPersonal(
+        namespace: String,
         id: Long,
         userId: Long,
         dateOfBirth: UShort,
@@ -190,22 +226,27 @@ interface UserService {
         lastName: String,
     )
     suspend fun patchListPersonalUserId(
+        namespace: String,
         id: Long,
         userId: Long,
     )
     suspend fun patchListPersonalDateOfBirth(
+        namespace: String,
         id: Long,
         dateOfBirth: UShort,
     )
     suspend fun patchListPersonalGender(
+        namespace: String,
         id: Long,
         gender: UByte,
     )
     suspend fun patchListPersonalFirstName(
+        namespace: String,
         id: Long,
         firstName: String,
     )
     suspend fun patchListPersonalLastName(
+        namespace: String,
         id: Long,
         lastName: String,
     )
@@ -255,6 +296,7 @@ interface UserService {
         const val OPS_USERNAME_CONTAINS: ULong = 0x7000000uL
     }
     suspend fun listMeta(
+        namespace: String,
         id: Long = 0,
         userId: Long = 0,
         availability: ULong = 0uL,
@@ -267,6 +309,7 @@ interface UserService {
         ops: ULong = 0uL,
     ): UserListMetaRef
     suspend fun createListMeta(
+        namespace: String,
         userId: Long,
         availability: ULong,
         breakMins: UShort,
@@ -277,6 +320,7 @@ interface UserService {
         username: String,
     ): UserListMetaRef
     suspend fun updateListMeta(
+        namespace: String,
         id: Long,
         userId: Long,
         availability: ULong,
@@ -288,115 +332,53 @@ interface UserService {
         username: String,
     )
     suspend fun patchListMetaUserId(
+        namespace: String,
         id: Long,
         userId: Long,
     )
     suspend fun patchListMetaAvailability(
+        namespace: String,
         id: Long,
         availability: ULong,
     )
     suspend fun patchListMetaBreakMins(
+        namespace: String,
         id: Long,
         breakMins: UShort,
     )
     suspend fun patchListMetaBreakRequiredAfterMins(
+        namespace: String,
         id: Long,
         breakRequiredAfterMins: UShort,
     )
     suspend fun patchListMetaTransport(
+        namespace: String,
         id: Long,
         transport: UByte,
     )
     suspend fun patchListMetaDistinctStaffPerDay(
+        namespace: String,
         id: Long,
         distinctStaffPerDay: UByte,
     )
     suspend fun patchListMetaStaffCallPerDay(
+        namespace: String,
         id: Long,
         staffCallPerDay: UByte,
     )
     suspend fun patchListMetaUsername(
+        namespace: String,
         id: Long,
         username: String,
     )
-    object ListAddress {
-        const val OPS_ID_EQ: ULong = 0x1uL
-        const val OPS_ID_GT: ULong = 0x2uL
-        const val OPS_ID_GTE: ULong = 0x3uL
-        const val OPS_ID_LT: ULong = 0x4uL
-        const val OPS_ID_LTE: ULong = 0x5uL
-        const val OPS_USER_ID_EQ: ULong = 0x8uL
-        const val OPS_USER_ID_GT: ULong = 0x10uL
-        const val OPS_USER_ID_GTE: ULong = 0x18uL
-        const val OPS_USER_ID_LT: ULong = 0x20uL
-        const val OPS_USER_ID_LTE: ULong = 0x28uL
-        const val OPS_ADDRESS1_EQ: ULong = 0x40uL
-        const val OPS_ADDRESS1_STARTS_WITH: ULong = 0x180uL
-        const val OPS_ADDRESS1_CONTAINS: ULong = 0x1C0uL
-        const val OPS_ADDRESS2_EQ: ULong = 0x200uL
-        const val OPS_ADDRESS2_STARTS_WITH: ULong = 0xC00uL
-        const val OPS_ADDRESS2_CONTAINS: ULong = 0xE00uL
-        const val OPS_TOWN_EQ: ULong = 0x1000uL
-        const val OPS_TOWN_STARTS_WITH: ULong = 0x6000uL
-        const val OPS_TOWN_CONTAINS: ULong = 0x7000uL
-        const val OPS_POSTCODE_EQ: ULong = 0x8000uL
-        const val OPS_POSTCODE_STARTS_WITH: ULong = 0x30000uL
-        const val OPS_POSTCODE_CONTAINS: ULong = 0x38000uL
-        const val OPS_COUNTRY_EQ: ULong = 0x40000uL
-        const val OPS_COUNTRY_STARTS_WITH: ULong = 0x180000uL
-        const val OPS_COUNTRY_CONTAINS: ULong = 0x1C0000uL
-    }
-    suspend fun listAddress(
-        id: Long = 0,
-        userId: Long = 0,
-        address1: String = "",
-        address2: String = "",
-        town: String = "",
-        postcode: String = "",
-        country: String = "",
-        ops: ULong = 0uL,
-    ): UserListAddressRef
-    suspend fun createListAddress(
-        userId: Long,
-        address1: String,
-        address2: String,
-        town: String,
-        postcode: String,
-        country: String,
-    ): UserListAddressRef
-    suspend fun updateListAddress(
-        id: Long,
-        userId: Long,
-        address1: String,
-        address2: String,
-        town: String,
-        postcode: String,
-        country: String,
-    )
-    suspend fun patchListAddressUserId(
-        id: Long,
-        userId: Long,
-    )
-    suspend fun patchListAddressAddress1(
-        id: Long,
-        address1: String,
-    )
-    suspend fun patchListAddressAddress2(
-        id: Long,
-        address2: String,
-    )
-    suspend fun patchListAddressTown(
-        id: Long,
-        town: String,
-    )
-    suspend fun patchListAddressPostcode(
-        id: Long,
-        postcode: String,
-    )
-    suspend fun patchListAddressCountry(
-        id: Long,
-        country: String,
-    )
+    suspend fun getName1000(
+        namespace: String,
+        bytes: ByteArray,
+    ): ByteArray
+    suspend fun nameSearch(
+        namespace: String,
+        bytes: ByteArray,
+    ): ByteArray
 }
 
 fun createRealUserService(kv: KvService, http: HttpService): UserService = RealUserService(kv, http)
@@ -405,10 +387,11 @@ class RealUserService(
     private val kv: KvService,
     private val http: HttpService,
     private val log: LogService = createRealLogService("RealUserService"),
-    private val url: String = "${kv.apiUrl}/api/user",
+    private val url: String = kv.apiUrl,
 ) : UserService {
 
     override suspend fun listOrg(
+        namespace: String,
         id: Long,
         name: String,
         ops: ULong,
@@ -417,159 +400,202 @@ class RealUserService(
         filter.writeLongLe(0, id)
         filter.writeText(16, 48, name)
         filter.writeLongLe(8, ops.toLong())
-        val response = http.client.get("$url/list-org") {
+        val response = http.client.get("$url/api/$namespace/user/list-org") {
             header("filter", filter.toHexString())
         }
         if (!response.status.isSuccess()) {
-            log.e { "[listOrg] ${response.status}" }
-            error("[listOrg] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[listOrg] ${response.status}: $reason" }
+            error("[listOrg] ${response.status}: $reason")
         }
         return UserListOrgRef(response.readRawBytes())
     }
 
     override suspend fun createListOrg(
+        namespace: String,
         name: String,
     ): UserListOrgRef {
         val body = ByteArray(64)
         body.writeText(16, 48, name)
-        val response = http.client.post("$url/list-org") {
+        val response = http.client.post("$url/api/$namespace/user/list-org") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[createListOrg] ${response.status}" }
-            error("[createListOrg] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[createListOrg] ${response.status}: $reason" }
+            error("[createListOrg] ${response.status}: $reason")
         }
         return UserListOrgRef(response.readRawBytes())
     }
 
     override suspend fun updateListOrg(
+        namespace: String,
         id: Long,
         name: String,
     ) {
         val body = ByteArray(64)
         body.writeLongLe(0, id)
         body.writeText(16, 48, name)
-        val response = http.client.put("$url/list-org") {
+        val response = http.client.put("$url/api/$namespace/user/list-org") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[updateListOrg] ${response.status}" }
-            error("[updateListOrg] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[updateListOrg] ${response.status}: $reason" }
+            error("[updateListOrg] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListOrgName(
+        namespace: String,
         id: Long,
         name: String,
     ) {
         val body = ByteArray(56)
         body.writeLongLe(0, id)
         body.writeText(8, 48, name)
-        val response = http.client.patch("$url/list-org/name") {
+        val response = http.client.patch("$url/api/$namespace/user/list-org/name") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListOrgName] ${response.status}" }
-            error("[patchListOrgName] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListOrgName] ${response.status}: $reason" }
+            error("[patchListOrgName] ${response.status}: $reason")
         }
     }
 
     override suspend fun listId(
+        namespace: String,
         id: Long,
         userType: UByte,
         password: String,
+        assetId: Long,
         ops: ULong,
     ): UserListIdRef {
         val filter = ByteArray(64)
         filter.writeLongLe(0, id)
         filter[16] = userType.toByte()
         filter.writeText(17, 32, password)
+        filter.writeLongLe(56, assetId)
         filter.writeLongLe(8, ops.toLong())
-        val response = http.client.get("$url/list-id") {
+        val response = http.client.get("$url/api/$namespace/user/list-id") {
             header("filter", filter.toHexString())
         }
         if (!response.status.isSuccess()) {
-            log.e { "[listId] ${response.status}" }
-            error("[listId] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[listId] ${response.status}: $reason" }
+            error("[listId] ${response.status}: $reason")
         }
         return UserListIdRef(response.readRawBytes())
     }
 
     override suspend fun createListId(
+        namespace: String,
         userType: UByte,
         password: String,
+        assetId: Long,
     ): UserListIdRef {
         val body = ByteArray(64)
         body[16] = userType.toByte()
         body.writeText(17, 32, password)
-        val response = http.client.post("$url/list-id") {
+        body.writeLongLe(56, assetId)
+        val response = http.client.post("$url/api/$namespace/user/list-id") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[createListId] ${response.status}" }
-            error("[createListId] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[createListId] ${response.status}: $reason" }
+            error("[createListId] ${response.status}: $reason")
         }
         return UserListIdRef(response.readRawBytes())
     }
 
     override suspend fun updateListId(
+        namespace: String,
         id: Long,
         userType: UByte,
         password: String,
+        assetId: Long,
     ) {
         val body = ByteArray(64)
         body.writeLongLe(0, id)
         body[16] = userType.toByte()
         body.writeText(17, 32, password)
-        val response = http.client.put("$url/list-id") {
+        body.writeLongLe(56, assetId)
+        val response = http.client.put("$url/api/$namespace/user/list-id") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[updateListId] ${response.status}" }
-            error("[updateListId] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[updateListId] ${response.status}: $reason" }
+            error("[updateListId] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListIdUserType(
+        namespace: String,
         id: Long,
         userType: UByte,
     ) {
         val body = ByteArray(9)
         body.writeLongLe(0, id)
         body[8] = userType.toByte()
-        val response = http.client.patch("$url/list-id/user-type") {
+        val response = http.client.patch("$url/api/$namespace/user/list-id/user-type") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListIdUserType] ${response.status}" }
-            error("[patchListIdUserType] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListIdUserType] ${response.status}: $reason" }
+            error("[patchListIdUserType] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListIdPassword(
+        namespace: String,
         id: Long,
         password: String,
     ) {
         val body = ByteArray(40)
         body.writeLongLe(0, id)
         body.writeText(8, 32, password)
-        val response = http.client.patch("$url/list-id/password") {
+        val response = http.client.patch("$url/api/$namespace/user/list-id/password") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListIdPassword] ${response.status}" }
-            error("[patchListIdPassword] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListIdPassword] ${response.status}: $reason" }
+            error("[patchListIdPassword] ${response.status}: $reason")
+        }
+    }
+
+    override suspend fun patchListIdAssetId(
+        namespace: String,
+        id: Long,
+        assetId: Long,
+    ) {
+        val body = ByteArray(16)
+        body.writeLongLe(0, id)
+        body.writeLongLe(8, assetId)
+        val response = http.client.patch("$url/api/$namespace/user/list-id/asset-id") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) {
+            val reason = response.bodyAsText()
+            log.e { "[patchListIdAssetId] ${response.status}: $reason" }
+            error("[patchListIdAssetId] ${response.status}: $reason")
         }
     }
 
     override suspend fun listOrgLink(
+        namespace: String,
         id: Long,
         orgId: Long,
         bId: Long,
@@ -582,17 +608,19 @@ class RealUserService(
         filter.writeLongLe(24, bId)
         filter[32] = bKind.toByte()
         filter.writeLongLe(8, ops.toLong())
-        val response = http.client.get("$url/list-org-link") {
+        val response = http.client.get("$url/api/$namespace/user/list-org-link") {
             header("filter", filter.toHexString())
         }
         if (!response.status.isSuccess()) {
-            log.e { "[listOrgLink] ${response.status}" }
-            error("[listOrgLink] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[listOrgLink] ${response.status}: $reason" }
+            error("[listOrgLink] ${response.status}: $reason")
         }
         return UserListOrgLinkRef(response.readRawBytes())
     }
 
     override suspend fun createListOrgLink(
+        namespace: String,
         orgId: Long,
         bId: Long,
         bKind: UByte,
@@ -601,18 +629,20 @@ class RealUserService(
         body.writeLongLe(16, orgId)
         body.writeLongLe(24, bId)
         body[32] = bKind.toByte()
-        val response = http.client.post("$url/list-org-link") {
+        val response = http.client.post("$url/api/$namespace/user/list-org-link") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[createListOrgLink] ${response.status}" }
-            error("[createListOrgLink] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[createListOrgLink] ${response.status}: $reason" }
+            error("[createListOrgLink] ${response.status}: $reason")
         }
         return UserListOrgLinkRef(response.readRawBytes())
     }
 
     override suspend fun updateListOrgLink(
+        namespace: String,
         id: Long,
         orgId: Long,
         bId: Long,
@@ -623,68 +653,76 @@ class RealUserService(
         body.writeLongLe(16, orgId)
         body.writeLongLe(24, bId)
         body[32] = bKind.toByte()
-        val response = http.client.put("$url/list-org-link") {
+        val response = http.client.put("$url/api/$namespace/user/list-org-link") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[updateListOrgLink] ${response.status}" }
-            error("[updateListOrgLink] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[updateListOrgLink] ${response.status}: $reason" }
+            error("[updateListOrgLink] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListOrgLinkOrgId(
+        namespace: String,
         id: Long,
         orgId: Long,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, orgId)
-        val response = http.client.patch("$url/list-org-link/org-id") {
+        val response = http.client.patch("$url/api/$namespace/user/list-org-link/org-id") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListOrgLinkOrgId] ${response.status}" }
-            error("[patchListOrgLinkOrgId] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListOrgLinkOrgId] ${response.status}: $reason" }
+            error("[patchListOrgLinkOrgId] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListOrgLinkBId(
+        namespace: String,
         id: Long,
         bId: Long,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, bId)
-        val response = http.client.patch("$url/list-org-link/b-id") {
+        val response = http.client.patch("$url/api/$namespace/user/list-org-link/b-id") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListOrgLinkBId] ${response.status}" }
-            error("[patchListOrgLinkBId] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListOrgLinkBId] ${response.status}: $reason" }
+            error("[patchListOrgLinkBId] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListOrgLinkBKind(
+        namespace: String,
         id: Long,
         bKind: UByte,
     ) {
         val body = ByteArray(9)
         body.writeLongLe(0, id)
         body[8] = bKind.toByte()
-        val response = http.client.patch("$url/list-org-link/b-kind") {
+        val response = http.client.patch("$url/api/$namespace/user/list-org-link/b-kind") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListOrgLinkBKind] ${response.status}" }
-            error("[patchListOrgLinkBKind] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListOrgLinkBKind] ${response.status}: $reason" }
+            error("[patchListOrgLinkBKind] ${response.status}: $reason")
         }
     }
 
     override suspend fun listPersonal(
+        namespace: String,
         id: Long,
         userId: Long,
         dateOfBirth: UShort,
@@ -701,17 +739,19 @@ class RealUserService(
         filter.writeText(27, 12, firstName)
         filter.writeText(39, 12, lastName)
         filter.writeLongLe(8, ops.toLong())
-        val response = http.client.get("$url/list-personal") {
+        val response = http.client.get("$url/api/$namespace/user/list-personal") {
             header("filter", filter.toHexString())
         }
         if (!response.status.isSuccess()) {
-            log.e { "[listPersonal] ${response.status}" }
-            error("[listPersonal] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[listPersonal] ${response.status}: $reason" }
+            error("[listPersonal] ${response.status}: $reason")
         }
         return UserListPersonalRef(response.readRawBytes())
     }
 
     override suspend fun createListPersonal(
+        namespace: String,
         userId: Long,
         dateOfBirth: UShort,
         gender: UByte,
@@ -724,18 +764,20 @@ class RealUserService(
         body[26] = gender.toByte()
         body.writeText(27, 12, firstName)
         body.writeText(39, 12, lastName)
-        val response = http.client.post("$url/list-personal") {
+        val response = http.client.post("$url/api/$namespace/user/list-personal") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[createListPersonal] ${response.status}" }
-            error("[createListPersonal] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[createListPersonal] ${response.status}: $reason" }
+            error("[createListPersonal] ${response.status}: $reason")
         }
         return UserListPersonalRef(response.readRawBytes())
     }
 
     override suspend fun updateListPersonal(
+        namespace: String,
         id: Long,
         userId: Long,
         dateOfBirth: UShort,
@@ -750,102 +792,114 @@ class RealUserService(
         body[26] = gender.toByte()
         body.writeText(27, 12, firstName)
         body.writeText(39, 12, lastName)
-        val response = http.client.put("$url/list-personal") {
+        val response = http.client.put("$url/api/$namespace/user/list-personal") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[updateListPersonal] ${response.status}" }
-            error("[updateListPersonal] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[updateListPersonal] ${response.status}: $reason" }
+            error("[updateListPersonal] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListPersonalUserId(
+        namespace: String,
         id: Long,
         userId: Long,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, userId)
-        val response = http.client.patch("$url/list-personal/user-id") {
+        val response = http.client.patch("$url/api/$namespace/user/list-personal/user-id") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListPersonalUserId] ${response.status}" }
-            error("[patchListPersonalUserId] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListPersonalUserId] ${response.status}: $reason" }
+            error("[patchListPersonalUserId] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListPersonalDateOfBirth(
+        namespace: String,
         id: Long,
         dateOfBirth: UShort,
     ) {
         val body = ByteArray(10)
         body.writeLongLe(0, id)
         body.writeShortLe(8, dateOfBirth.toShort())
-        val response = http.client.patch("$url/list-personal/date-of-birth") {
+        val response = http.client.patch("$url/api/$namespace/user/list-personal/date-of-birth") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListPersonalDateOfBirth] ${response.status}" }
-            error("[patchListPersonalDateOfBirth] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListPersonalDateOfBirth] ${response.status}: $reason" }
+            error("[patchListPersonalDateOfBirth] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListPersonalGender(
+        namespace: String,
         id: Long,
         gender: UByte,
     ) {
         val body = ByteArray(9)
         body.writeLongLe(0, id)
         body[8] = gender.toByte()
-        val response = http.client.patch("$url/list-personal/gender") {
+        val response = http.client.patch("$url/api/$namespace/user/list-personal/gender") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListPersonalGender] ${response.status}" }
-            error("[patchListPersonalGender] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListPersonalGender] ${response.status}: $reason" }
+            error("[patchListPersonalGender] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListPersonalFirstName(
+        namespace: String,
         id: Long,
         firstName: String,
     ) {
         val body = ByteArray(20)
         body.writeLongLe(0, id)
         body.writeText(8, 12, firstName)
-        val response = http.client.patch("$url/list-personal/first-name") {
+        val response = http.client.patch("$url/api/$namespace/user/list-personal/first-name") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListPersonalFirstName] ${response.status}" }
-            error("[patchListPersonalFirstName] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListPersonalFirstName] ${response.status}: $reason" }
+            error("[patchListPersonalFirstName] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListPersonalLastName(
+        namespace: String,
         id: Long,
         lastName: String,
     ) {
         val body = ByteArray(20)
         body.writeLongLe(0, id)
         body.writeText(8, 12, lastName)
-        val response = http.client.patch("$url/list-personal/last-name") {
+        val response = http.client.patch("$url/api/$namespace/user/list-personal/last-name") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListPersonalLastName] ${response.status}" }
-            error("[patchListPersonalLastName] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListPersonalLastName] ${response.status}: $reason" }
+            error("[patchListPersonalLastName] ${response.status}: $reason")
         }
     }
 
     override suspend fun listMeta(
+        namespace: String,
         id: Long,
         userId: Long,
         availability: ULong,
@@ -868,17 +922,19 @@ class RealUserService(
         filter[38] = staffCallPerDay.toByte()
         filter.writeText(39, 12, username)
         filter.writeLongLe(8, ops.toLong())
-        val response = http.client.get("$url/list-meta") {
+        val response = http.client.get("$url/api/$namespace/user/list-meta") {
             header("filter", filter.toHexString())
         }
         if (!response.status.isSuccess()) {
-            log.e { "[listMeta] ${response.status}" }
-            error("[listMeta] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[listMeta] ${response.status}: $reason" }
+            error("[listMeta] ${response.status}: $reason")
         }
         return UserListMetaRef(response.readRawBytes())
     }
 
     override suspend fun createListMeta(
+        namespace: String,
         userId: Long,
         availability: ULong,
         breakMins: UShort,
@@ -897,18 +953,20 @@ class RealUserService(
         body[37] = distinctStaffPerDay.toByte()
         body[38] = staffCallPerDay.toByte()
         body.writeText(39, 12, username)
-        val response = http.client.post("$url/list-meta") {
+        val response = http.client.post("$url/api/$namespace/user/list-meta") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[createListMeta] ${response.status}" }
-            error("[createListMeta] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[createListMeta] ${response.status}: $reason" }
+            error("[createListMeta] ${response.status}: $reason")
         }
         return UserListMetaRef(response.readRawBytes())
     }
 
     override suspend fun updateListMeta(
+        namespace: String,
         id: Long,
         userId: Long,
         availability: ULong,
@@ -929,333 +987,222 @@ class RealUserService(
         body[37] = distinctStaffPerDay.toByte()
         body[38] = staffCallPerDay.toByte()
         body.writeText(39, 12, username)
-        val response = http.client.put("$url/list-meta") {
+        val response = http.client.put("$url/api/$namespace/user/list-meta") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[updateListMeta] ${response.status}" }
-            error("[updateListMeta] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[updateListMeta] ${response.status}: $reason" }
+            error("[updateListMeta] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListMetaUserId(
+        namespace: String,
         id: Long,
         userId: Long,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, userId)
-        val response = http.client.patch("$url/list-meta/user-id") {
+        val response = http.client.patch("$url/api/$namespace/user/list-meta/user-id") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListMetaUserId] ${response.status}" }
-            error("[patchListMetaUserId] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListMetaUserId] ${response.status}: $reason" }
+            error("[patchListMetaUserId] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListMetaAvailability(
+        namespace: String,
         id: Long,
         availability: ULong,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, availability.toLong())
-        val response = http.client.patch("$url/list-meta/availability") {
+        val response = http.client.patch("$url/api/$namespace/user/list-meta/availability") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListMetaAvailability] ${response.status}" }
-            error("[patchListMetaAvailability] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListMetaAvailability] ${response.status}: $reason" }
+            error("[patchListMetaAvailability] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListMetaBreakMins(
+        namespace: String,
         id: Long,
         breakMins: UShort,
     ) {
         val body = ByteArray(10)
         body.writeLongLe(0, id)
         body.writeShortLe(8, breakMins.toShort())
-        val response = http.client.patch("$url/list-meta/break-mins") {
+        val response = http.client.patch("$url/api/$namespace/user/list-meta/break-mins") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListMetaBreakMins] ${response.status}" }
-            error("[patchListMetaBreakMins] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListMetaBreakMins] ${response.status}: $reason" }
+            error("[patchListMetaBreakMins] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListMetaBreakRequiredAfterMins(
+        namespace: String,
         id: Long,
         breakRequiredAfterMins: UShort,
     ) {
         val body = ByteArray(10)
         body.writeLongLe(0, id)
         body.writeShortLe(8, breakRequiredAfterMins.toShort())
-        val response = http.client.patch("$url/list-meta/break-required-after-mins") {
+        val response = http.client.patch("$url/api/$namespace/user/list-meta/break-required-after-mins") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListMetaBreakRequiredAfterMins] ${response.status}" }
-            error("[patchListMetaBreakRequiredAfterMins] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListMetaBreakRequiredAfterMins] ${response.status}: $reason" }
+            error("[patchListMetaBreakRequiredAfterMins] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListMetaTransport(
+        namespace: String,
         id: Long,
         transport: UByte,
     ) {
         val body = ByteArray(9)
         body.writeLongLe(0, id)
         body[8] = transport.toByte()
-        val response = http.client.patch("$url/list-meta/transport") {
+        val response = http.client.patch("$url/api/$namespace/user/list-meta/transport") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListMetaTransport] ${response.status}" }
-            error("[patchListMetaTransport] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListMetaTransport] ${response.status}: $reason" }
+            error("[patchListMetaTransport] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListMetaDistinctStaffPerDay(
+        namespace: String,
         id: Long,
         distinctStaffPerDay: UByte,
     ) {
         val body = ByteArray(9)
         body.writeLongLe(0, id)
         body[8] = distinctStaffPerDay.toByte()
-        val response = http.client.patch("$url/list-meta/distinct-staff-per-day") {
+        val response = http.client.patch("$url/api/$namespace/user/list-meta/distinct-staff-per-day") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListMetaDistinctStaffPerDay] ${response.status}" }
-            error("[patchListMetaDistinctStaffPerDay] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListMetaDistinctStaffPerDay] ${response.status}: $reason" }
+            error("[patchListMetaDistinctStaffPerDay] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListMetaStaffCallPerDay(
+        namespace: String,
         id: Long,
         staffCallPerDay: UByte,
     ) {
         val body = ByteArray(9)
         body.writeLongLe(0, id)
         body[8] = staffCallPerDay.toByte()
-        val response = http.client.patch("$url/list-meta/staff-call-per-day") {
+        val response = http.client.patch("$url/api/$namespace/user/list-meta/staff-call-per-day") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListMetaStaffCallPerDay] ${response.status}" }
-            error("[patchListMetaStaffCallPerDay] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListMetaStaffCallPerDay] ${response.status}: $reason" }
+            error("[patchListMetaStaffCallPerDay] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListMetaUsername(
+        namespace: String,
         id: Long,
         username: String,
     ) {
         val body = ByteArray(20)
         body.writeLongLe(0, id)
         body.writeText(8, 12, username)
-        val response = http.client.patch("$url/list-meta/username") {
+        val response = http.client.patch("$url/api/$namespace/user/list-meta/username") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListMetaUsername] ${response.status}" }
-            error("[patchListMetaUsername] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListMetaUsername] ${response.status}: $reason" }
+            error("[patchListMetaUsername] ${response.status}: $reason")
         }
     }
 
-    override suspend fun listAddress(
-        id: Long,
-        userId: Long,
-        address1: String,
-        address2: String,
-        town: String,
-        postcode: String,
-        country: String,
-        ops: ULong,
-    ): UserListAddressRef {
-        val filter = ByteArray(64)
-        filter.writeLongLe(0, id)
-        filter.writeLongLe(16, userId)
-        filter.writeText(24, 12, address1)
-        filter.writeText(36, 10, address2)
-        filter.writeText(46, 8, town)
-        filter.writeText(54, 8, postcode)
-        filter.writeText(62, 2, country)
-        filter.writeLongLe(8, ops.toLong())
-        val response = http.client.get("$url/list-address") {
-            header("filter", filter.toHexString())
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[listAddress] ${response.status}" }
-            error("[listAddress] ${response.status}")
-        }
-        return UserListAddressRef(response.readRawBytes())
-    }
-
-    override suspend fun createListAddress(
-        userId: Long,
-        address1: String,
-        address2: String,
-        town: String,
-        postcode: String,
-        country: String,
-    ): UserListAddressRef {
+    override suspend fun getName1000(
+        namespace: String,
+        bytes: ByteArray,
+    ): ByteArray {
         val body = ByteArray(64)
-        body.writeLongLe(16, userId)
-        body.writeText(24, 12, address1)
-        body.writeText(36, 10, address2)
-        body.writeText(46, 8, town)
-        body.writeText(54, 8, postcode)
-        body.writeText(62, 2, country)
-        val response = http.client.post("$url/list-address") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(body)
+        val response = http.client.submitFormWithBinaryData(
+            url = "$url/api/$namespace/user/get-name1000",
+            formData = formData {
+                append(
+                    "dto",
+                    InputProvider(body.size.toLong()) { ByteReadPacket(body) },
+                )
+                append(
+                    "file",
+                    InputProvider(bytes.size.toLong()) { ByteReadPacket(bytes) },
+                )
+            },
+        ) {
+            method = HttpMethod.Post
         }
         if (!response.status.isSuccess()) {
-            log.e { "[createListAddress] ${response.status}" }
-            error("[createListAddress] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[getName1000] ${response.status}: $reason" }
+            error("[getName1000] ${response.status}: $reason")
         }
-        return UserListAddressRef(response.readRawBytes())
+        return response.readRawBytes()
     }
 
-    override suspend fun updateListAddress(
-        id: Long,
-        userId: Long,
-        address1: String,
-        address2: String,
-        town: String,
-        postcode: String,
-        country: String,
-    ) {
+    override suspend fun nameSearch(
+        namespace: String,
+        bytes: ByteArray,
+    ): ByteArray {
         val body = ByteArray(64)
-        body.writeLongLe(0, id)
-        body.writeLongLe(16, userId)
-        body.writeText(24, 12, address1)
-        body.writeText(36, 10, address2)
-        body.writeText(46, 8, town)
-        body.writeText(54, 8, postcode)
-        body.writeText(62, 2, country)
-        val response = http.client.put("$url/list-address") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(body)
+        val response = http.client.submitFormWithBinaryData(
+            url = "$url/api/$namespace/user/name-search",
+            formData = formData {
+                append(
+                    "dto",
+                    InputProvider(body.size.toLong()) { ByteReadPacket(body) },
+                )
+                append(
+                    "file",
+                    InputProvider(bytes.size.toLong()) { ByteReadPacket(bytes) },
+                )
+            },
+        ) {
+            method = HttpMethod.Post
         }
         if (!response.status.isSuccess()) {
-            log.e { "[updateListAddress] ${response.status}" }
-            error("[updateListAddress] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[nameSearch] ${response.status}: $reason" }
+            error("[nameSearch] ${response.status}: $reason")
         }
-    }
-
-    override suspend fun patchListAddressUserId(
-        id: Long,
-        userId: Long,
-    ) {
-        val body = ByteArray(16)
-        body.writeLongLe(0, id)
-        body.writeLongLe(8, userId)
-        val response = http.client.patch("$url/list-address/user-id") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(body)
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[patchListAddressUserId] ${response.status}" }
-            error("[patchListAddressUserId] ${response.status}")
-        }
-    }
-
-    override suspend fun patchListAddressAddress1(
-        id: Long,
-        address1: String,
-    ) {
-        val body = ByteArray(20)
-        body.writeLongLe(0, id)
-        body.writeText(8, 12, address1)
-        val response = http.client.patch("$url/list-address/address1") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(body)
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[patchListAddressAddress1] ${response.status}" }
-            error("[patchListAddressAddress1] ${response.status}")
-        }
-    }
-
-    override suspend fun patchListAddressAddress2(
-        id: Long,
-        address2: String,
-    ) {
-        val body = ByteArray(18)
-        body.writeLongLe(0, id)
-        body.writeText(8, 10, address2)
-        val response = http.client.patch("$url/list-address/address2") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(body)
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[patchListAddressAddress2] ${response.status}" }
-            error("[patchListAddressAddress2] ${response.status}")
-        }
-    }
-
-    override suspend fun patchListAddressTown(
-        id: Long,
-        town: String,
-    ) {
-        val body = ByteArray(16)
-        body.writeLongLe(0, id)
-        body.writeText(8, 8, town)
-        val response = http.client.patch("$url/list-address/town") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(body)
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[patchListAddressTown] ${response.status}" }
-            error("[patchListAddressTown] ${response.status}")
-        }
-    }
-
-    override suspend fun patchListAddressPostcode(
-        id: Long,
-        postcode: String,
-    ) {
-        val body = ByteArray(16)
-        body.writeLongLe(0, id)
-        body.writeText(8, 8, postcode)
-        val response = http.client.patch("$url/list-address/postcode") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(body)
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[patchListAddressPostcode] ${response.status}" }
-            error("[patchListAddressPostcode] ${response.status}")
-        }
-    }
-
-    override suspend fun patchListAddressCountry(
-        id: Long,
-        country: String,
-    ) {
-        val body = ByteArray(10)
-        body.writeLongLe(0, id)
-        body.writeText(8, 2, country)
-        val response = http.client.patch("$url/list-address/country") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(body)
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[patchListAddressCountry] ${response.status}" }
-            error("[patchListAddressCountry] ${response.status}")
-        }
+        return response.readRawBytes()
     }
 }

@@ -6,6 +6,7 @@ import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
@@ -27,18 +28,22 @@ interface LocaleService {
         const val OPS_CODE2_CONTAINS: ULong = 0x38uL
     }
     suspend fun listLang(
+        namespace: String,
         id: Long = 0,
         code2: String = "",
         ops: ULong = 0uL,
     ): LocaleListLangRef
     suspend fun createListLang(
+        namespace: String,
         code2: String,
     ): LocaleListLangRef
     suspend fun updateListLang(
+        namespace: String,
         id: Long,
         code2: String,
     )
     suspend fun patchListLangCode2(
+        namespace: String,
         id: Long,
         code2: String,
     )
@@ -58,25 +63,30 @@ interface LocaleService {
         const val OPS_TEXT_CONTAINS: ULong = 0x1C0uL
     }
     suspend fun listWord(
+        namespace: String,
         id: Long = 0,
         langId: Long = 0,
         text: String = "",
         ops: ULong = 0uL,
     ): LocaleListWordRef
     suspend fun createListWord(
+        namespace: String,
         langId: Long,
         text: String,
     ): LocaleListWordRef
     suspend fun updateListWord(
+        namespace: String,
         id: Long,
         langId: Long,
         text: String,
     )
     suspend fun patchListWordLangId(
+        namespace: String,
         id: Long,
         langId: Long,
     )
     suspend fun patchListWordText(
+        namespace: String,
         id: Long,
         text: String,
     )
@@ -88,10 +98,11 @@ class RealLocaleService(
     private val kv: KvService,
     private val http: HttpService,
     private val log: LogService = createRealLogService("RealLocaleService"),
-    private val url: String = "${kv.apiUrl}/api/locale",
+    private val url: String = kv.apiUrl,
 ) : LocaleService {
 
     override suspend fun listLang(
+        namespace: String,
         id: Long,
         code2: String,
         ops: ULong,
@@ -100,67 +111,75 @@ class RealLocaleService(
         filter.writeLongLe(0, id)
         filter.writeText(16, 2, code2)
         filter.writeLongLe(8, ops.toLong())
-        val response = http.client.get("$url/list-lang") {
+        val response = http.client.get("$url/api/$namespace/locale/list-lang") {
             header("filter", filter.toHexString())
         }
         if (!response.status.isSuccess()) {
-            log.e { "[listLang] ${response.status}" }
-            error("[listLang] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[listLang] ${response.status}: $reason" }
+            error("[listLang] ${response.status}: $reason")
         }
         return LocaleListLangRef(response.readRawBytes())
     }
 
     override suspend fun createListLang(
+        namespace: String,
         code2: String,
     ): LocaleListLangRef {
         val body = ByteArray(64)
         body.writeText(16, 2, code2)
-        val response = http.client.post("$url/list-lang") {
+        val response = http.client.post("$url/api/$namespace/locale/list-lang") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[createListLang] ${response.status}" }
-            error("[createListLang] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[createListLang] ${response.status}: $reason" }
+            error("[createListLang] ${response.status}: $reason")
         }
         return LocaleListLangRef(response.readRawBytes())
     }
 
     override suspend fun updateListLang(
+        namespace: String,
         id: Long,
         code2: String,
     ) {
         val body = ByteArray(64)
         body.writeLongLe(0, id)
         body.writeText(16, 2, code2)
-        val response = http.client.put("$url/list-lang") {
+        val response = http.client.put("$url/api/$namespace/locale/list-lang") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[updateListLang] ${response.status}" }
-            error("[updateListLang] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[updateListLang] ${response.status}: $reason" }
+            error("[updateListLang] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListLangCode2(
+        namespace: String,
         id: Long,
         code2: String,
     ) {
         val body = ByteArray(10)
         body.writeLongLe(0, id)
         body.writeText(8, 2, code2)
-        val response = http.client.patch("$url/list-lang/code2") {
+        val response = http.client.patch("$url/api/$namespace/locale/list-lang/code2") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListLangCode2] ${response.status}" }
-            error("[patchListLangCode2] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListLangCode2] ${response.status}: $reason" }
+            error("[patchListLangCode2] ${response.status}: $reason")
         }
     }
 
     override suspend fun listWord(
+        namespace: String,
         id: Long,
         langId: Long,
         text: String,
@@ -171,35 +190,39 @@ class RealLocaleService(
         filter.writeLongLe(16, langId)
         filter.writeText(24, 40, text)
         filter.writeLongLe(8, ops.toLong())
-        val response = http.client.get("$url/list-word") {
+        val response = http.client.get("$url/api/$namespace/locale/list-word") {
             header("filter", filter.toHexString())
         }
         if (!response.status.isSuccess()) {
-            log.e { "[listWord] ${response.status}" }
-            error("[listWord] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[listWord] ${response.status}: $reason" }
+            error("[listWord] ${response.status}: $reason")
         }
         return LocaleListWordRef(response.readRawBytes())
     }
 
     override suspend fun createListWord(
+        namespace: String,
         langId: Long,
         text: String,
     ): LocaleListWordRef {
         val body = ByteArray(64)
         body.writeLongLe(16, langId)
         body.writeText(24, 40, text)
-        val response = http.client.post("$url/list-word") {
+        val response = http.client.post("$url/api/$namespace/locale/list-word") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[createListWord] ${response.status}" }
-            error("[createListWord] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[createListWord] ${response.status}: $reason" }
+            error("[createListWord] ${response.status}: $reason")
         }
         return LocaleListWordRef(response.readRawBytes())
     }
 
     override suspend fun updateListWord(
+        namespace: String,
         id: Long,
         langId: Long,
         text: String,
@@ -208,47 +231,52 @@ class RealLocaleService(
         body.writeLongLe(0, id)
         body.writeLongLe(16, langId)
         body.writeText(24, 40, text)
-        val response = http.client.put("$url/list-word") {
+        val response = http.client.put("$url/api/$namespace/locale/list-word") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[updateListWord] ${response.status}" }
-            error("[updateListWord] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[updateListWord] ${response.status}: $reason" }
+            error("[updateListWord] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListWordLangId(
+        namespace: String,
         id: Long,
         langId: Long,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, langId)
-        val response = http.client.patch("$url/list-word/lang-id") {
+        val response = http.client.patch("$url/api/$namespace/locale/list-word/lang-id") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListWordLangId] ${response.status}" }
-            error("[patchListWordLangId] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListWordLangId] ${response.status}: $reason" }
+            error("[patchListWordLangId] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListWordText(
+        namespace: String,
         id: Long,
         text: String,
     ) {
         val body = ByteArray(48)
         body.writeLongLe(0, id)
         body.writeText(8, 40, text)
-        val response = http.client.patch("$url/list-word/text") {
+        val response = http.client.patch("$url/api/$namespace/locale/list-word/text") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListWordText] ${response.status}" }
-            error("[patchListWordText] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListWordText] ${response.status}: $reason" }
+            error("[patchListWordText] ${response.status}: $reason")
         }
     }
 }

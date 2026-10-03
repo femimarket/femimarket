@@ -6,39 +6,60 @@ pub async fn command(
     lat: &str,
     long: &str,
     country: [u8; 2],
-) -> Result<(), Box<dyn std::error::Error>> {
+) -> Result<(), &'static str> {
     let mut written = 0;
     let mut skipped = 0;
     for file in files {
-        let mut reader = csv::Reader::from_path(file)?;
-        let headers = reader.headers()?.clone();
-        let postcode_index = headers
-            .iter()
-            .position(|header| header == postcode)
-            .ok_or(format!("{}: no field {postcode}", file.display()))?;
-        let lat_index = headers
-            .iter()
-            .position(|header| header == lat)
-            .ok_or(format!("{}: no field {lat}", file.display()))?;
-        let long_index = headers
-            .iter()
-            .position(|header| header == long)
-            .ok_or(format!("{}: no field {long}", file.display()))?;
+        let mut reader = csv::Reader::from_path(file)
+            .map_err(|error| {
+                tracing::error!(path = % file.display(), % error, "postcode file");
+                "a postcode file could not be opened"
+            })?;
+        let headers = reader
+            .headers()
+            .map_err(|error| {
+                tracing::error!(path = % file.display(), % error, "postcode file");
+                "a postcode file has no header line"
+            })?;
+        let column = |name: &str| {
+            headers
+                .iter()
+                .position(|header| header == name)
+                .ok_or_else(|| {
+                    tracing::error!(
+                        path = % file.display(), field = name, "postcode file"
+                    );
+                    "a postcode file has no such field"
+                })
+        };
+        let (postcode_index, lat_index, long_index) = (
+            column(postcode)?,
+            column(lat)?,
+            column(long)?,
+        );
         for record in reader.records() {
-            let record = record?;
+            let record = record
+                .map_err(|error| {
+                    tracing::error!(path = % file.display(), % error, "postcode file");
+                    "a postcode file row could not be read"
+                })?;
             let latitude: f64 = record[lat_index]
                 .parse()
                 .map_err(|error| {
-                    format!(
-                        "{}: {lat} {:?}: {error}", file.display(), & record[lat_index]
-                    )
+                    tracing::error!(
+                        path = % file.display(), field = lat, value = &
+                        record[lat_index], % error, "postcode file"
+                    );
+                    "a latitude is not a number"
                 })?;
             let longitude: f64 = record[long_index]
                 .parse()
                 .map_err(|error| {
-                    format!(
-                        "{}: {long} {:?}: {error}", file.display(), & record[long_index]
-                    )
+                    tracing::error!(
+                        path = % file.display(), field = long, value = &
+                        record[long_index], % error, "postcode file"
+                    );
+                    "a longitude is not a number"
                 })?;
             if !(-90.0..=90.0).contains(&latitude)
                 || !(-180.0..=180.0).contains(&longitude)
@@ -53,11 +74,13 @@ pub async fn command(
             let mut postcode_bytes = [0u8; 10];
             postcode_bytes
                 .get_mut(..key.len())
-                .ok_or(
-                    format!(
-                        "{}: {postcode} {key:?} is longer than 10 bytes", file.display()
-                    ),
-                )?
+                .ok_or_else(|| {
+                    tracing::error!(
+                        path = % file.display(), field = postcode, value = % key,
+                        "postcode file"
+                    );
+                    "a postcode is longer than 10 bytes"
+                })?
                 .copy_from_slice(key.as_bytes());
             let next_id = db_service.next_id().await;
             let mut geo: GeoListGeo = unsafe { std::mem::zeroed() };
@@ -75,7 +98,10 @@ pub async fn command(
                     )
                 })
                 .await
-                .map_err(|error| format!("{}: {error:?}", file.display()))?;
+                .map_err(|error| {
+                    tracing::error!(path = % file.display(), error, "postcode file");
+                    "a postcode could not be written"
+                })?;
             next_id.commit();
             written += 1;
         }

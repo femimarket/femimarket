@@ -1,23 +1,23 @@
 enum Transport = {Public, Car1, Scooter0, Bike0};
-enum BKind = {Shift, Staff};
+enum BKind = {Slot, Staff};
 
-array[int] of int: shifts_service_user_id;
-array[int] of int: shifts_availability;
-array[int] of int: shifts_earliest_start;
-array[int] of int: shifts_latest_start;
-array[int] of opt int: shifts_ideal_start;
-array[int] of opt int: shifts_permissioned_from;
-array[int] of opt int: shifts_permissioned_to;
-array[int] of int: shifts_duration_mins;
-array[int] of int: shifts_max_late_mins;
+array[int] of int: slots_service_user_id;
+array[int] of int: slots_availability;
+array[int] of int: slots_earliest_start;
+array[int] of int: slots_latest_start;
+array[int] of opt int: slots_ideal_start;
+array[int] of opt int: slots_permissioned_from;
+array[int] of opt int: slots_permissioned_to;
+array[int] of int: slots_duration_mins;
+array[int] of int: slots_max_late_mins;
 array[int] of opt int: shifts_start_time;
-array[int] of int: shifts_weight;
-array[int] of int: shifts_max_early_leave_min;
-array[int] of int: shifts_staffs_early_leave_count;
-array[int] of opt int: shifts_gender;
+array[int] of int: slots_weight;
+array[int] of int: slots_max_early_leave_min;
+array[int] of int: slots_staffs_early_leave_count;
+array[int] of opt int: slots_gender;
 array[int] of opt int: shifts_staff1_id;
 array[int] of opt int: shifts_staff2_id;
-array[int] of int: shifts_staffs_required;
+array[int] of int: slots_staffs_required;
 
 array[int] of int: staffs_postcode;
 array[int] of opt int: staffs_gender;
@@ -53,7 +53,7 @@ int: weight_penalty_per_minute_travel;
 int: weight_penalty_per_taxi_journey;
 int: weight_penalty_uncovered_visit;
 
-set of int: SHIFT = index_set(shifts_service_user_id);
+set of int: SLOT = index_set(slots_service_user_id);
 set of int: STAFF = index_set(staffs_postcode);
 set of int: SERVICE_USER = index_set(service_users_postcode);
 set of int: TRAVEL = index_set(travels_from);
@@ -69,41 +69,41 @@ array[POSTCODE, POSTCODE, Transport] of opt int: direct_mins = array3d(POSTCODE,
 array[POSTCODE, POSTCODE] of set of int: transit_rows = array2d(POSTCODE, POSTCODE, [
     {r | r in TRANSIT where travels_from[r] = pa /\ travels_to[r] = pb} | pa, pb in POSTCODE]);
 
-function int: client_postcode(int: s) = service_users_postcode[shifts_service_user_id[s]];
-function int: window_from(int: s) = if occurs(shifts_permissioned_from[s]) then deopt(shifts_permissioned_from[s]) else shifts_earliest_start[s] endif;
-function int: window_to(int: s) = if occurs(shifts_permissioned_to[s]) then deopt(shifts_permissioned_to[s]) else shifts_latest_start[s] endif;
+function int: client_postcode(int: s) = service_users_postcode[slots_service_user_id[s]];
+function int: window_from(int: s) = if occurs(slots_permissioned_from[s]) then deopt(slots_permissioned_from[s]) else slots_earliest_start[s] endif;
+function int: window_to(int: s) = if occurs(slots_permissioned_to[s]) then deopt(slots_permissioned_to[s]) else slots_latest_start[s] endif;
 function int: seats(Transport: tr) = if tr = Car1 then 1 else 0 endif;
-function bool: whitelisted(int: s, int: t) = exists(w in index_set(whitelists_staff_id))(to_enum(BKind, whitelists_b_kind[w]) = Shift /\ whitelists_b_id[w] = s /\ whitelists_staff_id[w] = t);
+function bool: whitelisted(int: s, int: t) = exists(w in index_set(whitelists_staff_id))(to_enum(BKind, whitelists_b_kind[w]) = Slot /\ whitelists_b_id[w] = s /\ whitelists_staff_id[w] = t);
 function bool: whitelisted_with(int: t1, int: t2) = exists(w in index_set(whitelists_staff_id))(to_enum(BKind, whitelists_b_kind[w]) = Staff /\ ((whitelists_staff_id[w] = t1 /\ whitelists_b_id[w] = t2) \/ (whitelists_staff_id[w] = t2 /\ whitelists_b_id[w] = t1)));
-function bool: on_holiday(int: s, int: t) = exists(h in index_set(holidays_staff_id))(holidays_staff_id[h] = t /\ holidays_is_on[h] = 1 /\ holidays_availability[h] = shifts_availability[s]);
+function bool: on_holiday(int: s, int: t) = exists(h in index_set(holidays_staff_id))(holidays_staff_id[h] = t /\ holidays_is_on[h] = 1 /\ holidays_availability[h] = slots_availability[s]);
 function bool: gender_ok(int: s, int: t) =
-    if absent(shifts_gender[s]) then true elseif absent(staffs_gender[t]) then true else deopt(staffs_gender[t]) = deopt(shifts_gender[s]) endif;
+    if absent(slots_gender[s]) then true elseif absent(staffs_gender[t]) then true else deopt(staffs_gender[t]) = deopt(slots_gender[s]) endif;
 function bool: available(int: t, int: av) = (staffs_availability[t] div pow(2, av - 1)) mod 2 = 1;
-function bool: allowed(int: s, int: t) = whitelisted(s, t) /\ available(t, shifts_availability[s]) /\ not on_holiday(s, t) /\ gender_ok(s, t);
+function bool: allowed(int: s, int: t) = whitelisted(s, t) /\ available(t, slots_availability[s]) /\ not on_holiday(s, t) /\ gender_ok(s, t);
 function bool: pinned_to(opt int: staff_id, int: t) = if occurs(staff_id) then deopt(staff_id) = t else false endif;
 function bool: pinned(int: s, int: t) = pinned_to(shifts_staff1_id[s], t) \/ pinned_to(shifts_staff2_id[s], t);
 function bool: can_follow(int: a, int: b) =
-    a != b /\ window_from(a) + shifts_duration_mins[a] - shifts_max_early_leave_min[a] <= window_to(b) + shifts_max_late_mins[b];
+    a != b /\ window_from(a) + slots_duration_mins[a] - slots_max_early_leave_min[a] <= window_to(b) + slots_max_late_mins[b];
 function bool: leg_possible(int: a, int: b, int: t) = can_follow(a, b) /\ allowed(a, t) /\ allowed(b, t);
 function bool: ride_possible(int: a, int: b, int: r, int: d) =
-    r != d /\ seats(to_enum(Transport, staffs_transport[d])) > 0 /\ seats(to_enum(Transport, staffs_transport[r])) = 0 /\ shifts_staffs_required[a] >= 2 /\
+    r != d /\ seats(to_enum(Transport, staffs_transport[d])) > 0 /\ seats(to_enum(Transport, staffs_transport[r])) = 0 /\ slots_staffs_required[a] >= 2 /\
     leg_possible(a, b, r) /\ leg_possible(a, b, d) /\ occurs(direct_mins[client_postcode(a), client_postcode(b), Car1]);
 
-array[SHIFT, STAFF] of var bool: covered;
-array[SHIFT] of var 0..DAY - 1: start_time;
-array[SHIFT] of var 0..max([shifts_staffs_required[s] | s in SHIFT]): uncovered;
-array[SHIFT, STAFF] of var 0..max([shifts_max_late_mins[s] | s in SHIFT]): late_mins;
-array[SHIFT, STAFF] of var 0..max([shifts_max_early_leave_min[s] | s in SHIFT]): early_leave_min;
-array[SHIFT, STAFF] of var bool: taxi_journey;
-array[SHIFT, STAFF] of var bool: first_shift :: no_output;
-array[SHIFT, SHIFT, STAFF] of var bool: after :: no_output;
-array[SHIFT, SHIFT, STAFF] of var bool: pool :: no_output;
-array[SHIFT, SHIFT, STAFF, STAFF] of var bool: ride :: no_output;
-array[SHIFT, SHIFT, STAFF] of var 0..2 * DAY: arrival :: no_output;
-array[SHIFT, SHIFT, STAFF] of var 0..DAY: leg_mins :: no_output;
-array[SHIFT, SHIFT, STAFF] of var 0..DAY: ride_mins :: no_output;
-array[SHIFT, STAFF] of var 0..DAY: home_mins :: no_output;
-array[SHIFT, STAFF] of var 0..DAY: stretch_start :: no_output;
+array[SLOT, STAFF] of var bool: covered;
+array[SLOT] of var 0..DAY - 1: start_time;
+array[SLOT] of var 0..max([slots_staffs_required[s] | s in SLOT]): uncovered;
+array[SLOT, STAFF] of var 0..max([slots_max_late_mins[s] | s in SLOT]): late_mins;
+array[SLOT, STAFF] of var 0..max([slots_max_early_leave_min[s] | s in SLOT]): early_leave_min;
+array[SLOT, STAFF] of var bool: taxi_journey;
+array[SLOT, STAFF] of var bool: first_shift :: no_output;
+array[SLOT, SLOT, STAFF] of var bool: after :: no_output;
+array[SLOT, SLOT, STAFF] of var bool: pool :: no_output;
+array[SLOT, SLOT, STAFF, STAFF] of var bool: ride :: no_output;
+array[SLOT, SLOT, STAFF] of var 0..2 * DAY: arrival :: no_output;
+array[SLOT, SLOT, STAFF] of var 0..DAY: leg_mins :: no_output;
+array[SLOT, SLOT, STAFF] of var 0..DAY: ride_mins :: no_output;
+array[SLOT, STAFF] of var 0..DAY: home_mins :: no_output;
+array[SLOT, STAFF] of var 0..DAY: stretch_start :: no_output;
 var int: penalty;
 
 predicate leg(int: pa, int: pb, Transport: tr, var int: depart, var int: arrive, var bool: taxi, var bool: pooled, var int: riding) =
@@ -142,29 +142,29 @@ predicate home_leg(int: ph, int: pb, Transport: tr, var int: arrive_by, var int:
         (bool2int(taxi) + bool2int(own_used) + bool2int(k > 0) = 1)
     endif;
 
-constraint forall(s in SHIFT)(start_time[s] >= window_from(s) /\ start_time[s] <= window_to(s));
-constraint forall(s in SHIFT where occurs(shifts_start_time[s]))(start_time[s] = deopt(shifts_start_time[s]));
-constraint forall(s in SHIFT)(sum(t in STAFF)(covered[s, t]) + uncovered[s] = shifts_staffs_required[s]);
-constraint forall(s in SHIFT, t in STAFF where not allowed(s, t))(not covered[s, t]);
-constraint forall(s in SHIFT, t in STAFF where pinned(s, t))(covered[s, t]);
-constraint forall(s in SHIFT, t1, t2 in STAFF where shifts_staffs_required[s] >= 2 /\ t1 < t2 /\ not whitelisted_with(t1, t2))(bool2int(covered[s, t1]) + bool2int(covered[s, t2]) <= 1);
+constraint forall(s in SLOT)(start_time[s] >= window_from(s) /\ start_time[s] <= window_to(s));
+constraint forall(s in SLOT where occurs(shifts_start_time[s]))(start_time[s] = deopt(shifts_start_time[s]));
+constraint forall(s in SLOT)(sum(t in STAFF)(covered[s, t]) + uncovered[s] = slots_staffs_required[s]);
+constraint forall(s in SLOT, t in STAFF where not allowed(s, t))(not covered[s, t]);
+constraint forall(s in SLOT, t in STAFF where pinned(s, t))(covered[s, t]);
+constraint forall(s in SLOT, t1, t2 in STAFF where slots_staffs_required[s] >= 2 /\ t1 < t2 /\ not whitelisted_with(t1, t2))(bool2int(covered[s, t1]) + bool2int(covered[s, t2]) <= 1);
 
-constraint forall(s in SHIFT, t in STAFF)(
-    late_mins[s, t] <= shifts_max_late_mins[s] /\
-    early_leave_min[s, t] <= shifts_max_early_leave_min[s] /\
+constraint forall(s in SLOT, t in STAFF)(
+    late_mins[s, t] <= slots_max_late_mins[s] /\
+    early_leave_min[s, t] <= slots_max_early_leave_min[s] /\
     (not covered[s, t] -> (late_mins[s, t] = 0 /\ early_leave_min[s, t] = 0 /\ not taxi_journey[s, t] /\ not first_shift[s, t])));
-constraint forall(s in SHIFT)(sum(t in STAFF)(bool2int(early_leave_min[s, t] > 0)) <= shifts_staffs_early_leave_count[s]);
-constraint forall(s in SHIFT, t in STAFF where seats(to_enum(Transport, staffs_transport[t])) > 0)(not taxi_journey[s, t]);
+constraint forall(s in SLOT)(sum(t in STAFF)(bool2int(early_leave_min[s, t] > 0)) <= slots_staffs_early_leave_count[s]);
+constraint forall(s in SLOT, t in STAFF where seats(to_enum(Transport, staffs_transport[t])) > 0)(not taxi_journey[s, t]);
 
-constraint forall(t in STAFF, s in SHIFT)(sum(a in SHIFT where a != s)(bool2int(after[a, s, t])) + bool2int(first_shift[s, t]) = bool2int(covered[s, t]));
-constraint forall(t in STAFF, s in SHIFT)(sum(b in SHIFT where b != s)(bool2int(after[s, b, t])) <= bool2int(covered[s, t]));
-constraint forall(t in STAFF)(sum(s in SHIFT)(bool2int(first_shift[s, t])) <= 1);
-constraint forall(t in STAFF, s in SHIFT)(not after[s, s, t] /\ not pool[s, s, t] /\ arrival[s, s, t] = 0 /\ leg_mins[s, s, t] = 0 /\ ride_mins[s, s, t] = 0);
-constraint forall(a, b in SHIFT, t in STAFF where a != b /\ not leg_possible(a, b, t))(
+constraint forall(t in STAFF, s in SLOT)(sum(a in SLOT where a != s)(bool2int(after[a, s, t])) + bool2int(first_shift[s, t]) = bool2int(covered[s, t]));
+constraint forall(t in STAFF, s in SLOT)(sum(b in SLOT where b != s)(bool2int(after[s, b, t])) <= bool2int(covered[s, t]));
+constraint forall(t in STAFF)(sum(s in SLOT)(bool2int(first_shift[s, t])) <= 1);
+constraint forall(t in STAFF, s in SLOT)(not after[s, s, t] /\ not pool[s, s, t] /\ arrival[s, s, t] = 0 /\ leg_mins[s, s, t] = 0 /\ ride_mins[s, s, t] = 0);
+constraint forall(a, b in SLOT, t in STAFF where a != b /\ not leg_possible(a, b, t))(
     not after[a, b, t] /\ not pool[a, b, t] /\ arrival[a, b, t] = 0 /\ leg_mins[a, b, t] = 0 /\ ride_mins[a, b, t] = 0);
 
-constraint forall(a, b in SHIFT, t in STAFF where leg_possible(a, b, t))(
-    let { var int: depart = start_time[a] + shifts_duration_mins[a] - early_leave_min[a, t] } in
+constraint forall(a, b in SLOT, t in STAFF where leg_possible(a, b, t))(
+    let { var int: depart = start_time[a] + slots_duration_mins[a] - early_leave_min[a, t] } in
     (after[a, b, t] -> (
         start_time[b] >= depart /\
         arrival[a, b, t] <= start_time[b] + late_mins[b, t] /\
@@ -172,45 +172,45 @@ constraint forall(a, b in SHIFT, t in STAFF where leg_possible(a, b, t))(
         leg(client_postcode(a), client_postcode(b), to_enum(Transport, staffs_transport[t]), depart, arrival[a, b, t], taxi_journey[b, t], pool[a, b, t], ride_mins[a, b, t]))) /\
     (not after[a, b, t] -> (leg_mins[a, b, t] = 0 /\ arrival[a, b, t] = 0 /\ ride_mins[a, b, t] = 0 /\ not pool[a, b, t])));
 
-constraint forall(a, b in SHIFT, r, d in STAFF where not ride_possible(a, b, r, d))(not ride[a, b, r, d]);
-constraint forall(a, b in SHIFT, r, d in STAFF where ride_possible(a, b, r, d))(
+constraint forall(a, b in SLOT, r, d in STAFF where not ride_possible(a, b, r, d))(not ride[a, b, r, d]);
+constraint forall(a, b in SLOT, r, d in STAFF where ride_possible(a, b, r, d))(
     ride[a, b, r, d] -> (after[a, b, r] /\ after[a, b, d] /\ pool[a, b, r] /\ arrival[a, b, r] = arrival[a, b, d]));
-constraint forall(a, b in SHIFT, r in STAFF where a != b)(pool[a, b, r] -> sum(d in STAFF)(bool2int(ride[a, b, r, d])) >= 1);
-constraint forall(a, b in SHIFT, d in STAFF where a != b /\ seats(to_enum(Transport, staffs_transport[d])) > 0)(sum(r in STAFF)(bool2int(ride[a, b, r, d])) <= seats(to_enum(Transport, staffs_transport[d])));
+constraint forall(a, b in SLOT, r in STAFF where a != b)(pool[a, b, r] -> sum(d in STAFF)(bool2int(ride[a, b, r, d])) >= 1);
+constraint forall(a, b in SLOT, d in STAFF where a != b /\ seats(to_enum(Transport, staffs_transport[d])) > 0)(sum(r in STAFF)(bool2int(ride[a, b, r, d])) <= seats(to_enum(Transport, staffs_transport[d])));
 
-constraint forall(s in SHIFT, t in STAFF where allowed(s, t))(
+constraint forall(s in SLOT, t in STAFF where allowed(s, t))(
     (first_shift[s, t] -> home_leg(staffs_postcode[t], client_postcode(s), to_enum(Transport, staffs_transport[t]), start_time[s] + late_mins[s, t], home_mins[s, t], taxi_journey[s, t])) /\
     (not first_shift[s, t] -> home_mins[s, t] = 0));
-constraint forall(s in SHIFT, t in STAFF where not allowed(s, t))(home_mins[s, t] = 0);
+constraint forall(s in SLOT, t in STAFF where not allowed(s, t))(home_mins[s, t] = 0);
 
 constraint forall(u in SERVICE_USER)(
-    let { array[int] of int: order = sort_by([s | s in SHIFT where shifts_service_user_id[s] = u], [shifts_earliest_start[s] | s in SHIFT where shifts_service_user_id[s] = u]) } in
+    let { array[int] of int: order = sort_by([s | s in SLOT where slots_service_user_id[s] = u], [slots_earliest_start[s] | s in SLOT where slots_service_user_id[s] = u]) } in
     forall(i in 1..length(order) - 1)(
-        start_time[order[i + 1]] - start_time[order[i]] >= min(weight_min_same_client_gap_mins, shifts_earliest_start[order[i + 1]] - shifts_earliest_start[order[i]])) /\
+        start_time[order[i + 1]] - start_time[order[i]] >= min(weight_min_same_client_gap_mins, slots_earliest_start[order[i + 1]] - slots_earliest_start[order[i]])) /\
     (if occurs(service_users_staff_call_per_day[u]) then
-        forall(t in STAFF)(sum(s in SHIFT where shifts_service_user_id[s] = u)(bool2int(covered[s, t])) <= deopt(service_users_staff_call_per_day[u])) else true endif) /\
+        forall(t in STAFF)(sum(s in SLOT where slots_service_user_id[s] = u)(bool2int(covered[s, t])) <= deopt(service_users_staff_call_per_day[u])) else true endif) /\
     (if occurs(service_users_distinct_staff_per_day[u]) then
-        sum(t in STAFF)(bool2int(exists(s in SHIFT where shifts_service_user_id[s] = u)(covered[s, t]))) <= deopt(service_users_distinct_staff_per_day[u]) else true endif));
+        sum(t in STAFF)(bool2int(exists(s in SLOT where slots_service_user_id[s] = u)(covered[s, t]))) <= deopt(service_users_distinct_staff_per_day[u]) else true endif));
 
-constraint forall(t in STAFF, s in SHIFT)(first_shift[s, t] -> stretch_start[s, t] = start_time[s]);
-constraint forall(t in STAFF where occurs(staffs_break_mins[t]) /\ occurs(staffs_break_required_after_mins[t]), a, b in SHIFT where leg_possible(a, b, t))(
-    let { var bool: rested = start_time[b] - (start_time[a] + shifts_duration_mins[a] - early_leave_min[a, t]) - ride_mins[a, b, t] >= deopt(staffs_break_mins[t]) } in
+constraint forall(t in STAFF, s in SLOT)(first_shift[s, t] -> stretch_start[s, t] = start_time[s]);
+constraint forall(t in STAFF where occurs(staffs_break_mins[t]) /\ occurs(staffs_break_required_after_mins[t]), a, b in SLOT where leg_possible(a, b, t))(
+    let { var bool: rested = start_time[b] - (start_time[a] + slots_duration_mins[a] - early_leave_min[a, t]) - ride_mins[a, b, t] >= deopt(staffs_break_mins[t]) } in
     (after[a, b, t] /\ rested -> stretch_start[b, t] = start_time[b]) /\
     (after[a, b, t] /\ not rested -> (
         stretch_start[b, t] = stretch_start[a, t] /\
-        start_time[b] + shifts_duration_mins[b] <= stretch_start[a, t] + deopt(staffs_break_required_after_mins[t]))));
+        start_time[b] + slots_duration_mins[b] <= stretch_start[a, t] + deopt(staffs_break_required_after_mins[t]))));
 
 constraint penalty =
-    sum(s in SHIFT)(weight_penalty_uncovered_visit * shifts_weight[s] * uncovered[s]) +
-    sum(s in SHIFT where shifts_staffs_required[s] >= 2)(weight_penalty_partial_double_up * bool2int(uncovered[s] > 0 /\ uncovered[s] < shifts_staffs_required[s])) +
-    sum(s in SHIFT)(weight_penalty_per_minute_permissioned_stretch * max(0, max(shifts_earliest_start[s] - start_time[s], start_time[s] - shifts_latest_start[s]))) +
-    sum(s in SHIFT where occurs(shifts_ideal_start[s]))(weight_penalty_per_minute_start_moved * abs(start_time[s] - deopt(shifts_ideal_start[s]))) +
-    sum(s in SHIFT, t in STAFF)(
+    sum(s in SLOT)(weight_penalty_uncovered_visit * slots_weight[s] * uncovered[s]) +
+    sum(s in SLOT where slots_staffs_required[s] >= 2)(weight_penalty_partial_double_up * bool2int(uncovered[s] > 0 /\ uncovered[s] < slots_staffs_required[s])) +
+    sum(s in SLOT)(weight_penalty_per_minute_permissioned_stretch * max(0, max(slots_earliest_start[s] - start_time[s], start_time[s] - slots_latest_start[s]))) +
+    sum(s in SLOT where occurs(slots_ideal_start[s]))(weight_penalty_per_minute_start_moved * abs(start_time[s] - deopt(slots_ideal_start[s]))) +
+    sum(s in SLOT, t in STAFF)(
         weight_penalty_per_minute_late * late_mins[s, t] +
         weight_penalty_per_minute_early_leave * early_leave_min[s, t] +
         weight_penalty_per_taxi_journey * bool2int(taxi_journey[s, t])) +
-    weight_penalty_per_minute_travel * (sum(a, b in SHIFT, t in STAFF)(leg_mins[a, b, t]) + sum(s in SHIFT, t in STAFF)(home_mins[s, t]));
+    weight_penalty_per_minute_travel * (sum(a, b in SLOT, t in STAFF)(leg_mins[a, b, t]) + sum(s in SLOT, t in STAFF)(home_mins[s, t]));
 
 solve minimize penalty;
 
-output ["\(fix(penalty))" ++ concat([" \(s) \(t) \(fix(start_time[s]))" | s in SHIFT, t in STAFF where fix(covered[s, t])])];
+output ["\(fix(penalty))" ++ concat([" \(s) \(t) \(fix(start_time[s]))" | s in SLOT, t in STAFF where fix(covered[s, t])])];

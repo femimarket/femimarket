@@ -43,8 +43,8 @@ pub(crate) async fn extract_asset(
     let music_extract_asset_dto: MusicExtractAssetDto = unsafe {
         std::ptr::read_unaligned(body.as_ptr() as *const MusicExtractAssetDto)
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,

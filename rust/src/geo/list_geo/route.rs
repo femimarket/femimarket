@@ -71,8 +71,8 @@ pub(crate) async fn list_geo(
             (&wanted as *const GeoListGeo as *const u8).add(8) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -134,8 +134,8 @@ pub(crate) async fn post_list_geo(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -195,8 +195,8 @@ pub(crate) async fn put_list_geo(
     let geo_list_geo: GeoListGeo = unsafe {
         std::ptr::read_unaligned(body.as_ptr() as *const GeoListGeo)
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -255,8 +255,8 @@ pub(crate) async fn patch_list_geo_lat(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const f64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -314,8 +314,8 @@ pub(crate) async fn patch_list_geo_long(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const f64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -373,8 +373,8 @@ pub(crate) async fn patch_list_geo_country(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const [u8; 2],
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -432,8 +432,8 @@ pub(crate) async fn patch_list_geo_postcode(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const [u8; 10],
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,

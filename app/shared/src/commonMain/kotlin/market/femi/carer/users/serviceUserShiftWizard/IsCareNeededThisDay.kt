@@ -1,5 +1,6 @@
 package market.femi.carer.users.serviceUserShiftWizard
 
+import market.femi.NAMESPACE_CARE
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,9 +37,6 @@ import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import market.femi.CareUserServiceUserAvailabilityRoute
-import market.femi.IsCareNeededThisTimeRoute
-import market.femi.IsSameAsDayBeforeRoute
 import market.femi.State
 import market.femi.models.CARE_LIST_SLOT_GENDER_FEMALE
 import market.femi.models.CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE
@@ -55,12 +53,13 @@ fun IsCareNeededThisDay(state: State, id: Long, slot: Int) {
     LaunchedEffect(id, slot) {
         if (state.userListId.size == 0) return@LaunchedEffect
         try {
-            val rows = state.care.listSlot(userId = id, ops = CareService.ListSlot.OPS_USER_ID_EQ)
+            val rows = state.care.listSlot(namespace = NAMESPACE_CARE, userId = id, ops = CareService.ListSlot.OPS_USER_ID_EQ)
             if (rows.size != 35) {
                 coroutineScope {
                     for (availability in 0 until 35) {
                         launch {
                             state.care.createListSlot(
+                                namespace = NAMESPACE_CARE,
                                 userId = id,
                                 startTime = 0u,
                                 endTime = 0u,
@@ -148,7 +147,7 @@ fun IsCareNeededThisDay(state: State, id: Long, slot: Int) {
                     shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                     label = { Text("Yes") },
                     enabled = !working,
-                    onClick = { state.nav.navigateTo(IsCareNeededThisTimeRoute(id, slot)) },
+                    onClick = { state.nav.openUi("care/users/shift-wizard/is-care-needed-this-time", id, "slot = $slot") },
                 )
                 SegmentedButton(
                     selected = loaded && !needed,
@@ -160,7 +159,7 @@ fun IsCareNeededThisDay(state: State, id: Long, slot: Int) {
                         working = true
                         error = null
                         try {
-                            val rows = state.care.listSlot(userId = id, ops = CareService.ListSlot.OPS_USER_ID_EQ)
+                            val rows = state.care.listSlot(namespace = NAMESPACE_CARE, userId = id, ops = CareService.ListSlot.OPS_USER_ID_EQ)
                             for (meal in 0 until 5) {
                                 var at = 0
                                 for (row in 0 until rows.size) {
@@ -169,12 +168,10 @@ fun IsCareNeededThisDay(state: State, id: Long, slot: Int) {
                                         break
                                     }
                                 }
-                                state.care.patchListSlotAvailability(id = rows.id(at).toLong(), availability = (slot + meal).toUByte() or CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE)
+                                state.care.patchListSlotAvailability(namespace = NAMESPACE_CARE, id = rows.id(at).toLong(), availability = (slot + meal).toUByte() or CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE)
                             }
-                            state.nav.navigateTo(
-                                if (slot / 5 < 6) IsSameAsDayBeforeRoute(id, slot + 5)
-                                else CareUserServiceUserAvailabilityRoute(id)
-                            )
+                                if (slot / 5 < 6) state.nav.openUi("care/users/shift-wizard/is-same-as-day-before", id, "slot = ${slot + 5}")
+                                else state.nav.openUi("care/users/availability", id)
                         } catch (e: Exception) {
                             error = e.toString()
                         } finally {

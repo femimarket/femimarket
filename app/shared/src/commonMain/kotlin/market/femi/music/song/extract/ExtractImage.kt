@@ -1,24 +1,46 @@
 package market.femi.music.song.extract
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import androidx.window.core.layout.WindowSizeClass
 import femi.app.shared.generated.resources.Res
 import femi.app.shared.generated.resources.extract_image
 import femi.app.shared.generated.resources.music_extract_image
 import femi.app.shared.generated.resources.music_extract_image_title
-import market.femi.ExtractGenreRoute
 import market.femi.State
-import market.femi.models.MUSIC_EXTRACT_ASSET_EXTRACT_TYPE_IMAGE
+import org.jetbrains.compose.resources.painterResource
 
 @Composable
 fun ExtractImage(state: State, songId: Long) {
     ExtractAsset(
         state = state,
-        songId = songId,
-        extractType = MUSIC_EXTRACT_ASSET_EXTRACT_TYPE_IMAGE,
         title = "Song $songId image - ExtractImage.kt",
         extractTitle = Res.string.music_extract_image_title,
         extract = Res.string.music_extract_image,
-        extractImage = Res.drawable.extract_image,
-        onNext = { state.nav.navigateTo(ExtractGenreRoute(songId)) },
-    )
+        onExtract = { state.nav.openUi("music/song/extracted-image", songId) },
+        onNext = { state.nav.openUi("music/song/extract-genre", songId) },
+    ) {
+        Image(
+            painter = painterResource(Res.drawable.extract_image),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxWidth()
+                .wrapContentWidth(Alignment.CenterHorizontally)
+                .widthIn(max = WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND.dp)
+                .fillMaxWidth()
+                .height(140.dp)
+                .clip(MaterialTheme.shapes.extraLarge),
+        )
+    }
 }

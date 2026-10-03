@@ -1,17 +1,104 @@
+use crate::user::list_id::UserListId;
 use crate::db_service::DbService;
 use crate::id_service::IdService;
 use crate::user::list_personal::{UserListPersonal, KIND_USER_LIST_PERSONAL};
 pub(crate) async fn list_personal(
-    db_service: &impl DbService,
+    db_service: &impl crate::db_service::DbService,
+    user_id: u64,
+    user_type: u8,
     wanted: &UserListPersonal,
     ops: u64,
     found: &mut [std::mem::MaybeUninit<UserListPersonal>; 1000],
 ) -> Result<usize, &'static str> {
+    let mut found_own: [std::mem::MaybeUninit<
+        crate::care::list_shift::CareListShift,
+    >; 1000] = unsafe { std::mem::MaybeUninit::uninit().assume_init() };
+    let own_count = match user_type {
+        UserListId::USER_TYPE_STAFF => {
+            db_service
+                .filter1000(
+                    crate::care::list_shift::KIND_CARE_LIST_SHIFT,
+                    |care_list_shift: &crate::care::list_shift::CareListShift| {
+                        care_list_shift.staff_id == user_id
+                    },
+                    &mut found_own,
+                )
+                .await?
+        }
+        _ => 0,
+    };
+    let own = unsafe {
+        std::slice::from_raw_parts(
+            found_own.as_ptr() as *const crate::care::list_shift::CareListShift,
+            own_count,
+        )
+    };
+    let mut found_shared: [std::mem::MaybeUninit<
+        crate::care::list_shift::CareListShift,
+    >; 1000] = unsafe { std::mem::MaybeUninit::uninit().assume_init() };
+    let shared_count = match user_type {
+        UserListId::USER_TYPE_STAFF => {
+            db_service
+                .filter1000(
+                    crate::care::list_shift::KIND_CARE_LIST_SHIFT,
+                    |care_list_shift: &crate::care::list_shift::CareListShift| {
+                        own
+                            .iter()
+                            .any(|own_shift| {
+                                own_shift.rota_id == care_list_shift.rota_id
+                                    && own_shift.slot_id == care_list_shift.slot_id
+                            })
+                    },
+                    &mut found_shared,
+                )
+                .await?
+        }
+        _ => 0,
+    };
+    let shared = unsafe {
+        std::slice::from_raw_parts(
+            found_shared.as_ptr() as *const crate::care::list_shift::CareListShift,
+            shared_count,
+        )
+    };
+    let mut found_slots: [std::mem::MaybeUninit<
+        crate::care::list_slot::CareListSlot,
+    >; 1000] = unsafe { std::mem::MaybeUninit::uninit().assume_init() };
+    let slot_count = match user_type {
+        UserListId::USER_TYPE_STAFF => {
+            db_service
+                .filter1000(
+                    crate::care::list_slot::KIND_CARE_LIST_SLOT,
+                    |care_list_slot: &crate::care::list_slot::CareListSlot| {
+                        own
+                            .iter()
+                            .any(|own_shift| own_shift.slot_id == care_list_slot.id)
+                    },
+                    &mut found_slots,
+                )
+                .await?
+        }
+        _ => 0,
+    };
+    let slots = unsafe {
+        std::slice::from_raw_parts(
+            found_slots.as_ptr() as *const crate::care::list_slot::CareListSlot,
+            slot_count,
+        )
+    };
     let count = db_service
         .filter1000(
-            KIND_USER_LIST_PERSONAL,
+            crate::user::list_personal::KIND_USER_LIST_PERSONAL,
             |user_list_personal: &UserListPersonal| {
                 user_list_personal.passes_filter(wanted, ops)
+                    && (user_type != UserListId::USER_TYPE_STAFF
+                        || user_list_personal.user_id == user_id
+                        || shared
+                            .iter()
+                            .any(|shift| shift.staff_id == user_list_personal.user_id)
+                        || slots
+                            .iter()
+                            .any(|slot| slot.user_id == user_list_personal.user_id))
             },
             found,
         )

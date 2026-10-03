@@ -1,11 +1,11 @@
 use super::*;
 pub async fn command(
     route: fn() -> Router<AppState>,
-    database: crate::file::FileDbService,
-    motis_url: &str,
+    care_database: crate::file::FileDbService,
+    music_database: crate::file::FileDbService,
+    timesheet_database: crate::file::FileDbService,
     ui_database_url: &str,
     localisation_database_url: &str,
-    geo_database_url: &str,
     user_url: &str,
     web_dir: &std::path::Path,
     media_dir: &std::path::Path,
@@ -13,9 +13,10 @@ pub async fn command(
     php_fpm: &str,
     pg_dir: &std::path::Path,
     frpc_dir: &std::path::Path,
-    weight_solver_max_seconds: i32,
-    weight_solver_workers: i32,
-) -> Result<(), Box<dyn std::error::Error>> {
+    anthropic_url: &str,
+    anthropic_api_key: &str,
+    anthropic_model: &str,
+) -> Result<(), &'static str> {
     let services = vec![
         Service { host : Some("springcarerecruitment.com".to_string()), run :
         Some("cd $HOME/htmlapps/springcarerecruitment.com && npm start".to_string()),
@@ -24,10 +25,6 @@ pub async fn command(
         Some("bright magenta".to_string()), strip_prefix : false, }, Service { host :
         Some("femi.market".to_string()), run : None, path : None, addr : None, ssldir :
         Some(std::path::PathBuf::from("/Users/u/sslapps/femi/")), color : None,
-        strip_prefix : false, }, Service { host : Some("timesheet".to_string()), run :
-        Some(r#"cd $HOME/jsapps/timesheet && (grep -q trailingSlash next.config.mjs || ((grep -q basePath next.config.mjs || sed -i "" "s|const nextConfig = {|const nextConfig = { basePath: \"/timesheet\",|" next.config.mjs) && sed -i "" "s|basePath: \"/timesheet\",|basePath: \"/timesheet\", trailingSlash: true,|" next.config.mjs && npm run build)) && npm start -- --port 9008 -H 0.0.0.0"#
-        .to_string()), path : Some("/timesheet".to_string()), addr :
-        Some("http://localhost:9008".to_string()), ssldir : None, color : None,
         strip_prefix : false, },
     ];
     let width = services
@@ -44,17 +41,39 @@ pub async fn command(
             let cert_file = dir.join(format!("{served}.crt"));
             let key_file = dir.join(format!("{served}.key"));
             let chain = CertificateDer::pem_file_iter(&cert_file)
-                .map_err(|error| format!("{}: {error}", cert_file.display()))?
+                .map_err(|error| {
+                    tracing::error!(
+                        path = % cert_file.display(), % error, "certificate"
+                    );
+                    "a certificate file could not be read"
+                })?
                 .collect::<Result<Vec<_>, _>>()
-                .map_err(|error| format!("{}: {error}", cert_file.display()))?;
+                .map_err(|error| {
+                    tracing::error!(
+                        path = % cert_file.display(), % error, "certificate"
+                    );
+                    "a certificate file could not be read"
+                })?;
             let key = PrivateKeyDer::from_pem_file(&key_file)
-                .map_err(|error| format!("{}: {error}", key_file.display()))?;
+                .map_err(|error| {
+                    tracing::error!(
+                        path = % key_file.display(), % error, "certificate key"
+                    );
+                    "a certificate key file could not be read"
+                })?;
             resolver
                 .add(
                     &served,
-                    rustls::sign::CertifiedKey::from_der(chain, key, &provider)?,
+                    rustls::sign::CertifiedKey::from_der(chain, key, &provider)
+                        .map_err(|error| {
+                            tracing::error!(host = % served, % error, "certificate");
+                            "a certificate does not match its key"
+                        })?,
                 )
-                .map_err(|error| format!("{served}: {error}"))?;
+                .map_err(|error| {
+                    tracing::error!(host = % served, % error, "certificate");
+                    "a certificate could not be added for its host"
+                })?;
             tracing::info!("{served} certificate from {}", cert_file.display());
         }
     }
@@ -70,9 +89,8 @@ pub async fn command(
                     color
                         .parse::<owo_colors::DynColors>()
                         .map_err(|_| {
-                            format!(
-                                "{host}: color `{color}` is not one owo-colors knows"
-                            )
+                            tracing::error!(% host, % color, "colour");
+                            "a service's colour is not one owo-colors knows"
                         })?
                 }
                 None => {
@@ -95,9 +113,18 @@ pub async fn command(
                 .stderr(std::process::Stdio::piped())
                 .kill_on_drop(true)
                 .spawn()
-                .map_err(|error| format!("{host}: {error}"))?;
+                .map_err(|error| {
+                    tracing::error!(% host, % error, "spawn");
+                    "a service could not be started"
+                })?;
             let prefix = format!("{host:width$} |");
-            let stdout = child.stdout.take().ok_or(format!("{host}: no stdout"))?;
+            let stdout = child
+                .stdout
+                .take()
+                .ok_or_else(|| {
+                    tracing::error!(% host, "no stdout");
+                    "a service has no stdout"
+                })?;
             let out = prefix.clone();
             tokio::spawn(async move {
                 let mut lines = tokio::io::BufReader::new(stdout).lines();
@@ -105,7 +132,13 @@ pub async fn command(
                     println!("{} {line}", out.color(colour));
                 }
             });
-            let stderr = child.stderr.take().ok_or(format!("{host}: no stderr"))?;
+            let stderr = child
+                .stderr
+                .take()
+                .ok_or_else(|| {
+                    tracing::error!(% host, "no stderr");
+                    "a service has no stderr"
+                })?;
             tokio::spawn(async move {
                 let mut lines = tokio::io::BufReader::new(stderr).lines();
                 while let Ok(Some(line)) = lines.next_line().await {
@@ -113,13 +146,17 @@ pub async fn command(
                 }
             });
             tracing::info!("{host} started `{run}`, pid {:?}", child.id());
-            Ok::<_, Box<dyn std::error::Error>>(child)
+            Ok::<_, &'static str>(child)
         })
         .collect::<Result<Vec<_>, _>>()?;
     let mut config = rustls::ServerConfig::builder_with_provider(
             std::sync::Arc::new(provider),
         )
-        .with_safe_default_protocol_versions()?
+        .with_safe_default_protocol_versions()
+        .map_err(|error| {
+            tracing::error!(% error, "tls");
+            "the TLS protocol versions could not be set"
+        })?
         .with_no_client_auth()
         .with_cert_resolver(std::sync::Arc::new(resolver));
     config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
@@ -129,27 +166,46 @@ pub async fn command(
     let mut phpfm = phpfm(wp_dir)?;
     let mut frpc = frpc(frpc_dir)?;
     let client = reqwest::Client::new();
+    let care_state = AppState {
+        database: std::sync::Arc::new(care_database),
+        media_dir: media_dir.join("care").to_string_lossy().into_owned(),
+        anthropic_url: anthropic_url.to_owned(),
+        anthropic_api_key: anthropic_api_key.to_owned(),
+        anthropic_model: anthropic_model.to_owned(),
+    };
+    let music_state = AppState {
+        database: std::sync::Arc::new(music_database),
+        media_dir: media_dir.join("music").to_string_lossy().into_owned(),
+        anthropic_url: anthropic_url.to_owned(),
+        anthropic_api_key: anthropic_api_key.to_owned(),
+        anthropic_model: anthropic_model.to_owned(),
+    };
+    let timesheet_state = AppState {
+        database: std::sync::Arc::new(timesheet_database),
+        media_dir: media_dir.join("timesheet").to_string_lossy().into_owned(),
+        anthropic_url: anthropic_url.to_owned(),
+        anthropic_api_key: anthropic_api_key.to_owned(),
+        anthropic_model: anthropic_model.to_owned(),
+    };
     let apps = Router::new()
-        .nest("/api", route())
+        .nest("/api/care", route().with_state(care_state.clone()))
+        .nest("/api/music", route().with_state(music_state.clone()))
+        .nest("/api/timesheet", route().with_state(timesheet_state.clone()))
         .layer(DefaultBodyLimit::max((1024 * 1024) * 30))
-        .layer(CorsLayer::new().allow_origin(Any).allow_methods(Any).allow_headers(Any))
-        .layer(axum::middleware::from_fn(log_requests))
-        .with_state(AppState {
-            database: std::sync::Arc::new(database),
-            geo_database_url: geo_database_url.to_string(),
-            motis_url: motis_url.to_string(),
-            media_dir: media_dir.to_string_lossy().into_owned(),
-            weight_solver_max_seconds,
-            weight_solver_workers,
-        });
+        .layer(CorsLayer::new().allow_origin(Any).allow_methods(Any).allow_headers(Any));
     let root = Router::new()
         .merge(apps)
         .route("/blog", get(|| async { Redirect::temporary("/blog/") }))
         .nest(
             "/blog/",
-            wordpress_service::commands::serve::start_server(wp_dir, php_fpm).await?,
+            wordpress_service::commands::serve::start_server(wp_dir, php_fpm)
+                .await
+                .map_err(|error| {
+                    tracing::error!(% error, "wordpress");
+                    "the blog could not be served"
+                })?,
         )
-        .merge(web(web_dir, media_dir).await?);
+        .merge(web(web_dir, media_dir, care_state, music_state, timesheet_state).await?);
     let root = services
         .iter()
         .fold(
@@ -217,9 +273,14 @@ pub async fn command(
                     }
                 }
             }
-        });
+        })
+        .layer(axum::middleware::from_fn(log_requests));
     tokio::spawn(
-        axum_server::bind("0.0.0.0:80".parse::<std::net::SocketAddr>()?)
+        axum_server::bind(
+                "0.0.0.0:80"
+                    .parse::<std::net::SocketAddr>()
+                    .map_err(|_| "0.0.0.0:80 is not an address")?,
+            )
             .serve(
                 Router::new()
                     .fallback(|request: Request| async move {
@@ -242,13 +303,20 @@ pub async fn command(
             ),
     );
     let mut terminate = tokio::signal::unix::signal(
-        tokio::signal::unix::SignalKind::terminate(),
-    )?;
+            tokio::signal::unix::SignalKind::terminate(),
+        )
+        .map_err(|error| {
+            tracing::error!(% error, "signal");
+            "the terminate signal could not be watched"
+        })?;
     tokio::select! {
         served = axum_server::bind_rustls("0.0.0.0:443".parse::< std::net::SocketAddr >
-        () ?, tls).serve(router.into_make_service_with_connect_info::<
-        std::net::SocketAddr > ()) => served ?, interrupted = tokio::signal::ctrl_c() =>
-        interrupted ?, _ = terminate.recv() => {}
+        ().map_err(| _ | "0.0.0.0:443 is not an address") ?, tls).serve(router
+        .into_make_service_with_connect_info::< std::net::SocketAddr > ()) => served
+        .map_err(| error | { tracing::error!(% error, "https");
+        "the HTTPS server stopped" }) ?, interrupted = tokio::signal::ctrl_c() =>
+        interrupted.map_err(| error | { tracing::error!(% error, "signal");
+        "ctrl-c could not be watched" }) ?, _ = terminate.recv() => {}
     }
     tracing::info!("interrupting php-fpm, frpc and every service");
     for pid in [phpfm.id(), frpc.id()].into_iter().flatten() {

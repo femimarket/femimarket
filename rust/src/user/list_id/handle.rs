@@ -2,15 +2,15 @@ use crate::db_service::DbService;
 use crate::id_service::IdService;
 use crate::user::list_id::{UserListId, KIND_USER_LIST_ID};
 pub(crate) async fn list_id(
-    db_service: &impl DbService,
+    db_service: &impl crate::db_service::DbService,
     wanted: &UserListId,
     ops: u64,
     found: &mut [std::mem::MaybeUninit<UserListId>; 1000],
 ) -> Result<usize, &'static str> {
     let count = db_service
         .filter1000(
-            KIND_USER_LIST_ID,
-            |user_list_id: &UserListId| { user_list_id.passes_filter(wanted, ops) },
+            crate::user::list_id::KIND_USER_LIST_ID,
+            |user_list_id: &UserListId| user_list_id.passes_filter(wanted, ops),
             found,
         )
         .await?;
@@ -98,6 +98,31 @@ pub(crate) async fn patch_list_id_password(
         Some(mut user_list_id) => {
             user_list_id.password = password;
             user_list_id.patch_list_id_password();
+            db_service
+                .update_with_id(
+                    id,
+                    unsafe {
+                        std::slice::from_raw_parts(
+                            (&user_list_id as *const UserListId) as *const u8,
+                            std::mem::size_of::<UserListId>(),
+                        )
+                    },
+                )
+                .await?;
+            Ok(Some(()))
+        }
+        None => Ok(None),
+    }
+}
+pub(crate) async fn patch_list_id_asset_id(
+    db_service: &impl DbService,
+    id: u64,
+    asset_id: u64,
+) -> Result<Option<()>, &'static str> {
+    match db_service.id::<UserListId>(id).await? {
+        Some(mut user_list_id) => {
+            user_list_id.asset_id = asset_id;
+            user_list_id.patch_list_id_asset_id();
             db_service
                 .update_with_id(
                     id,

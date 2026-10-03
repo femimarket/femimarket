@@ -1,3 +1,4 @@
+use crate::db_service::DbService;
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
@@ -14,7 +15,8 @@ pub(crate) fn route() -> Router<AppState> {
             axum::routing::get(list_post).post(post_list_post).put(put_list_post),
         )
         .route("/list-post/user-id", axum::routing::patch(patch_list_post_user_id))
-        .route("/list-post/body-id", axum::routing::patch(patch_list_post_body_id))
+        .route("/list-post/post-type", axum::routing::patch(patch_list_post_post_type))
+        .route("/list-post/timestamp", axum::routing::patch(patch_list_post_timestamp))
 }
 #[tracing::instrument(
     skip_all,
@@ -27,34 +29,17 @@ pub(crate) fn route() -> Router<AppState> {
 pub(crate) async fn list_post(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
-    headers: HeaderMap,
+    headers: axum::http::HeaderMap,
 ) -> Result<axum::response::Response, (StatusCode, &'static str)> {
     let span = tracing::Span::current();
     let mut wanted: ChatListPost = unsafe { std::mem::zeroed() };
     if let Some(filter) = headers.get("filter") {
-        if filter.len() != 128 {
-            span.record("status", 400)
-                .record(
-                    "message",
-                    tracing::field::display(
-                        format_args!(
-                            "{} got {}",
-                            "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
-                            filter.len()
-                        ),
-                    ),
-                );
-            return Err((
-                StatusCode::BAD_REQUEST,
-                "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
-            ));
-        }
         hex::decode_to_slice(
                 filter.as_bytes(),
                 unsafe {
                     std::slice::from_raw_parts_mut(
                         &mut wanted as *mut ChatListPost as *mut u8,
-                        64,
+                        std::mem::size_of::<ChatListPost>(),
                     )
                 },
             )
@@ -69,12 +54,13 @@ pub(crate) async fn list_post(
             (&wanted as *const ChatListPost as *const u8).add(8) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    let user_list_id = state
+        .require(
             bearer.token(),
             &span,
-            crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
-            "only management may list posts",
+            crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT
+                | crate::user::list_id::UserListId::MASK_USER_TYPE_STAFF,
+            "only management and staff may list posts",
         )
         .await?;
     let mut found: [std::mem::MaybeUninit<ChatListPost>; 1000] = unsafe {
@@ -82,6 +68,8 @@ pub(crate) async fn list_post(
     };
     let count = super::handle::list_post(
             state.database.as_ref(),
+            user_list_id.id,
+            user_list_id.user_type,
             &wanted,
             ops,
             &mut found,
@@ -92,13 +80,19 @@ pub(crate) async fn list_post(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?;
     span.record("status", 200);
-    let bytes = unsafe {
-        std::slice::from_raw_parts(
-            found.as_ptr() as *const u8,
-            count * std::mem::size_of::<ChatListPost>(),
-        )
-    };
-    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+    Ok(
+        axum::response::Response::new(
+            axum::body::Body::from(
+                unsafe {
+                    std::slice::from_raw_parts(
+                        found.as_ptr() as *const u8,
+                        count * std::mem::size_of::<ChatListPost>(),
+                    )
+                }
+                    .to_vec(),
+            ),
+        ),
+    )
 }
 #[tracing::instrument(
     skip_all,
@@ -114,16 +108,14 @@ pub(crate) async fn post_list_post(
     body: Bytes,
 ) -> Result<axum::response::Response, (StatusCode, &'static str)> {
     let span = tracing::Span::current();
-    let expected_stride = std::mem::size_of::<ChatListPost>();
-    if body.len() != expected_stride {
+    if body.len() != std::mem::size_of::<ChatListPost>() {
         span.record("status", 400)
             .record(
                 "message",
                 tracing::field::display(
                     format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride", body
-                        .len()
+                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride, got {}",
+                        body.len()
                     ),
                 ),
             );
@@ -132,16 +124,19 @@ pub(crate) async fn post_list_post(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    let user_list_id = state
+        .require(
             bearer.token(),
             &span,
-            crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
-            "only management may create posts",
+            crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT
+                | crate::user::list_id::UserListId::MASK_USER_TYPE_STAFF,
+            "only management and staff may create posts",
         )
         .await?;
     let chat_list_post = super::handle::post_list_post(
             state.database.as_ref(),
+            user_list_id.id,
+            user_list_id.user_type,
             unsafe { std::ptr::read_unaligned(body.as_ptr() as *const ChatListPost) },
         )
         .await
@@ -150,13 +145,19 @@ pub(crate) async fn post_list_post(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?;
     span.record("status", 200);
-    let bytes = unsafe {
-        std::slice::from_raw_parts(
-            &chat_list_post as *const ChatListPost as *const u8,
-            std::mem::size_of::<ChatListPost>(),
-        )
-    };
-    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+    Ok(
+        axum::response::Response::new(
+            axum::body::Body::from(
+                unsafe {
+                    std::slice::from_raw_parts(
+                        &chat_list_post as *const ChatListPost as *const u8,
+                        std::mem::size_of::<ChatListPost>(),
+                    )
+                }
+                    .to_vec(),
+            ),
+        ),
+    )
 }
 #[tracing::instrument(
     skip_all,
@@ -193,8 +194,8 @@ pub(crate) async fn put_list_post(
     let chat_list_post: ChatListPost = unsafe {
         std::ptr::read_unaligned(body.as_ptr() as *const ChatListPost)
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -253,8 +254,8 @@ pub(crate) async fn patch_list_post_user_id(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -282,7 +283,65 @@ pub(crate) async fn patch_list_post_user_id(
         message = tracing::field::Empty,
     ),
 )]
-pub(crate) async fn patch_list_post_body_id(
+pub(crate) async fn patch_list_post_post_type(
+    State(state): State<AppState>,
+    TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
+    body: Bytes,
+) -> Result<axum::response::Response, (StatusCode, &'static str)> {
+    let span = tracing::Span::current();
+    let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u8>();
+    if body.len() != expected_stride {
+        span.record("status", 400)
+            .record(
+                "message",
+                tracing::field::display(
+                    format_args!(
+                        "{} got {}",
+                        "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride", body.len()
+                    ),
+                ),
+            );
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
+        ));
+    }
+    let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
+    let post_type: u8 = unsafe {
+        std::ptr::read_unaligned(
+            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
+        )
+    };
+    state
+        .require(
+            bearer.token(),
+            &span,
+            crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
+            "only management may patch posts",
+        )
+        .await?;
+    super::handle::patch_list_post_post_type(state.database.as_ref(), id, post_type)
+        .await
+        .map_err(|error| {
+            span.record("status", 500).record("message", error);
+            (StatusCode::INTERNAL_SERVER_ERROR, error)
+        })?
+        .ok_or_else(|| {
+            span.record("status", 404).record("message", tracing::field::display(&id));
+            (StatusCode::NOT_FOUND, "no post")
+        })?;
+    span.record("status", 200);
+    Ok(axum::response::Response::new(axum::body::Body::empty()))
+}
+#[tracing::instrument(
+    skip_all,
+    fields(
+        user = tracing::field::Empty,
+        status = tracing::field::Empty,
+        message = tracing::field::Empty,
+    ),
+)]
+pub(crate) async fn patch_list_post_timestamp(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
     body: Bytes,
@@ -307,20 +366,20 @@ pub(crate) async fn patch_list_post_body_id(
         ));
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
-    let body_id: u64 = unsafe {
+    let timestamp: u64 = unsafe {
         std::ptr::read_unaligned(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
             "only management may patch posts",
         )
         .await?;
-    super::handle::patch_list_post_body_id(state.database.as_ref(), id, body_id)
+    super::handle::patch_list_post_timestamp(state.database.as_ref(), id, timestamp)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);

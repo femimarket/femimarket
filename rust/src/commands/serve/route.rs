@@ -4,6 +4,7 @@ pub fn route() -> Router<AppState> {
         .nest(
             "/care",
             Router::new()
+                .merge(crate::care::list_task::route::route())
                 .merge(crate::care::list_doc::route::route())
                 .merge(crate::care::list_rota::route::route())
                 .merge(crate::care::list_whitelist::route::route())
@@ -12,17 +13,28 @@ pub fn route() -> Router<AppState> {
                 .merge(crate::care::list_weight::route::route())
                 .merge(crate::care::list_shift::route::route())
                 .merge(crate::care::list_travel::route::route())
-                .merge(crate::care::solve_rota::route::route())
-                .merge(crate::care::list_nearby_shift::route::route()),
+                .merge(crate::care::list_nearby_shift::route::route())
+                .merge(crate::care::validate_rota::route::route())
+                .merge(crate::care::ai_rota::route::route())
+                .merge(crate::care::ai_clock_in::route::route())
+                .merge(crate::care::ai_clock_out::route::route()),
         )
         .nest(
             "/chat",
             Router::new()
                 .merge(crate::chat::list_post::route::route())
-                .merge(crate::chat::list_body::route::route())
-                .merge(crate::chat::list_reply::route::route()),
+                .merge(crate::chat::list_reply::route::route())
+                .merge(crate::chat::list_read::route::route())
+                .merge(crate::chat::pin::route::route())
+                .merge(crate::chat::reply::route::route())
+                .merge(crate::chat::list_post_filter::route::route()),
         )
-        .nest("/geo", Router::new().merge(crate::geo::list_geo::route::route()))
+        .nest(
+            "/geo",
+            Router::new()
+                .merge(crate::geo::list_geo::route::route())
+                .merge(crate::geo::list_tracker::route::route()),
+        )
         .nest("/asset", Router::new().merge(crate::asset::list_file::route::route()))
         .nest(
             "/music",
@@ -46,6 +58,17 @@ pub fn route() -> Router<AppState> {
                 .merge(crate::locale::list_word::route::route()),
         )
         .nest(
+            "/payment",
+            Router::new().merge(crate::payment::list_payment::route::route()),
+        )
+        .nest(
+            "/ui",
+            Router::new()
+                .merge(crate::ui::list_instance::route::route())
+                .merge(crate::ui::hcl_to_ast::route::route())
+                .merge(crate::ui::ast_to_hcl::route::route()),
+        )
+        .nest(
             "/user",
             Router::new()
                 .merge(crate::user::list_org::route::route())
@@ -53,10 +76,7 @@ pub fn route() -> Router<AppState> {
                 .merge(crate::user::list_org_link::route::route())
                 .merge(crate::user::list_personal::route::route())
                 .merge(crate::user::list_meta::route::route())
-                .merge(crate::user::list_address::route::route()),
-        )
-        .nest(
-            "/travel",
-            Router::new().merge(crate::travel::compute_journey::route::route()),
+                .merge(crate::user::get_name1000::route::route())
+                .merge(crate::user::name_search::route::route()),
         )
 }

@@ -1,5 +1,12 @@
-pub mod solve_rota;
+pub mod hcl_to_ast;
+pub mod ast_to_hcl;
 pub mod serve;
+pub mod init_ui;
 pub mod init_geo;
 pub mod extract_asset;
 pub mod build_web;
+pub mod ai_rota;
+pub mod ai_loop;
+pub mod ai_clock_in;
+pub mod ai_clock_out;
+pub mod validate_rota;

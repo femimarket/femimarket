@@ -8,7 +8,6 @@ pub mod list_rota;
 pub mod list_slot;
 pub mod list_weight;
 pub mod list_whitelist;
-pub mod solve_rota;
 // pub mod assignment_types;
 // pub mod assignments;
 // pub mod blacklisted_workers;
@@ -254,3 +253,8 @@ pub mod public_postcodes;
 // }
 
 pub mod list_travel ;
+pub mod list_task ;
+pub mod validate_rota ;
+pub mod ai_rota ;
+pub mod ai_clock_in ;
+pub mod ai_clock_out ;

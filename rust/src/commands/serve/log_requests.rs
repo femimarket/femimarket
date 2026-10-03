@@ -2,14 +2,12 @@ use super::*;
 pub(super) async fn log_requests(request: Request, next: Next) -> Response {
     let method = request.method().clone();
     let uri = request.uri().clone();
-    let ip = match request.headers().get("x-forwarded-for").map(|value| value.to_str()) {
-        Some(Ok(forwarded)) => {
-            match forwarded.split(',').next() {
-                Some(first) => first.trim().to_string(),
-                None => "?".to_string(),
-            }
-        }
-        _ => "?".to_string(),
+    let ip = match request
+        .extensions()
+        .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+    {
+        Some(axum::extract::ConnectInfo(address)) => address.ip().to_string(),
+        None => "?".to_string(),
     };
     let host = match request
         .headers()

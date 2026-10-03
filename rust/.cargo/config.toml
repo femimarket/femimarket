@@ -1,9 +1,8 @@
 [env]
+HOST = "femi.market"
 DATABASE_URL = "mysql://u:abc123@localhost"
 MATRIX_URL = "https://matrix.femi.market"
 MOTIS_URL = "http://localhost:9011"
-WEIGHT_SOLVER_MAX_SECONDS = "60"
-WEIGHT_SOLVER_WORKERS = "4"
 USER_URL = "https://femi.market/api/user"
 GEO_DATABASE_URL = "postgres://u@localhost/postgres"
 TRAVEL_DATABASE_URL = "mysql://u:abc123@localhost/care"
@@ -18,7 +17,11 @@ FRPC_DIR = "/Users/u/frpapps/femi"
 WEB_DIR = { value = "../app/webApp/build/dist/wasmJs/productionExecutable", relative = true }
 ROOT_DIR = { value = "..", relative = true }
 MEDIA_DIR = "/Users/u/dbapps/femi/dufs"
+UI_DIR = { value = "src/conf/ui", relative = true }
+UI_PUBLIC = "splash,care_login,app,router,timesheet,timesheet_entry,timesheet_visit_type,timesheet_long_shift,timesheet_standard_hours,timesheet_staff,timesheet_summary,logout"
+ASSET_DIR = { value = "src/conf/asset", relative = true }
 DATABASE_PATH = "/Users/u/dbapps/femi/rust/64"
+
 GEN_CRATE_DIR = { value = ".", relative = true }
 GEN_DB_FILE = { value = "src/conf/db.rs", relative = true }
 GEN_KIND_FILE = { value = "src/conf/kind.rs", relative = true }
@@ -43,3 +46,11 @@ INIT_GEO_COUNTRY="GB"
 INIT_GEO_LAT="lat"
 INIT_GEO_LON="long"
 INIT_GEO_POSTCODE="pcds"
+
+TRAVEL_CSV="/Users/u/dbapps/femi/travel.csv"
+
+ANTHROPIC_URL="https://api.anthropic.com"
+ANTHROPIC_API_KEY="/Users/u/dbapps/femi/claude.key"
+ANTHROPIC_MODEL="claude-sonnet-5-5"
+
+DEV_AI_INSTRUCTION="/Users/u/dbapps/femi/prompts"

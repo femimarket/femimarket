@@ -16,6 +16,7 @@ import market.femi.models.CareListHolidayRef
 import market.femi.models.CareListRotaRef
 import market.femi.models.CareListShiftRef
 import market.femi.models.CareListSlotRef
+import market.femi.models.CareListTaskRef
 import market.femi.models.CareListTravelRef
 import market.femi.models.CareListWeightRef
 import market.femi.models.CareListWhitelistRef
@@ -25,6 +26,64 @@ import market.femi.models.writeShortLe
 import market.femi.models.writeText
 
 interface CareService {
+    object ListTask {
+        const val OPS_ID_EQ: ULong = 0x1uL
+        const val OPS_ID_GT: ULong = 0x2uL
+        const val OPS_ID_GTE: ULong = 0x3uL
+        const val OPS_ID_LT: ULong = 0x4uL
+        const val OPS_ID_LTE: ULong = 0x5uL
+        const val OPS_USER_ID_EQ: ULong = 0x8uL
+        const val OPS_USER_ID_GT: ULong = 0x10uL
+        const val OPS_USER_ID_GTE: ULong = 0x18uL
+        const val OPS_USER_ID_LT: ULong = 0x20uL
+        const val OPS_USER_ID_LTE: ULong = 0x28uL
+        const val OPS_SLOT_ID_EQ: ULong = 0x40uL
+        const val OPS_SLOT_ID_GT: ULong = 0x80uL
+        const val OPS_SLOT_ID_GTE: ULong = 0xC0uL
+        const val OPS_SLOT_ID_LT: ULong = 0x100uL
+        const val OPS_SLOT_ID_LTE: ULong = 0x140uL
+        const val OPS_TASK_TYPE_EQ: ULong = 0x200uL
+        const val OPS_TASK_TYPE_GT: ULong = 0x400uL
+        const val OPS_TASK_TYPE_GTE: ULong = 0x600uL
+        const val OPS_TASK_TYPE_LT: ULong = 0x800uL
+        const val OPS_TASK_TYPE_LTE: ULong = 0xA00uL
+    }
+    suspend fun listTask(
+        namespace: String,
+        id: Long = 0,
+        userId: Long = 0,
+        slotId: Long = 0,
+        taskType: UByte = 0u,
+        ops: ULong = 0uL,
+    ): CareListTaskRef
+    suspend fun createListTask(
+        namespace: String,
+        userId: Long,
+        slotId: Long,
+        taskType: UByte,
+    ): CareListTaskRef
+    suspend fun updateListTask(
+        namespace: String,
+        id: Long,
+        userId: Long,
+        slotId: Long,
+        taskType: UByte,
+    )
+    suspend fun patchListTaskUserId(
+        namespace: String,
+        id: Long,
+        userId: Long,
+    )
+    suspend fun patchListTaskSlotId(
+        namespace: String,
+        id: Long,
+        slotId: Long,
+    )
+    suspend fun patchListTaskTaskType(
+        namespace: String,
+        id: Long,
+        taskType: UByte,
+    )
     object ListDoc {
         const val OPS_ID_EQ: ULong = 0x1uL
         const val OPS_ID_GT: ULong = 0x2uL
@@ -48,6 +107,7 @@ interface CareService {
         const val OPS_DOC_TYPE_LTE: ULong = 0xA00uL
     }
     suspend fun listDoc(
+        namespace: String,
         id: Long = 0,
         userId: Long = 0,
         bId: Long = 0,
@@ -55,25 +115,30 @@ interface CareService {
         ops: ULong = 0uL,
     ): CareListDocRef
     suspend fun createListDoc(
+        namespace: String,
         userId: Long,
         bId: Long,
         docType: UByte,
     ): CareListDocRef
     suspend fun updateListDoc(
+        namespace: String,
         id: Long,
         userId: Long,
         bId: Long,
         docType: UByte,
     )
     suspend fun patchListDocUserId(
+        namespace: String,
         id: Long,
         userId: Long,
     )
     suspend fun patchListDocBId(
+        namespace: String,
         id: Long,
         bId: Long,
     )
     suspend fun patchListDocDocType(
+        namespace: String,
         id: Long,
         docType: UByte,
     )
@@ -95,25 +160,30 @@ interface CareService {
         const val OPS_TIMESTAMP_LTE: ULong = 0x140uL
     }
     suspend fun listRota(
+        namespace: String,
         id: Long = 0,
         userId: Long = 0,
         timestamp: ULong = 0uL,
         ops: ULong = 0uL,
     ): CareListRotaRef
     suspend fun createListRota(
+        namespace: String,
         userId: Long,
         timestamp: ULong,
     ): CareListRotaRef
     suspend fun updateListRota(
+        namespace: String,
         id: Long,
         userId: Long,
         timestamp: ULong,
     )
     suspend fun patchListRotaUserId(
+        namespace: String,
         id: Long,
         userId: Long,
     )
     suspend fun patchListRotaTimestamp(
+        namespace: String,
         id: Long,
         timestamp: ULong,
     )
@@ -140,6 +210,7 @@ interface CareService {
         const val OPS_B_KIND_LTE: ULong = 0xA00uL
     }
     suspend fun listWhitelist(
+        namespace: String,
         id: Long = 0,
         staffId: Long = 0,
         bId: Long = 0,
@@ -147,25 +218,30 @@ interface CareService {
         ops: ULong = 0uL,
     ): CareListWhitelistRef
     suspend fun createListWhitelist(
+        namespace: String,
         staffId: Long,
         bId: Long,
         bKind: UByte,
     ): CareListWhitelistRef
     suspend fun updateListWhitelist(
+        namespace: String,
         id: Long,
         staffId: Long,
         bId: Long,
         bKind: UByte,
     )
     suspend fun patchListWhitelistStaffId(
+        namespace: String,
         id: Long,
         staffId: Long,
     )
     suspend fun patchListWhitelistBId(
+        namespace: String,
         id: Long,
         bId: Long,
     )
     suspend fun patchListWhitelistBKind(
+        namespace: String,
         id: Long,
         bKind: UByte,
     )
@@ -195,6 +271,7 @@ interface CareService {
         const val OPS_REASON_CONTAINS: ULong = 0x7000uL
     }
     suspend fun listHoliday(
+        namespace: String,
         id: Long = 0,
         staffId: Long = 0,
         availability: UByte = 0u,
@@ -203,12 +280,14 @@ interface CareService {
         ops: ULong = 0uL,
     ): CareListHolidayRef
     suspend fun createListHoliday(
+        namespace: String,
         staffId: Long,
         availability: UByte,
         isOn: UByte,
         reason: String,
     ): CareListHolidayRef
     suspend fun updateListHoliday(
+        namespace: String,
         id: Long,
         staffId: Long,
         availability: UByte,
@@ -216,18 +295,22 @@ interface CareService {
         reason: String,
     )
     suspend fun patchListHolidayStaffId(
+        namespace: String,
         id: Long,
         staffId: Long,
     )
     suspend fun patchListHolidayAvailability(
+        namespace: String,
         id: Long,
         availability: UByte,
     )
     suspend fun patchListHolidayIsOn(
+        namespace: String,
         id: Long,
         isOn: UByte,
     )
     suspend fun patchListHolidayReason(
+        namespace: String,
         id: Long,
         reason: String,
     )
@@ -324,6 +407,7 @@ interface CareService {
         const val OPS_GENDER_LTE: ULong = 0x28000000000000uL
     }
     suspend fun listSlot(
+        namespace: String,
         id: Long = 0,
         userId: Long = 0,
         startTime: UShort = 0u,
@@ -345,6 +429,7 @@ interface CareService {
         ops: ULong = 0uL,
     ): CareListSlotRef
     suspend fun createListSlot(
+        namespace: String,
         userId: Long,
         startTime: UShort,
         endTime: UShort,
@@ -364,6 +449,7 @@ interface CareService {
         gender: UByte,
     ): CareListSlotRef
     suspend fun updateListSlot(
+        namespace: String,
         id: Long,
         userId: Long,
         startTime: UShort,
@@ -384,70 +470,87 @@ interface CareService {
         gender: UByte,
     )
     suspend fun patchListSlotUserId(
+        namespace: String,
         id: Long,
         userId: Long,
     )
     suspend fun patchListSlotStartTime(
+        namespace: String,
         id: Long,
         startTime: UShort,
     )
     suspend fun patchListSlotEndTime(
+        namespace: String,
         id: Long,
         endTime: UShort,
     )
     suspend fun patchListSlotDurationMins(
+        namespace: String,
         id: Long,
         durationMins: UShort,
     )
     suspend fun patchListSlotEarliestStart(
+        namespace: String,
         id: Long,
         earliestStart: UShort,
     )
     suspend fun patchListSlotLatestStart(
+        namespace: String,
         id: Long,
         latestStart: UShort,
     )
     suspend fun patchListSlotIdealStart(
+        namespace: String,
         id: Long,
         idealStart: UShort,
     )
     suspend fun patchListSlotPermissionedFrom(
+        namespace: String,
         id: Long,
         permissionedFrom: UShort,
     )
     suspend fun patchListSlotPermissionedTo(
+        namespace: String,
         id: Long,
         permissionedTo: UShort,
     )
     suspend fun patchListSlotWeight(
+        namespace: String,
         id: Long,
         weight: UByte,
     )
     suspend fun patchListSlotMaxLateMins(
+        namespace: String,
         id: Long,
         maxLateMins: UByte,
     )
     suspend fun patchListSlotMaxEarlyLeaveMin(
+        namespace: String,
         id: Long,
         maxEarlyLeaveMin: UByte,
     )
     suspend fun patchListSlotStaffsEarlyLeaveCount(
+        namespace: String,
         id: Long,
         staffsEarlyLeaveCount: UByte,
     )
     suspend fun patchListSlotStaffsRequired(
+        namespace: String,
         id: Long,
         staffsRequired: UByte,
     )
     suspend fun patchListSlotAvailability(
+        namespace: String,
         id: Long,
         availability: UByte,
     )
     suspend fun patchListSlotSlotType(
+        namespace: String,
         id: Long,
         slotType: UByte,
     )
     suspend fun patchListSlotGender(
+        namespace: String,
         id: Long,
         gender: UByte,
     )
@@ -514,6 +617,7 @@ interface CareService {
         const val OPS_WEIGHT_PENALTY_UNCOVERED_VISIT_LTE: ULong = 0xA00000000uL
     }
     suspend fun listWeight(
+        namespace: String,
         id: Long = 0,
         weightPenaltyUncoveredHighPriorityMultiplier: Double = 0.0,
         weightMinSameClientGapMins: Int = 0,
@@ -529,6 +633,7 @@ interface CareService {
         ops: ULong = 0uL,
     ): CareListWeightRef
     suspend fun createListWeight(
+        namespace: String,
         weightPenaltyUncoveredHighPriorityMultiplier: Double,
         weightMinSameClientGapMins: Int,
         weightPenaltyNonPreferredWorker: Int,
@@ -542,6 +647,7 @@ interface CareService {
         weightPenaltyUncoveredVisit: Int,
     ): CareListWeightRef
     suspend fun updateListWeight(
+        namespace: String,
         id: Long,
         weightPenaltyUncoveredHighPriorityMultiplier: Double,
         weightMinSameClientGapMins: Int,
@@ -556,46 +662,57 @@ interface CareService {
         weightPenaltyUncoveredVisit: Int,
     )
     suspend fun patchListWeightWeightPenaltyUncoveredHighPriorityMultiplier(
+        namespace: String,
         id: Long,
         weightPenaltyUncoveredHighPriorityMultiplier: Double,
     )
     suspend fun patchListWeightWeightMinSameClientGapMins(
+        namespace: String,
         id: Long,
         weightMinSameClientGapMins: Int,
     )
     suspend fun patchListWeightWeightPenaltyNonPreferredWorker(
+        namespace: String,
         id: Long,
         weightPenaltyNonPreferredWorker: Int,
     )
     suspend fun patchListWeightWeightPenaltyPartialDoubleUp(
+        namespace: String,
         id: Long,
         weightPenaltyPartialDoubleUp: Int,
     )
     suspend fun patchListWeightWeightPenaltyPerMinuteEarlyLeave(
+        namespace: String,
         id: Long,
         weightPenaltyPerMinuteEarlyLeave: Int,
     )
     suspend fun patchListWeightWeightPenaltyPerMinuteLate(
+        namespace: String,
         id: Long,
         weightPenaltyPerMinuteLate: Int,
     )
     suspend fun patchListWeightWeightPenaltyPerMinutePermissionedStretch(
+        namespace: String,
         id: Long,
         weightPenaltyPerMinutePermissionedStretch: Int,
     )
     suspend fun patchListWeightWeightPenaltyPerMinuteStartMoved(
+        namespace: String,
         id: Long,
         weightPenaltyPerMinuteStartMoved: Int,
     )
     suspend fun patchListWeightWeightPenaltyPerMinuteTravel(
+        namespace: String,
         id: Long,
         weightPenaltyPerMinuteTravel: Int,
     )
     suspend fun patchListWeightWeightPenaltyPerTaxiJourney(
+        namespace: String,
         id: Long,
         weightPenaltyPerTaxiJourney: Int,
     )
     suspend fun patchListWeightWeightPenaltyUncoveredVisit(
+        namespace: String,
         id: Long,
         weightPenaltyUncoveredVisit: Int,
     )
@@ -637,6 +754,7 @@ interface CareService {
         const val OPS_STATUS_LTE: ULong = 0x140000uL
     }
     suspend fun listShift(
+        namespace: String,
         id: Long = 0,
         rotaId: Long = 0,
         staffId: Long = 0,
@@ -647,6 +765,7 @@ interface CareService {
         ops: ULong = 0uL,
     ): CareListShiftRef
     suspend fun createListShift(
+        namespace: String,
         rotaId: Long,
         staffId: Long,
         slotId: Long,
@@ -655,6 +774,7 @@ interface CareService {
         status: UByte,
     ): CareListShiftRef
     suspend fun updateListShift(
+        namespace: String,
         id: Long,
         rotaId: Long,
         staffId: Long,
@@ -664,26 +784,32 @@ interface CareService {
         status: UByte,
     )
     suspend fun patchListShiftRotaId(
+        namespace: String,
         id: Long,
         rotaId: Long,
     )
     suspend fun patchListShiftStaffId(
+        namespace: String,
         id: Long,
         staffId: Long,
     )
     suspend fun patchListShiftSlotId(
+        namespace: String,
         id: Long,
         slotId: Long,
     )
     suspend fun patchListShiftStartTime(
+        namespace: String,
         id: Long,
         startTime: UInt,
     )
     suspend fun patchListShiftEndTime(
+        namespace: String,
         id: Long,
         endTime: UInt,
     )
     suspend fun patchListShiftStatus(
+        namespace: String,
         id: Long,
         status: UByte,
     )
@@ -725,6 +851,7 @@ interface CareService {
         const val OPS_TRANSIT_LTE: ULong = 0x140000uL
     }
     suspend fun listTravel(
+        namespace: String,
         id: Long = 0,
         fromUserId: Long = 0,
         toUserId: Long = 0,
@@ -735,6 +862,7 @@ interface CareService {
         ops: ULong = 0uL,
     ): CareListTravelRef
     suspend fun createListTravel(
+        namespace: String,
         fromUserId: Long,
         toUserId: Long,
         car: UByte,
@@ -743,6 +871,7 @@ interface CareService {
         transit: UByte,
     ): CareListTravelRef
     suspend fun updateListTravel(
+        namespace: String,
         id: Long,
         fromUserId: Long,
         toUserId: Long,
@@ -752,39 +881,68 @@ interface CareService {
         transit: UByte,
     )
     suspend fun patchListTravelFromUserId(
+        namespace: String,
         id: Long,
         fromUserId: Long,
     )
     suspend fun patchListTravelToUserId(
+        namespace: String,
         id: Long,
         toUserId: Long,
     )
     suspend fun patchListTravelCar(
+        namespace: String,
         id: Long,
         car: UByte,
     )
     suspend fun patchListTravelBike(
+        namespace: String,
         id: Long,
         bike: UByte,
     )
     suspend fun patchListTravelWalk(
+        namespace: String,
         id: Long,
         walk: UByte,
     )
     suspend fun patchListTravelTransit(
+        namespace: String,
         id: Long,
         transit: UByte,
     )
-    suspend fun solveRota(
-        id: Long,
-        availability: ULong,
-    ): CareListShiftRef
     suspend fun listNearbyShift(
+        namespace: String,
         id: Long,
         min: UInt,
         max: UInt,
         postcode: String,
     ): String
+    suspend fun validateRota(
+        namespace: String,
+        save: UByte,
+    ): ByteArray
+    suspend fun aiRota(
+        namespace: String,
+        assetId: Long,
+        rotaId: Long,
+        availability: UByte,
+    ): ByteArray
+    suspend fun aiClockIn(
+        namespace: String,
+        postId: Long,
+        shiftId: Long,
+        lat: Double,
+        lon: Double,
+        photoAssetId: Long,
+    )
+    suspend fun aiClockOut(
+        namespace: String,
+        postId: Long,
+        shiftId: Long,
+        lat: Double,
+        lon: Double,
+        photoAssetId: Long,
+    )
 }
 
 fun createRealCareService(kv: KvService, http: HttpService): CareService = RealCareService(kv, http)
@@ -793,10 +951,138 @@ class RealCareService(
     private val kv: KvService,
     private val http: HttpService,
     private val log: LogService = createRealLogService("RealCareService"),
-    private val url: String = "${kv.apiUrl}/api/care",
+    private val url: String = kv.apiUrl,
 ) : CareService {
 
+    override suspend fun listTask(
+        namespace: String,
+        id: Long,
+        userId: Long,
+        slotId: Long,
+        taskType: UByte,
+        ops: ULong,
+    ): CareListTaskRef {
+        val filter = ByteArray(64)
+        filter.writeLongLe(0, id)
+        filter.writeLongLe(16, userId)
+        filter.writeLongLe(24, slotId)
+        filter[32] = taskType.toByte()
+        filter.writeLongLe(8, ops.toLong())
+        val response = http.client.get("$url/api/$namespace/care/list-task") {
+            header("filter", filter.toHexString())
+        }
+        if (!response.status.isSuccess()) {
+            val reason = response.bodyAsText()
+            log.e { "[listTask] ${response.status}: $reason" }
+            error("[listTask] ${response.status}: $reason")
+        }
+        return CareListTaskRef(response.readRawBytes())
+    }
+
+    override suspend fun createListTask(
+        namespace: String,
+        userId: Long,
+        slotId: Long,
+        taskType: UByte,
+    ): CareListTaskRef {
+        val body = ByteArray(64)
+        body.writeLongLe(16, userId)
+        body.writeLongLe(24, slotId)
+        body[32] = taskType.toByte()
+        val response = http.client.post("$url/api/$namespace/care/list-task") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) {
+            val reason = response.bodyAsText()
+            log.e { "[createListTask] ${response.status}: $reason" }
+            error("[createListTask] ${response.status}: $reason")
+        }
+        return CareListTaskRef(response.readRawBytes())
+    }
+
+    override suspend fun updateListTask(
+        namespace: String,
+        id: Long,
+        userId: Long,
+        slotId: Long,
+        taskType: UByte,
+    ) {
+        val body = ByteArray(64)
+        body.writeLongLe(0, id)
+        body.writeLongLe(16, userId)
+        body.writeLongLe(24, slotId)
+        body[32] = taskType.toByte()
+        val response = http.client.put("$url/api/$namespace/care/list-task") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) {
+            val reason = response.bodyAsText()
+            log.e { "[updateListTask] ${response.status}: $reason" }
+            error("[updateListTask] ${response.status}: $reason")
+        }
+    }
+
+    override suspend fun patchListTaskUserId(
+        namespace: String,
+        id: Long,
+        userId: Long,
+    ) {
+        val body = ByteArray(16)
+        body.writeLongLe(0, id)
+        body.writeLongLe(8, userId)
+        val response = http.client.patch("$url/api/$namespace/care/list-task/user-id") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) {
+            val reason = response.bodyAsText()
+            log.e { "[patchListTaskUserId] ${response.status}: $reason" }
+            error("[patchListTaskUserId] ${response.status}: $reason")
+        }
+    }
+
+    override suspend fun patchListTaskSlotId(
+        namespace: String,
+        id: Long,
+        slotId: Long,
+    ) {
+        val body = ByteArray(16)
+        body.writeLongLe(0, id)
+        body.writeLongLe(8, slotId)
+        val response = http.client.patch("$url/api/$namespace/care/list-task/slot-id") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) {
+            val reason = response.bodyAsText()
+            log.e { "[patchListTaskSlotId] ${response.status}: $reason" }
+            error("[patchListTaskSlotId] ${response.status}: $reason")
+        }
+    }
+
+    override suspend fun patchListTaskTaskType(
+        namespace: String,
+        id: Long,
+        taskType: UByte,
+    ) {
+        val body = ByteArray(9)
+        body.writeLongLe(0, id)
+        body[8] = taskType.toByte()
+        val response = http.client.patch("$url/api/$namespace/care/list-task/task-type") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) {
+            val reason = response.bodyAsText()
+            log.e { "[patchListTaskTaskType] ${response.status}: $reason" }
+            error("[patchListTaskTaskType] ${response.status}: $reason")
+        }
+    }
+
     override suspend fun listDoc(
+        namespace: String,
         id: Long,
         userId: Long,
         bId: Long,
@@ -809,17 +1095,19 @@ class RealCareService(
         filter.writeLongLe(24, bId)
         filter[32] = docType.toByte()
         filter.writeLongLe(8, ops.toLong())
-        val response = http.client.get("$url/list-doc") {
+        val response = http.client.get("$url/api/$namespace/care/list-doc") {
             header("filter", filter.toHexString())
         }
         if (!response.status.isSuccess()) {
-            log.e { "[listDoc] ${response.status}" }
-            error("[listDoc] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[listDoc] ${response.status}: $reason" }
+            error("[listDoc] ${response.status}: $reason")
         }
         return CareListDocRef(response.readRawBytes())
     }
 
     override suspend fun createListDoc(
+        namespace: String,
         userId: Long,
         bId: Long,
         docType: UByte,
@@ -828,18 +1116,20 @@ class RealCareService(
         body.writeLongLe(16, userId)
         body.writeLongLe(24, bId)
         body[32] = docType.toByte()
-        val response = http.client.post("$url/list-doc") {
+        val response = http.client.post("$url/api/$namespace/care/list-doc") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[createListDoc] ${response.status}" }
-            error("[createListDoc] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[createListDoc] ${response.status}: $reason" }
+            error("[createListDoc] ${response.status}: $reason")
         }
         return CareListDocRef(response.readRawBytes())
     }
 
     override suspend fun updateListDoc(
+        namespace: String,
         id: Long,
         userId: Long,
         bId: Long,
@@ -850,68 +1140,76 @@ class RealCareService(
         body.writeLongLe(16, userId)
         body.writeLongLe(24, bId)
         body[32] = docType.toByte()
-        val response = http.client.put("$url/list-doc") {
+        val response = http.client.put("$url/api/$namespace/care/list-doc") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[updateListDoc] ${response.status}" }
-            error("[updateListDoc] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[updateListDoc] ${response.status}: $reason" }
+            error("[updateListDoc] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListDocUserId(
+        namespace: String,
         id: Long,
         userId: Long,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, userId)
-        val response = http.client.patch("$url/list-doc/user-id") {
+        val response = http.client.patch("$url/api/$namespace/care/list-doc/user-id") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListDocUserId] ${response.status}" }
-            error("[patchListDocUserId] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListDocUserId] ${response.status}: $reason" }
+            error("[patchListDocUserId] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListDocBId(
+        namespace: String,
         id: Long,
         bId: Long,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, bId)
-        val response = http.client.patch("$url/list-doc/b-id") {
+        val response = http.client.patch("$url/api/$namespace/care/list-doc/b-id") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListDocBId] ${response.status}" }
-            error("[patchListDocBId] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListDocBId] ${response.status}: $reason" }
+            error("[patchListDocBId] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListDocDocType(
+        namespace: String,
         id: Long,
         docType: UByte,
     ) {
         val body = ByteArray(9)
         body.writeLongLe(0, id)
         body[8] = docType.toByte()
-        val response = http.client.patch("$url/list-doc/doc-type") {
+        val response = http.client.patch("$url/api/$namespace/care/list-doc/doc-type") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListDocDocType] ${response.status}" }
-            error("[patchListDocDocType] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListDocDocType] ${response.status}: $reason" }
+            error("[patchListDocDocType] ${response.status}: $reason")
         }
     }
 
     override suspend fun listRota(
+        namespace: String,
         id: Long,
         userId: Long,
         timestamp: ULong,
@@ -922,35 +1220,39 @@ class RealCareService(
         filter.writeLongLe(16, userId)
         filter.writeLongLe(24, timestamp.toLong())
         filter.writeLongLe(8, ops.toLong())
-        val response = http.client.get("$url/list-rota") {
+        val response = http.client.get("$url/api/$namespace/care/list-rota") {
             header("filter", filter.toHexString())
         }
         if (!response.status.isSuccess()) {
-            log.e { "[listRota] ${response.status}" }
-            error("[listRota] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[listRota] ${response.status}: $reason" }
+            error("[listRota] ${response.status}: $reason")
         }
         return CareListRotaRef(response.readRawBytes())
     }
 
     override suspend fun createListRota(
+        namespace: String,
         userId: Long,
         timestamp: ULong,
     ): CareListRotaRef {
         val body = ByteArray(64)
         body.writeLongLe(16, userId)
         body.writeLongLe(24, timestamp.toLong())
-        val response = http.client.post("$url/list-rota") {
+        val response = http.client.post("$url/api/$namespace/care/list-rota") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[createListRota] ${response.status}" }
-            error("[createListRota] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[createListRota] ${response.status}: $reason" }
+            error("[createListRota] ${response.status}: $reason")
         }
         return CareListRotaRef(response.readRawBytes())
     }
 
     override suspend fun updateListRota(
+        namespace: String,
         id: Long,
         userId: Long,
         timestamp: ULong,
@@ -959,51 +1261,57 @@ class RealCareService(
         body.writeLongLe(0, id)
         body.writeLongLe(16, userId)
         body.writeLongLe(24, timestamp.toLong())
-        val response = http.client.put("$url/list-rota") {
+        val response = http.client.put("$url/api/$namespace/care/list-rota") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[updateListRota] ${response.status}" }
-            error("[updateListRota] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[updateListRota] ${response.status}: $reason" }
+            error("[updateListRota] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListRotaUserId(
+        namespace: String,
         id: Long,
         userId: Long,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, userId)
-        val response = http.client.patch("$url/list-rota/user-id") {
+        val response = http.client.patch("$url/api/$namespace/care/list-rota/user-id") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListRotaUserId] ${response.status}" }
-            error("[patchListRotaUserId] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListRotaUserId] ${response.status}: $reason" }
+            error("[patchListRotaUserId] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListRotaTimestamp(
+        namespace: String,
         id: Long,
         timestamp: ULong,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, timestamp.toLong())
-        val response = http.client.patch("$url/list-rota/timestamp") {
+        val response = http.client.patch("$url/api/$namespace/care/list-rota/timestamp") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListRotaTimestamp] ${response.status}" }
-            error("[patchListRotaTimestamp] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListRotaTimestamp] ${response.status}: $reason" }
+            error("[patchListRotaTimestamp] ${response.status}: $reason")
         }
     }
 
     override suspend fun listWhitelist(
+        namespace: String,
         id: Long,
         staffId: Long,
         bId: Long,
@@ -1016,17 +1324,19 @@ class RealCareService(
         filter.writeLongLe(24, bId)
         filter[32] = bKind.toByte()
         filter.writeLongLe(8, ops.toLong())
-        val response = http.client.get("$url/list-whitelist") {
+        val response = http.client.get("$url/api/$namespace/care/list-whitelist") {
             header("filter", filter.toHexString())
         }
         if (!response.status.isSuccess()) {
-            log.e { "[listWhitelist] ${response.status}" }
-            error("[listWhitelist] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[listWhitelist] ${response.status}: $reason" }
+            error("[listWhitelist] ${response.status}: $reason")
         }
         return CareListWhitelistRef(response.readRawBytes())
     }
 
     override suspend fun createListWhitelist(
+        namespace: String,
         staffId: Long,
         bId: Long,
         bKind: UByte,
@@ -1035,18 +1345,20 @@ class RealCareService(
         body.writeLongLe(16, staffId)
         body.writeLongLe(24, bId)
         body[32] = bKind.toByte()
-        val response = http.client.post("$url/list-whitelist") {
+        val response = http.client.post("$url/api/$namespace/care/list-whitelist") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[createListWhitelist] ${response.status}" }
-            error("[createListWhitelist] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[createListWhitelist] ${response.status}: $reason" }
+            error("[createListWhitelist] ${response.status}: $reason")
         }
         return CareListWhitelistRef(response.readRawBytes())
     }
 
     override suspend fun updateListWhitelist(
+        namespace: String,
         id: Long,
         staffId: Long,
         bId: Long,
@@ -1057,68 +1369,76 @@ class RealCareService(
         body.writeLongLe(16, staffId)
         body.writeLongLe(24, bId)
         body[32] = bKind.toByte()
-        val response = http.client.put("$url/list-whitelist") {
+        val response = http.client.put("$url/api/$namespace/care/list-whitelist") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[updateListWhitelist] ${response.status}" }
-            error("[updateListWhitelist] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[updateListWhitelist] ${response.status}: $reason" }
+            error("[updateListWhitelist] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListWhitelistStaffId(
+        namespace: String,
         id: Long,
         staffId: Long,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, staffId)
-        val response = http.client.patch("$url/list-whitelist/staff-id") {
+        val response = http.client.patch("$url/api/$namespace/care/list-whitelist/staff-id") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListWhitelistStaffId] ${response.status}" }
-            error("[patchListWhitelistStaffId] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListWhitelistStaffId] ${response.status}: $reason" }
+            error("[patchListWhitelistStaffId] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListWhitelistBId(
+        namespace: String,
         id: Long,
         bId: Long,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, bId)
-        val response = http.client.patch("$url/list-whitelist/b-id") {
+        val response = http.client.patch("$url/api/$namespace/care/list-whitelist/b-id") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListWhitelistBId] ${response.status}" }
-            error("[patchListWhitelistBId] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListWhitelistBId] ${response.status}: $reason" }
+            error("[patchListWhitelistBId] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListWhitelistBKind(
+        namespace: String,
         id: Long,
         bKind: UByte,
     ) {
         val body = ByteArray(9)
         body.writeLongLe(0, id)
         body[8] = bKind.toByte()
-        val response = http.client.patch("$url/list-whitelist/b-kind") {
+        val response = http.client.patch("$url/api/$namespace/care/list-whitelist/b-kind") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListWhitelistBKind] ${response.status}" }
-            error("[patchListWhitelistBKind] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListWhitelistBKind] ${response.status}: $reason" }
+            error("[patchListWhitelistBKind] ${response.status}: $reason")
         }
     }
 
     override suspend fun listHoliday(
+        namespace: String,
         id: Long,
         staffId: Long,
         availability: UByte,
@@ -1133,17 +1453,19 @@ class RealCareService(
         filter[25] = isOn.toByte()
         filter.writeText(26, 32, reason)
         filter.writeLongLe(8, ops.toLong())
-        val response = http.client.get("$url/list-holiday") {
+        val response = http.client.get("$url/api/$namespace/care/list-holiday") {
             header("filter", filter.toHexString())
         }
         if (!response.status.isSuccess()) {
-            log.e { "[listHoliday] ${response.status}" }
-            error("[listHoliday] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[listHoliday] ${response.status}: $reason" }
+            error("[listHoliday] ${response.status}: $reason")
         }
         return CareListHolidayRef(response.readRawBytes())
     }
 
     override suspend fun createListHoliday(
+        namespace: String,
         staffId: Long,
         availability: UByte,
         isOn: UByte,
@@ -1154,18 +1476,20 @@ class RealCareService(
         body[24] = availability.toByte()
         body[25] = isOn.toByte()
         body.writeText(26, 32, reason)
-        val response = http.client.post("$url/list-holiday") {
+        val response = http.client.post("$url/api/$namespace/care/list-holiday") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[createListHoliday] ${response.status}" }
-            error("[createListHoliday] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[createListHoliday] ${response.status}: $reason" }
+            error("[createListHoliday] ${response.status}: $reason")
         }
         return CareListHolidayRef(response.readRawBytes())
     }
 
     override suspend fun updateListHoliday(
+        namespace: String,
         id: Long,
         staffId: Long,
         availability: UByte,
@@ -1178,85 +1502,95 @@ class RealCareService(
         body[24] = availability.toByte()
         body[25] = isOn.toByte()
         body.writeText(26, 32, reason)
-        val response = http.client.put("$url/list-holiday") {
+        val response = http.client.put("$url/api/$namespace/care/list-holiday") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[updateListHoliday] ${response.status}" }
-            error("[updateListHoliday] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[updateListHoliday] ${response.status}: $reason" }
+            error("[updateListHoliday] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListHolidayStaffId(
+        namespace: String,
         id: Long,
         staffId: Long,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, staffId)
-        val response = http.client.patch("$url/list-holiday/staff-id") {
+        val response = http.client.patch("$url/api/$namespace/care/list-holiday/staff-id") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListHolidayStaffId] ${response.status}" }
-            error("[patchListHolidayStaffId] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListHolidayStaffId] ${response.status}: $reason" }
+            error("[patchListHolidayStaffId] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListHolidayAvailability(
+        namespace: String,
         id: Long,
         availability: UByte,
     ) {
         val body = ByteArray(9)
         body.writeLongLe(0, id)
         body[8] = availability.toByte()
-        val response = http.client.patch("$url/list-holiday/availability") {
+        val response = http.client.patch("$url/api/$namespace/care/list-holiday/availability") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListHolidayAvailability] ${response.status}" }
-            error("[patchListHolidayAvailability] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListHolidayAvailability] ${response.status}: $reason" }
+            error("[patchListHolidayAvailability] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListHolidayIsOn(
+        namespace: String,
         id: Long,
         isOn: UByte,
     ) {
         val body = ByteArray(9)
         body.writeLongLe(0, id)
         body[8] = isOn.toByte()
-        val response = http.client.patch("$url/list-holiday/is-on") {
+        val response = http.client.patch("$url/api/$namespace/care/list-holiday/is-on") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListHolidayIsOn] ${response.status}" }
-            error("[patchListHolidayIsOn] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListHolidayIsOn] ${response.status}: $reason" }
+            error("[patchListHolidayIsOn] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListHolidayReason(
+        namespace: String,
         id: Long,
         reason: String,
     ) {
         val body = ByteArray(40)
         body.writeLongLe(0, id)
         body.writeText(8, 32, reason)
-        val response = http.client.patch("$url/list-holiday/reason") {
+        val response = http.client.patch("$url/api/$namespace/care/list-holiday/reason") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListHolidayReason] ${response.status}" }
-            error("[patchListHolidayReason] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListHolidayReason] ${response.status}: $reason" }
+            error("[patchListHolidayReason] ${response.status}: $reason")
         }
     }
 
     override suspend fun listSlot(
+        namespace: String,
         id: Long,
         userId: Long,
         startTime: UShort,
@@ -1297,17 +1631,19 @@ class RealCareService(
         filter[46] = slotType.toByte()
         filter[47] = gender.toByte()
         filter.writeLongLe(8, ops.toLong())
-        val response = http.client.get("$url/list-slot") {
+        val response = http.client.get("$url/api/$namespace/care/list-slot") {
             header("filter", filter.toHexString())
         }
         if (!response.status.isSuccess()) {
-            log.e { "[listSlot] ${response.status}" }
-            error("[listSlot] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[listSlot] ${response.status}: $reason" }
+            error("[listSlot] ${response.status}: $reason")
         }
         return CareListSlotRef(response.readRawBytes())
     }
 
     override suspend fun createListSlot(
+        namespace: String,
         userId: Long,
         startTime: UShort,
         endTime: UShort,
@@ -1344,18 +1680,20 @@ class RealCareService(
         body[45] = availability.toByte()
         body[46] = slotType.toByte()
         body[47] = gender.toByte()
-        val response = http.client.post("$url/list-slot") {
+        val response = http.client.post("$url/api/$namespace/care/list-slot") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[createListSlot] ${response.status}" }
-            error("[createListSlot] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[createListSlot] ${response.status}: $reason" }
+            error("[createListSlot] ${response.status}: $reason")
         }
         return CareListSlotRef(response.readRawBytes())
     }
 
     override suspend fun updateListSlot(
+        namespace: String,
         id: Long,
         userId: Long,
         startTime: UShort,
@@ -1394,306 +1732,342 @@ class RealCareService(
         body[45] = availability.toByte()
         body[46] = slotType.toByte()
         body[47] = gender.toByte()
-        val response = http.client.put("$url/list-slot") {
+        val response = http.client.put("$url/api/$namespace/care/list-slot") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[updateListSlot] ${response.status}" }
-            error("[updateListSlot] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[updateListSlot] ${response.status}: $reason" }
+            error("[updateListSlot] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListSlotUserId(
+        namespace: String,
         id: Long,
         userId: Long,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, userId)
-        val response = http.client.patch("$url/list-slot/user-id") {
+        val response = http.client.patch("$url/api/$namespace/care/list-slot/user-id") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListSlotUserId] ${response.status}" }
-            error("[patchListSlotUserId] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListSlotUserId] ${response.status}: $reason" }
+            error("[patchListSlotUserId] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListSlotStartTime(
+        namespace: String,
         id: Long,
         startTime: UShort,
     ) {
         val body = ByteArray(10)
         body.writeLongLe(0, id)
         body.writeShortLe(8, startTime.toShort())
-        val response = http.client.patch("$url/list-slot/start-time") {
+        val response = http.client.patch("$url/api/$namespace/care/list-slot/start-time") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListSlotStartTime] ${response.status}" }
-            error("[patchListSlotStartTime] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListSlotStartTime] ${response.status}: $reason" }
+            error("[patchListSlotStartTime] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListSlotEndTime(
+        namespace: String,
         id: Long,
         endTime: UShort,
     ) {
         val body = ByteArray(10)
         body.writeLongLe(0, id)
         body.writeShortLe(8, endTime.toShort())
-        val response = http.client.patch("$url/list-slot/end-time") {
+        val response = http.client.patch("$url/api/$namespace/care/list-slot/end-time") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListSlotEndTime] ${response.status}" }
-            error("[patchListSlotEndTime] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListSlotEndTime] ${response.status}: $reason" }
+            error("[patchListSlotEndTime] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListSlotDurationMins(
+        namespace: String,
         id: Long,
         durationMins: UShort,
     ) {
         val body = ByteArray(10)
         body.writeLongLe(0, id)
         body.writeShortLe(8, durationMins.toShort())
-        val response = http.client.patch("$url/list-slot/duration-mins") {
+        val response = http.client.patch("$url/api/$namespace/care/list-slot/duration-mins") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListSlotDurationMins] ${response.status}" }
-            error("[patchListSlotDurationMins] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListSlotDurationMins] ${response.status}: $reason" }
+            error("[patchListSlotDurationMins] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListSlotEarliestStart(
+        namespace: String,
         id: Long,
         earliestStart: UShort,
     ) {
         val body = ByteArray(10)
         body.writeLongLe(0, id)
         body.writeShortLe(8, earliestStart.toShort())
-        val response = http.client.patch("$url/list-slot/earliest-start") {
+        val response = http.client.patch("$url/api/$namespace/care/list-slot/earliest-start") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListSlotEarliestStart] ${response.status}" }
-            error("[patchListSlotEarliestStart] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListSlotEarliestStart] ${response.status}: $reason" }
+            error("[patchListSlotEarliestStart] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListSlotLatestStart(
+        namespace: String,
         id: Long,
         latestStart: UShort,
     ) {
         val body = ByteArray(10)
         body.writeLongLe(0, id)
         body.writeShortLe(8, latestStart.toShort())
-        val response = http.client.patch("$url/list-slot/latest-start") {
+        val response = http.client.patch("$url/api/$namespace/care/list-slot/latest-start") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListSlotLatestStart] ${response.status}" }
-            error("[patchListSlotLatestStart] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListSlotLatestStart] ${response.status}: $reason" }
+            error("[patchListSlotLatestStart] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListSlotIdealStart(
+        namespace: String,
         id: Long,
         idealStart: UShort,
     ) {
         val body = ByteArray(10)
         body.writeLongLe(0, id)
         body.writeShortLe(8, idealStart.toShort())
-        val response = http.client.patch("$url/list-slot/ideal-start") {
+        val response = http.client.patch("$url/api/$namespace/care/list-slot/ideal-start") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListSlotIdealStart] ${response.status}" }
-            error("[patchListSlotIdealStart] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListSlotIdealStart] ${response.status}: $reason" }
+            error("[patchListSlotIdealStart] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListSlotPermissionedFrom(
+        namespace: String,
         id: Long,
         permissionedFrom: UShort,
     ) {
         val body = ByteArray(10)
         body.writeLongLe(0, id)
         body.writeShortLe(8, permissionedFrom.toShort())
-        val response = http.client.patch("$url/list-slot/permissioned-from") {
+        val response = http.client.patch("$url/api/$namespace/care/list-slot/permissioned-from") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListSlotPermissionedFrom] ${response.status}" }
-            error("[patchListSlotPermissionedFrom] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListSlotPermissionedFrom] ${response.status}: $reason" }
+            error("[patchListSlotPermissionedFrom] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListSlotPermissionedTo(
+        namespace: String,
         id: Long,
         permissionedTo: UShort,
     ) {
         val body = ByteArray(10)
         body.writeLongLe(0, id)
         body.writeShortLe(8, permissionedTo.toShort())
-        val response = http.client.patch("$url/list-slot/permissioned-to") {
+        val response = http.client.patch("$url/api/$namespace/care/list-slot/permissioned-to") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListSlotPermissionedTo] ${response.status}" }
-            error("[patchListSlotPermissionedTo] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListSlotPermissionedTo] ${response.status}: $reason" }
+            error("[patchListSlotPermissionedTo] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListSlotWeight(
+        namespace: String,
         id: Long,
         weight: UByte,
     ) {
         val body = ByteArray(9)
         body.writeLongLe(0, id)
         body[8] = weight.toByte()
-        val response = http.client.patch("$url/list-slot/weight") {
+        val response = http.client.patch("$url/api/$namespace/care/list-slot/weight") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListSlotWeight] ${response.status}" }
-            error("[patchListSlotWeight] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListSlotWeight] ${response.status}: $reason" }
+            error("[patchListSlotWeight] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListSlotMaxLateMins(
+        namespace: String,
         id: Long,
         maxLateMins: UByte,
     ) {
         val body = ByteArray(9)
         body.writeLongLe(0, id)
         body[8] = maxLateMins.toByte()
-        val response = http.client.patch("$url/list-slot/max-late-mins") {
+        val response = http.client.patch("$url/api/$namespace/care/list-slot/max-late-mins") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListSlotMaxLateMins] ${response.status}" }
-            error("[patchListSlotMaxLateMins] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListSlotMaxLateMins] ${response.status}: $reason" }
+            error("[patchListSlotMaxLateMins] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListSlotMaxEarlyLeaveMin(
+        namespace: String,
         id: Long,
         maxEarlyLeaveMin: UByte,
     ) {
         val body = ByteArray(9)
         body.writeLongLe(0, id)
         body[8] = maxEarlyLeaveMin.toByte()
-        val response = http.client.patch("$url/list-slot/max-early-leave-min") {
+        val response = http.client.patch("$url/api/$namespace/care/list-slot/max-early-leave-min") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListSlotMaxEarlyLeaveMin] ${response.status}" }
-            error("[patchListSlotMaxEarlyLeaveMin] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListSlotMaxEarlyLeaveMin] ${response.status}: $reason" }
+            error("[patchListSlotMaxEarlyLeaveMin] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListSlotStaffsEarlyLeaveCount(
+        namespace: String,
         id: Long,
         staffsEarlyLeaveCount: UByte,
     ) {
         val body = ByteArray(9)
         body.writeLongLe(0, id)
         body[8] = staffsEarlyLeaveCount.toByte()
-        val response = http.client.patch("$url/list-slot/staffs-early-leave-count") {
+        val response = http.client.patch("$url/api/$namespace/care/list-slot/staffs-early-leave-count") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListSlotStaffsEarlyLeaveCount] ${response.status}" }
-            error("[patchListSlotStaffsEarlyLeaveCount] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListSlotStaffsEarlyLeaveCount] ${response.status}: $reason" }
+            error("[patchListSlotStaffsEarlyLeaveCount] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListSlotStaffsRequired(
+        namespace: String,
         id: Long,
         staffsRequired: UByte,
     ) {
         val body = ByteArray(9)
         body.writeLongLe(0, id)
         body[8] = staffsRequired.toByte()
-        val response = http.client.patch("$url/list-slot/staffs-required") {
+        val response = http.client.patch("$url/api/$namespace/care/list-slot/staffs-required") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListSlotStaffsRequired] ${response.status}" }
-            error("[patchListSlotStaffsRequired] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListSlotStaffsRequired] ${response.status}: $reason" }
+            error("[patchListSlotStaffsRequired] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListSlotAvailability(
+        namespace: String,
         id: Long,
         availability: UByte,
     ) {
         val body = ByteArray(9)
         body.writeLongLe(0, id)
         body[8] = availability.toByte()
-        val response = http.client.patch("$url/list-slot/availability") {
+        val response = http.client.patch("$url/api/$namespace/care/list-slot/availability") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListSlotAvailability] ${response.status}" }
-            error("[patchListSlotAvailability] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListSlotAvailability] ${response.status}: $reason" }
+            error("[patchListSlotAvailability] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListSlotSlotType(
+        namespace: String,
         id: Long,
         slotType: UByte,
     ) {
         val body = ByteArray(9)
         body.writeLongLe(0, id)
         body[8] = slotType.toByte()
-        val response = http.client.patch("$url/list-slot/slot-type") {
+        val response = http.client.patch("$url/api/$namespace/care/list-slot/slot-type") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListSlotSlotType] ${response.status}" }
-            error("[patchListSlotSlotType] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListSlotSlotType] ${response.status}: $reason" }
+            error("[patchListSlotSlotType] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListSlotGender(
+        namespace: String,
         id: Long,
         gender: UByte,
     ) {
         val body = ByteArray(9)
         body.writeLongLe(0, id)
         body[8] = gender.toByte()
-        val response = http.client.patch("$url/list-slot/gender") {
+        val response = http.client.patch("$url/api/$namespace/care/list-slot/gender") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListSlotGender] ${response.status}" }
-            error("[patchListSlotGender] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListSlotGender] ${response.status}: $reason" }
+            error("[patchListSlotGender] ${response.status}: $reason")
         }
     }
 
     override suspend fun listWeight(
+        namespace: String,
         id: Long,
         weightPenaltyUncoveredHighPriorityMultiplier: Double,
         weightMinSameClientGapMins: Int,
@@ -1722,17 +2096,19 @@ class RealCareService(
         filter.writeIntLe(56, weightPenaltyPerTaxiJourney)
         filter.writeIntLe(60, weightPenaltyUncoveredVisit)
         filter.writeLongLe(8, ops.toLong())
-        val response = http.client.get("$url/list-weight") {
+        val response = http.client.get("$url/api/$namespace/care/list-weight") {
             header("filter", filter.toHexString())
         }
         if (!response.status.isSuccess()) {
-            log.e { "[listWeight] ${response.status}" }
-            error("[listWeight] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[listWeight] ${response.status}: $reason" }
+            error("[listWeight] ${response.status}: $reason")
         }
         return CareListWeightRef(response.readRawBytes())
     }
 
     override suspend fun createListWeight(
+        namespace: String,
         weightPenaltyUncoveredHighPriorityMultiplier: Double,
         weightMinSameClientGapMins: Int,
         weightPenaltyNonPreferredWorker: Int,
@@ -1757,18 +2133,20 @@ class RealCareService(
         body.writeIntLe(52, weightPenaltyPerMinuteTravel)
         body.writeIntLe(56, weightPenaltyPerTaxiJourney)
         body.writeIntLe(60, weightPenaltyUncoveredVisit)
-        val response = http.client.post("$url/list-weight") {
+        val response = http.client.post("$url/api/$namespace/care/list-weight") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[createListWeight] ${response.status}" }
-            error("[createListWeight] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[createListWeight] ${response.status}: $reason" }
+            error("[createListWeight] ${response.status}: $reason")
         }
         return CareListWeightRef(response.readRawBytes())
     }
 
     override suspend fun updateListWeight(
+        namespace: String,
         id: Long,
         weightPenaltyUncoveredHighPriorityMultiplier: Double,
         weightMinSameClientGapMins: Int,
@@ -1795,204 +2173,228 @@ class RealCareService(
         body.writeIntLe(52, weightPenaltyPerMinuteTravel)
         body.writeIntLe(56, weightPenaltyPerTaxiJourney)
         body.writeIntLe(60, weightPenaltyUncoveredVisit)
-        val response = http.client.put("$url/list-weight") {
+        val response = http.client.put("$url/api/$namespace/care/list-weight") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[updateListWeight] ${response.status}" }
-            error("[updateListWeight] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[updateListWeight] ${response.status}: $reason" }
+            error("[updateListWeight] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListWeightWeightPenaltyUncoveredHighPriorityMultiplier(
+        namespace: String,
         id: Long,
         weightPenaltyUncoveredHighPriorityMultiplier: Double,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, weightPenaltyUncoveredHighPriorityMultiplier.toRawBits())
-        val response = http.client.patch("$url/list-weight/weight-penalty-uncovered-high-priority-multiplier") {
+        val response = http.client.patch("$url/api/$namespace/care/list-weight/weight-penalty-uncovered-high-priority-multiplier") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListWeightWeightPenaltyUncoveredHighPriorityMultiplier] ${response.status}" }
-            error("[patchListWeightWeightPenaltyUncoveredHighPriorityMultiplier] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListWeightWeightPenaltyUncoveredHighPriorityMultiplier] ${response.status}: $reason" }
+            error("[patchListWeightWeightPenaltyUncoveredHighPriorityMultiplier] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListWeightWeightMinSameClientGapMins(
+        namespace: String,
         id: Long,
         weightMinSameClientGapMins: Int,
     ) {
         val body = ByteArray(12)
         body.writeLongLe(0, id)
         body.writeIntLe(8, weightMinSameClientGapMins)
-        val response = http.client.patch("$url/list-weight/weight-min-same-client-gap-mins") {
+        val response = http.client.patch("$url/api/$namespace/care/list-weight/weight-min-same-client-gap-mins") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListWeightWeightMinSameClientGapMins] ${response.status}" }
-            error("[patchListWeightWeightMinSameClientGapMins] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListWeightWeightMinSameClientGapMins] ${response.status}: $reason" }
+            error("[patchListWeightWeightMinSameClientGapMins] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListWeightWeightPenaltyNonPreferredWorker(
+        namespace: String,
         id: Long,
         weightPenaltyNonPreferredWorker: Int,
     ) {
         val body = ByteArray(12)
         body.writeLongLe(0, id)
         body.writeIntLe(8, weightPenaltyNonPreferredWorker)
-        val response = http.client.patch("$url/list-weight/weight-penalty-non-preferred-worker") {
+        val response = http.client.patch("$url/api/$namespace/care/list-weight/weight-penalty-non-preferred-worker") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListWeightWeightPenaltyNonPreferredWorker] ${response.status}" }
-            error("[patchListWeightWeightPenaltyNonPreferredWorker] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListWeightWeightPenaltyNonPreferredWorker] ${response.status}: $reason" }
+            error("[patchListWeightWeightPenaltyNonPreferredWorker] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListWeightWeightPenaltyPartialDoubleUp(
+        namespace: String,
         id: Long,
         weightPenaltyPartialDoubleUp: Int,
     ) {
         val body = ByteArray(12)
         body.writeLongLe(0, id)
         body.writeIntLe(8, weightPenaltyPartialDoubleUp)
-        val response = http.client.patch("$url/list-weight/weight-penalty-partial-double-up") {
+        val response = http.client.patch("$url/api/$namespace/care/list-weight/weight-penalty-partial-double-up") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListWeightWeightPenaltyPartialDoubleUp] ${response.status}" }
-            error("[patchListWeightWeightPenaltyPartialDoubleUp] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListWeightWeightPenaltyPartialDoubleUp] ${response.status}: $reason" }
+            error("[patchListWeightWeightPenaltyPartialDoubleUp] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListWeightWeightPenaltyPerMinuteEarlyLeave(
+        namespace: String,
         id: Long,
         weightPenaltyPerMinuteEarlyLeave: Int,
     ) {
         val body = ByteArray(12)
         body.writeLongLe(0, id)
         body.writeIntLe(8, weightPenaltyPerMinuteEarlyLeave)
-        val response = http.client.patch("$url/list-weight/weight-penalty-per-minute-early-leave") {
+        val response = http.client.patch("$url/api/$namespace/care/list-weight/weight-penalty-per-minute-early-leave") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListWeightWeightPenaltyPerMinuteEarlyLeave] ${response.status}" }
-            error("[patchListWeightWeightPenaltyPerMinuteEarlyLeave] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListWeightWeightPenaltyPerMinuteEarlyLeave] ${response.status}: $reason" }
+            error("[patchListWeightWeightPenaltyPerMinuteEarlyLeave] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListWeightWeightPenaltyPerMinuteLate(
+        namespace: String,
         id: Long,
         weightPenaltyPerMinuteLate: Int,
     ) {
         val body = ByteArray(12)
         body.writeLongLe(0, id)
         body.writeIntLe(8, weightPenaltyPerMinuteLate)
-        val response = http.client.patch("$url/list-weight/weight-penalty-per-minute-late") {
+        val response = http.client.patch("$url/api/$namespace/care/list-weight/weight-penalty-per-minute-late") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListWeightWeightPenaltyPerMinuteLate] ${response.status}" }
-            error("[patchListWeightWeightPenaltyPerMinuteLate] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListWeightWeightPenaltyPerMinuteLate] ${response.status}: $reason" }
+            error("[patchListWeightWeightPenaltyPerMinuteLate] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListWeightWeightPenaltyPerMinutePermissionedStretch(
+        namespace: String,
         id: Long,
         weightPenaltyPerMinutePermissionedStretch: Int,
     ) {
         val body = ByteArray(12)
         body.writeLongLe(0, id)
         body.writeIntLe(8, weightPenaltyPerMinutePermissionedStretch)
-        val response = http.client.patch("$url/list-weight/weight-penalty-per-minute-permissioned-stretch") {
+        val response = http.client.patch("$url/api/$namespace/care/list-weight/weight-penalty-per-minute-permissioned-stretch") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListWeightWeightPenaltyPerMinutePermissionedStretch] ${response.status}" }
-            error("[patchListWeightWeightPenaltyPerMinutePermissionedStretch] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListWeightWeightPenaltyPerMinutePermissionedStretch] ${response.status}: $reason" }
+            error("[patchListWeightWeightPenaltyPerMinutePermissionedStretch] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListWeightWeightPenaltyPerMinuteStartMoved(
+        namespace: String,
         id: Long,
         weightPenaltyPerMinuteStartMoved: Int,
     ) {
         val body = ByteArray(12)
         body.writeLongLe(0, id)
         body.writeIntLe(8, weightPenaltyPerMinuteStartMoved)
-        val response = http.client.patch("$url/list-weight/weight-penalty-per-minute-start-moved") {
+        val response = http.client.patch("$url/api/$namespace/care/list-weight/weight-penalty-per-minute-start-moved") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListWeightWeightPenaltyPerMinuteStartMoved] ${response.status}" }
-            error("[patchListWeightWeightPenaltyPerMinuteStartMoved] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListWeightWeightPenaltyPerMinuteStartMoved] ${response.status}: $reason" }
+            error("[patchListWeightWeightPenaltyPerMinuteStartMoved] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListWeightWeightPenaltyPerMinuteTravel(
+        namespace: String,
         id: Long,
         weightPenaltyPerMinuteTravel: Int,
     ) {
         val body = ByteArray(12)
         body.writeLongLe(0, id)
         body.writeIntLe(8, weightPenaltyPerMinuteTravel)
-        val response = http.client.patch("$url/list-weight/weight-penalty-per-minute-travel") {
+        val response = http.client.patch("$url/api/$namespace/care/list-weight/weight-penalty-per-minute-travel") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListWeightWeightPenaltyPerMinuteTravel] ${response.status}" }
-            error("[patchListWeightWeightPenaltyPerMinuteTravel] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListWeightWeightPenaltyPerMinuteTravel] ${response.status}: $reason" }
+            error("[patchListWeightWeightPenaltyPerMinuteTravel] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListWeightWeightPenaltyPerTaxiJourney(
+        namespace: String,
         id: Long,
         weightPenaltyPerTaxiJourney: Int,
     ) {
         val body = ByteArray(12)
         body.writeLongLe(0, id)
         body.writeIntLe(8, weightPenaltyPerTaxiJourney)
-        val response = http.client.patch("$url/list-weight/weight-penalty-per-taxi-journey") {
+        val response = http.client.patch("$url/api/$namespace/care/list-weight/weight-penalty-per-taxi-journey") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListWeightWeightPenaltyPerTaxiJourney] ${response.status}" }
-            error("[patchListWeightWeightPenaltyPerTaxiJourney] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListWeightWeightPenaltyPerTaxiJourney] ${response.status}: $reason" }
+            error("[patchListWeightWeightPenaltyPerTaxiJourney] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListWeightWeightPenaltyUncoveredVisit(
+        namespace: String,
         id: Long,
         weightPenaltyUncoveredVisit: Int,
     ) {
         val body = ByteArray(12)
         body.writeLongLe(0, id)
         body.writeIntLe(8, weightPenaltyUncoveredVisit)
-        val response = http.client.patch("$url/list-weight/weight-penalty-uncovered-visit") {
+        val response = http.client.patch("$url/api/$namespace/care/list-weight/weight-penalty-uncovered-visit") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListWeightWeightPenaltyUncoveredVisit] ${response.status}" }
-            error("[patchListWeightWeightPenaltyUncoveredVisit] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListWeightWeightPenaltyUncoveredVisit] ${response.status}: $reason" }
+            error("[patchListWeightWeightPenaltyUncoveredVisit] ${response.status}: $reason")
         }
     }
 
     override suspend fun listShift(
+        namespace: String,
         id: Long,
         rotaId: Long,
         staffId: Long,
@@ -2011,17 +2413,19 @@ class RealCareService(
         filter.writeIntLe(44, endTime.toInt())
         filter[48] = status.toByte()
         filter.writeLongLe(8, ops.toLong())
-        val response = http.client.get("$url/list-shift") {
+        val response = http.client.get("$url/api/$namespace/care/list-shift") {
             header("filter", filter.toHexString())
         }
         if (!response.status.isSuccess()) {
-            log.e { "[listShift] ${response.status}" }
-            error("[listShift] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[listShift] ${response.status}: $reason" }
+            error("[listShift] ${response.status}: $reason")
         }
         return CareListShiftRef(response.readRawBytes())
     }
 
     override suspend fun createListShift(
+        namespace: String,
         rotaId: Long,
         staffId: Long,
         slotId: Long,
@@ -2036,18 +2440,20 @@ class RealCareService(
         body.writeIntLe(40, startTime.toInt())
         body.writeIntLe(44, endTime.toInt())
         body[48] = status.toByte()
-        val response = http.client.post("$url/list-shift") {
+        val response = http.client.post("$url/api/$namespace/care/list-shift") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[createListShift] ${response.status}" }
-            error("[createListShift] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[createListShift] ${response.status}: $reason" }
+            error("[createListShift] ${response.status}: $reason")
         }
         return CareListShiftRef(response.readRawBytes())
     }
 
     override suspend fun updateListShift(
+        namespace: String,
         id: Long,
         rotaId: Long,
         staffId: Long,
@@ -2064,119 +2470,133 @@ class RealCareService(
         body.writeIntLe(40, startTime.toInt())
         body.writeIntLe(44, endTime.toInt())
         body[48] = status.toByte()
-        val response = http.client.put("$url/list-shift") {
+        val response = http.client.put("$url/api/$namespace/care/list-shift") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[updateListShift] ${response.status}" }
-            error("[updateListShift] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[updateListShift] ${response.status}: $reason" }
+            error("[updateListShift] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListShiftRotaId(
+        namespace: String,
         id: Long,
         rotaId: Long,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, rotaId)
-        val response = http.client.patch("$url/list-shift/rota-id") {
+        val response = http.client.patch("$url/api/$namespace/care/list-shift/rota-id") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListShiftRotaId] ${response.status}" }
-            error("[patchListShiftRotaId] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListShiftRotaId] ${response.status}: $reason" }
+            error("[patchListShiftRotaId] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListShiftStaffId(
+        namespace: String,
         id: Long,
         staffId: Long,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, staffId)
-        val response = http.client.patch("$url/list-shift/staff-id") {
+        val response = http.client.patch("$url/api/$namespace/care/list-shift/staff-id") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListShiftStaffId] ${response.status}" }
-            error("[patchListShiftStaffId] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListShiftStaffId] ${response.status}: $reason" }
+            error("[patchListShiftStaffId] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListShiftSlotId(
+        namespace: String,
         id: Long,
         slotId: Long,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, slotId)
-        val response = http.client.patch("$url/list-shift/slot-id") {
+        val response = http.client.patch("$url/api/$namespace/care/list-shift/slot-id") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListShiftSlotId] ${response.status}" }
-            error("[patchListShiftSlotId] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListShiftSlotId] ${response.status}: $reason" }
+            error("[patchListShiftSlotId] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListShiftStartTime(
+        namespace: String,
         id: Long,
         startTime: UInt,
     ) {
         val body = ByteArray(12)
         body.writeLongLe(0, id)
         body.writeIntLe(8, startTime.toInt())
-        val response = http.client.patch("$url/list-shift/start-time") {
+        val response = http.client.patch("$url/api/$namespace/care/list-shift/start-time") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListShiftStartTime] ${response.status}" }
-            error("[patchListShiftStartTime] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListShiftStartTime] ${response.status}: $reason" }
+            error("[patchListShiftStartTime] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListShiftEndTime(
+        namespace: String,
         id: Long,
         endTime: UInt,
     ) {
         val body = ByteArray(12)
         body.writeLongLe(0, id)
         body.writeIntLe(8, endTime.toInt())
-        val response = http.client.patch("$url/list-shift/end-time") {
+        val response = http.client.patch("$url/api/$namespace/care/list-shift/end-time") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListShiftEndTime] ${response.status}" }
-            error("[patchListShiftEndTime] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListShiftEndTime] ${response.status}: $reason" }
+            error("[patchListShiftEndTime] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListShiftStatus(
+        namespace: String,
         id: Long,
         status: UByte,
     ) {
         val body = ByteArray(9)
         body.writeLongLe(0, id)
         body[8] = status.toByte()
-        val response = http.client.patch("$url/list-shift/status") {
+        val response = http.client.patch("$url/api/$namespace/care/list-shift/status") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListShiftStatus] ${response.status}" }
-            error("[patchListShiftStatus] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListShiftStatus] ${response.status}: $reason" }
+            error("[patchListShiftStatus] ${response.status}: $reason")
         }
     }
 
     override suspend fun listTravel(
+        namespace: String,
         id: Long,
         fromUserId: Long,
         toUserId: Long,
@@ -2195,17 +2615,19 @@ class RealCareService(
         filter[34] = walk.toByte()
         filter[35] = transit.toByte()
         filter.writeLongLe(8, ops.toLong())
-        val response = http.client.get("$url/list-travel") {
+        val response = http.client.get("$url/api/$namespace/care/list-travel") {
             header("filter", filter.toHexString())
         }
         if (!response.status.isSuccess()) {
-            log.e { "[listTravel] ${response.status}" }
-            error("[listTravel] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[listTravel] ${response.status}: $reason" }
+            error("[listTravel] ${response.status}: $reason")
         }
         return CareListTravelRef(response.readRawBytes())
     }
 
     override suspend fun createListTravel(
+        namespace: String,
         fromUserId: Long,
         toUserId: Long,
         car: UByte,
@@ -2220,18 +2642,20 @@ class RealCareService(
         body[33] = bike.toByte()
         body[34] = walk.toByte()
         body[35] = transit.toByte()
-        val response = http.client.post("$url/list-travel") {
+        val response = http.client.post("$url/api/$namespace/care/list-travel") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[createListTravel] ${response.status}" }
-            error("[createListTravel] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[createListTravel] ${response.status}: $reason" }
+            error("[createListTravel] ${response.status}: $reason")
         }
         return CareListTravelRef(response.readRawBytes())
     }
 
     override suspend fun updateListTravel(
+        namespace: String,
         id: Long,
         fromUserId: Long,
         toUserId: Long,
@@ -2248,137 +2672,133 @@ class RealCareService(
         body[33] = bike.toByte()
         body[34] = walk.toByte()
         body[35] = transit.toByte()
-        val response = http.client.put("$url/list-travel") {
+        val response = http.client.put("$url/api/$namespace/care/list-travel") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[updateListTravel] ${response.status}" }
-            error("[updateListTravel] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[updateListTravel] ${response.status}: $reason" }
+            error("[updateListTravel] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListTravelFromUserId(
+        namespace: String,
         id: Long,
         fromUserId: Long,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, fromUserId)
-        val response = http.client.patch("$url/list-travel/from-user-id") {
+        val response = http.client.patch("$url/api/$namespace/care/list-travel/from-user-id") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListTravelFromUserId] ${response.status}" }
-            error("[patchListTravelFromUserId] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListTravelFromUserId] ${response.status}: $reason" }
+            error("[patchListTravelFromUserId] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListTravelToUserId(
+        namespace: String,
         id: Long,
         toUserId: Long,
     ) {
         val body = ByteArray(16)
         body.writeLongLe(0, id)
         body.writeLongLe(8, toUserId)
-        val response = http.client.patch("$url/list-travel/to-user-id") {
+        val response = http.client.patch("$url/api/$namespace/care/list-travel/to-user-id") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListTravelToUserId] ${response.status}" }
-            error("[patchListTravelToUserId] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListTravelToUserId] ${response.status}: $reason" }
+            error("[patchListTravelToUserId] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListTravelCar(
+        namespace: String,
         id: Long,
         car: UByte,
     ) {
         val body = ByteArray(9)
         body.writeLongLe(0, id)
         body[8] = car.toByte()
-        val response = http.client.patch("$url/list-travel/car") {
+        val response = http.client.patch("$url/api/$namespace/care/list-travel/car") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListTravelCar] ${response.status}" }
-            error("[patchListTravelCar] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListTravelCar] ${response.status}: $reason" }
+            error("[patchListTravelCar] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListTravelBike(
+        namespace: String,
         id: Long,
         bike: UByte,
     ) {
         val body = ByteArray(9)
         body.writeLongLe(0, id)
         body[8] = bike.toByte()
-        val response = http.client.patch("$url/list-travel/bike") {
+        val response = http.client.patch("$url/api/$namespace/care/list-travel/bike") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListTravelBike] ${response.status}" }
-            error("[patchListTravelBike] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListTravelBike] ${response.status}: $reason" }
+            error("[patchListTravelBike] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListTravelWalk(
+        namespace: String,
         id: Long,
         walk: UByte,
     ) {
         val body = ByteArray(9)
         body.writeLongLe(0, id)
         body[8] = walk.toByte()
-        val response = http.client.patch("$url/list-travel/walk") {
+        val response = http.client.patch("$url/api/$namespace/care/list-travel/walk") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListTravelWalk] ${response.status}" }
-            error("[patchListTravelWalk] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListTravelWalk] ${response.status}: $reason" }
+            error("[patchListTravelWalk] ${response.status}: $reason")
         }
     }
 
     override suspend fun patchListTravelTransit(
+        namespace: String,
         id: Long,
         transit: UByte,
     ) {
         val body = ByteArray(9)
         body.writeLongLe(0, id)
         body[8] = transit.toByte()
-        val response = http.client.patch("$url/list-travel/transit") {
+        val response = http.client.patch("$url/api/$namespace/care/list-travel/transit") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[patchListTravelTransit] ${response.status}" }
-            error("[patchListTravelTransit] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[patchListTravelTransit] ${response.status}: $reason" }
+            error("[patchListTravelTransit] ${response.status}: $reason")
         }
-    }
-
-    override suspend fun solveRota(
-        id: Long,
-        availability: ULong,
-    ): CareListShiftRef {
-        val body = ByteArray(64)
-        body.writeLongLe(0, id)
-        body.writeLongLe(8, availability.toLong())
-        val response = http.client.post("$url/solve-rota") {
-            contentType(ContentType.Application.OctetStream)
-            setBody(body)
-        }
-        if (!response.status.isSuccess()) {
-            log.e { "[solveRota] ${response.status}" }
-            error("[solveRota] ${response.status}")
-        }
-        return CareListShiftRef(response.readRawBytes())
     }
 
     override suspend fun listNearbyShift(
+        namespace: String,
         id: Long,
         min: UInt,
         max: UInt,
@@ -2389,14 +2809,105 @@ class RealCareService(
         body.writeIntLe(8, min.toInt())
         body.writeIntLe(12, max.toInt())
         body.writeText(16, 10, postcode)
-        val response = http.client.post("$url/list-nearby-shift") {
+        val response = http.client.post("$url/api/$namespace/care/list-nearby-shift") {
             contentType(ContentType.Application.OctetStream)
             setBody(body)
         }
         if (!response.status.isSuccess()) {
-            log.e { "[listNearbyShift] ${response.status}" }
-            error("[listNearbyShift] ${response.status}")
+            val reason = response.bodyAsText()
+            log.e { "[listNearbyShift] ${response.status}: $reason" }
+            error("[listNearbyShift] ${response.status}: $reason")
         }
         return response.bodyAsText()
+    }
+
+    override suspend fun validateRota(
+        namespace: String,
+        save: UByte,
+    ): ByteArray {
+        val body = ByteArray(64)
+        body[0] = save.toByte()
+        val response = http.client.post("$url/api/$namespace/care/validate-rota") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) {
+            val reason = response.bodyAsText()
+            log.e { "[validateRota] ${response.status}: $reason" }
+            error("[validateRota] ${response.status}: $reason")
+        }
+        return response.readRawBytes()
+    }
+
+    override suspend fun aiRota(
+        namespace: String,
+        assetId: Long,
+        rotaId: Long,
+        availability: UByte,
+    ): ByteArray {
+        val body = ByteArray(64)
+        body.writeLongLe(0, assetId)
+        body.writeLongLe(8, rotaId)
+        body[16] = availability.toByte()
+        val response = http.client.post("$url/api/$namespace/care/ai-rota") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) {
+            val reason = response.bodyAsText()
+            log.e { "[aiRota] ${response.status}: $reason" }
+            error("[aiRota] ${response.status}: $reason")
+        }
+        return response.readRawBytes()
+    }
+
+    override suspend fun aiClockIn(
+        namespace: String,
+        postId: Long,
+        shiftId: Long,
+        lat: Double,
+        lon: Double,
+        photoAssetId: Long,
+    ) {
+        val body = ByteArray(64)
+        body.writeLongLe(0, postId)
+        body.writeLongLe(8, shiftId)
+        body.writeLongLe(16, lat.toRawBits())
+        body.writeLongLe(24, lon.toRawBits())
+        body.writeLongLe(32, photoAssetId)
+        val response = http.client.post("$url/api/$namespace/care/ai-clock-in") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) {
+            val reason = response.bodyAsText()
+            log.e { "[aiClockIn] ${response.status}: $reason" }
+            error("[aiClockIn] ${response.status}: $reason")
+        }
+    }
+
+    override suspend fun aiClockOut(
+        namespace: String,
+        postId: Long,
+        shiftId: Long,
+        lat: Double,
+        lon: Double,
+        photoAssetId: Long,
+    ) {
+        val body = ByteArray(64)
+        body.writeLongLe(0, postId)
+        body.writeLongLe(8, shiftId)
+        body.writeLongLe(16, lat.toRawBits())
+        body.writeLongLe(24, lon.toRawBits())
+        body.writeLongLe(32, photoAssetId)
+        val response = http.client.post("$url/api/$namespace/care/ai-clock-out") {
+            contentType(ContentType.Application.OctetStream)
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) {
+            val reason = response.bodyAsText()
+            log.e { "[aiClockOut] ${response.status}: $reason" }
+            error("[aiClockOut] ${response.status}: $reason")
+        }
     }
 }

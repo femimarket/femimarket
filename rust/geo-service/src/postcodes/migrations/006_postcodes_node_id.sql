@@ -1,1 +1,0 @@
-ALTER TABLE postcodes DROP COLUMN IF EXISTS node_id;

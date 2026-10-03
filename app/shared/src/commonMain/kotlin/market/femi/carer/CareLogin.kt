@@ -1,5 +1,6 @@
 package market.femi.carer
 
+import market.femi.NAMESPACE_CARE
 import androidx.compose.runtime.Composable
 import femi.app.shared.generated.resources.Res
 import femi.app.shared.generated.resources.care_belief
@@ -25,6 +26,7 @@ import market.femi.State
 fun CareLogin(state: State) {
     AppLogin(
         state = state,
+        namespace = NAMESPACE_CARE,
         title = Res.string.splash_care,
         whatTitle = Res.string.care_login_what_title,
         what = Res.string.care_login_what,
@@ -42,6 +44,6 @@ fun CareLogin(state: State) {
         service = Res.string.care_login_service,
         howTitle = Res.string.care_login_how_title,
         how = Res.string.care_login_how,
-        onEnter = { state.nav.openCareServers() },
+        onEnter = { state.nav.openCareRota() },
     )
 }

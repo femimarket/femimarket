@@ -3,15 +3,45 @@ use crate::id_service::IdService;
 use crate::care::list_shift::{CareListShift, KIND_CARE_LIST_SHIFT};
 pub(crate) async fn list_shift(
     db_service: &impl DbService,
+    user_id: u64,
+    user_type: u8,
     wanted: &CareListShift,
     ops: u64,
     found: &mut [std::mem::MaybeUninit<CareListShift>; 1000],
 ) -> Result<usize, &'static str> {
+    let mut found_own: [std::mem::MaybeUninit<CareListShift>; 1000] = unsafe {
+        std::mem::MaybeUninit::uninit().assume_init()
+    };
+    let own_count = match user_type {
+        crate::user::list_id::UserListId::USER_TYPE_STAFF => {
+            db_service
+                .filter1000(
+                    crate::care::list_shift::KIND_CARE_LIST_SHIFT,
+                    |care_list_shift: &CareListShift| {
+                        care_list_shift.passes_filter(wanted, ops)
+                            && care_list_shift.staff_id == user_id
+                    },
+                    &mut found_own,
+                )
+                .await?
+        }
+        _ => 0,
+    };
+    let own = unsafe {
+        std::slice::from_raw_parts(found_own.as_ptr() as *const CareListShift, own_count)
+    };
     let count = db_service
         .filter1000(
-            KIND_CARE_LIST_SHIFT,
+            crate::care::list_shift::KIND_CARE_LIST_SHIFT,
             |care_list_shift: &CareListShift| {
                 care_list_shift.passes_filter(wanted, ops)
+                    && (user_type != crate::user::list_id::UserListId::USER_TYPE_STAFF
+                        || own
+                            .iter()
+                            .any(|own_shift| {
+                                own_shift.rota_id == care_list_shift.rota_id
+                                    && own_shift.slot_id == care_list_shift.slot_id
+                            }))
             },
             found,
         )

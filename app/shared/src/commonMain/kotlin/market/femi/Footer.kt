@@ -2,10 +2,7 @@
 
 package market.femi
 
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.DateRange
@@ -19,18 +16,15 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import femi.app.shared.generated.resources.Res
 import femi.app.shared.generated.resources.care_nav_account
 import femi.app.shared.generated.resources.care_nav_jobs
 import femi.app.shared.generated.resources.care_nav_rota
 import femi.app.shared.generated.resources.care_nav_servers
 import femi.app.shared.generated.resources.care_nav_chat
-import femi.app.shared.generated.resources.company_footer
 import femi.app.shared.generated.resources.music_nav_explore
 import femi.app.shared.generated.resources.music_nav_servers
 import femi.app.shared.generated.resources.music_nav_songs
@@ -39,14 +33,11 @@ import femi.app.shared.generated.resources.music_nav_you
 import org.jetbrains.compose.resources.stringResource
 
 class FooterState(private val state: State): ActiveShowState() {
-    private fun navigateTo(route: Route) {
-        if (state.nav.backStack.lastOrNull() != route) state.nav.backStack.add(route)
-    }
     fun clickJobs(){
         if (state.kv.candidateId.isEmpty()) {
-            navigateTo(CareJobsShiftsRoute)
+            state.nav.openUi("care/jobs/shifts")
         } else {
-            navigateTo(CareCandidateCheckRoute)
+            state.nav.openUi("care/candidate-check")
         }
     }
 
@@ -54,21 +45,10 @@ class FooterState(private val state: State): ActiveShowState() {
 
 @Composable
 fun Footer(state: State) {
-    if (state.nav.isSuperApp) {
-        Text(
-            text = stringResource(Res.string.company_footer),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-                .basicMarquee(iterations = Int.MAX_VALUE),
-        )
-    } else if (state.nav.isMusicRoute) {
+    if (state.nav.isMusicRoute) {
         NavigationBar(windowInsets = WindowInsets(0)) {
             NavigationBarItem(
-                selected = state.nav.route == MusicServersRoute,
+                selected = state.nav.route?.name == "music/servers",
                 onClick = { state.nav.openMusicServer() },
                 icon = {
                     Icon(
@@ -79,7 +59,7 @@ fun Footer(state: State) {
                 label = { Text(stringResource(Res.string.music_nav_servers)) },
             )
             NavigationBarItem(
-                selected = state.nav.route == MusicSongsRoute,
+                selected = state.nav.route?.name == "music/songs",
                 onClick = { state.nav.openMusicSongs() },
                 icon = {
                     Icon(
@@ -112,7 +92,7 @@ fun Footer(state: State) {
                 label = { Text(stringResource(Res.string.music_nav_you)) },
             )
             NavigationBarItem(
-                selected = state.nav.route == MusicStudioRoute,
+                selected = state.nav.route?.name == "music/studio",
                 onClick = { state.nav.openMusicStudio() },
                 icon = {
                     Icon(
@@ -127,7 +107,7 @@ fun Footer(state: State) {
     } else if (state.nav.isCareRoute) {
         NavigationBar(windowInsets = WindowInsets(0)) {
             NavigationBarItem(
-                selected = state.nav.route == CareServersRoute,
+                selected = state.nav.route?.name == "care/servers",
                 onClick = { state.nav.openCareServers() },
                 icon = {
                     Icon(
@@ -138,7 +118,7 @@ fun Footer(state: State) {
                 label = { Text(stringResource(Res.string.care_nav_servers)) },
             )
             NavigationBarItem(
-                selected = state.nav.route == CareJobsShiftsRoute || state.nav.route == CareJobsRoute || state.nav.route == CareCandidateCheckRoute,
+                selected = state.nav.route?.name == "care/jobs/shifts" || state.nav.route?.name == "care/jobs" || state.nav.route?.name == "care/candidate-check",
                 onClick = { state.footer.clickJobs() },
                 icon = {
                     Icon(
@@ -149,7 +129,7 @@ fun Footer(state: State) {
                 label = { Text(stringResource(Res.string.care_nav_jobs)) },
             )
             NavigationBarItem(
-                selected = state.nav.route == CareRotaRoute,
+                selected = state.nav.route?.name == "care/rota",
                 onClick = { state.nav.openCareRota() },
                 icon = {
                     Icon(
@@ -160,8 +140,8 @@ fun Footer(state: State) {
                 label = { Text(stringResource(Res.string.care_nav_rota)) },
             )
             NavigationBarItem(
-                selected = state.nav.route == CareChatListRoute,
-                onClick = { state.nav.openCareChatList() },
+                selected = state.nav.route?.name == "care/chat",
+                onClick = { state.nav.openCareChatPost(0, "", 0u) },
                 icon = {
                     Icon(
                         imageVector = Icons.Filled.Chat,
@@ -171,7 +151,7 @@ fun Footer(state: State) {
                 label = { Text(stringResource(Res.string.care_nav_chat)) },
             )
             NavigationBarItem(
-                selected = state.nav.route == CareAccountRoute,
+                selected = state.nav.route?.name == "care/account",
                 onClick = { state.nav.openCareAccount() },
                 icon = {
                     Icon(

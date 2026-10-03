@@ -200,8 +200,11 @@
     <string name="setup_dialog_meta_url_label">Meta Webhook URL (id3/xmp)</string>
     <string name="setup_dialog_done_button">Done</string>
 
-    <string name="music_videos">Music Videos</string>
-    <string name="splash_care">Care Jobs</string>
+    <string name="music_videos">Music</string>
+    <string name="splash_care">Homecare</string>
+    <string name="splash_care_work">Care work</string>
+    <string name="splash_timesheet">Timesheet</string>
+    <string name="splash_swipe_hint">Swipe or scroll sideways to see every app</string>
     <string name="splash_match">Match</string>
     <string name="splash_money">Money</string>
     <string name="splash_tech">Tech</string>
@@ -249,13 +252,13 @@
     <string name="care_nav_availability">Availability</string>
     <string name="care_nav_tasks">Tasks</string>
     <string name="care_nav_chat">Chat</string>
-    <string name="care_chat_staff_login">Staff Login</string>
-    <string name="care_chat_find_a_job">Find a Job</string>
-    <string name="care_chat_start_chat">Start Chat</string>
-    <string name="care_chat_login_request_title">Staff login request</string>
-    <string name="care_chat_login_request">Send this request to the office. A manager will answer in this thread.</string>
-    <string name="care_chat_send">Send</string>
-    <string name="care_chat_reply">Reply</string>
+    <string name="chat_staff_login">Staff Login</string>
+    <string name="chat_find_a_job">Find a Job</string>
+    <string name="chat_start_chat">Start Chat</string>
+    <string name="chat_login_request_title">Staff login request</string>
+    <string name="chat_login_request">Send this request to the office. A manager will answer in this thread.</string>
+    <string name="chat_send">Send</string>
+    <string name="chat_reply">Reply</string>
     <string name="care_nav_jobs">Jobs</string>
     <string name="care_account_staffs">Staffs</string>
     <string name="care_account_users">Users</string>
@@ -299,6 +302,12 @@
     <string name="music_extract_genre">Pull the genre out of your song, because most songs already carry a genre tag inside the file. Going by the embedded genre is faster than picking one by hand. But your song must have a genre embedded in it.</string>
     <string name="music_extract_lyrics_title">Extract the lyrics</string>
     <string name="music_extract_lyrics">Pull the lyrics out of your song, because many songs already carry their words inside the file. Going by the embedded lyrics is faster than typing them out yourself. But your song must have plain lyrics, without timings, embedded in it.</string>
+    <string name="music_extracted_image_title">Extracted image</string>
+    <string name="music_extracted_image">Save the cover that came out of your song so it stays in your files, but check it is the one you want.</string>
+    <string name="music_extracted_genre_title">Extracted genre</string>
+    <string name="music_extracted_genre">Save the genre that came out of your song so it stays in your files, but check it is the one you want.</string>
+    <string name="music_extracted_lyrics_title">Extracted lyrics</string>
+    <string name="music_extracted_lyrics">Save the lyrics that came out of your song so they stay in your files, but check they are the ones you want.</string>
     <string name="music_select_servers">More information about servers here</string>
     <string name="music_select_add_song">Add Song</string>
     <string name="music_select_results_title">Select Song</string>

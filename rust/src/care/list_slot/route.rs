@@ -1,3 +1,4 @@
+use crate::db_service::DbService;
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
@@ -75,7 +76,7 @@ pub(crate) fn route() -> Router<AppState> {
 pub(crate) async fn list_slot(
     State(state): State<AppState>,
     TypedHeader(Authorization(bearer)): TypedHeader<Authorization<Bearer>>,
-    headers: HeaderMap,
+    headers: axum::http::HeaderMap,
 ) -> Result<axum::response::Response, (StatusCode, &'static str)> {
     let span = tracing::Span::current();
     let mut wanted: CareListSlot = unsafe { std::mem::zeroed() };
@@ -117,12 +118,13 @@ pub(crate) async fn list_slot(
             (&wanted as *const CareListSlot as *const u8).add(8) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    let user_list_id = state
+        .require(
             bearer.token(),
             &span,
-            crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
-            "only management may list slots",
+            crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT
+                | crate::user::list_id::UserListId::MASK_USER_TYPE_STAFF,
+            "only management and staff may list slots",
         )
         .await?;
     let mut found: [std::mem::MaybeUninit<CareListSlot>; 1000] = unsafe {
@@ -130,6 +132,8 @@ pub(crate) async fn list_slot(
     };
     let count = super::handle::list_slot(
             state.database.as_ref(),
+            user_list_id.id,
+            user_list_id.user_type,
             &wanted,
             ops,
             &mut found,
@@ -140,13 +144,19 @@ pub(crate) async fn list_slot(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?;
     span.record("status", 200);
-    let bytes = unsafe {
-        std::slice::from_raw_parts(
-            found.as_ptr() as *const u8,
-            count * std::mem::size_of::<CareListSlot>(),
-        )
-    };
-    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+    Ok(
+        axum::response::Response::new(
+            axum::body::Body::from(
+                unsafe {
+                    std::slice::from_raw_parts(
+                        found.as_ptr() as *const u8,
+                        count * std::mem::size_of::<CareListSlot>(),
+                    )
+                }
+                    .to_vec(),
+            ),
+        ),
+    )
 }
 #[tracing::instrument(
     skip_all,
@@ -180,8 +190,8 @@ pub(crate) async fn post_list_slot(
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -241,8 +251,8 @@ pub(crate) async fn put_list_slot(
     let care_list_slot: CareListSlot = unsafe {
         std::ptr::read_unaligned(body.as_ptr() as *const CareListSlot)
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -301,8 +311,8 @@ pub(crate) async fn patch_list_slot_user_id(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -360,8 +370,8 @@ pub(crate) async fn patch_list_slot_start_time(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -419,8 +429,8 @@ pub(crate) async fn patch_list_slot_end_time(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -478,8 +488,8 @@ pub(crate) async fn patch_list_slot_duration_mins(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -541,8 +551,8 @@ pub(crate) async fn patch_list_slot_earliest_start(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -604,8 +614,8 @@ pub(crate) async fn patch_list_slot_latest_start(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -667,8 +677,8 @@ pub(crate) async fn patch_list_slot_ideal_start(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -726,8 +736,8 @@ pub(crate) async fn patch_list_slot_permissioned_from(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -789,8 +799,8 @@ pub(crate) async fn patch_list_slot_permissioned_to(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -851,8 +861,8 @@ pub(crate) async fn patch_list_slot_weight(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -909,8 +919,8 @@ pub(crate) async fn patch_list_slot_max_late_mins(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -971,8 +981,8 @@ pub(crate) async fn patch_list_slot_max_early_leave_min(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -1033,8 +1043,8 @@ pub(crate) async fn patch_list_slot_staffs_early_leave_count(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -1095,8 +1105,8 @@ pub(crate) async fn patch_list_slot_staffs_required(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -1157,8 +1167,8 @@ pub(crate) async fn patch_list_slot_availability(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -1219,8 +1229,8 @@ pub(crate) async fn patch_list_slot_slot_type(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,
@@ -1277,8 +1287,8 @@ pub(crate) async fn patch_list_slot_gender(
             body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
         )
     };
-    crate::user::middleware::require(
-            state.database.as_ref(),
+    state
+        .require(
             bearer.token(),
             &span,
             crate::user::list_id::UserListId::MASK_USER_TYPE_MANAGEMENT,

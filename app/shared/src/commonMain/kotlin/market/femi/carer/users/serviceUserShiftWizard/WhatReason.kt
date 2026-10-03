@@ -1,5 +1,6 @@
 package market.femi.carer.users.serviceUserShiftWizard
 
+import market.femi.NAMESPACE_CARE
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,9 +36,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
-import market.femi.CareUserServiceUserAvailabilityRoute
-import market.femi.IsCareNeededThisTimeRoute
-import market.femi.IsSameAsDayBeforeRoute
 import market.femi.State
 import market.femi.models.CARE_LIST_DOC_DOC_TYPE_SLOT
 import market.femi.models.CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE
@@ -57,7 +55,7 @@ fun WhatReason(state: State, id: Long, slot: Int) {
     LaunchedEffect(id, slot) {
         if (state.userListId.size == 0) return@LaunchedEffect
         try {
-            val rows = state.care.listSlot(userId = id, ops = CareService.ListSlot.OPS_USER_ID_EQ)
+            val rows = state.care.listSlot(namespace = NAMESPACE_CARE, userId = id, ops = CareService.ListSlot.OPS_USER_ID_EQ)
             var at = 0
             for (row in 0 until rows.size) {
                 if ((rows.availability(row) and CARE_LIST_SLOT_MASK_AVAILABILITY_NOT_AVAILABLE.inv()).toInt() == slot) {
@@ -128,15 +126,14 @@ fun WhatReason(state: State, id: Long, slot: Int) {
                             error = null
                             try {
                                 state.care.createListDoc(
+                                    namespace = NAMESPACE_CARE,
                                     userId = state.userListId.id().toLong(),
                                     bId = shift.id(index).toLong(),
                                     docType = CARE_LIST_DOC_DOC_TYPE_SLOT,
                                 )
-                                state.nav.navigateTo(
-                                    if (slot % 5 < 4) IsCareNeededThisTimeRoute(id, slot + 1)
-                                    else if (slot / 5 < 6) IsSameAsDayBeforeRoute(id, slot + 1)
-                                    else CareUserServiceUserAvailabilityRoute(id)
-                                )
+                                    if (slot % 5 < 4) state.nav.openUi("care/users/shift-wizard/is-care-needed-this-time", id, "slot = ${slot + 1}")
+                                    else if (slot / 5 < 6) state.nav.openUi("care/users/shift-wizard/is-same-as-day-before", id, "slot = ${slot + 1}")
+                                    else state.nav.openUi("care/users/availability", id)
                             } catch (e: Exception) {
                                 error = e.toString()
                             } finally {
