@@ -1,3 +1,4 @@
-package market.femi.chat
-
-interface AppChatPost
+//package market.femi.chat
+//
+//interface AppChatPost
+//

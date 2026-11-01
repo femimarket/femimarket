@@ -1,6 +1,6 @@
 use crate::db_service::DbService;
 use crate::id_service::IdService;
-use crate::user::list_org::{UserListOrg, KIND_USER_LIST_ORG};
+use crate::user::list_org::{KIND_USER_LIST_ORG, UserListOrg};
 pub(crate) async fn list_org(
     db_service: &impl DbService,
     wanted: &UserListOrg,
@@ -10,7 +10,7 @@ pub(crate) async fn list_org(
     let count = db_service
         .filter1000(
             KIND_USER_LIST_ORG,
-            |user_list_org: &UserListOrg| { user_list_org.passes_filter(wanted, ops) },
+            |user_list_org: &UserListOrg| user_list_org.passes_filter(wanted, ops),
             found,
         )
         .await?;
@@ -49,15 +49,12 @@ pub(crate) async fn put_list_org(
             user_list_org.kind = u16::from(KIND_USER_LIST_ORG);
             user_list_org.put_list_org();
             db_service
-                .update_with_id(
-                    user_list_org.id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&user_list_org as *const UserListOrg) as *const u8,
-                            std::mem::size_of::<UserListOrg>(),
-                        )
-                    },
-                )
+                .update_with_id(user_list_org.id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&user_list_org as *const UserListOrg) as *const u8,
+                        std::mem::size_of::<UserListOrg>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -74,15 +71,12 @@ pub(crate) async fn patch_list_org_name(
             user_list_org.name = name;
             user_list_org.patch_list_org_name();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&user_list_org as *const UserListOrg) as *const u8,
-                            std::mem::size_of::<UserListOrg>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&user_list_org as *const UserListOrg) as *const u8,
+                        std::mem::size_of::<UserListOrg>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }

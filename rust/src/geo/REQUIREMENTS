@@ -1,0 +1,11 @@
+Mapped name is optional
+
+Must also have optional postcode
+
+1 table for coords
+
+1 table for the distances between 2 cords
+
+the distance between table is pure lookup with deterministic primary composite key from cords
+
+A to B is the same as B to A in the distance between table

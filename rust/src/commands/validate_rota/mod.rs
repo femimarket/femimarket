@@ -1,13 +1,13 @@
 use crate::care::list_rota::CareListRota;
 use crate::care::list_shift::CareListShift;
+use crate::care::list_shift::KIND_CARE_LIST_SHIFT;
 use crate::care::validate_rota::CareValidateRotaDto;
 use crate::db_service::DbService;
 use crate::id_service::IdService;
-use crate::solver_service::ServiceUser;
 use crate::solver_service::SERVICE_USERS;
 use crate::solver_service::STAFFS;
+use crate::solver_service::ServiceUser;
 use crate::solver_service::WHITELISTS;
-use crate::care::list_shift::KIND_CARE_LIST_SHIFT;
 const CHAN_CONTACT_SECONDS: u32 = 9 * 60 * 60;
 const MAX_LATE_SECONDS: u32 = 15 * 60;
 const SERVICE_USER_LIST: [&ServiceUser; 19] = [

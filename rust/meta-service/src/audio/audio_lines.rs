@@ -1,5 +1,5 @@
-use axum::extract::Path;
 use axum::Json;
+use axum::extract::Path;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -46,7 +46,12 @@ pub async fn post(Json(body): Json<AudioAudioLines>) -> &'static str {
     params(("file" = String, Path, description = "Media file name, resolved in the served directory")),
     responses((status = 200, description = "the file's audioLines tag, empty when absent", body = Vec<AudioLine>)))]
 pub async fn get(Path(file): Path<String>) -> Json<Vec<AudioLine>> {
-    Json(crate::id3_read(&file, "audioLines")
-        .map(|s| serde_path_to_error::deserialize(&mut serde_json::Deserializer::from_str(&s)).unwrap_or_else(|e| panic!("{file}: audioLines: {e}")))
-        .unwrap_or_default())
+    Json(
+        crate::id3_read(&file, "audioLines")
+            .map(|s| {
+                serde_path_to_error::deserialize(&mut serde_json::Deserializer::from_str(&s))
+                    .unwrap_or_else(|e| panic!("{file}: audioLines: {e}"))
+            })
+            .unwrap_or_default(),
+    )
 }

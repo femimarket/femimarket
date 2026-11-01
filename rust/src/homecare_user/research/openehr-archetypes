@@ -1,0 +1,22 @@
+openEHR is an open standard for storing health records so that a record lasts a lifetime and outlives any single piece
+of software. It is run by openEHR International, a non-profit foundation set up in 2003, and its specifications are free
+to read and implement.
+
+It works in layers. A small reference model gives every system the same generic structures. Archetypes each define one
+clinical concept, such as a blood pressure reading or a care plan, and are built and reviewed by clinicians in the
+Clinical Knowledge Manager. Templates combine archetypes for one use. Applications read and write through a standard
+REST API and query with AQL. The care plan archetype is a composition holding the plan's order and status, one
+instruction for each proposed activity, an action for each that moves it through planned, scheduled, active, suspended,
+completed or cancelled, and goals with their targets.
+
+Its weaknesses: the care plan archetype is still an unstable 0.0.1 alpha draft, and there is no settled set of social
+care archetypes. A full openEHR server means a large platform and a database beside it, a heavy dependency next to
+fixed-size tables. Archetypes allow wide trees of optional elements, so the same care can be modelled in several ways.
+What can be built in house is the idea itself: one small fixed table per concept, its content decided by care
+professionals rather than programmers, with each activity carrying its own status.
+
+What it lacks for this goal: no visit slots or windows, no home care tasks, and little for swallowing or allergy
+emergencies in a carer's terms.
+
+Fit with the goal: the strongest on data that outlives software and on content defined by the people who give care; the
+weakest on ready social care content and on lightness.

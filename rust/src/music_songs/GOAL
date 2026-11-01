@@ -1,0 +1,27 @@
+User can search their songs.
+When they search it matches by lyrics, projects -
+basically all attributes of songs. So it's productive at search.
+Though primed for search by lyrics.
+It shows what search matched by.
+
+The purpose of this page is to search for songs,
+browser them, play them and navigate away to the song's studio.
+The creation of the song's studio is not part of this page but the ability
+to navigate there is.
+
+You can also upload song. The ability to navigate to upload page is part
+of this feature but not the upload page itself.
+
+So the goal is efficient pleasant search seeing matched keywords
+or search terms at a glance to communicate rich detail with small
+footprint layout wise. Being able to search easily means playing
+the target song easily. It's just a very good music exploration page
+basically. Each song has it's own studio world u can navigate to.
+So ability to navigate there is part of this page but not the page itself.
+Same with uploading a song.
+
+So basically a glorified music search exploration page.
+Image cover is also part of information to communicate rich detail.
+So image is very important, if song doesn't have image then show unique
+deterministic default for that song.
+SIGNED 2026-10-25

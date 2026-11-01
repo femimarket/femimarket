@@ -1,0 +1,20 @@
+HL7 FHIR is the most widely used standard for exchanging health records, published by Health Level Seven International.
+Release 5, v5.0.0, is the current version. NHS England and Epic build interfaces on it.
+
+A care plan is a CarePlan resource: who it is for, its status, the period it covers, the conditions it addresses as
+SNOMED CT codes, its goals, its care team, and a list of activities that point to other resources, such as a medicine
+request, a nutrition order or an appointment. Allergies are AllergyIntolerance resources, each with the substance, its
+reactions and their severity. A diet, with its texture and the foods it excludes, is a NutritionOrder. Time is offered
+as a Schedule split into Slot resources, each with a start, an end and a status of busy or free.
+
+Its weaknesses: the R5 CarePlan page calls itself an intermediate approach to complexity that leaves dependencies and
+timing to extensions, and it is still trial use at maturity level 2. A Slot holds no recurrence: a working week of eight
+one-hour appointments a day is forty separate Slot resources. Most fields are optional and free text is allowed almost
+everywhere, so two conformant systems can still disagree. Its JSON servers are a heavy dependency, but its codes and its
+split of plan, allergy, diet and time can be built in house as fixed-size rows.
+
+What it lacks for this goal: no visit window, no ideal start, no consent to move a visit, no home care tasks as steps,
+no IDDSI levels as required fields.
+
+Fit with the goal: the strongest on global reach, coded conditions and allergies, and links between plan, diet and
+medicine; the weakest on recurring home care visits and on fields that must be filled in.

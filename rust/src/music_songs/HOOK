@@ -1,0 +1,21 @@
+blob/*.rs
+- 64byte struct need to have exact same comments
+
+blob/*.rs
+- 64byte struct fields needs to exist exactly somewhere after because they
+taken verbatim from existing bytes after 64th
+
+blob/*.rs
+for u8 enums use named constants
+
+*.rs
+no module or name stutter after rust/src/<name>/
+
+*.rs
+no comment on struct except its fields
+
+*.rs
+every route fn name starts with http method
+
+*.rs
+response.body only ever gets 1 variable body::empty() not an expression

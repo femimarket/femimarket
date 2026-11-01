@@ -1,4 +1,4 @@
-id = 35032
+id = 37
 screen "care_chat_person" {
     load {
         login {

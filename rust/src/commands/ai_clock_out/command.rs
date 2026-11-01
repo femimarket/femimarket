@@ -20,11 +20,13 @@ pub async fn command(
         _ => return Err("the caller has no id record"),
     };
     let shift = match db_service.id::<CareListShift>(shift_id).await? {
-        Some(
-            shift,
-        ) if shift.kind == u16::from(KIND_CARE_LIST_SHIFT)
-            && (shift.staff_id == user_id
-                || caller.user_type == UserListId::USER_TYPE_MANAGEMENT) => shift,
+        Some(shift)
+            if shift.kind == u16::from(KIND_CARE_LIST_SHIFT)
+                && (shift.staff_id == user_id
+                    || caller.user_type == UserListId::USER_TYPE_MANAGEMENT) =>
+        {
+            shift
+        }
         _ => return Err("no shift of this carer"),
     };
     let slot = match db_service.id::<CareListSlot>(shift.slot_id).await? {
@@ -33,9 +35,7 @@ pub async fn command(
     };
     let client_id = slot.user_id;
     let text_of = |bytes: &[u8]| {
-        String::from_utf8_lossy(
-                &bytes[..bytes.iter().take_while(|byte| **byte != 0).count()],
-            )
+        String::from_utf8_lossy(&bytes[..bytes.iter().take_while(|byte| **byte != 0).count()])
             .into_owned()
     };
     fn line(document: &str, index: usize) -> Result<&str, &'static str> {
@@ -50,10 +50,14 @@ pub async fn command(
             "" => "",
             _ => ", known as ",
         };
-        Ok(
-            [line(document, 0)?, " ", line(document, 2)?, known_as, line(document, 3)?]
-                .concat(),
-        )
+        Ok([
+            line(document, 0)?,
+            " ",
+            line(document, 2)?,
+            known_as,
+            line(document, 3)?,
+        ]
+        .concat())
     }
     let mut documents = Vec::new();
     for (person_id, no_id, no_document) in [
@@ -76,21 +80,20 @@ pub async fn command(
             return Err(no_document);
         }
         let file = match db_service.id::<AssetListFile>(person.asset_id).await? {
-            Some(
-                file,
-            ) if file.kind == u16::from(KIND_ASSET_LIST_FILE)
-                && file.asset_type == AssetListFile::ASSET_TYPE_TEXT => file,
+            Some(file)
+                if file.kind == u16::from(KIND_ASSET_LIST_FILE)
+                    && file.asset_type == AssetListFile::ASSET_TYPE_TEXT =>
+            {
+                file
+            }
             _ => return Err("a person document is not a text file"),
         };
         let mut file_name_bytes = [0u8; 24];
         let file_name = file.file_name(&mut file_name_bytes)?;
-        let document = tokio::fs::read_to_string(
-                std::path::Path::new(media_dir).join(file_name),
-            )
+        let document = tokio::fs::read_to_string(std::path::Path::new(media_dir).join(file_name))
             .await
             .map_err(|error| {
-                tracing::Span::current()
-                    .record("message", tracing::field::display(&error));
+                tracing::Span::current().record("message", tracing::field::display(&error));
                 "failed to read a person document"
             })?;
         if document.len() > MAX_TEXT_BYTES {
@@ -106,14 +109,13 @@ pub async fn command(
         line(&documents[0], 11)?,
         line(&documents[0], 13)?,
     ]
-        .into_iter()
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<&str>>()
-        .join(", ");
+    .into_iter()
+    .filter(|part| !part.is_empty())
+    .collect::<Vec<&str>>()
+    .join(", ");
     let postcode = line(&documents[0], 13)?;
-    let mut found_geos: [std::mem::MaybeUninit<GeoListGeo>; 1000] = unsafe {
-        std::mem::MaybeUninit::uninit().assume_init()
-    };
+    let mut found_geos: [std::mem::MaybeUninit<GeoListGeo>; 1000] =
+        unsafe { std::mem::MaybeUninit::uninit().assume_init() };
     let geo_count = db_service
         .filter1000(
             KIND_GEO_LIST_GEO,
@@ -121,7 +123,9 @@ pub async fn command(
                 text_of(&geo.postcode)
                     .chars()
                     .filter(|character| !character.is_whitespace())
-                    .eq(postcode.chars().filter(|character| !character.is_whitespace()))
+                    .eq(postcode
+                        .chars()
+                        .filter(|character| !character.is_whitespace()))
             },
             &mut found_geos,
         )
@@ -134,22 +138,19 @@ pub async fn command(
             let d_lat = (geo.lat - lat).to_radians();
             let d_lon = (geo.long - lon).to_radians();
             let a = (d_lat / 2.0).sin().powi(2)
-                + lat.to_radians().cos() * geo.lat.to_radians().cos()
-                    * (d_lon / 2.0).sin().powi(2);
+                + lat.to_radians().cos() * geo.lat.to_radians().cos() * (d_lon / 2.0).sin().powi(2);
             Some((2.0 * EARTH_RADIUS_METRES * a.sqrt().asin()).round() as u64)
         }
         _ => None,
     };
-    let mut found_links: [std::mem::MaybeUninit<GraphListLink>; 1000] = unsafe {
-        std::mem::MaybeUninit::uninit().assume_init()
-    };
+    let mut found_links: [std::mem::MaybeUninit<GraphListLink>; 1000] =
+        unsafe { std::mem::MaybeUninit::uninit().assume_init() };
     let plan_count = db_service
         .filter1000(
             KIND_GRAPH_LIST_LINK,
             |link: &GraphListLink| {
                 link.b_id == client_id
-                    && link.link_type
-                        == GraphListLink::LINK_TYPE_ASSET_TYPE_TEXT_CARE_PLAN
+                    && link.link_type == GraphListLink::LINK_TYPE_ASSET_TYPE_TEXT_CARE_PLAN
             },
             &mut found_links,
         )
@@ -161,21 +162,20 @@ pub async fn command(
                 .id::<AssetListFile>(unsafe { found_links[0].assume_init_ref() }.a_id)
                 .await?
             {
-                Some(
-                    file,
-                ) if file.kind == u16::from(KIND_ASSET_LIST_FILE)
-                    && file.asset_type == AssetListFile::ASSET_TYPE_TEXT => file,
+                Some(file)
+                    if file.kind == u16::from(KIND_ASSET_LIST_FILE)
+                        && file.asset_type == AssetListFile::ASSET_TYPE_TEXT =>
+                {
+                    file
+                }
                 _ => return Err("the care plan is not a text file"),
             };
             let mut file_name_bytes = [0u8; 24];
             let file_name = file.file_name(&mut file_name_bytes)?;
-            let plan = tokio::fs::read_to_string(
-                    std::path::Path::new(media_dir).join(file_name),
-                )
+            let plan = tokio::fs::read_to_string(std::path::Path::new(media_dir).join(file_name))
                 .await
                 .map_err(|error| {
-                    tracing::Span::current()
-                        .record("message", tracing::field::display(&error));
+                    tracing::Span::current().record("message", tracing::field::display(&error));
                     "failed to read the care plan"
                 })?;
             if plan.len() > MAX_TEXT_BYTES {
@@ -189,8 +189,7 @@ pub async fn command(
             KIND_GRAPH_LIST_LINK,
             |link: &GraphListLink| {
                 link.b_id == client_id
-                    && link.link_type
-                        == GraphListLink::LINK_TYPE_ASSET_TYPE_TEXT_CLOCK_OUT
+                    && link.link_type == GraphListLink::LINK_TYPE_ASSET_TYPE_TEXT_CLOCK_OUT
             },
             &mut found_links,
         )
@@ -201,10 +200,11 @@ pub async fn command(
             .id::<AssetListFile>(unsafe { link.assume_init_ref() }.a_id)
             .await?
         {
-            Some(
-                file,
-            ) if file.kind == u16::from(KIND_ASSET_LIST_FILE)
-                && file.user_id == user_id => log = Some(file),
+            Some(file)
+                if file.kind == u16::from(KIND_ASSET_LIST_FILE) && file.user_id == user_id =>
+            {
+                log = Some(file)
+            }
             Some(_) => {}
             None => return Err("a clock-out link points at no file"),
         }
@@ -213,15 +213,13 @@ pub async fn command(
         Some(log) => {
             let mut file_name_bytes = [0u8; 24];
             let file_name = log.file_name(&mut file_name_bytes)?;
-            let earlier = tokio::fs::read_to_string(
-                    std::path::Path::new(media_dir).join(file_name),
-                )
-                .await
-                .map_err(|error| {
-                    tracing::Span::current()
-                        .record("message", tracing::field::display(&error));
-                    "failed to read the clock-out file"
-                })?;
+            let earlier =
+                tokio::fs::read_to_string(std::path::Path::new(media_dir).join(file_name))
+                    .await
+                    .map_err(|error| {
+                        tracing::Span::current().record("message", tracing::field::display(&error));
+                        "failed to read the clock-out file"
+                    })?;
             if earlier.len() > MAX_TEXT_BYTES {
                 return Err("the clock-out file is longer than 65,536 bytes");
             }
@@ -234,8 +232,7 @@ pub async fn command(
             KIND_GRAPH_LIST_LINK,
             |link: &GraphListLink| {
                 link.b_id == client_id
-                    && link.link_type
-                        == GraphListLink::LINK_TYPE_ASSET_TYPE_TEXT_CLOCK_IN
+                    && link.link_type == GraphListLink::LINK_TYPE_ASSET_TYPE_TEXT_CLOCK_IN
             },
             &mut found_links,
         )
@@ -246,10 +243,11 @@ pub async fn command(
             .id::<AssetListFile>(unsafe { link.assume_init_ref() }.a_id)
             .await?
         {
-            Some(
-                file,
-            ) if file.kind == u16::from(KIND_ASSET_LIST_FILE)
-                && file.user_id == user_id => clock_in_file = Some(file),
+            Some(file)
+                if file.kind == u16::from(KIND_ASSET_LIST_FILE) && file.user_id == user_id =>
+            {
+                clock_in_file = Some(file)
+            }
             Some(_) => {}
             None => return Err("a clock-in link points at no file"),
         }
@@ -258,15 +256,13 @@ pub async fn command(
         Some(clock_in_file) => {
             let mut file_name_bytes = [0u8; 24];
             let file_name = clock_in_file.file_name(&mut file_name_bytes)?;
-            let clock_ins = tokio::fs::read_to_string(
-                    std::path::Path::new(media_dir).join(file_name),
-                )
-                .await
-                .map_err(|error| {
-                    tracing::Span::current()
-                        .record("message", tracing::field::display(&error));
-                    "failed to read the clock-in file"
-                })?;
+            let clock_ins =
+                tokio::fs::read_to_string(std::path::Path::new(media_dir).join(file_name))
+                    .await
+                    .map_err(|error| {
+                        tracing::Span::current().record("message", tracing::field::display(&error));
+                        "failed to read the clock-in file"
+                    })?;
             if clock_ins.len() > MAX_TEXT_BYTES {
                 return Err("the clock-in file is longer than 65,536 bytes");
             }
@@ -274,11 +270,10 @@ pub async fn command(
         }
         None => None,
     };
-    let last_timestamp = |
-        entries: &str,
-        missing: &'static str,
-        unreadable: &'static str,
-    | -> Result<i64, &'static str> {
+    let last_timestamp = |entries: &str,
+                          missing: &'static str,
+                          unreadable: &'static str|
+     -> Result<i64, &'static str> {
         let entry = entries
             .split(ENTRY)
             .filter(|entry| !entry.is_empty())
@@ -289,61 +284,61 @@ pub async fn command(
     };
     let last_clock_in = clock_ins
         .as_deref()
-        .map(|entries| last_timestamp(
-            entries,
-            "the clock-in file holds no entry",
-            "the last clock-in's timestamp is not a number",
-        ))
+        .map(|entries| {
+            last_timestamp(
+                entries,
+                "the clock-in file holds no entry",
+                "the last clock-in's timestamp is not a number",
+            )
+        })
         .transpose()?;
     let last_clock_out = earlier
         .as_deref()
-        .map(|entries| last_timestamp(
-            entries,
-            "the clock-out file holds no entry",
-            "the last clock-out's timestamp is not a number",
-        ))
+        .map(|entries| {
+            last_timestamp(
+                entries,
+                "the clock-out file holds no entry",
+                "the last clock-out's timestamp is not a number",
+            )
+        })
         .transpose()?;
-    let clocked_in = last_clock_in
-        .is_some_and(|last_clock_in| {
-            last_clock_out.is_none_or(|last_clock_out| last_clock_in > last_clock_out)
-        });
-    let mut found_bot_links: [std::mem::MaybeUninit<GraphListLink>; 1000] = unsafe {
-        std::mem::MaybeUninit::uninit().assume_init()
-    };
+    let clocked_in = last_clock_in.is_some_and(|last_clock_in| {
+        last_clock_out.is_none_or(|last_clock_out| last_clock_in > last_clock_out)
+    });
+    let mut found_bot_links: [std::mem::MaybeUninit<GraphListLink>; 1000] =
+        unsafe { std::mem::MaybeUninit::uninit().assume_init() };
     let bot_link_count = db_service
         .filter1000(
             KIND_GRAPH_LIST_LINK,
-            |link: &GraphListLink| {
-                link.link_type == GraphListLink::LINK_TYPE_USER_TYPE_CLOCK_OUT
-            },
+            |link: &GraphListLink| link.link_type == GraphListLink::LINK_TYPE_USER_TYPE_CLOCK_OUT,
             &mut found_bot_links,
         )
         .await?;
     let bot_link = match bot_link_count {
-        1 => unsafe { found_bot_links[0].assume_init() }
+        1 => unsafe { found_bot_links[0].assume_init() },
         0 => return Err("no bot user is linked as the clock-out"),
         _ => return Err("more than one bot user is linked as the clock-out"),
     };
     let bot = match db_service.id::<UserListId>(bot_link.a_id).await? {
-        Some(
-            bot,
-        ) if bot.kind == u16::from(KIND_USER_LIST_ID)
-            && bot.user_type == UserListId::USER_TYPE_BOT => bot,
+        Some(bot)
+            if bot.kind == u16::from(KIND_USER_LIST_ID)
+                && bot.user_type == UserListId::USER_TYPE_BOT =>
+        {
+            bot
+        }
         _ => return Err("the clock-out link points at no bot user"),
     };
-    const NO_PHOTO_REACTION_OR_QUOTE: &str = "\u{1f}0\u{1f}0\u{1f}0\u{1f}0\u{1f}0\u{1f}0\u{1f}0\u{1f}0\u{1f}0\u{1f}0\u{1f}\u{1f}0\u{1e}";
+    const NO_PHOTO_REACTION_OR_QUOTE: &str =
+        "\u{1f}0\u{1f}0\u{1f}0\u{1f}0\u{1f}0\u{1f}0\u{1f}0\u{1f}0\u{1f}0\u{1f}0\u{1f}\u{1f}0\u{1e}";
     let trigger = [TRIGGER, " ", client_id.to_string().as_str(), " - "].concat();
     let post = match db_service.id::<ChatListPost>(post_id).await? {
-        Some(
-            post,
-        ) if post.kind == u16::from(KIND_CHAT_LIST_POST) && post.user_id == user_id => {
+        Some(post) if post.kind == u16::from(KIND_CHAT_LIST_POST) && post.user_id == user_id => {
             post
         }
         _ => return Err("no chat of this user"),
     };
-    let mut found_post_links: [std::mem::MaybeUninit<GraphListLink>; 1000] = unsafe {
-        std::mem::MaybeUninit::uninit().assume_init()
-    };
+    let mut found_post_links: [std::mem::MaybeUninit<GraphListLink>; 1000] =
+        unsafe { std::mem::MaybeUninit::uninit().assume_init() };
     let post_link_count = db_service
         .filter1000(
             KIND_GRAPH_LIST_LINK,
@@ -360,24 +355,15 @@ pub async fn command(
             post_link_count,
         )
     };
-    if !(post_links
-        .iter()
-        .any(|link| {
-            link.link_type == GraphListLink::LINK_TYPE_CHAT_POST_SHIFT
-                && link.b_id == shift.id
-        })
-        && post_links
-            .iter()
-            .any(|link| {
-                link.link_type == GraphListLink::LINK_TYPE_CHAT_LIST_POST_RECIPIENT
-                    && link.b_id == bot.id
-            }))
-    {
+    if !(post_links.iter().any(|link| {
+        link.link_type == GraphListLink::LINK_TYPE_CHAT_POST_SHIFT && link.b_id == shift.id
+    }) && post_links.iter().any(|link| {
+        link.link_type == GraphListLink::LINK_TYPE_CHAT_LIST_POST_RECIPIENT && link.b_id == bot.id
+    })) {
         return Err("the chat is not this shift's clock-out chat");
     }
-    let mut found_replies: [std::mem::MaybeUninit<ChatListReply>; 1000] = unsafe {
-        std::mem::MaybeUninit::uninit().assume_init()
-    };
+    let mut found_replies: [std::mem::MaybeUninit<ChatListReply>; 1000] =
+        unsafe { std::mem::MaybeUninit::uninit().assume_init() };
     let reply_count = db_service
         .filter1000(
             KIND_CHAT_LIST_REPLY,
@@ -386,10 +372,7 @@ pub async fn command(
         )
         .await?;
     let replies = unsafe {
-        std::slice::from_raw_parts(
-            found_replies.as_ptr() as *const ChatListReply,
-            reply_count,
-        )
+        std::slice::from_raw_parts(found_replies.as_ptr() as *const ChatListReply, reply_count)
     };
     let mut bot_file = None;
     let mut comments = Vec::new();
@@ -398,22 +381,21 @@ pub async fn command(
         .filter(|reply| reply.user_id == user_id || reply.user_id == bot.id)
     {
         let file = match db_service.id::<AssetListFile>(reply.asset_id).await? {
-            Some(
-                file,
-            ) if file.kind == u16::from(KIND_ASSET_LIST_FILE)
-                && file.asset_type == AssetListFile::ASSET_TYPE_TEXT
-                && file.user_id == reply.user_id => file,
+            Some(file)
+                if file.kind == u16::from(KIND_ASSET_LIST_FILE)
+                    && file.asset_type == AssetListFile::ASSET_TYPE_TEXT
+                    && file.user_id == reply.user_id =>
+            {
+                file
+            }
             _ => return Err("a reply of the chat is not its writer's text file"),
         };
         let mut file_name_bytes = [0u8; 24];
         let file_name = file.file_name(&mut file_name_bytes)?;
-        let said = tokio::fs::read_to_string(
-                std::path::Path::new(media_dir).join(file_name),
-            )
+        let said = tokio::fs::read_to_string(std::path::Path::new(media_dir).join(file_name))
             .await
             .map_err(|error| {
-                tracing::Span::current()
-                    .record("message", tracing::field::display(&error));
+                tracing::Span::current().record("message", tracing::field::display(&error));
                 "failed to read a reply of the chat"
             })?;
         let body = match (said.is_empty(), said.strip_suffix(ENTRY)) {
@@ -459,22 +441,19 @@ pub async fn command(
             let image = match photo_asset_id {
                 0 => None,
                 _ => {
-                    let file = match db_service
-                        .id::<AssetListFile>(photo_asset_id)
-                        .await?
-                    {
-                        Some(
-                            file,
-                        ) if file.kind == u16::from(KIND_ASSET_LIST_FILE)
-                            && file.asset_type == AssetListFile::ASSET_TYPE_IMAGE
-                            && file.user_id == user_id => file,
+                    let file = match db_service.id::<AssetListFile>(photo_asset_id).await? {
+                        Some(file)
+                            if file.kind == u16::from(KIND_ASSET_LIST_FILE)
+                                && file.asset_type == AssetListFile::ASSET_TYPE_IMAGE
+                                && file.user_id == user_id =>
+                        {
+                            file
+                        }
                         _ => return Err("no photo of this user"),
                     };
                     let mut file_name_bytes = [0u8; 24];
                     let file_name = file.file_name(&mut file_name_bytes)?;
-                    let bytes = tokio::fs::read(
-                            std::path::Path::new(media_dir).join(file_name),
-                        )
+                    let bytes = tokio::fs::read(std::path::Path::new(media_dir).join(file_name))
                         .await
                         .map_err(|error| {
                             tracing::Span::current()
@@ -486,17 +465,18 @@ pub async fn command(
                         AssetListFile::MIME_IMAGE_JPG => "image/jpeg",
                         _ => return Err("the photo is neither a png nor a jpg"),
                     };
-                    Some(
-                        serde_json::json!(
-                            { "type" : "image", "source" : { "type" : "base64",
-                            "media_type" : media_type, "data" : base64::Engine::encode(&
-                            base64::engine::general_purpose::STANDARD, bytes) } }
-                        ),
-                    )
+                    Some(serde_json::json!(
+                        { "type" : "image", "source" : { "type" : "base64",
+                        "media_type" : media_type, "data" : base64::Engine::encode(&
+                        base64::engine::general_purpose::STANDARD, bytes) } }
+                    ))
                 }
             };
-            if geo_count == 1000 || plan_count == 1000 || link_count == 1000
-                || clock_in_count == 1000 || reply_count == 1000
+            if geo_count == 1000
+                || plan_count == 1000
+                || link_count == 1000
+                || clock_in_count == 1000
+                || reply_count == 1000
             {
                 return Err("a read of 1,000 records is cut short");
             }
@@ -513,24 +493,23 @@ pub async fn command(
                 .format("%A %Y-%m-%d %H:%M UTC"),
             )
                 .map_err(|_| WRITE_FAILED)?;
-            let minutes_from_end = ((now.timestamp() - i64::from(shift.end_time)
-                + 43_200)
-                .rem_euclid(86_400) - 43_200) / 60;
+            let minutes_from_end = ((now.timestamp() - i64::from(shift.end_time) + 43_200)
+                .rem_euclid(86_400)
+                - 43_200)
+                / 60;
             match minutes_from_end < 0 {
-                true => {
-                    write!(
-                        text, "It is {} minutes before the visit's end time.\n", -
-                        minutes_from_end
-                    )
-                        .map_err(|_| WRITE_FAILED)?
-                }
-                false => {
-                    write!(
-                        text, "It is {} minutes after the visit's end time.\n",
-                        minutes_from_end
-                    )
-                        .map_err(|_| WRITE_FAILED)?
-                }
+                true => write!(
+                    text,
+                    "It is {} minutes before the visit's end time.\n",
+                    -minutes_from_end
+                )
+                .map_err(|_| WRITE_FAILED)?,
+                false => write!(
+                    text,
+                    "It is {} minutes after the visit's end time.\n",
+                    minutes_from_end
+                )
+                .map_err(|_| WRITE_FAILED)?,
             }
             match (sent, valid) {
                 (false, _) => {
@@ -554,22 +533,18 @@ pub async fn command(
                 }
             }
             match distance_metres {
-                Some(metres) => {
-                    write!(
-                        text,
-                        "The service user's address is {}; the phone is {} metres from it.\n",
-                        address, metres
-                    )
-                        .map_err(|_| WRITE_FAILED)?
-                }
-                None => {
-                    write!(
-                        text,
-                        "The service user's address is {}; the distance is not known.\n",
-                        address
-                    )
-                        .map_err(|_| WRITE_FAILED)?
-                }
+                Some(metres) => write!(
+                    text,
+                    "The service user's address is {}; the phone is {} metres from it.\n",
+                    address, metres
+                )
+                .map_err(|_| WRITE_FAILED)?,
+                None => write!(
+                    text,
+                    "The service user's address is {}; the distance is not known.\n",
+                    address
+                )
+                .map_err(|_| WRITE_FAILED)?,
             }
             match photo_asset_id {
                 0 => text.push_str("No photo was sent.\n"),
@@ -577,9 +552,7 @@ pub async fn command(
             }
             match plan {
                 Some(_) => {
-                    text.push_str(
-                        "The service user's care plan is the text before these facts.\n",
-                    )
+                    text.push_str("The service user's care plan is the text before these facts.\n")
                 }
                 None => text.push_str("Care plan: none on file.\n"),
             }
@@ -596,19 +569,15 @@ pub async fn command(
                 None => text.push_str("none\n"),
             }
             match conversation.is_empty() {
-                false => {
-                    write!(
-                        text,
-                        "\nThe conversation so far, oldest line first. Answer its last Carer line.\n{}",
-                        conversation
-                    )
-                        .map_err(|_| WRITE_FAILED)?
-                }
-                true => {
-                    text.push_str(
-                        "\nThe care worker has not said anything yet. Open the conversation.",
-                    )
-                }
+                false => write!(
+                    text,
+                    "\nThe conversation so far, oldest line first. Answer its last Carer line.\n{}",
+                    conversation
+                )
+                .map_err(|_| WRITE_FAILED)?,
+                true => text.push_str(
+                    "\nThe care worker has not said anything yet. Open the conversation.",
+                ),
             }
             let tools = serde_json::json!(
                 [{ "name" : "clock_out", "description" :
@@ -925,6 +894,20 @@ pub async fn command(
                                                     next_id.commit();
                                                 }
                                             }
+                                            let mut clocked = shift;
+                                            clocked.clock_out = now.timestamp().rem_euclid(86_400)
+                                                as u32;
+                                            db_service
+                                                .update_with_id(
+                                                    clocked.id,
+                                                    unsafe {
+                                                        std::slice::from_raw_parts(
+                                                            (&clocked as *const CareListShift) as *const u8,
+                                                            std::mem::size_of::<CareListShift>(),
+                                                        )
+                                                    },
+                                                )
+                                                .await?;
                                             Ok(line)
                                         }
                                             .await
@@ -957,7 +940,7 @@ pub async fn command(
         answer.as_str(),
         NO_PHOTO_REACTION_OR_QUOTE,
     ]
-        .concat();
+    .concat();
     match bot_file {
         Some(bot_file) => {
             let mut file_name_bytes = [0u8; 24];
@@ -967,39 +950,37 @@ pub async fn command(
                 .open(std::path::Path::new(media_dir).join(file_name))
                 .await
                 .map_err(|error| {
-                    tracing::Span::current()
-                        .record("message", tracing::field::display(&error));
+                    tracing::Span::current().record("message", tracing::field::display(&error));
                     "the bot's reply file could not be opened"
                 })?;
             tokio::io::AsyncWriteExt::write_all(&mut handle, comment.as_bytes())
                 .await
                 .map_err(|error| {
-                    tracing::Span::current()
-                        .record("message", tracing::field::display(&error));
+                    tracing::Span::current().record("message", tracing::field::display(&error));
                     "the bot's reply file could not be written"
                 })?;
         }
         None => {
             let file = crate::asset::list_file::handle::post_list_file(
-                    db_service,
-                    media_dir,
-                    bot.id,
-                    AssetListFile::ASSET_TYPE_TEXT,
-                    AssetListFile::MIME_TEXT_PLAIN,
-                    comment.as_bytes(),
-                )
-                .await?;
+                db_service,
+                media_dir,
+                bot.id,
+                AssetListFile::ASSET_TYPE_TEXT,
+                AssetListFile::MIME_TEXT_PLAIN,
+                comment.as_bytes(),
+            )
+            .await?;
             let mut reply: ChatListReply = unsafe { std::mem::zeroed() };
             reply.post_id = post.id;
             reply.user_id = bot.id;
             reply.asset_id = file.id;
             crate::chat::list_reply::handle::post_list_reply(
-                    db_service,
-                    bot.id,
-                    UserListId::USER_TYPE_BOT,
-                    reply,
-                )
-                .await?;
+                db_service,
+                bot.id,
+                UserListId::USER_TYPE_BOT,
+                reply,
+            )
+            .await?;
         }
     }
     Ok(())

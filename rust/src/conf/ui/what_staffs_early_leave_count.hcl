@@ -1,4 +1,4 @@
-id = 34741
+id = 22
 screen "what_staffs_early_leave_count" {
     load {
         login {

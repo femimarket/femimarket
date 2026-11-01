@@ -34,8 +34,6 @@ pub async fn serve(
     user_url: &str,
     web_dir: &std::path::Path,
     media_dir: &std::path::Path,
-    wp_dir: &std::path::Path,
-    php_fpm: &str,
     pg_dir: &std::path::Path,
     frpc_dir: &std::path::Path,
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -126,8 +124,6 @@ pub async fn serve(
     let tls = axum_server::tls_rustls::RustlsConfig::from_config(std::sync::Arc::new(config));
 
     let mut postgres = super::postgres::postgres(pg_dir, geo_database_url).await?;
-    let mut couchdb = super::couch::couch().await?;
-    let mut phpfm = super::phpfm::phpfm(wp_dir)?;
     let mut frpc = super::frpc::frpc(frpc_dir)?;
     let client = reqwest::Client::new();
 
@@ -144,8 +140,6 @@ pub async fn serve(
         .nest("/api/user", user_service::commands::serve::start_server(db_service.clone(), id_service.clone()).await?)
         .nest("/api/chat", chat_service::commands::serve::start_server(db_service.clone(), id_service.clone(), user_url).await?)
         .nest("/api/music", music_service::commands::serve::start_server(db_service, id_service, &media_dir.to_string_lossy(), user_url).await?)
-        .route("/blog", get(|| async { Redirect::temporary("/blog/") }))
-        .nest("/blog/", wordpress_service::commands::serve::start_server(wp_dir, php_fpm).await?)
         .merge(super::web::web(web_dir, media_dir).await?);
 
     let root = services.iter().fold(root, |root, service| {
@@ -203,8 +197,8 @@ pub async fn serve(
         _ = terminate.recv() => {}
     }
 
-    tracing::info!("interrupting postgres, couchdb, php-fpm, frpc and every service");
-    for pid in [postgres.id(), couchdb.id(), phpfm.id(), frpc.id()].into_iter().flatten() {
+    tracing::info!("interrupting postgres, frpc and every service");
+    for pid in [postgres.id(), frpc.id()].into_iter().flatten() {
         unsafe { libc::kill(pid as libc::pid_t, libc::SIGINT) };
     }
     for pid in childs.iter().filter_map(|child| child.id()) {
@@ -212,8 +206,6 @@ pub async fn serve(
     }
     let stopped = async {
         postgres.wait().await?;
-        couchdb.wait().await?;
-        phpfm.wait().await?;
         frpc.wait().await?;
         for mut child in childs {
             child.wait().await?;

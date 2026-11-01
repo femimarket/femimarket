@@ -1,10 +1,17 @@
-id = 34745
+id = 28
 screen "care_login" {
     load {
+        set {
+            name = "checked"
+            value = false
+        }
         login {
         }
     }
     seed = "#00897B"
+    state "checked" {
+        value = false
+    }
     state "show_login" {
         value = false
     }
@@ -29,10 +36,20 @@ screen "care_login" {
                 replace = true
             }
         }
+        set {
+            name = "checked"
+            value = true
+        }
     }
 
     if {
-        when = !logged_in("care")
+        when = !checked || logged_in("care")
+        progress {
+            fill_max_width = true
+        }
+    }
+    if {
+        when = checked && !logged_in("care")
         scaffold {
             top_app_bar {
                 title = "Homecare"
@@ -71,7 +88,7 @@ screen "care_login" {
                         style = "body_large"
                     }
                     video {
-                        url = "${api_url()}/care/${asset("care-what-this-is.mp4")}"
+                        url = "${api_url()}/asset/${asset("care-what-this-is.mp4")}"
                         loop = true
                         muted = true
                         content_scale = "crop"
@@ -94,7 +111,7 @@ screen "care_login" {
                         shape = "extra_large"
                         into_y = "why_y"
                         image {
-                            url = "${api_url()}/care/${asset("care-why.png")}"
+                            url = "${api_url()}/asset/${asset("care-why.png")}"
                             content_scale = "crop"
                             fill_max_width = true
                             height = 280
@@ -120,7 +137,7 @@ screen "care_login" {
                         shape = "extra_large"
                         into_y = "belief_y"
                         image {
-                            url = "${api_url()}/care/${asset("care-belief.jpg")}"
+                            url = "${api_url()}/asset/${asset("care-belief.jpg")}"
                             content_scale = "crop"
                             fill_max_width = true
                             height = 280
@@ -146,7 +163,7 @@ screen "care_login" {
                         shape = "extra_large"
                         into_y = "goal_y"
                         image {
-                            url = "${api_url()}/care/${asset("care-goal.png")}"
+                            url = "${api_url()}/asset/${asset("care-goal.png")}"
                             content_scale = "crop"
                             fill_max_width = true
                             height = 280

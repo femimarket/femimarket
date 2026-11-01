@@ -1,4 +1,4 @@
-id = 34735
+id = 12
 screen "what_permissioned_to" {
     load {
         login {

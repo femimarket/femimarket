@@ -8,7 +8,10 @@ plugins {
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.openapiGenerator)
+    alias(libs.plugins.detekt)
 }
+
+
 
 
 kotlin {
@@ -248,4 +251,19 @@ val openApiGenerateElevenlabsForcedAlignment by tasks.registering(org.openapitoo
         "UUID" to "String",
         "File" to "ByteArray"
     ))
+}
+
+detekt {
+    // Inherit detekt's default rules as the base
+    buildUponDefaultConfig = true
+    config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+}
+
+dependencies {
+    detektPlugins(libs.compose.rules.detekt)
+}
+
+// Only the HCL screen reader is checked for now.
+tasks.withType<dev.detekt.gradle.Detekt>().configureEach {
+    include("**/market/femi/ui/**")
 }

@@ -122,7 +122,8 @@ impl CareListSlot {
                 Self::FIELD_START_TIME,
                 self.start_time,
                 wanted.start_time,
-            ) && Self::passes(ops, Self::FIELD_END_TIME, self.end_time, wanted.end_time)
+            )
+            && Self::passes(ops, Self::FIELD_END_TIME, self.end_time, wanted.end_time)
             && Self::passes(
                 ops,
                 Self::FIELD_DURATION_MINS,
@@ -158,7 +159,8 @@ impl CareListSlot {
                 Self::FIELD_PERMISSIONED_TO,
                 self.permissioned_to,
                 wanted.permissioned_to,
-            ) && Self::passes(ops, Self::FIELD_WEIGHT, self.weight, wanted.weight)
+            )
+            && Self::passes(ops, Self::FIELD_WEIGHT, self.weight, wanted.weight)
             && Self::passes(
                 ops,
                 Self::FIELD_MAX_LATE_MINS,

@@ -1,30 +1,41 @@
+use crate::commands::serve::AppState;
 use crate::user::list_id::UserListId;
+use crate::user::list_meta::UserListMeta;
+use axum::Router;
 use axum::body::Bytes;
 use axum::extract::State;
-use axum::http::{HeaderMap, StatusCode};
-use axum::Router;
-use axum_extra::headers::authorization::Bearer;
-use axum_extra::headers::Authorization;
+use axum::http::StatusCode;
 use axum_extra::TypedHeader;
-use crate::commands::serve::AppState;
-use crate::user::list_meta::UserListMeta;
+use axum_extra::headers::Authorization;
+use axum_extra::headers::authorization::Bearer;
 pub(crate) fn route() -> Router<AppState> {
     Router::new()
         .route(
             "/list-meta",
-            axum::routing::get(list_meta).post(post_list_meta).put(put_list_meta),
+            axum::routing::get(list_meta)
+                .post(post_list_meta)
+                .put(put_list_meta),
         )
-        .route("/list-meta/user-id", axum::routing::patch(patch_list_meta_user_id))
+        .route(
+            "/list-meta/user-id",
+            axum::routing::patch(patch_list_meta_user_id),
+        )
         .route(
             "/list-meta/availability",
             axum::routing::patch(patch_list_meta_availability),
         )
-        .route("/list-meta/break-mins", axum::routing::patch(patch_list_meta_break_mins))
+        .route(
+            "/list-meta/break-mins",
+            axum::routing::patch(patch_list_meta_break_mins),
+        )
         .route(
             "/list-meta/break-required-after-mins",
             axum::routing::patch(patch_list_meta_break_required_after_mins),
         )
-        .route("/list-meta/transport", axum::routing::patch(patch_list_meta_transport))
+        .route(
+            "/list-meta/transport",
+            axum::routing::patch(patch_list_meta_transport),
+        )
         .route(
             "/list-meta/distinct-staff-per-day",
             axum::routing::patch(patch_list_meta_distinct_staff_per_day),
@@ -33,7 +44,10 @@ pub(crate) fn route() -> Router<AppState> {
             "/list-meta/staff-call-per-day",
             axum::routing::patch(patch_list_meta_staff_call_per_day),
         )
-        .route("/list-meta/username", axum::routing::patch(patch_list_meta_username))
+        .route(
+            "/list-meta/username",
+            axum::routing::patch(patch_list_meta_username),
+        )
 }
 #[tracing::instrument(
     skip_all,
@@ -41,13 +55,12 @@ pub(crate) fn route() -> Router<AppState> {
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "listed metas",
     ),
 )]
 pub(crate) async fn list_meta(
     axum::extract::State(state): axum::extract::State<crate::commands::serve::AppState>,
-    axum_extra::TypedHeader(
-        axum_extra::headers::Authorization(bearer),
-    ): axum_extra::TypedHeader<
+    axum_extra::TypedHeader(axum_extra::headers::Authorization(bearer)): axum_extra::TypedHeader<
         axum_extra::headers::Authorization<axum_extra::headers::authorization::Bearer>,
     >,
     headers: axum::http::HeaderMap,
@@ -56,41 +69,30 @@ pub(crate) async fn list_meta(
     let mut wanted: UserListMeta = unsafe { std::mem::zeroed() };
     if let Some(filter) = headers.get("filter") {
         if filter.len() != 128 {
-            span.record("status", 400)
-                .record(
-                    "message",
-                    tracing::field::display(
-                        format_args!(
-                            "{} got {}",
-                            "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
-                            filter.len()
-                        ),
-                    ),
-                );
+            span.record("status", 400).record(
+                "message",
+                tracing::field::display(format_args!(
+                    "{} got {}",
+                    "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
+                    filter.len()
+                )),
+            );
             return Err((
                 axum::http::StatusCode::BAD_REQUEST,
                 "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
             ));
         }
-        hex::decode_to_slice(
-                filter.as_bytes(),
-                unsafe {
-                    std::slice::from_raw_parts_mut(
-                        &mut wanted as *mut UserListMeta as *mut u8,
-                        64,
-                    )
-                },
-            )
-            .map_err(|error| {
-                span.record("status", 400)
-                    .record("message", tracing::field::display(&error));
-                (axum::http::StatusCode::BAD_REQUEST, "FILTER_NOT_HEX")
-            })?;
+        hex::decode_to_slice(filter.as_bytes(), unsafe {
+            std::slice::from_raw_parts_mut(&mut wanted as *mut UserListMeta as *mut u8, 64)
+        })
+        .map_err(|error| {
+            span.record("status", 400)
+                .record("message", tracing::field::display(&error));
+            (axum::http::StatusCode::BAD_REQUEST, "FILTER_NOT_HEX")
+        })?;
     }
     let ops: u64 = unsafe {
-        std::ptr::read_unaligned(
-            (&wanted as *const UserListMeta as *const u8).add(8) as *const u64,
-        )
+        std::ptr::read_unaligned((&wanted as *const UserListMeta as *const u8).add(8) as *const u64)
     };
     let user_list_id = state
         .require(
@@ -100,36 +102,31 @@ pub(crate) async fn list_meta(
             "only management and staff may list metas",
         )
         .await?;
-    let mut found: [std::mem::MaybeUninit<UserListMeta>; 1000] = unsafe {
-        std::mem::MaybeUninit::uninit().assume_init()
-    };
+    let mut found: [std::mem::MaybeUninit<UserListMeta>; 1000] =
+        unsafe { std::mem::MaybeUninit::uninit().assume_init() };
     let count = super::handle::list_meta(
-            state.database.as_ref(),
-            user_list_id.id,
-            user_list_id.user_type,
-            &wanted,
-            ops,
-            &mut found,
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (axum::http::StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?;
-    span.record("status", 200);
-    Ok(
-        axum::response::Response::new(
-            axum::body::Body::from(
-                unsafe {
-                    std::slice::from_raw_parts(
-                        found.as_ptr() as *const u8,
-                        count * std::mem::size_of::<UserListMeta>(),
-                    )
-                }
-                    .to_vec(),
-            ),
-        ),
+        state.database.as_ref(),
+        user_list_id.id,
+        user_list_id.user_type,
+        &wanted,
+        ops,
+        &mut found,
     )
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (axum::http::StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?;
+    span.record("status", 200);
+    Ok(axum::response::Response::new(axum::body::Body::from(
+        unsafe {
+            std::slice::from_raw_parts(
+                found.as_ptr() as *const u8,
+                count * std::mem::size_of::<UserListMeta>(),
+            )
+        }
+        .to_vec(),
+    )))
 }
 #[tracing::instrument(
     skip_all,
@@ -137,6 +134,7 @@ pub(crate) async fn list_meta(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "created a meta",
     ),
 )]
 pub(crate) async fn post_list_meta(
@@ -147,17 +145,14 @@ pub(crate) async fn post_list_meta(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<UserListMeta>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
@@ -171,15 +166,14 @@ pub(crate) async fn post_list_meta(
             "only management may create metas",
         )
         .await?;
-    let user_list_meta = super::handle::post_list_meta(
-            state.database.as_ref(),
-            unsafe { std::ptr::read_unaligned(body.as_ptr() as *const UserListMeta) },
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?;
+    let user_list_meta = super::handle::post_list_meta(state.database.as_ref(), unsafe {
+        std::ptr::read_unaligned(body.as_ptr() as *const UserListMeta)
+    })
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?;
     span.record("status", 200);
     let bytes = unsafe {
         std::slice::from_raw_parts(
@@ -187,7 +181,9 @@ pub(crate) async fn post_list_meta(
             std::mem::size_of::<UserListMeta>(),
         )
     };
-    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+    Ok(axum::response::Response::new(axum::body::Body::from(
+        bytes.to_vec(),
+    )))
 }
 #[tracing::instrument(
     skip_all,
@@ -195,6 +191,7 @@ pub(crate) async fn post_list_meta(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "updated a meta",
     ),
 )]
 pub(crate) async fn put_list_meta(
@@ -205,25 +202,21 @@ pub(crate) async fn put_list_meta(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<UserListMeta>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let user_list_meta: UserListMeta = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const UserListMeta)
-    };
+    let user_list_meta: UserListMeta =
+        unsafe { std::ptr::read_unaligned(body.as_ptr() as *const UserListMeta) };
     state
         .require(
             bearer.token(),
@@ -252,6 +245,7 @@ pub(crate) async fn put_list_meta(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the user id of a meta",
     ),
 )]
 pub(crate) async fn patch_list_meta_user_id(
@@ -262,17 +256,14 @@ pub(crate) async fn patch_list_meta_user_id(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u64>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
@@ -280,9 +271,7 @@ pub(crate) async fn patch_list_meta_user_id(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let user_id: u64 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64)
     };
     state
         .require(
@@ -299,7 +288,8 @@ pub(crate) async fn patch_list_meta_user_id(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no meta")
         })?;
     span.record("status", 200);
@@ -311,6 +301,7 @@ pub(crate) async fn patch_list_meta_user_id(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the availability of a meta",
     ),
 )]
 pub(crate) async fn patch_list_meta_availability(
@@ -321,17 +312,14 @@ pub(crate) async fn patch_list_meta_availability(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u64>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
@@ -339,9 +327,7 @@ pub(crate) async fn patch_list_meta_availability(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let availability: u64 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64)
     };
     state
         .require(
@@ -351,18 +337,15 @@ pub(crate) async fn patch_list_meta_availability(
             "only management may patch metas",
         )
         .await?;
-    super::handle::patch_list_meta_availability(
-            state.database.as_ref(),
-            id,
-            availability,
-        )
+    super::handle::patch_list_meta_availability(state.database.as_ref(), id, availability)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no meta")
         })?;
     span.record("status", 200);
@@ -374,6 +357,7 @@ pub(crate) async fn patch_list_meta_availability(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the break mins of a meta",
     ),
 )]
 pub(crate) async fn patch_list_meta_break_mins(
@@ -384,17 +368,14 @@ pub(crate) async fn patch_list_meta_break_mins(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u16>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride",
@@ -402,9 +383,7 @@ pub(crate) async fn patch_list_meta_break_mins(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let break_mins: u16 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16)
     };
     state
         .require(
@@ -421,7 +400,8 @@ pub(crate) async fn patch_list_meta_break_mins(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no meta")
         })?;
     span.record("status", 200);
@@ -433,6 +413,7 @@ pub(crate) async fn patch_list_meta_break_mins(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the break required after mins of a meta",
     ),
 )]
 pub(crate) async fn patch_list_meta_break_required_after_mins(
@@ -443,17 +424,14 @@ pub(crate) async fn patch_list_meta_break_required_after_mins(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u16>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride",
@@ -461,9 +439,7 @@ pub(crate) async fn patch_list_meta_break_required_after_mins(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let break_required_after_mins: u16 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16)
     };
     state
         .require(
@@ -474,19 +450,20 @@ pub(crate) async fn patch_list_meta_break_required_after_mins(
         )
         .await?;
     super::handle::patch_list_meta_break_required_after_mins(
-            state.database.as_ref(),
-            id,
-            break_required_after_mins,
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?
-        .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, "no meta")
-        })?;
+        state.database.as_ref(),
+        id,
+        break_required_after_mins,
+    )
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?
+    .ok_or_else(|| {
+        span.record("status", 404)
+            .record("message", tracing::field::display(&id));
+        (StatusCode::NOT_FOUND, "no meta")
+    })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))
 }
@@ -496,6 +473,7 @@ pub(crate) async fn patch_list_meta_break_required_after_mins(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the transport of a meta",
     ),
 )]
 pub(crate) async fn patch_list_meta_transport(
@@ -506,16 +484,14 @@ pub(crate) async fn patch_list_meta_transport(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u8>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride", body.len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
@@ -523,9 +499,7 @@ pub(crate) async fn patch_list_meta_transport(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let transport: u8 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8)
     };
     state
         .require(
@@ -542,7 +516,8 @@ pub(crate) async fn patch_list_meta_transport(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no meta")
         })?;
     span.record("status", 200);
@@ -554,6 +529,7 @@ pub(crate) async fn patch_list_meta_transport(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the distinct staff per day of a meta",
     ),
 )]
 pub(crate) async fn patch_list_meta_distinct_staff_per_day(
@@ -564,16 +540,14 @@ pub(crate) async fn patch_list_meta_distinct_staff_per_day(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u8>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride", body.len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
@@ -581,9 +555,7 @@ pub(crate) async fn patch_list_meta_distinct_staff_per_day(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let distinct_staff_per_day: u8 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8)
     };
     state
         .require(
@@ -594,19 +566,20 @@ pub(crate) async fn patch_list_meta_distinct_staff_per_day(
         )
         .await?;
     super::handle::patch_list_meta_distinct_staff_per_day(
-            state.database.as_ref(),
-            id,
-            distinct_staff_per_day,
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?
-        .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, "no meta")
-        })?;
+        state.database.as_ref(),
+        id,
+        distinct_staff_per_day,
+    )
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?
+    .ok_or_else(|| {
+        span.record("status", 404)
+            .record("message", tracing::field::display(&id));
+        (StatusCode::NOT_FOUND, "no meta")
+    })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))
 }
@@ -616,6 +589,7 @@ pub(crate) async fn patch_list_meta_distinct_staff_per_day(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the staff call per day of a meta",
     ),
 )]
 pub(crate) async fn patch_list_meta_staff_call_per_day(
@@ -626,16 +600,14 @@ pub(crate) async fn patch_list_meta_staff_call_per_day(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u8>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride", body.len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
@@ -643,9 +615,7 @@ pub(crate) async fn patch_list_meta_staff_call_per_day(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let staff_call_per_day: u8 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8)
     };
     state
         .require(
@@ -656,19 +626,20 @@ pub(crate) async fn patch_list_meta_staff_call_per_day(
         )
         .await?;
     super::handle::patch_list_meta_staff_call_per_day(
-            state.database.as_ref(),
-            id,
-            staff_call_per_day,
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?
-        .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, "no meta")
-        })?;
+        state.database.as_ref(),
+        id,
+        staff_call_per_day,
+    )
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?
+    .ok_or_else(|| {
+        span.record("status", 404)
+            .record("message", tracing::field::display(&id));
+        (StatusCode::NOT_FOUND, "no meta")
+    })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))
 }
@@ -678,6 +649,7 @@ pub(crate) async fn patch_list_meta_staff_call_per_day(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the username of a meta",
     ),
 )]
 pub(crate) async fn patch_list_meta_username(
@@ -688,17 +660,14 @@ pub(crate) async fn patch_list_meta_username(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<[u8; 12]>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 20 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 20 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 20 byte stride",
@@ -706,9 +675,7 @@ pub(crate) async fn patch_list_meta_username(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let username: [u8; 12] = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const [u8; 12],
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const [u8; 12])
     };
     state
         .require(
@@ -725,7 +692,8 @@ pub(crate) async fn patch_list_meta_username(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no meta")
         })?;
     span.record("status", 200);

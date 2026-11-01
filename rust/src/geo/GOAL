@@ -1,0 +1,19 @@
+Uploads cords and annotate them over time
+
+Future super duper goal is like a continuous annotation of geographical areas
+in relation to other areas. Best way to describe is by outcomes:
+With this info I'd be able to optimise for example bidding for care packages
+in certain locations. Or be able to create rotas optimised for people who
+do not have vehicles but walk. This is general vague idea.
+
+Building atop of previous idea to finalise version it is now more refined to unique names mapped
+to coordinaites.
+
+Basically just a glorified lookup map for named coordinates.
+That also has distance between each other. That's it.
+
+The future for that is foundation to replace postcodes and
+have memorable human names defined by anyone representing cords.
+It won't be mathematically based to cover all coordinate but
+more towards claim coordinate and name it. That is direction.
+To be used globally.

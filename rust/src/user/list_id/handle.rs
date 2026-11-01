@@ -1,6 +1,6 @@
 use crate::db_service::DbService;
 use crate::id_service::IdService;
-use crate::user::list_id::{UserListId, KIND_USER_LIST_ID};
+use crate::user::list_id::{KIND_USER_LIST_ID, UserListId};
 pub(crate) async fn list_id(
     db_service: &impl crate::db_service::DbService,
     wanted: &UserListId,
@@ -49,15 +49,12 @@ pub(crate) async fn put_list_id(
             user_list_id.kind = u16::from(KIND_USER_LIST_ID);
             user_list_id.put_list_id();
             db_service
-                .update_with_id(
-                    user_list_id.id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&user_list_id as *const UserListId) as *const u8,
-                            std::mem::size_of::<UserListId>(),
-                        )
-                    },
-                )
+                .update_with_id(user_list_id.id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&user_list_id as *const UserListId) as *const u8,
+                        std::mem::size_of::<UserListId>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -74,15 +71,12 @@ pub(crate) async fn patch_list_id_user_type(
             user_list_id.user_type = user_type;
             user_list_id.patch_list_id_user_type();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&user_list_id as *const UserListId) as *const u8,
-                            std::mem::size_of::<UserListId>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&user_list_id as *const UserListId) as *const u8,
+                        std::mem::size_of::<UserListId>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -99,15 +93,12 @@ pub(crate) async fn patch_list_id_password(
             user_list_id.password = password;
             user_list_id.patch_list_id_password();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&user_list_id as *const UserListId) as *const u8,
-                            std::mem::size_of::<UserListId>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&user_list_id as *const UserListId) as *const u8,
+                        std::mem::size_of::<UserListId>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -124,15 +115,12 @@ pub(crate) async fn patch_list_id_asset_id(
             user_list_id.asset_id = asset_id;
             user_list_id.patch_list_id_asset_id();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&user_list_id as *const UserListId) as *const u8,
-                            std::mem::size_of::<UserListId>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&user_list_id as *const UserListId) as *const u8,
+                        std::mem::size_of::<UserListId>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }

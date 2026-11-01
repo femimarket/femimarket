@@ -1,0 +1,16 @@
+UI Loading states are visible and deliberate so asynchronous actions
+are not treated like synchronous ones leading to confusion and bad ux
+when they take longer than expected.
+
+Great UI UX - this should be testable!
+
+BACKEND LOGS CAPTURED IN DB
+FRONTEND EVENTS CAPTURED IN DB
+
+BACKEND STRESS TESTING
+
+BACKEND FUZZ TESTING
+
+UI AESTHETIC DEGREDATION TESTING
+
+MALICIOUS USER TESTING

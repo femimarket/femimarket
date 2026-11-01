@@ -1,4 +1,4 @@
-id = 34758
+id = 47
 screen "what_duration_mins" {
     load {
         login {

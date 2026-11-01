@@ -18,18 +18,18 @@ pub async fn command(
     }
     let day = availability / 5;
     let prompt_file = match db_service.id::<AssetListFile>(asset_id).await? {
-        Some(
-            file,
-        ) if file.kind == u16::from(KIND_ASSET_LIST_FILE)
-            && file.asset_type == AssetListFile::ASSET_TYPE_TEXT
-            && file.user_id == user_id => file,
+        Some(file)
+            if file.kind == u16::from(KIND_ASSET_LIST_FILE)
+                && file.asset_type == AssetListFile::ASSET_TYPE_TEXT
+                && file.user_id == user_id =>
+        {
+            file
+        }
         _ => return Err("no text file of this user"),
     };
     let mut file_name_bytes = [0u8; 24];
     let file_name = prompt_file.file_name(&mut file_name_bytes)?;
-    let prompt = tokio::fs::read_to_string(
-            std::path::Path::new(media_dir).join(file_name),
-        )
+    let prompt = tokio::fs::read_to_string(std::path::Path::new(media_dir).join(file_name))
         .await
         .map_err(|error| {
             tracing::Span::current().record("message", tracing::field::display(&error));
@@ -42,9 +42,8 @@ pub async fn command(
         Some(rota) if rota.kind == u16::from(KIND_CARE_LIST_ROTA) => rota,
         _ => return Err("no rota"),
     };
-    let mut found_slots: [std::mem::MaybeUninit<CareListSlot>; 1000] = unsafe {
-        std::mem::MaybeUninit::uninit().assume_init()
-    };
+    let mut found_slots: [std::mem::MaybeUninit<CareListSlot>; 1000] =
+        unsafe { std::mem::MaybeUninit::uninit().assume_init() };
     let slot_count = db_service
         .filter1000(
             KIND_CARE_LIST_SLOT,
@@ -53,14 +52,10 @@ pub async fn command(
         )
         .await?;
     let slots = unsafe {
-        std::slice::from_raw_parts(
-            found_slots.as_ptr() as *const CareListSlot,
-            slot_count,
-        )
+        std::slice::from_raw_parts(found_slots.as_ptr() as *const CareListSlot, slot_count)
     };
-    let mut found_staffs: [std::mem::MaybeUninit<UserListId>; 1000] = unsafe {
-        std::mem::MaybeUninit::uninit().assume_init()
-    };
+    let mut found_staffs: [std::mem::MaybeUninit<UserListId>; 1000] =
+        unsafe { std::mem::MaybeUninit::uninit().assume_init() };
     let staff_count = db_service
         .filter1000(
             KIND_USER_LIST_ID,
@@ -69,14 +64,10 @@ pub async fn command(
         )
         .await?;
     let staffs = unsafe {
-        std::slice::from_raw_parts(
-            found_staffs.as_ptr() as *const UserListId,
-            staff_count,
-        )
+        std::slice::from_raw_parts(found_staffs.as_ptr() as *const UserListId, staff_count)
     };
-    let mut found_metas: [std::mem::MaybeUninit<UserListMeta>; 1000] = unsafe {
-        std::mem::MaybeUninit::uninit().assume_init()
-    };
+    let mut found_metas: [std::mem::MaybeUninit<UserListMeta>; 1000] =
+        unsafe { std::mem::MaybeUninit::uninit().assume_init() };
     let meta_count = db_service
         .filter1000(
             KIND_USER_LIST_META,
@@ -88,14 +79,10 @@ pub async fn command(
         )
         .await?;
     let metas = unsafe {
-        std::slice::from_raw_parts(
-            found_metas.as_ptr() as *const UserListMeta,
-            meta_count,
-        )
+        std::slice::from_raw_parts(found_metas.as_ptr() as *const UserListMeta, meta_count)
     };
-    let mut found_personals: [std::mem::MaybeUninit<UserListPersonal>; 1000] = unsafe {
-        std::mem::MaybeUninit::uninit().assume_init()
-    };
+    let mut found_personals: [std::mem::MaybeUninit<UserListPersonal>; 1000] =
+        unsafe { std::mem::MaybeUninit::uninit().assume_init() };
     let personal_count = db_service
         .limit1000(KIND_USER_LIST_PERSONAL, &mut found_personals)
         .await?;
@@ -105,12 +92,10 @@ pub async fn command(
             personal_count,
         )
     };
-    let mut found_whitelists: [std::mem::MaybeUninit<CareListWhitelist>; 1000] = unsafe {
-        std::mem::MaybeUninit::uninit().assume_init()
-    };
-    let mut found_shifts: [std::mem::MaybeUninit<CareListShift>; 1000] = unsafe {
-        std::mem::MaybeUninit::uninit().assume_init()
-    };
+    let mut found_whitelists: [std::mem::MaybeUninit<CareListWhitelist>; 1000] =
+        unsafe { std::mem::MaybeUninit::uninit().assume_init() };
+    let mut found_shifts: [std::mem::MaybeUninit<CareListShift>; 1000] =
+        unsafe { std::mem::MaybeUninit::uninit().assume_init() };
     let mut shift_count = db_service
         .filter1000(
             KIND_CARE_LIST_SHIFT,
@@ -118,8 +103,11 @@ pub async fn command(
             &mut found_shifts,
         )
         .await?;
-    if slot_count == 1000 || staff_count == 1000 || meta_count == 1000
-        || personal_count == 1000 || shift_count == 1000
+    if slot_count == 1000
+        || staff_count == 1000
+        || meta_count == 1000
+        || personal_count == 1000
+        || shift_count == 1000
     {
         return Err("a read of 1,000 records is cut short");
     }
@@ -127,14 +115,12 @@ pub async fn command(
         .iter()
         .find(|personal| personal.user_id == user_id)
     {
-        Some(personal) => {
-            [&personal.first_name, &personal.last_name]
-                .map(|bytes| match bytes.split(|byte| *byte == 0).next() {
-                    Some(part) => String::from_utf8_lossy(part).into_owned(),
-                    None => String::new(),
-                })
-                .join(" ")
-        }
+        Some(personal) => [&personal.first_name, &personal.last_name]
+            .map(|bytes| match bytes.split(|byte| *byte == 0).next() {
+                Some(part) => String::from_utf8_lossy(part).into_owned(),
+                None => String::new(),
+            })
+            .join(" "),
         None => String::from("no name"),
     };
     let mut context = String::new();
@@ -143,14 +129,12 @@ pub async fn command(
         "Day: {}\n\nCarers working this day, as carer id, name, parts worked:\n",
         DAYS[usize::from(day)]
     )
-        .map_err(|_| WRITE_FAILED)?;
+    .map_err(|_| WRITE_FAILED)?;
     for meta in metas {
-        write!(context, "{}, {},", meta.user_id, name(meta.user_id))
-            .map_err(|_| WRITE_FAILED)?;
+        write!(context, "{}, {},", meta.user_id, name(meta.user_id)).map_err(|_| WRITE_FAILED)?;
         for part in 0..5u8 {
             if meta.availability >> (day * 5 + part) & 1 != 0 {
-                write!(context, " {}", PARTS[usize::from(part)])
-                    .map_err(|_| WRITE_FAILED)?;
+                write!(context, " {}", PARTS[usize::from(part)]).map_err(|_| WRITE_FAILED)?;
             }
         }
         context.push('\n');
@@ -161,27 +145,36 @@ pub async fn command(
         );
     for slot in slots {
         write!(
-            context, "{}, {}, {}, {:02}:{:02}, {:02}:{:02}, {}, {}\n", slot.id, name(slot
-            .user_id), PARTS[usize::from(slot.availability % 5)], slot.earliest_start /
-            60, slot.earliest_start % 60, slot.latest_start / 60, slot.latest_start % 60,
-            slot.duration_mins, slot.staffs_required,
+            context,
+            "{}, {}, {}, {:02}:{:02}, {:02}:{:02}, {}, {}\n",
+            slot.id,
+            name(slot.user_id),
+            PARTS[usize::from(slot.availability % 5)],
+            slot.earliest_start / 60,
+            slot.earliest_start % 60,
+            slot.latest_start / 60,
+            slot.latest_start % 60,
+            slot.duration_mins,
+            slot.staffs_required,
         )
-            .map_err(|_| WRITE_FAILED)?;
+        .map_err(|_| WRITE_FAILED)?;
     }
     context.push_str("\nShifts of this day, as slot id, carer id, start, end:\n");
     for shift in unsafe {
-        std::slice::from_raw_parts(
-            found_shifts.as_ptr() as *const CareListShift,
-            shift_count,
-        )
+        std::slice::from_raw_parts(found_shifts.as_ptr() as *const CareListShift, shift_count)
     } {
         if slots.iter().any(|slot| slot.id == shift.slot_id) {
             write!(
-                context, "{}, {}, {:02}:{:02}, {:02}:{:02}\n", shift.slot_id, shift
-                .staff_id, shift.start_time / 3600, shift.start_time % 3600 / 60, shift
-                .end_time / 3600, shift.end_time % 3600 / 60
+                context,
+                "{}, {}, {:02}:{:02}, {:02}:{:02}\n",
+                shift.slot_id,
+                shift.staff_id,
+                shift.start_time / 3600,
+                shift.start_time % 3600 / 60,
+                shift.end_time / 3600,
+                shift.end_time % 3600 / 60
             )
-                .map_err(|_| WRITE_FAILED)?;
+            .map_err(|_| WRITE_FAILED)?;
         }
     }
     write!(
@@ -232,7 +225,7 @@ pub async fn command(
             &tools,
             vec![serde_json::json!({ "role" : "user", "content" : context })],
             (&mut found_whitelists, &mut found_shifts, &mut shift_count),
-            |mut draft, name: String, input: serde_json::Value| async move {
+            |draft, name: String, input: serde_json::Value| async move {
                 let (found_whitelists, found_shifts, shift_count) = (
                     &mut *draft.0,
                     &mut *draft.1,
@@ -435,12 +428,8 @@ pub async fn command(
     let mut bytes = Vec::with_capacity((answer.len() / 64 + 1) * 64 + shift_count * 64);
     bytes.extend_from_slice(answer.as_bytes());
     bytes.resize((answer.len() / 64 + 1) * 64, 0);
-    bytes
-        .extend_from_slice(unsafe {
-            std::slice::from_raw_parts(
-                found_shifts.as_ptr() as *const u8,
-                shift_count * 64,
-            )
-        });
+    bytes.extend_from_slice(unsafe {
+        std::slice::from_raw_parts(found_shifts.as_ptr() as *const u8, shift_count * 64)
+    });
     Ok(bytes)
 }

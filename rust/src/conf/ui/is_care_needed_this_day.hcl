@@ -1,4 +1,4 @@
-id = 34747
+id = 30
 screen "is_care_needed_this_day" {
     load {
         login {

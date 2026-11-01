@@ -1,4 +1,4 @@
-id = 34756
+id = 44
 screen "what_slot_type" {
     load {
         login {

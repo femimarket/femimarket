@@ -1,0 +1,20 @@
+Algolia's InstantSearch is the practice behind search on many shops, documentation sites and media catalogues:
+search as you type over records with many attributes, ranked by which attribute matched and highlighted.
+
+Each record, here a song, lists its attributes in a priority order called searchable attributes. A match in an
+earlier attribute ranks above a match in a later one, so putting lyrics first makes the search primed for lyrics
+while it still matches name, project and every other attribute.
+
+Every hit comes back with highlight and snippet data: for each attribute, its text with the matching words marked,
+and for long text such as lyrics, a short snippet around the match instead of the whole text. The interface shows
+that snippet under the title, so the person sees which attribute matched and the very words that did, in one line.
+Prefix matching lets a half typed word match, typo tolerance lets a misspelled one match, and results refresh on
+every keystroke. Facets narrow the hits to one value of an attribute, such as one project, with a count beside each.
+With nothing typed it lists every record in a set order, which doubles as browsing.
+
+Algolia itself is a hosted service, which REQUIREMENTS rules out as a heavy dependency. The practice is not the
+service: a word index per attribute, an attribute priority, prefix matching, and match positions returned with
+each hit can be built in house on this page's one database. It stays fast at a hundred times the data because a
+search reads only the lists of the words typed, never every song. Typo tolerance is the costly part to build.
+
+Fit with the goal: the strongest on searching every attribute, on primed ranking and on showing what matched.

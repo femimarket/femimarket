@@ -1,4 +1,4 @@
-package market.femi.dialogs
-
-class SyncWordsDialog {
-}
+//package market.femi.dialogs
+//
+//class SyncWordsDialog {
+//}

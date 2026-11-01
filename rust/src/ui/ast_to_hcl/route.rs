@@ -1,11 +1,11 @@
-use axum::extract::State;
-use axum::http::StatusCode;
-use axum_extra::headers::authorization::Bearer;
-use axum_extra::headers::Authorization;
-use axum_extra::TypedHeader;
+use crate::commands::serve::AppState;
 use crate::ui::ast_to_hcl::UiAstToHclDto;
 use axum::Router;
-use crate::commands::serve::AppState;
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum_extra::TypedHeader;
+use axum_extra::headers::Authorization;
+use axum_extra::headers::authorization::Bearer;
 pub(crate) fn route() -> Router<AppState> {
     Router::new().route("/ast-to-hcl", axum::routing::post(ast_to_hcl))
 }
@@ -15,6 +15,7 @@ pub(crate) fn route() -> Router<AppState> {
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "converted AST to HCL",
     ),
 )]
 pub(crate) async fn ast_to_hcl(
@@ -49,52 +50,44 @@ pub(crate) async fn ast_to_hcl(
                     ));
                 }
             };
-            let tree = field
-                .bytes()
-                .await
-                .map_err(|error| {
-                    span.record("status", 400)
-                        .record("message", tracing::field::display(&error));
-                    (StatusCode::BAD_REQUEST, "the 'file' part could not be read")
-                })?;
-            let answer = super::handle::ast_to_hcl(ui_ast_to_hcl_dto, &tree)
-                .map_err(|error| {
-                    span.record("status", 400).record("message", error);
-                    (StatusCode::BAD_REQUEST, error)
-                })?;
+            let tree = field.bytes().await.map_err(|error| {
+                span.record("status", 400)
+                    .record("message", tracing::field::display(&error));
+                (StatusCode::BAD_REQUEST, "the 'file' part could not be read")
+            })?;
+            let answer = super::handle::ast_to_hcl(ui_ast_to_hcl_dto, &tree).map_err(|error| {
+                span.record("status", 400).record("message", error);
+                (StatusCode::BAD_REQUEST, error)
+            })?;
             span.record("status", 200);
-            return Ok(axum::response::Response::new(axum::body::Body::from(answer)));
+            return Ok(axum::response::Response::new(axum::body::Body::from(
+                answer,
+            )));
         }
         if field.name() == Some("dto") {
-            let bytes = field
-                .bytes()
-                .await
-                .map_err(|error| {
-                    span.record("status", 400)
-                        .record("message", tracing::field::display(&error));
-                    (StatusCode::BAD_REQUEST, "the 'dto' part could not be read")
-                })?;
-            if bytes.len() != std::mem::size_of::<UiAstToHclDto>() {
+            let bytes = field.bytes().await.map_err(|error| {
                 span.record("status", 400)
-                    .record(
-                        "message",
-                        tracing::field::display(
-                            format_args!(
-                                "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride, got {}",
-                                bytes.len()
-                            ),
-                        ),
-                    );
+                    .record("message", tracing::field::display(&error));
+                (StatusCode::BAD_REQUEST, "the 'dto' part could not be read")
+            })?;
+            if bytes.len() != std::mem::size_of::<UiAstToHclDto>() {
+                span.record("status", 400).record(
+                    "message",
+                    tracing::field::display(format_args!(
+                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride, got {}",
+                        bytes.len()
+                    )),
+                );
                 return Err((
                     StatusCode::BAD_REQUEST,
                     "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
                 ));
             }
-            sent = Some(unsafe {
-                std::ptr::read_unaligned(bytes.as_ptr() as *const UiAstToHclDto)
-            });
+            sent =
+                Some(unsafe { std::ptr::read_unaligned(bytes.as_ptr() as *const UiAstToHclDto) });
         }
     }
-    span.record("status", 400).record("message", "no 'file' field in the form");
+    span.record("status", 400)
+        .record("message", "no 'file' field in the form");
     Err((StatusCode::BAD_REQUEST, "no 'file' field in the form"))
 }

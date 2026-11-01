@@ -1,17 +1,19 @@
+use crate::care::list_travel::CareListTravel;
+use crate::commands::serve::AppState;
+use axum::Router;
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
-use axum::Router;
-use axum_extra::headers::authorization::Bearer;
-use axum_extra::headers::Authorization;
 use axum_extra::TypedHeader;
-use crate::commands::serve::AppState;
-use crate::care::list_travel::CareListTravel;
+use axum_extra::headers::Authorization;
+use axum_extra::headers::authorization::Bearer;
 pub(crate) fn route() -> Router<AppState> {
     Router::new()
         .route(
             "/list-travel",
-            axum::routing::get(list_travel).post(post_list_travel).put(put_list_travel),
+            axum::routing::get(list_travel)
+                .post(post_list_travel)
+                .put(put_list_travel),
         )
         .route(
             "/list-travel/from-user-id",
@@ -21,10 +23,22 @@ pub(crate) fn route() -> Router<AppState> {
             "/list-travel/to-user-id",
             axum::routing::patch(patch_list_travel_to_user_id),
         )
-        .route("/list-travel/car", axum::routing::patch(patch_list_travel_car))
-        .route("/list-travel/bike", axum::routing::patch(patch_list_travel_bike))
-        .route("/list-travel/walk", axum::routing::patch(patch_list_travel_walk))
-        .route("/list-travel/transit", axum::routing::patch(patch_list_travel_transit))
+        .route(
+            "/list-travel/car",
+            axum::routing::patch(patch_list_travel_car),
+        )
+        .route(
+            "/list-travel/bike",
+            axum::routing::patch(patch_list_travel_bike),
+        )
+        .route(
+            "/list-travel/walk",
+            axum::routing::patch(patch_list_travel_walk),
+        )
+        .route(
+            "/list-travel/transit",
+            axum::routing::patch(patch_list_travel_transit),
+        )
 }
 #[tracing::instrument(
     skip_all,
@@ -32,6 +46,7 @@ pub(crate) fn route() -> Router<AppState> {
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "listed travels",
     ),
 )]
 pub(crate) async fn list_travel(
@@ -43,40 +58,31 @@ pub(crate) async fn list_travel(
     let mut wanted: CareListTravel = unsafe { std::mem::zeroed() };
     if let Some(filter) = headers.get("filter") {
         if filter.len() != 128 {
-            span.record("status", 400)
-                .record(
-                    "message",
-                    tracing::field::display(
-                        format_args!(
-                            "{} got {}",
-                            "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
-                            filter.len()
-                        ),
-                    ),
-                );
+            span.record("status", 400).record(
+                "message",
+                tracing::field::display(format_args!(
+                    "{} got {}",
+                    "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
+                    filter.len()
+                )),
+            );
             return Err((
                 StatusCode::BAD_REQUEST,
                 "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
             ));
         }
-        hex::decode_to_slice(
-                filter.as_bytes(),
-                unsafe {
-                    std::slice::from_raw_parts_mut(
-                        &mut wanted as *mut CareListTravel as *mut u8,
-                        64,
-                    )
-                },
-            )
-            .map_err(|error| {
-                span.record("status", 400)
-                    .record("message", tracing::field::display(&error));
-                (StatusCode::BAD_REQUEST, "FILTER_NOT_HEX")
-            })?;
+        hex::decode_to_slice(filter.as_bytes(), unsafe {
+            std::slice::from_raw_parts_mut(&mut wanted as *mut CareListTravel as *mut u8, 64)
+        })
+        .map_err(|error| {
+            span.record("status", 400)
+                .record("message", tracing::field::display(&error));
+            (StatusCode::BAD_REQUEST, "FILTER_NOT_HEX")
+        })?;
     }
     let ops: u64 = unsafe {
         std::ptr::read_unaligned(
-            (&wanted as *const CareListTravel as *const u8).add(8) as *const u64,
+            (&wanted as *const CareListTravel as *const u8).add(8) as *const u64
         )
     };
     state
@@ -87,15 +93,9 @@ pub(crate) async fn list_travel(
             "only management may list travels",
         )
         .await?;
-    let mut found: [std::mem::MaybeUninit<CareListTravel>; 1000] = unsafe {
-        std::mem::MaybeUninit::uninit().assume_init()
-    };
-    let count = super::handle::list_travel(
-            state.database.as_ref(),
-            &wanted,
-            ops,
-            &mut found,
-        )
+    let mut found: [std::mem::MaybeUninit<CareListTravel>; 1000] =
+        unsafe { std::mem::MaybeUninit::uninit().assume_init() };
+    let count = super::handle::list_travel(state.database.as_ref(), &wanted, ops, &mut found)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
@@ -108,7 +108,9 @@ pub(crate) async fn list_travel(
             count * std::mem::size_of::<CareListTravel>(),
         )
     };
-    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+    Ok(axum::response::Response::new(axum::body::Body::from(
+        bytes.to_vec(),
+    )))
 }
 #[tracing::instrument(
     skip_all,
@@ -116,6 +118,7 @@ pub(crate) async fn list_travel(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "created a travel",
     ),
 )]
 pub(crate) async fn post_list_travel(
@@ -126,17 +129,14 @@ pub(crate) async fn post_list_travel(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<CareListTravel>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
@@ -150,15 +150,14 @@ pub(crate) async fn post_list_travel(
             "only management may create travels",
         )
         .await?;
-    let care_list_travel = super::handle::post_list_travel(
-            state.database.as_ref(),
-            unsafe { std::ptr::read_unaligned(body.as_ptr() as *const CareListTravel) },
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?;
+    let care_list_travel = super::handle::post_list_travel(state.database.as_ref(), unsafe {
+        std::ptr::read_unaligned(body.as_ptr() as *const CareListTravel)
+    })
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?;
     span.record("status", 200);
     let bytes = unsafe {
         std::slice::from_raw_parts(
@@ -166,7 +165,9 @@ pub(crate) async fn post_list_travel(
             std::mem::size_of::<CareListTravel>(),
         )
     };
-    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+    Ok(axum::response::Response::new(axum::body::Body::from(
+        bytes.to_vec(),
+    )))
 }
 #[tracing::instrument(
     skip_all,
@@ -174,6 +175,7 @@ pub(crate) async fn post_list_travel(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "updated a travel",
     ),
 )]
 pub(crate) async fn put_list_travel(
@@ -184,25 +186,21 @@ pub(crate) async fn put_list_travel(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<CareListTravel>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let care_list_travel: CareListTravel = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const CareListTravel)
-    };
+    let care_list_travel: CareListTravel =
+        unsafe { std::ptr::read_unaligned(body.as_ptr() as *const CareListTravel) };
     state
         .require(
             bearer.token(),
@@ -231,6 +229,7 @@ pub(crate) async fn put_list_travel(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the from user id of a travel",
     ),
 )]
 pub(crate) async fn patch_list_travel_from_user_id(
@@ -241,17 +240,14 @@ pub(crate) async fn patch_list_travel_from_user_id(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u64>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
@@ -259,9 +255,7 @@ pub(crate) async fn patch_list_travel_from_user_id(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let from_user_id: u64 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64)
     };
     state
         .require(
@@ -271,18 +265,15 @@ pub(crate) async fn patch_list_travel_from_user_id(
             "only management may patch travels",
         )
         .await?;
-    super::handle::patch_list_travel_from_user_id(
-            state.database.as_ref(),
-            id,
-            from_user_id,
-        )
+    super::handle::patch_list_travel_from_user_id(state.database.as_ref(), id, from_user_id)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no travel")
         })?;
     span.record("status", 200);
@@ -294,6 +285,7 @@ pub(crate) async fn patch_list_travel_from_user_id(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the to user id of a travel",
     ),
 )]
 pub(crate) async fn patch_list_travel_to_user_id(
@@ -304,17 +296,14 @@ pub(crate) async fn patch_list_travel_to_user_id(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u64>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
@@ -322,9 +311,7 @@ pub(crate) async fn patch_list_travel_to_user_id(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let to_user_id: u64 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64)
     };
     state
         .require(
@@ -341,7 +328,8 @@ pub(crate) async fn patch_list_travel_to_user_id(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no travel")
         })?;
     span.record("status", 200);
@@ -353,6 +341,7 @@ pub(crate) async fn patch_list_travel_to_user_id(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the car of a travel",
     ),
 )]
 pub(crate) async fn patch_list_travel_car(
@@ -363,16 +352,14 @@ pub(crate) async fn patch_list_travel_car(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u8>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride", body.len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
@@ -380,9 +367,7 @@ pub(crate) async fn patch_list_travel_car(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let car: u8 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8)
     };
     state
         .require(
@@ -399,7 +384,8 @@ pub(crate) async fn patch_list_travel_car(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no travel")
         })?;
     span.record("status", 200);
@@ -411,6 +397,7 @@ pub(crate) async fn patch_list_travel_car(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the bike of a travel",
     ),
 )]
 pub(crate) async fn patch_list_travel_bike(
@@ -421,16 +408,14 @@ pub(crate) async fn patch_list_travel_bike(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u8>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride", body.len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
@@ -438,9 +423,7 @@ pub(crate) async fn patch_list_travel_bike(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let bike: u8 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8)
     };
     state
         .require(
@@ -457,7 +440,8 @@ pub(crate) async fn patch_list_travel_bike(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no travel")
         })?;
     span.record("status", 200);
@@ -469,6 +453,7 @@ pub(crate) async fn patch_list_travel_bike(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the walk of a travel",
     ),
 )]
 pub(crate) async fn patch_list_travel_walk(
@@ -479,16 +464,14 @@ pub(crate) async fn patch_list_travel_walk(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u8>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride", body.len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
@@ -496,9 +479,7 @@ pub(crate) async fn patch_list_travel_walk(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let walk: u8 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8)
     };
     state
         .require(
@@ -515,7 +496,8 @@ pub(crate) async fn patch_list_travel_walk(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no travel")
         })?;
     span.record("status", 200);
@@ -527,6 +509,7 @@ pub(crate) async fn patch_list_travel_walk(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the transit of a travel",
     ),
 )]
 pub(crate) async fn patch_list_travel_transit(
@@ -537,16 +520,14 @@ pub(crate) async fn patch_list_travel_transit(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u8>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride", body.len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
@@ -554,9 +535,7 @@ pub(crate) async fn patch_list_travel_transit(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let transit: u8 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8)
     };
     state
         .require(
@@ -573,7 +552,8 @@ pub(crate) async fn patch_list_travel_transit(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no travel")
         })?;
     span.record("status", 200);

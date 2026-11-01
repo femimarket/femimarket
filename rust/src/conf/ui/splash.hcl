@@ -1,4 +1,4 @@
-id = 34746
+id = 29
 screen "splash" {
     state "footer" {
         value = "EARN $FEMI LTD · Company No. SC604284 · Registered in Scotland · 63 Dunnock House, Dunnock Road, Dunfermline, KY11 8QE · "
@@ -6,9 +6,11 @@ screen "splash" {
     state "apps" {
         value = [
             { name = "Care work", icon = "Work", color = "#1565C0", screen = "" },
-            { name = "Homecare", icon = "VolunteerActivism", color = "#00897B", screen = "care/login" },
+            { name = "Homecare", icon = "VolunteerActivism", color = "#00897B", screen = "splash_homecare" },
             { name = "Music", icon = "MusicNote", color = "#8E24AA", screen = "music/login" },
             { name = "Timesheet", icon = "Schedule", color = "#EF6C00", screen = "timesheet" },
+            { name = "Rota", icon = "CalendarMonth", color = "#2E7D32", screen = "rota/login" },
+            { name = "Logs", icon = "Description", color = "#455A64", screen = "log/login" },
         ]
     }
     state "recent" {
@@ -89,9 +91,9 @@ screen "splash" {
                                         value = slice(append(remove(recent, app.name), app.name), max(0, size(remove(recent, app.name)) - 4), size(remove(recent, app.name)) + 1)
                                     }
                                     if {
-                                        when = app.screen == "care/login"
+                                        when = app.screen == "splash_homecare"
                                         navigate {
-                                            screen = "care/login"
+                                            screen = "splash_homecare"
                                         }
                                     }
                                     if {
@@ -104,6 +106,18 @@ screen "splash" {
                                         when = app.screen == "timesheet"
                                         navigate {
                                             screen = "timesheet"
+                                        }
+                                    }
+                                    if {
+                                        when = app.screen == "rota/login"
+                                        navigate {
+                                            screen = "rota/login"
+                                        }
+                                    }
+                                    if {
+                                        when = app.screen == "log/login"
+                                        navigate {
+                                            screen = "log/login"
                                         }
                                     }
                                 }
@@ -163,9 +177,9 @@ screen "splash" {
                                             value = slice(append(remove(recent, app.name), app.name), max(0, size(remove(recent, app.name)) - 4), size(remove(recent, app.name)) + 1)
                                         }
                                         if {
-                                            when = app.screen == "care/login"
+                                            when = app.screen == "splash_homecare"
                                             navigate {
-                                                screen = "care/login"
+                                                screen = "splash_homecare"
                                             }
                                         }
                                         if {
@@ -178,6 +192,18 @@ screen "splash" {
                                             when = app.screen == "timesheet"
                                             navigate {
                                                 screen = "timesheet"
+                                            }
+                                        }
+                                        if {
+                                            when = app.screen == "rota/login"
+                                            navigate {
+                                                screen = "rota/login"
+                                            }
+                                        }
+                                        if {
+                                            when = app.screen == "log/login"
+                                            navigate {
+                                                screen = "log/login"
                                             }
                                         }
                                     }
@@ -225,9 +251,9 @@ screen "splash" {
                                 value = slice(append(remove(recent, app.name), app.name), max(0, size(remove(recent, app.name)) - 4), size(remove(recent, app.name)) + 1)
                             }
                             if {
-                                when = app.screen == "care/login"
+                                when = app.screen == "splash_homecare"
                                 navigate {
-                                    screen = "care/login"
+                                    screen = "splash_homecare"
                                 }
                             }
                             if {
@@ -240,6 +266,18 @@ screen "splash" {
                                 when = app.screen == "timesheet"
                                 navigate {
                                     screen = "timesheet"
+                                }
+                            }
+                            if {
+                                when = app.screen == "rota/login"
+                                navigate {
+                                    screen = "rota/login"
+                                }
+                            }
+                            if {
+                                when = app.screen == "log/login"
+                                navigate {
+                                    screen = "log/login"
                                 }
                             }
                         }

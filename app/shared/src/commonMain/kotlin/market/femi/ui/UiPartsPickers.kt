@@ -1,0 +1,238 @@
+@file:OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalMaterial3AdaptiveApi::class,
+    ExperimentalLayoutApi::class,
+    ExperimentalFoundationApi::class,
+)
+
+package market.femi.ui
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDialog
+import androidx.compose.material3.TimePickerDialogDefaults
+import androidx.compose.material3.TimePickerDisplayMode
+import androidx.compose.material3.VerticalSlider
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun DrawTimePicker(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
+    val initial = number(scope.eval(block.required("value"))).toInt()
+    val picker =
+        rememberTimePickerState(
+            initialHour = initial / 60,
+            initialMinute = initial % 60,
+            is24Hour = true,
+        )
+    LaunchedEffect(picker.hour, picker.minute) {
+        scope.fireWith(
+            block,
+            "on_change",
+            (picker.hour * MINUTES_PER_HOUR + picker.minute).toDouble(),
+        )
+    }
+    if (scope.flag(block, "input"))
+        TimeInput(state = picker, modifier = scope.modifier(block, modifier))
+    else TimePicker(state = picker, modifier = scope.modifier(block, modifier))
+}
+
+@Composable
+fun DrawTimeModeToggle(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
+    TimePickerDialogDefaults.DisplayModeToggle(
+        displayMode =
+            if (scope.flag(block, "input")) TimePickerDisplayMode.Input
+            else TimePickerDisplayMode.Picker,
+        onDisplayModeChange = { scope.fireWith(block, "on_change", !scope.flag(block, "input")) },
+        modifier = scope.modifier(block, modifier),
+    )
+}
+
+@Composable
+internal fun DrawTimePickerDialog(scope: UiScope, block: UiBlock) {
+    if (scope.flag(block, "visible")) {
+        TimePickerDialog(
+            onDismissRequest = { scope.fire(block, "on_dismiss") },
+            confirmButton = {
+                TextButton(onClick = { scope.fire(block, "on_confirm") }) {
+                    Text(
+                        if (scope.word(block, "confirm_label") == "") "Done"
+                        else scope.word(block, "confirm_label"),
+                    )
+                }
+            },
+            title = { Text(scope.word(block, "title")) },
+        ) {
+            UiDraw(scope, block.body)
+        }
+    }
+}
+
+@Composable
+fun DrawDatePicker(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
+    val value = block.attr("value")
+    val selected = if (value == null) null else scope.eval(value)
+    val min = scope.amount(block, "min")
+    val max = scope.amount(block, "max")
+    val picker =
+        rememberDatePickerState(
+            initialSelectedDateMillis = if (selected == null) null else number(selected).toLong(),
+            initialDisplayedMonthMillis =
+                if (scope.amount(block, "display") >= 0.0) scope.amount(block, "display").toLong()
+                else if (selected == null) null else number(selected).toLong(),
+            selectableDates =
+                object : SelectableDates {
+                    override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                        (min < 0.0 || utcTimeMillis >= min.toLong()) &&
+                            (max < 0.0 || utcTimeMillis <= max.toLong())
+                },
+        )
+    LaunchedEffect(picker.selectedDateMillis) {
+        val millis = picker.selectedDateMillis
+        scope.fireWith(block, "on_change", if (millis == null) null else millis.toDouble())
+    }
+    if (scope.flag(block, "plain")) {
+        DatePicker(
+            state = picker,
+            modifier = scope.modifier(block, modifier),
+            title = null,
+            headline = null,
+            showModeToggle = false,
+        )
+    } else {
+        DatePicker(state = picker, modifier = scope.modifier(block, modifier))
+    }
+}
+
+@Composable
+fun DrawDatePickerDialog(scope: UiScope, block: UiBlock) {
+    if (scope.flag(block, "visible")) {
+        val value = block.attr("value")
+        val selected = if (value == null) null else scope.eval(value)
+        val picker =
+            rememberDatePickerState(
+                initialSelectedDateMillis =
+                    if (selected == null) null else number(selected).toLong(),
+            )
+        DatePickerDialog(
+            onDismissRequest = { scope.fire(block, "on_dismiss") },
+            confirmButton = {
+                TextButton(
+                    enabled = picker.selectedDateMillis != null,
+                    onClick = {
+                        val millis = picker.selectedDateMillis
+                        if (millis != null) scope.fireWith(block, "on_confirm", millis.toDouble())
+                    },
+                ) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { scope.fire(block, "on_dismiss") }) { Text("Cancel") }
+            },
+        ) {
+            DatePicker(
+                state = picker,
+                title = {
+                    Text(
+                        text = scope.word(block, "title"),
+                        modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp),
+                    )
+                },
+            )
+        }
+    }
+}
+
+@Composable
+fun DrawSlider(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
+    val description = scope.word(block, "description")
+    Slider(
+        value = number(scope.eval(block.required("value"))).toFloat(),
+        onValueChange = { scope.fireWith(block, "on_change", it.toDouble()) },
+        valueRange =
+            number(scope.eval(block.required("min"))).toFloat()..number(
+                        scope.eval(block.required("max")),
+                    )
+                    .toFloat(),
+        steps =
+            if (scope.amount(block, "steps") >= 0.0) scope.amount(block, "steps").toInt() else 0,
+        enabled = block.attr("enabled") == null || scope.flag(block, "enabled"),
+        modifier =
+            if (description == "") scope.modifier(block, modifier)
+            else
+                scope.modifier(block, modifier).semantics {
+                    contentDescription = description
+                },
+    )
+}
+
+@Composable
+fun DrawVerticalSlider(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
+    val slider = remember { SliderState() }
+    val value = number(scope.eval(block.required("value"))).toFloat()
+    slider.onValueChange = { scope.fireWith(block, "on_change", it.toDouble()) }
+    LaunchedEffect(value) { slider.value = value }
+    VerticalSlider(state = slider, modifier = scope.modifier(block, modifier))
+}
+
+@Composable
+fun DrawSwitch(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
+    Switch(
+        checked = scope.flag(block, "checked"),
+        onCheckedChange =
+            if (block.blocks("on_change").isEmpty()) null
+            else {
+                { scope.fireWith(block, "on_change", it) }
+            },
+        modifier = scope.modifier(block, modifier),
+    )
+}
+
+@Composable
+fun DrawRadioButton(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
+    RadioButton(
+        selected = scope.flag(block, "selected"),
+        onClick = null,
+        modifier = scope.modifier(block, modifier),
+    )
+}
+
+@Composable
+fun DrawCheckbox(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
+    Checkbox(
+        checked = scope.flag(block, "checked"),
+        onCheckedChange =
+            if (block.blocks("on_change").isEmpty()) null
+            else {
+                { scope.fireWith(block, "on_change", it) }
+            },
+        modifier = scope.modifier(block, modifier),
+    )
+}

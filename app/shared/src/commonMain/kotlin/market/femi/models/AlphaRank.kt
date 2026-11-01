@@ -1,3 +1,4 @@
-package market.femi.models
-
-typealias AlphaRank = String
+//package market.femi.models
+//
+//typealias AlphaRank = String
+//

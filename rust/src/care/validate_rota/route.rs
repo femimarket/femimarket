@@ -1,12 +1,11 @@
+use crate::commands::serve::AppState;
+use axum::Router;
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::StatusCode;
-use axum_extra::headers::authorization::Bearer;
-use axum_extra::headers::Authorization;
 use axum_extra::TypedHeader;
-use crate::db_service::DbService;
-use axum::Router;
-use crate::commands::serve::AppState;
+use axum_extra::headers::Authorization;
+use axum_extra::headers::authorization::Bearer;
 pub(crate) fn route() -> Router<AppState> {
     Router::new().route("/validate-rota", axum::routing::post(validate_rota))
 }
@@ -16,6 +15,7 @@ pub(crate) fn route() -> Router<AppState> {
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "validated a rota",
     ),
 )]
 pub(crate) async fn validate_rota(
@@ -32,22 +32,17 @@ pub(crate) async fn validate_rota(
             "only management may validate a rota",
         )
         .await?;
-    let answer = super::handle::validate_rota(
-            state.database.as_ref(),
-            user_list_id.id,
-            &body,
-        )
+    let answer = super::handle::validate_rota(state.database.as_ref(), user_list_id.id, &body)
         .await
         .map_err(|(status, error)| {
-            span.record("status", status.as_u16())
-                .record(
-                    "message",
-                    tracing::field::display(
-                        format_args!("{error}, got {} bytes", body.len()),
-                    ),
-                );
+            span.record("status", status.as_u16()).record(
+                "message",
+                tracing::field::display(format_args!("{error}, got {} bytes", body.len())),
+            );
             (status, error)
         })?;
     span.record("status", 200);
-    Ok(axum::response::Response::new(axum::body::Body::from(answer)))
+    Ok(axum::response::Response::new(axum::body::Body::from(
+        answer,
+    )))
 }

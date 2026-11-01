@@ -1,6 +1,6 @@
+use crate::care::list_rota::CareListRota;
 use crate::db_service::DbService;
 use crate::id_service::IdService;
-use crate::care::list_rota::{CareListRota, KIND_CARE_LIST_ROTA};
 pub(crate) async fn list_rota(
     db_service: &impl DbService,
     wanted: &CareListRota,
@@ -16,9 +16,7 @@ pub(crate) async fn list_rota(
         .await?;
     found[..count]
         .iter_mut()
-        .for_each(|care_list_rota| {
-            unsafe { care_list_rota.assume_init_mut() }.list_rota()
-        });
+        .for_each(|care_list_rota| unsafe { care_list_rota.assume_init_mut() }.list_rota());
     Ok(count)
 }
 pub(crate) async fn post_list_rota(
@@ -26,16 +24,14 @@ pub(crate) async fn post_list_rota(
     body: CareListRota,
 ) -> Result<CareListRota, &'static str> {
     if body.timestamp != 0 {
-        let mut found: [std::mem::MaybeUninit<CareListRota>; 1000] = unsafe {
-            std::mem::MaybeUninit::uninit().assume_init()
-        };
+        let mut found: [std::mem::MaybeUninit<CareListRota>; 1000] =
+            unsafe { std::mem::MaybeUninit::uninit().assume_init() };
         let count = db_service
             .filter1000(
                 crate::care::list_rota::KIND_CARE_LIST_ROTA,
                 |care_list_rota: &CareListRota| {
                     care_list_rota.timestamp != 0
-                        && care_list_rota.timestamp / 86_400_000
-                            == body.timestamp / 86_400_000
+                        && care_list_rota.timestamp / 86_400_000 == body.timestamp / 86_400_000
                 },
                 &mut found,
             )
@@ -65,16 +61,14 @@ pub(crate) async fn put_list_rota(
     body: CareListRota,
 ) -> Result<Option<()>, &'static str> {
     if body.timestamp != 0 {
-        let mut found: [std::mem::MaybeUninit<CareListRota>; 1000] = unsafe {
-            std::mem::MaybeUninit::uninit().assume_init()
-        };
+        let mut found: [std::mem::MaybeUninit<CareListRota>; 1000] =
+            unsafe { std::mem::MaybeUninit::uninit().assume_init() };
         let count = db_service
             .filter1000(
                 crate::care::list_rota::KIND_CARE_LIST_ROTA,
                 |care_list_rota: &CareListRota| {
                     care_list_rota.timestamp != 0
-                        && care_list_rota.timestamp / 86_400_000
-                            == body.timestamp / 86_400_000
+                        && care_list_rota.timestamp / 86_400_000 == body.timestamp / 86_400_000
                         && care_list_rota.id != body.id
                 },
                 &mut found,
@@ -90,15 +84,12 @@ pub(crate) async fn put_list_rota(
             care_list_rota.kind = u16::from(crate::care::list_rota::KIND_CARE_LIST_ROTA);
             care_list_rota.put_list_rota();
             db_service
-                .update_with_id(
-                    care_list_rota.id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_rota as *const CareListRota) as *const u8,
-                            std::mem::size_of::<CareListRota>(),
-                        )
-                    },
-                )
+                .update_with_id(care_list_rota.id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_rota as *const CareListRota) as *const u8,
+                        std::mem::size_of::<CareListRota>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -115,15 +106,12 @@ pub(crate) async fn patch_list_rota_user_id(
             care_list_rota.user_id = user_id;
             care_list_rota.patch_list_rota_user_id();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_rota as *const CareListRota) as *const u8,
-                            std::mem::size_of::<CareListRota>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_rota as *const CareListRota) as *const u8,
+                        std::mem::size_of::<CareListRota>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -136,16 +124,15 @@ pub(crate) async fn patch_list_rota_timestamp(
     timestamp: u64,
 ) -> Result<Option<()>, &'static str> {
     if timestamp != 0 {
-        let mut found: [std::mem::MaybeUninit<CareListRota>; 1000] = unsafe {
-            std::mem::MaybeUninit::uninit().assume_init()
-        };
+        let mut found: [std::mem::MaybeUninit<CareListRota>; 1000] =
+            unsafe { std::mem::MaybeUninit::uninit().assume_init() };
         let count = db_service
             .filter1000(
                 crate::care::list_rota::KIND_CARE_LIST_ROTA,
                 |care_list_rota: &CareListRota| {
                     care_list_rota.timestamp != 0
-                        && care_list_rota.timestamp / 86_400_000
-                            == timestamp / 86_400_000 && care_list_rota.id != id
+                        && care_list_rota.timestamp / 86_400_000 == timestamp / 86_400_000
+                        && care_list_rota.id != id
                 },
                 &mut found,
             )
@@ -159,15 +146,12 @@ pub(crate) async fn patch_list_rota_timestamp(
             care_list_rota.timestamp = timestamp;
             care_list_rota.patch_list_rota_timestamp();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_rota as *const CareListRota) as *const u8,
-                            std::mem::size_of::<CareListRota>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_rota as *const CareListRota) as *const u8,
+                        std::mem::size_of::<CareListRota>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }

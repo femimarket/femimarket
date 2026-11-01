@@ -90,10 +90,11 @@ impl UserListId {
             Self::DISPLAY_NAME_BYTES - unwritten.len()
         };
         let user_list_id = match db_service.id::<UserListId>(user_id).await? {
-            Some(
-                user_list_id,
-            ) if user_list_id.kind
-                == u16::from(crate::user::list_id::KIND_USER_LIST_ID) => user_list_id,
+            Some(user_list_id)
+                if user_list_id.kind == u16::from(crate::user::list_id::KIND_USER_LIST_ID) =>
+            {
+                user_list_id
+            }
             _ => return Ok(id_length),
         };
         if user_list_id.asset_id == 0 {
@@ -103,11 +104,13 @@ impl UserListId {
             .id::<crate::asset::list_file::AssetListFile>(user_list_id.asset_id)
             .await?
         {
-            Some(
-                file,
-            ) if file.kind == u16::from(crate::asset::list_file::KIND_ASSET_LIST_FILE)
-                && file.asset_type
-                    == crate::asset::list_file::AssetListFile::ASSET_TYPE_TEXT => file,
+            Some(file)
+                if file.kind == u16::from(crate::asset::list_file::KIND_ASSET_LIST_FILE)
+                    && file.asset_type
+                        == crate::asset::list_file::AssetListFile::ASSET_TYPE_TEXT =>
+            {
+                file
+            }
             _ => return Err("a person document is not a text file"),
         };
         let mut file_name_bytes = [0u8; 24];
@@ -115,35 +118,31 @@ impl UserListId {
         let mut path_bytes = [0u8; 512];
         let path_length = {
             let mut unwritten = &mut path_bytes[..];
-            std::io::Write::write_fmt(
-                    &mut unwritten,
-                    format_args!("{media_dir}/{file_name}"),
-                )
+            std::io::Write::write_fmt(&mut unwritten, format_args!("{media_dir}/{file_name}"))
                 .map_err(|_| "the person document path is longer than 512 bytes")?;
             512 - unwritten.len()
         };
         let path = std::str::from_utf8(&path_bytes[..path_length])
             .map_err(|_| "the person document path is not utf-8")?;
-        let mut file = tokio::fs::File::open(path)
-            .await
-            .map_err(|error| {
-                tracing::Span::current()
-                    .record("message", tracing::field::display(&error));
-                "the person document could not be opened"
-            })?;
+        let mut file = tokio::fs::File::open(path).await.map_err(|error| {
+            tracing::Span::current().record("message", tracing::field::display(&error));
+            "the person document could not be opened"
+        })?;
         let mut document = [0u8; Self::DISPLAY_NAME_BYTES];
         let mut length = 0;
-        while document[..length].iter().filter(|byte| **byte == b'\n').count() < 4 {
+        while document[..length]
+            .iter()
+            .filter(|byte| **byte == b'\n')
+            .count()
+            < 4
+        {
             if length == Self::DISPLAY_NAME_BYTES {
-                return Err(
-                    "lines 0 to 3 of a person document are longer than 256 bytes",
-                );
+                return Err("lines 0 to 3 of a person document are longer than 256 bytes");
             }
             let read = tokio::io::AsyncReadExt::read(&mut file, &mut document[length..])
                 .await
                 .map_err(|error| {
-                    tracing::Span::current()
-                        .record("message", tracing::field::display(&error));
+                    tracing::Span::current().record("message", tracing::field::display(&error));
                     "the person document could not be read"
                 })?;
             if read == 0 {

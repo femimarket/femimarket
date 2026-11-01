@@ -1,12 +1,12 @@
+use crate::commands::serve::AppState;
+use crate::music::extract_asset::MusicExtractAssetDto;
+use axum::Router;
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum_extra::TypedHeader;
 use axum_extra::headers::Authorization;
 use axum_extra::headers::authorization::Bearer;
-use crate::music::extract_asset::MusicExtractAssetDto;
-use axum::Router;
-use crate::commands::serve::AppState;
 pub(crate) fn route() -> Router<AppState> {
     Router::new().route("/extract-asset", axum::routing::post(extract_asset))
 }
@@ -16,6 +16,7 @@ pub(crate) fn route() -> Router<AppState> {
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "extracted an asset",
     ),
 )]
 pub(crate) async fn extract_asset(
@@ -25,24 +26,20 @@ pub(crate) async fn extract_asset(
 ) -> Result<axum::response::Response, (StatusCode, &'static str)> {
     let span = tracing::Span::current();
     if body.len() != 64 {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride, got {}",
-                        body.len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride, got {}",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let music_extract_asset_dto: MusicExtractAssetDto = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const MusicExtractAssetDto)
-    };
+    let music_extract_asset_dto: MusicExtractAssetDto =
+        unsafe { std::ptr::read_unaligned(body.as_ptr() as *const MusicExtractAssetDto) };
     state
         .require(
             bearer.token(),
@@ -52,38 +49,34 @@ pub(crate) async fn extract_asset(
         )
         .await?;
     let extracted = super::handle::extract_asset(
-            state.database.as_ref(),
-            &state.media_dir,
-            music_extract_asset_dto,
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?;
+        state.database.as_ref(),
+        &state.media_dir,
+        music_extract_asset_dto,
+    )
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?;
     let content_type = match music_extract_asset_dto.extract_type {
-        MusicExtractAssetDto::EXTRACT_TYPE_IMAGE => {
-            match infer::get(&extracted) {
-                Some(kind) => kind.mime_type(),
-                None => {
-                    span.record("status", 500)
-                        .record("message", "cover picture type inference failed");
-                    return Err((
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        "cover picture type inference failed",
-                    ));
-                }
+        MusicExtractAssetDto::EXTRACT_TYPE_IMAGE => match infer::get(&extracted) {
+            Some(kind) => kind.mime_type(),
+            None => {
+                span.record("status", 500)
+                    .record("message", "cover picture type inference failed");
+                return Err((
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "cover picture type inference failed",
+                ));
             }
-        }
+        },
         _ => "text/plain; charset=utf-8",
     };
     span.record("status", 200);
     let mut response = axum::response::Response::new(axum::body::Body::from(extracted));
-    response
-        .headers_mut()
-        .insert(
-            axum::http::header::CONTENT_TYPE,
-            axum::http::HeaderValue::from_static(content_type),
-        );
+    response.headers_mut().insert(
+        axum::http::header::CONTENT_TYPE,
+        axum::http::HeaderValue::from_static(content_type),
+    );
     Ok(response)
 }

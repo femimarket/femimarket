@@ -51,7 +51,10 @@ fn main() {
 
     let tag = match Tag::read_from_path(&cli.audio) {
         Ok(tag) => tag,
-        Err(id3::Error { kind: id3::ErrorKind::NoTag, .. }) => Tag::new(),
+        Err(id3::Error {
+            kind: id3::ErrorKind::NoTag,
+            ..
+        }) => Tag::new(),
         Err(e) => panic!("failed to read ID3 tag: {e}"),
     };
 
@@ -74,7 +77,11 @@ fn main() {
                 let sec = *ms as f64 / 1000.0;
                 if token.is_empty() {
                     if let (Some(text), Some(start)) = (cur_text.take(), cur_start.take()) {
-                        result.push(WordAlignment { text, start, end: sec });
+                        result.push(WordAlignment {
+                            text,
+                            start,
+                            end: sec,
+                        });
                     }
                 } else {
                     cur_text = Some(token.clone());

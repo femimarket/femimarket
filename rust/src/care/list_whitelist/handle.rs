@@ -1,6 +1,6 @@
+use crate::care::list_whitelist::{CareListWhitelist, KIND_CARE_LIST_WHITELIST};
 use crate::db_service::DbService;
 use crate::id_service::IdService;
-use crate::care::list_whitelist::{CareListWhitelist, KIND_CARE_LIST_WHITELIST};
 pub(crate) async fn list_whitelist(
     db_service: &impl DbService,
     wanted: &CareListWhitelist,
@@ -16,11 +16,9 @@ pub(crate) async fn list_whitelist(
             found,
         )
         .await?;
-    found[..count]
-        .iter_mut()
-        .for_each(|care_list_whitelist| {
-            unsafe { care_list_whitelist.assume_init_mut() }.list_whitelist()
-        });
+    found[..count].iter_mut().for_each(|care_list_whitelist| {
+        unsafe { care_list_whitelist.assume_init_mut() }.list_whitelist()
+    });
     Ok(count)
 }
 pub(crate) async fn post_list_whitelist(
@@ -53,16 +51,12 @@ pub(crate) async fn put_list_whitelist(
             care_list_whitelist.kind = u16::from(KIND_CARE_LIST_WHITELIST);
             care_list_whitelist.put_list_whitelist();
             db_service
-                .update_with_id(
-                    care_list_whitelist.id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_whitelist as *const CareListWhitelist)
-                                as *const u8,
-                            std::mem::size_of::<CareListWhitelist>(),
-                        )
-                    },
-                )
+                .update_with_id(care_list_whitelist.id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_whitelist as *const CareListWhitelist) as *const u8,
+                        std::mem::size_of::<CareListWhitelist>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -79,16 +73,12 @@ pub(crate) async fn patch_list_whitelist_staff_id(
             care_list_whitelist.staff_id = staff_id;
             care_list_whitelist.patch_list_whitelist_staff_id();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_whitelist as *const CareListWhitelist)
-                                as *const u8,
-                            std::mem::size_of::<CareListWhitelist>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_whitelist as *const CareListWhitelist) as *const u8,
+                        std::mem::size_of::<CareListWhitelist>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -105,16 +95,12 @@ pub(crate) async fn patch_list_whitelist_b_id(
             care_list_whitelist.b_id = b_id;
             care_list_whitelist.patch_list_whitelist_b_id();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_whitelist as *const CareListWhitelist)
-                                as *const u8,
-                            std::mem::size_of::<CareListWhitelist>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_whitelist as *const CareListWhitelist) as *const u8,
+                        std::mem::size_of::<CareListWhitelist>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -131,16 +117,12 @@ pub(crate) async fn patch_list_whitelist_b_kind(
             care_list_whitelist.b_kind = b_kind;
             care_list_whitelist.patch_list_whitelist_b_kind();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_whitelist as *const CareListWhitelist)
-                                as *const u8,
-                            std::mem::size_of::<CareListWhitelist>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_whitelist as *const CareListWhitelist) as *const u8,
+                        std::mem::size_of::<CareListWhitelist>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }

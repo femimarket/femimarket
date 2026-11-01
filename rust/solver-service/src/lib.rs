@@ -5,8 +5,6 @@ pub mod user;
 pub mod weight;
 pub mod whitelist;
 
-
-
 #[derive(Debug)]
 pub struct Slot {
     /// The slot's id in the care data.

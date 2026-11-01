@@ -1,0 +1,21 @@
+The Professional Record Standards Body (PRSB) writes the UK's agreed contents of health and social care records. Its
+Personalised Care and Support Plan standard, v2.0 from December 2021, is UK wide for anyone with health or care needs.
+Its About Me standard, v2.01, is now owned by NHS England under the Open Government Licence. Home care software such as
+CareLineLive has been assessed as conformant to both.
+
+The plan starts with About Me: what the person most wants professionals to know, such as how to talk with them, how to
+help them feel at ease and how they like to take their medicine. Then come their strengths and needs, their goals, hopes
+and aims, and the activities that meet each goal with who is responsible for them. Additional support plans, such as a
+dietitian's plan or a behaviour support plan, link to it. Contingency plans say what to do if things get worse. The
+models are published as JSON, Excel and a viewer.
+
+Its weaknesses: it defines headings, not values, so most entries are free text and two conformant records can say the
+same thing in different words. Its next release is listed as to be decided, and NHS England is reviewing whether the
+About Me standard is still needed. Conformance is assessed by PRSB as a paid service, but the headings themselves are
+free to reuse and can be built in house as tables and codes.
+
+What it lacks for this goal: no visit times or windows, no task steps, no IDDSI levels or thickener ratios, and nothing
+outside the UK.
+
+Fit with the goal: the strongest on putting the person's own words and goals first, under headings every UK carer and
+inspector knows; the weakest on structure, as it leaves the content as text.

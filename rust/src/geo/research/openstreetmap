@@ -1,0 +1,20 @@
+OpenStreetMap is the free world map that anyone with an account can edit, used by many apps and humanitarian mappers.
+Its smallest object is a node: one point with an id, a latitude and longitude to seven decimal places, and tags. It
+held over 10 billion nodes in August 2025.
+
+A mapper drops a point on the map and adds tags, each a key and a value. name=* is the point's main name as it is used
+on the ground, and name:fr and the other language codes give it in other languages. addr:postcode=* gives the postal
+code when there is one, and many points have none. Every edit is saved in a changeset and every node keeps its version,
+user and timestamp, so a name's history is traced. Nominatim, its search tool, finds a point by name, and a name from
+coordinates.
+
+Its weaknesses: names need not be unique, so two points can share one name, and wrong names are left to validators.
+Postcodes are sparse, as postal datasets are rarely free to copy. The full map and Nominatim need PostgreSQL and a
+large import, a heavy dependency beside this folder's two tables. What can be built in house: a point with an id, its
+coordinates, an optional name and an optional postcode, added by anyone and kept with its history.
+
+What it lacks for this goal: no distance between two points is stored, and a name must be the one used on the ground,
+so a person cannot invent one, and it is not unique, so it cannot stand in for a postcode.
+
+Fit with the goal: the strongest on anyone adding a point and naming it, globally, with an optional postcode, in one
+table of points; the weakest on unique memorable names and on distances.

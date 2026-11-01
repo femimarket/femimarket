@@ -1,9 +1,9 @@
+use axum::Json;
 use axum::extract::Path;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::Json;
-use id3::frame::{Picture, PictureType};
 use id3::TagLike;
+use id3::frame::{Picture, PictureType};
 use serde::Deserialize;
 use utoipa::ToSchema;
 
@@ -22,10 +22,18 @@ pub async fn post(Json(body): Json<AudioImage>) -> &'static str {
     crate::id3_write(&body.file, "image", &body.value);
 
     let picture_data = std::fs::read(crate::DIR.get().expect("dir not set").join(&body.value))
-        .unwrap_or_else(|e| panic!("{} (image for {}): failed to read image file: {e}", body.value, body.file));
+        .unwrap_or_else(|e| {
+            panic!(
+                "{} (image for {}): failed to read image file: {e}",
+                body.value, body.file
+            )
+        });
     let mime_type = match infer::get(&picture_data) {
         Some(kind) => kind.mime_type().to_string(),
-        None => panic!("{} (image for {}): not a recognised image (type inference failed)", body.value, body.file),
+        None => panic!(
+            "{} (image for {}): not a recognised image (type inference failed)",
+            body.value, body.file
+        ),
     };
     crate::id3_edit(&body.file, |tag| {
         tag.add_frame(Picture {

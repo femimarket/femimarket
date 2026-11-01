@@ -1,4 +1,4 @@
-id = 34742
+id = 24
 screen "what_reason" {
     load {
         login {

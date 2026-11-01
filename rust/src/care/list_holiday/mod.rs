@@ -89,9 +89,7 @@ impl CareListHoliday {
         match ((ops >> (3 * field)) & 7) as u8 {
             Self::OP_NONE => true,
             Self::OP_EQ => actual == wanted,
-            Self::OP_STARTS_WITH => {
-                actual[..actual_len].starts_with(&wanted[..wanted_len])
-            }
+            Self::OP_STARTS_WITH => actual[..actual_len].starts_with(&wanted[..wanted_len]),
             Self::OP_CONTAINS => {
                 wanted_len == 0
                     || actual[..actual_len]
@@ -109,7 +107,8 @@ impl CareListHoliday {
                 Self::FIELD_AVAILABILITY,
                 self.availability,
                 wanted.availability,
-            ) && Self::passes(ops, Self::FIELD_IS_ON, self.is_on, wanted.is_on)
+            )
+            && Self::passes(ops, Self::FIELD_IS_ON, self.is_on, wanted.is_on)
             && Self::passes_text(ops, Self::FIELD_REASON, &self.reason, &wanted.reason)
     }
     pub fn list_holiday(&mut self) {}

@@ -1,0 +1,19 @@
+Apple Music's search, since iOS 12 in 2018, lets a person type a line they remember and find the song without its
+title. Suggestions appear under the search field while typing, and each extra word narrows them.
+
+In the Songs results, a song found through its lyrics shows the matching lyric under its title with the typed words
+in bold. The person sees at a glance exactly what matched, and can tell two similar songs apart by the line itself.
+That is the strongest form of showing what the search matched by: the evidence is the words, not a label.
+
+Results are grouped into top results, songs, albums and artists. Each row is cover art, title and artist; tapping a
+song plays it while search stays open, with the playing song kept in a bar at the bottom of the screen.
+
+Its limits are documented by reviewers. Lyric matching works over Apple's catalogue, not over the person's own
+library, so it searches what Apple has, not what the person made. Songs without lyrics are found only by name, and
+matching is strict about spelling and word order, so a misremembered word can miss the song. An item without art
+shows one generic music note picture, the same for every item.
+
+Fit with the goal: the closest practice to search primed for lyrics with the matched words visible, and to rich
+detail in a compact row; weaker on searching projects and every other attribute together. Built in house over the
+person's own songs, it needs the lyrics split into lines, a word index over them, and the matching line returned
+with each result so the page can show it with the typed words in bold.

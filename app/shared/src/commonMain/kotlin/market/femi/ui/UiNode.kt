@@ -4,7 +4,12 @@ sealed interface UiNode {
     val line: Int
 }
 
-class UiBlock(val kind: String, val labels: List<String>, val body: List<UiNode>, override val line: Int) : UiNode {
+class UiBlock(
+    val kind: String,
+    val labels: List<String>,
+    val body: List<UiNode>,
+    override val line: Int,
+) : UiNode {
     val label: String
         get() = if (labels.isEmpty()) error("$kind at line $line has no label") else labels[0]
 
@@ -25,7 +30,8 @@ class UiBlock(val kind: String, val labels: List<String>, val body: List<UiNode>
         return expr.value
     }
 
-    fun blocks(kind: String): List<UiBlock> = body.filter { it is UiBlock && it.kind == kind }.map { it as UiBlock }
+    fun blocks(kind: String): List<UiBlock> =
+        body.filter { it is UiBlock && it.kind == kind }.map { it as UiBlock }
 }
 
 class UiAttr(val name: String, val expr: UiExpr, override val line: Int) : UiNode

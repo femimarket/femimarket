@@ -10,15 +10,13 @@ UI_DATABASE_URL = "mysql://u:abc123@localhost/ui"
 LOCALISATION_DATABASE_URL = "mysql://u:abc123@localhost/localisation"
 SSLPUB = "/Users/u/sslapps/femi/cert.pem"
 SSLPRIV = "/Users/u/sslapps/femi/key.pem"
-WORDPRESS = "/Users/u/wordpress"
-PHP_FPM = "127.0.0.1:9000"
 POSTGRES_DATADIR = "/Users/u/dbapps/femi/postgres"
 FRPC_DIR = "/Users/u/frpapps/femi"
 WEB_DIR = { value = "../app/webApp/build/dist/wasmJs/productionExecutable", relative = true }
 ROOT_DIR = { value = "..", relative = true }
 MEDIA_DIR = "/Users/u/dbapps/femi/dufs"
 UI_DIR = { value = "src/conf/ui", relative = true }
-UI_PUBLIC = "splash,care_login,app,router,timesheet,timesheet_entry,timesheet_visit_type,timesheet_long_shift,timesheet_standard_hours,timesheet_staff,timesheet_summary,logout"
+UI_PUBLIC = "splash,care_login,app,router,timesheet,timesheet_entry,timesheet_visit_type,timesheet_long_shift,timesheet_standard_hours,timesheet_staff,timesheet_summary,logout,rota_login,log_login,log,log_person,log_convo"
 ASSET_DIR = { value = "src/conf/asset", relative = true }
 DATABASE_PATH = "/Users/u/dbapps/femi/rust/64"
 
@@ -28,8 +26,6 @@ GEN_KIND_FILE = { value = "src/conf/kind.rs", relative = true }
 GEN_KOTLIN_DIR = { value = "../app/shared/src/commonMain/kotlin/market/femi/services", relative = true }
 GEN_KOTLIN_MODELS_DIR = { value = "../app/shared/src/commonMain/kotlin/market/femi/models", relative = true }
 
-SERVICE_SPRINGCARERECRUITMENT_COM = '{"run":"cd $HOME/htmlapps/springcarerecruitment.com && npm start","addr":"localhost:9001","ssldir":"/Users/u/sslapps/femi/","color":"bright magenta"}'
-SERVICE_FEMI_MARKET = '{"ssldir":"/Users/u/sslapps/femi/"}'
 #SERVICE_MARIADB = '{"run":"mariadb-admin -u u -pabc123 shutdown; mariadbd --datadir=$HOME/dbapps/femi/mariadb"}'
 #SERVICE_KOTLIN_JOB = '{"run":"cd $HOME/pythonapps/kotlin-job && PORT=9017 python3 server.py","path":"/kotlin","addr":"localhost:9017","strip_prefix":true}'
 SERVICE_TIMESHEET = '{"run":"cd $HOME/jsapps/timesheet && (grep -q trailingSlash next.config.mjs || ((grep -q basePath next.config.mjs || sed -i \"\" \"s|const nextConfig = {|const nextConfig = { basePath: \\\"/timesheet\\\",|\" next.config.mjs) && sed -i \"\" \"s|basePath: \\\"/timesheet\\\",|basePath: \\\"/timesheet\\\", trailingSlash: true,|\" next.config.mjs && npm run build)) && npm start -- --port 9008 -H 0.0.0.0","path":"/timesheet","addr":"localhost:9008"}'
@@ -52,5 +48,8 @@ TRAVEL_CSV="/Users/u/dbapps/femi/travel.csv"
 ANTHROPIC_URL="https://api.anthropic.com"
 ANTHROPIC_API_KEY="/Users/u/dbapps/femi/claude.key"
 ANTHROPIC_MODEL="claude-sonnet-5-5"
+ROTA_MODEL = { value = "src/conf/rota/model.mzn", relative = true }
+ROTA_EDIT_CHARS="280"
+RUST_MIN_STACK="4194304"
 
 DEV_AI_INSTRUCTION="/Users/u/dbapps/femi/prompts"

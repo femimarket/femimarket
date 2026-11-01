@@ -1,4 +1,4 @@
-id = 34749
+id = 32
 router {
     start = "splash"
     default = "open"
@@ -37,7 +37,14 @@ router {
 
     route "music" { transition = "fade" }
     route "music/studio" { transition = "fade" }
-    route "music/songs" { transition = "fade" }
+    route "music_songs" {
+        folder = true
+        transition = "fade"
+    }
+    route "music_songs/player" {
+        folder = true
+        transition = "open"
+    }
     route "music/song/extract-genre" { transition = "step" }
     route "music/song/extract-image" { transition = "step" }
     route "music/song/extra-lyrics" { transition = "step" }
@@ -51,7 +58,18 @@ router {
     route "music/blueprint" { transition = "fade" }
     route "music/scenes" { transition = "fade" }
     route "login" { transition = "fade" }
+    route "splash_homecare" {
+        folder = true
+        transition = "launch"
+    }
+    route "care_work_job" {
+        folder = true
+        transition = "launch"
+    }
     route "music/login" { transition = "launch" }
+    route "legal" {
+        screen = ui("legal")
+    }
     route "care/login" {
         screen = ui("care_login")
         transition = "launch"
@@ -82,6 +100,24 @@ router {
     }
     route "timesheet/summary" {
         screen = ui("timesheet_summary")
+        transition = "open"
+    }
+    route "rota/login" {
+        screen = ui("rota_login")
+        transition = "launch"
+    }
+    route "rota" { transition = "fade" }
+    route "rota/thread" { transition = "open" }
+    route "log/login" {
+        screen = ui("log_login")
+        transition = "launch"
+    }
+    route "log" {
+        screen = ui("log")
+        transition = "fade"
+    }
+    route "log/person" {
+        screen = ui("log_person")
         transition = "open"
     }
     route "care/rules" { transition = "fade" }

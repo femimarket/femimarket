@@ -54,9 +54,7 @@ impl GeoListGeo {
         match ((ops >> (3 * field)) & 7) as u8 {
             Self::OP_NONE => true,
             Self::OP_EQ => actual == wanted,
-            Self::OP_STARTS_WITH => {
-                actual[..actual_len].starts_with(&wanted[..wanted_len])
-            }
+            Self::OP_STARTS_WITH => actual[..actual_len].starts_with(&wanted[..wanted_len]),
             Self::OP_CONTAINS => {
                 wanted_len == 0
                     || actual[..actual_len]
@@ -70,18 +68,8 @@ impl GeoListGeo {
         Self::passes(ops, Self::FIELD_ID, self.id, wanted.id)
             && Self::passes(ops, Self::FIELD_LAT, self.lat, wanted.lat)
             && Self::passes(ops, Self::FIELD_LONG, self.long, wanted.long)
-            && Self::passes_text(
-                ops,
-                Self::FIELD_COUNTRY,
-                &self.country,
-                &wanted.country,
-            )
-            && Self::passes_text(
-                ops,
-                Self::FIELD_POSTCODE,
-                &self.postcode,
-                &wanted.postcode,
-            )
+            && Self::passes_text(ops, Self::FIELD_COUNTRY, &self.country, &wanted.country)
+            && Self::passes_text(ops, Self::FIELD_POSTCODE, &self.postcode, &wanted.postcode)
     }
     pub fn list_geo(&mut self) {}
     pub fn post_list_geo(&mut self) {}

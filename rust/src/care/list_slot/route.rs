@@ -1,22 +1,32 @@
-use crate::db_service::DbService;
+use crate::care::list_slot::CareListSlot;
+use crate::commands::serve::AppState;
+use axum::Router;
 use axum::body::Bytes;
 use axum::extract::State;
-use axum::http::{HeaderMap, StatusCode};
-use axum::Router;
-use axum_extra::headers::authorization::Bearer;
-use axum_extra::headers::Authorization;
+use axum::http::StatusCode;
 use axum_extra::TypedHeader;
-use crate::commands::serve::AppState;
-use crate::care::list_slot::CareListSlot;
+use axum_extra::headers::Authorization;
+use axum_extra::headers::authorization::Bearer;
 pub(crate) fn route() -> Router<AppState> {
     Router::new()
         .route(
             "/list-slot",
-            axum::routing::get(list_slot).post(post_list_slot).put(put_list_slot),
+            axum::routing::get(list_slot)
+                .post(post_list_slot)
+                .put(put_list_slot),
         )
-        .route("/list-slot/user-id", axum::routing::patch(patch_list_slot_user_id))
-        .route("/list-slot/start-time", axum::routing::patch(patch_list_slot_start_time))
-        .route("/list-slot/end-time", axum::routing::patch(patch_list_slot_end_time))
+        .route(
+            "/list-slot/user-id",
+            axum::routing::patch(patch_list_slot_user_id),
+        )
+        .route(
+            "/list-slot/start-time",
+            axum::routing::patch(patch_list_slot_start_time),
+        )
+        .route(
+            "/list-slot/end-time",
+            axum::routing::patch(patch_list_slot_end_time),
+        )
         .route(
             "/list-slot/duration-mins",
             axum::routing::patch(patch_list_slot_duration_mins),
@@ -41,7 +51,10 @@ pub(crate) fn route() -> Router<AppState> {
             "/list-slot/permissioned-to",
             axum::routing::patch(patch_list_slot_permissioned_to),
         )
-        .route("/list-slot/weight", axum::routing::patch(patch_list_slot_weight))
+        .route(
+            "/list-slot/weight",
+            axum::routing::patch(patch_list_slot_weight),
+        )
         .route(
             "/list-slot/max-late-mins",
             axum::routing::patch(patch_list_slot_max_late_mins),
@@ -62,8 +75,14 @@ pub(crate) fn route() -> Router<AppState> {
             "/list-slot/availability",
             axum::routing::patch(patch_list_slot_availability),
         )
-        .route("/list-slot/slot-type", axum::routing::patch(patch_list_slot_slot_type))
-        .route("/list-slot/gender", axum::routing::patch(patch_list_slot_gender))
+        .route(
+            "/list-slot/slot-type",
+            axum::routing::patch(patch_list_slot_slot_type),
+        )
+        .route(
+            "/list-slot/gender",
+            axum::routing::patch(patch_list_slot_gender),
+        )
 }
 #[tracing::instrument(
     skip_all,
@@ -71,6 +90,7 @@ pub(crate) fn route() -> Router<AppState> {
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "listed slots",
     ),
 )]
 pub(crate) async fn list_slot(
@@ -82,41 +102,30 @@ pub(crate) async fn list_slot(
     let mut wanted: CareListSlot = unsafe { std::mem::zeroed() };
     if let Some(filter) = headers.get("filter") {
         if filter.len() != 128 {
-            span.record("status", 400)
-                .record(
-                    "message",
-                    tracing::field::display(
-                        format_args!(
-                            "{} got {}",
-                            "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
-                            filter.len()
-                        ),
-                    ),
-                );
+            span.record("status", 400).record(
+                "message",
+                tracing::field::display(format_args!(
+                    "{} got {}",
+                    "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
+                    filter.len()
+                )),
+            );
             return Err((
                 StatusCode::BAD_REQUEST,
                 "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
             ));
         }
-        hex::decode_to_slice(
-                filter.as_bytes(),
-                unsafe {
-                    std::slice::from_raw_parts_mut(
-                        &mut wanted as *mut CareListSlot as *mut u8,
-                        64,
-                    )
-                },
-            )
-            .map_err(|error| {
-                span.record("status", 400)
-                    .record("message", tracing::field::display(&error));
-                (StatusCode::BAD_REQUEST, "FILTER_NOT_HEX")
-            })?;
+        hex::decode_to_slice(filter.as_bytes(), unsafe {
+            std::slice::from_raw_parts_mut(&mut wanted as *mut CareListSlot as *mut u8, 64)
+        })
+        .map_err(|error| {
+            span.record("status", 400)
+                .record("message", tracing::field::display(&error));
+            (StatusCode::BAD_REQUEST, "FILTER_NOT_HEX")
+        })?;
     }
     let ops: u64 = unsafe {
-        std::ptr::read_unaligned(
-            (&wanted as *const CareListSlot as *const u8).add(8) as *const u64,
-        )
+        std::ptr::read_unaligned((&wanted as *const CareListSlot as *const u8).add(8) as *const u64)
     };
     let user_list_id = state
         .require(
@@ -127,36 +136,31 @@ pub(crate) async fn list_slot(
             "only management and staff may list slots",
         )
         .await?;
-    let mut found: [std::mem::MaybeUninit<CareListSlot>; 1000] = unsafe {
-        std::mem::MaybeUninit::uninit().assume_init()
-    };
+    let mut found: [std::mem::MaybeUninit<CareListSlot>; 1000] =
+        unsafe { std::mem::MaybeUninit::uninit().assume_init() };
     let count = super::handle::list_slot(
-            state.database.as_ref(),
-            user_list_id.id,
-            user_list_id.user_type,
-            &wanted,
-            ops,
-            &mut found,
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?;
-    span.record("status", 200);
-    Ok(
-        axum::response::Response::new(
-            axum::body::Body::from(
-                unsafe {
-                    std::slice::from_raw_parts(
-                        found.as_ptr() as *const u8,
-                        count * std::mem::size_of::<CareListSlot>(),
-                    )
-                }
-                    .to_vec(),
-            ),
-        ),
+        state.database.as_ref(),
+        user_list_id.id,
+        user_list_id.user_type,
+        &wanted,
+        ops,
+        &mut found,
     )
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?;
+    span.record("status", 200);
+    Ok(axum::response::Response::new(axum::body::Body::from(
+        unsafe {
+            std::slice::from_raw_parts(
+                found.as_ptr() as *const u8,
+                count * std::mem::size_of::<CareListSlot>(),
+            )
+        }
+        .to_vec(),
+    )))
 }
 #[tracing::instrument(
     skip_all,
@@ -164,6 +168,7 @@ pub(crate) async fn list_slot(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "created a slot",
     ),
 )]
 pub(crate) async fn post_list_slot(
@@ -174,17 +179,14 @@ pub(crate) async fn post_list_slot(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<CareListSlot>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
@@ -198,15 +200,14 @@ pub(crate) async fn post_list_slot(
             "only management may create slots",
         )
         .await?;
-    let care_list_slot = super::handle::post_list_slot(
-            state.database.as_ref(),
-            unsafe { std::ptr::read_unaligned(body.as_ptr() as *const CareListSlot) },
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?;
+    let care_list_slot = super::handle::post_list_slot(state.database.as_ref(), unsafe {
+        std::ptr::read_unaligned(body.as_ptr() as *const CareListSlot)
+    })
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?;
     span.record("status", 200);
     let bytes = unsafe {
         std::slice::from_raw_parts(
@@ -214,7 +215,9 @@ pub(crate) async fn post_list_slot(
             std::mem::size_of::<CareListSlot>(),
         )
     };
-    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+    Ok(axum::response::Response::new(axum::body::Body::from(
+        bytes.to_vec(),
+    )))
 }
 #[tracing::instrument(
     skip_all,
@@ -222,6 +225,7 @@ pub(crate) async fn post_list_slot(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "updated a slot",
     ),
 )]
 pub(crate) async fn put_list_slot(
@@ -232,25 +236,21 @@ pub(crate) async fn put_list_slot(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<CareListSlot>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let care_list_slot: CareListSlot = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const CareListSlot)
-    };
+    let care_list_slot: CareListSlot =
+        unsafe { std::ptr::read_unaligned(body.as_ptr() as *const CareListSlot) };
     state
         .require(
             bearer.token(),
@@ -279,6 +279,7 @@ pub(crate) async fn put_list_slot(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the user id of a slot",
     ),
 )]
 pub(crate) async fn patch_list_slot_user_id(
@@ -289,17 +290,14 @@ pub(crate) async fn patch_list_slot_user_id(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u64>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
@@ -307,9 +305,7 @@ pub(crate) async fn patch_list_slot_user_id(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let user_id: u64 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64)
     };
     state
         .require(
@@ -326,7 +322,8 @@ pub(crate) async fn patch_list_slot_user_id(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no slot")
         })?;
     span.record("status", 200);
@@ -338,6 +335,7 @@ pub(crate) async fn patch_list_slot_user_id(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the start time of a slot",
     ),
 )]
 pub(crate) async fn patch_list_slot_start_time(
@@ -348,17 +346,14 @@ pub(crate) async fn patch_list_slot_start_time(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u16>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride",
@@ -366,9 +361,7 @@ pub(crate) async fn patch_list_slot_start_time(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let start_time: u16 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16)
     };
     state
         .require(
@@ -385,7 +378,8 @@ pub(crate) async fn patch_list_slot_start_time(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no slot")
         })?;
     span.record("status", 200);
@@ -397,6 +391,7 @@ pub(crate) async fn patch_list_slot_start_time(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the end time of a slot",
     ),
 )]
 pub(crate) async fn patch_list_slot_end_time(
@@ -407,17 +402,14 @@ pub(crate) async fn patch_list_slot_end_time(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u16>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride",
@@ -425,9 +417,7 @@ pub(crate) async fn patch_list_slot_end_time(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let end_time: u16 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16)
     };
     state
         .require(
@@ -444,7 +434,8 @@ pub(crate) async fn patch_list_slot_end_time(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no slot")
         })?;
     span.record("status", 200);
@@ -456,6 +447,7 @@ pub(crate) async fn patch_list_slot_end_time(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the duration mins of a slot",
     ),
 )]
 pub(crate) async fn patch_list_slot_duration_mins(
@@ -466,17 +458,14 @@ pub(crate) async fn patch_list_slot_duration_mins(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u16>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride",
@@ -484,9 +473,7 @@ pub(crate) async fn patch_list_slot_duration_mins(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let duration_mins: u16 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16)
     };
     state
         .require(
@@ -496,18 +483,15 @@ pub(crate) async fn patch_list_slot_duration_mins(
             "only management may patch slots",
         )
         .await?;
-    super::handle::patch_list_slot_duration_mins(
-            state.database.as_ref(),
-            id,
-            duration_mins,
-        )
+    super::handle::patch_list_slot_duration_mins(state.database.as_ref(), id, duration_mins)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no slot")
         })?;
     span.record("status", 200);
@@ -519,6 +503,7 @@ pub(crate) async fn patch_list_slot_duration_mins(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the earliest start of a slot",
     ),
 )]
 pub(crate) async fn patch_list_slot_earliest_start(
@@ -529,17 +514,14 @@ pub(crate) async fn patch_list_slot_earliest_start(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u16>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride",
@@ -547,9 +529,7 @@ pub(crate) async fn patch_list_slot_earliest_start(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let earliest_start: u16 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16)
     };
     state
         .require(
@@ -559,18 +539,15 @@ pub(crate) async fn patch_list_slot_earliest_start(
             "only management may patch slots",
         )
         .await?;
-    super::handle::patch_list_slot_earliest_start(
-            state.database.as_ref(),
-            id,
-            earliest_start,
-        )
+    super::handle::patch_list_slot_earliest_start(state.database.as_ref(), id, earliest_start)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no slot")
         })?;
     span.record("status", 200);
@@ -582,6 +559,7 @@ pub(crate) async fn patch_list_slot_earliest_start(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the latest start of a slot",
     ),
 )]
 pub(crate) async fn patch_list_slot_latest_start(
@@ -592,17 +570,14 @@ pub(crate) async fn patch_list_slot_latest_start(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u16>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride",
@@ -610,9 +585,7 @@ pub(crate) async fn patch_list_slot_latest_start(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let latest_start: u16 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16)
     };
     state
         .require(
@@ -622,18 +595,15 @@ pub(crate) async fn patch_list_slot_latest_start(
             "only management may patch slots",
         )
         .await?;
-    super::handle::patch_list_slot_latest_start(
-            state.database.as_ref(),
-            id,
-            latest_start,
-        )
+    super::handle::patch_list_slot_latest_start(state.database.as_ref(), id, latest_start)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no slot")
         })?;
     span.record("status", 200);
@@ -645,6 +615,7 @@ pub(crate) async fn patch_list_slot_latest_start(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the ideal start of a slot",
     ),
 )]
 pub(crate) async fn patch_list_slot_ideal_start(
@@ -655,17 +626,14 @@ pub(crate) async fn patch_list_slot_ideal_start(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u16>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride",
@@ -673,9 +641,7 @@ pub(crate) async fn patch_list_slot_ideal_start(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let ideal_start: u16 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16)
     };
     state
         .require(
@@ -692,7 +658,8 @@ pub(crate) async fn patch_list_slot_ideal_start(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no slot")
         })?;
     span.record("status", 200);
@@ -704,6 +671,7 @@ pub(crate) async fn patch_list_slot_ideal_start(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the permissioned from of a slot",
     ),
 )]
 pub(crate) async fn patch_list_slot_permissioned_from(
@@ -714,17 +682,14 @@ pub(crate) async fn patch_list_slot_permissioned_from(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u16>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride",
@@ -732,9 +697,7 @@ pub(crate) async fn patch_list_slot_permissioned_from(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let permissioned_from: u16 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16)
     };
     state
         .require(
@@ -745,19 +708,20 @@ pub(crate) async fn patch_list_slot_permissioned_from(
         )
         .await?;
     super::handle::patch_list_slot_permissioned_from(
-            state.database.as_ref(),
-            id,
-            permissioned_from,
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?
-        .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, "no slot")
-        })?;
+        state.database.as_ref(),
+        id,
+        permissioned_from,
+    )
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?
+    .ok_or_else(|| {
+        span.record("status", 404)
+            .record("message", tracing::field::display(&id));
+        (StatusCode::NOT_FOUND, "no slot")
+    })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))
 }
@@ -767,6 +731,7 @@ pub(crate) async fn patch_list_slot_permissioned_from(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the permissioned to of a slot",
     ),
 )]
 pub(crate) async fn patch_list_slot_permissioned_to(
@@ -777,17 +742,14 @@ pub(crate) async fn patch_list_slot_permissioned_to(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u16>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride",
@@ -795,9 +757,7 @@ pub(crate) async fn patch_list_slot_permissioned_to(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let permissioned_to: u16 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u16)
     };
     state
         .require(
@@ -807,18 +767,15 @@ pub(crate) async fn patch_list_slot_permissioned_to(
             "only management may patch slots",
         )
         .await?;
-    super::handle::patch_list_slot_permissioned_to(
-            state.database.as_ref(),
-            id,
-            permissioned_to,
-        )
+    super::handle::patch_list_slot_permissioned_to(state.database.as_ref(), id, permissioned_to)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no slot")
         })?;
     span.record("status", 200);
@@ -830,6 +787,7 @@ pub(crate) async fn patch_list_slot_permissioned_to(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the weight of a slot",
     ),
 )]
 pub(crate) async fn patch_list_slot_weight(
@@ -840,16 +798,14 @@ pub(crate) async fn patch_list_slot_weight(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u8>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride", body.len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
@@ -857,9 +813,7 @@ pub(crate) async fn patch_list_slot_weight(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let weight: u8 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8)
     };
     state
         .require(
@@ -876,7 +830,8 @@ pub(crate) async fn patch_list_slot_weight(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no slot")
         })?;
     span.record("status", 200);
@@ -888,6 +843,7 @@ pub(crate) async fn patch_list_slot_weight(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the max late mins of a slot",
     ),
 )]
 pub(crate) async fn patch_list_slot_max_late_mins(
@@ -898,16 +854,14 @@ pub(crate) async fn patch_list_slot_max_late_mins(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u8>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride", body.len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
@@ -915,9 +869,7 @@ pub(crate) async fn patch_list_slot_max_late_mins(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let max_late_mins: u8 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8)
     };
     state
         .require(
@@ -927,18 +879,15 @@ pub(crate) async fn patch_list_slot_max_late_mins(
             "only management may patch slots",
         )
         .await?;
-    super::handle::patch_list_slot_max_late_mins(
-            state.database.as_ref(),
-            id,
-            max_late_mins,
-        )
+    super::handle::patch_list_slot_max_late_mins(state.database.as_ref(), id, max_late_mins)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no slot")
         })?;
     span.record("status", 200);
@@ -950,6 +899,7 @@ pub(crate) async fn patch_list_slot_max_late_mins(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the max early leave min of a slot",
     ),
 )]
 pub(crate) async fn patch_list_slot_max_early_leave_min(
@@ -960,16 +910,14 @@ pub(crate) async fn patch_list_slot_max_early_leave_min(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u8>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride", body.len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
@@ -977,9 +925,7 @@ pub(crate) async fn patch_list_slot_max_early_leave_min(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let max_early_leave_min: u8 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8)
     };
     state
         .require(
@@ -990,19 +936,20 @@ pub(crate) async fn patch_list_slot_max_early_leave_min(
         )
         .await?;
     super::handle::patch_list_slot_max_early_leave_min(
-            state.database.as_ref(),
-            id,
-            max_early_leave_min,
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?
-        .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, "no slot")
-        })?;
+        state.database.as_ref(),
+        id,
+        max_early_leave_min,
+    )
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?
+    .ok_or_else(|| {
+        span.record("status", 404)
+            .record("message", tracing::field::display(&id));
+        (StatusCode::NOT_FOUND, "no slot")
+    })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))
 }
@@ -1012,6 +959,7 @@ pub(crate) async fn patch_list_slot_max_early_leave_min(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the staffs early leave count of a slot",
     ),
 )]
 pub(crate) async fn patch_list_slot_staffs_early_leave_count(
@@ -1022,16 +970,14 @@ pub(crate) async fn patch_list_slot_staffs_early_leave_count(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u8>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride", body.len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
@@ -1039,9 +985,7 @@ pub(crate) async fn patch_list_slot_staffs_early_leave_count(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let staffs_early_leave_count: u8 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8)
     };
     state
         .require(
@@ -1052,19 +996,20 @@ pub(crate) async fn patch_list_slot_staffs_early_leave_count(
         )
         .await?;
     super::handle::patch_list_slot_staffs_early_leave_count(
-            state.database.as_ref(),
-            id,
-            staffs_early_leave_count,
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?
-        .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, "no slot")
-        })?;
+        state.database.as_ref(),
+        id,
+        staffs_early_leave_count,
+    )
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?
+    .ok_or_else(|| {
+        span.record("status", 404)
+            .record("message", tracing::field::display(&id));
+        (StatusCode::NOT_FOUND, "no slot")
+    })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))
 }
@@ -1074,6 +1019,7 @@ pub(crate) async fn patch_list_slot_staffs_early_leave_count(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the staffs required of a slot",
     ),
 )]
 pub(crate) async fn patch_list_slot_staffs_required(
@@ -1084,16 +1030,14 @@ pub(crate) async fn patch_list_slot_staffs_required(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u8>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride", body.len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
@@ -1101,9 +1045,7 @@ pub(crate) async fn patch_list_slot_staffs_required(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let staffs_required: u8 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8)
     };
     state
         .require(
@@ -1113,18 +1055,15 @@ pub(crate) async fn patch_list_slot_staffs_required(
             "only management may patch slots",
         )
         .await?;
-    super::handle::patch_list_slot_staffs_required(
-            state.database.as_ref(),
-            id,
-            staffs_required,
-        )
+    super::handle::patch_list_slot_staffs_required(state.database.as_ref(), id, staffs_required)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no slot")
         })?;
     span.record("status", 200);
@@ -1136,6 +1075,7 @@ pub(crate) async fn patch_list_slot_staffs_required(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the availability of a slot",
     ),
 )]
 pub(crate) async fn patch_list_slot_availability(
@@ -1146,16 +1086,14 @@ pub(crate) async fn patch_list_slot_availability(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u8>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride", body.len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
@@ -1163,9 +1101,7 @@ pub(crate) async fn patch_list_slot_availability(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let availability: u8 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8)
     };
     state
         .require(
@@ -1175,18 +1111,15 @@ pub(crate) async fn patch_list_slot_availability(
             "only management may patch slots",
         )
         .await?;
-    super::handle::patch_list_slot_availability(
-            state.database.as_ref(),
-            id,
-            availability,
-        )
+    super::handle::patch_list_slot_availability(state.database.as_ref(), id, availability)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no slot")
         })?;
     span.record("status", 200);
@@ -1198,6 +1131,7 @@ pub(crate) async fn patch_list_slot_availability(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the slot type of a slot",
     ),
 )]
 pub(crate) async fn patch_list_slot_slot_type(
@@ -1208,16 +1142,14 @@ pub(crate) async fn patch_list_slot_slot_type(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u8>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride", body.len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
@@ -1225,9 +1157,7 @@ pub(crate) async fn patch_list_slot_slot_type(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let slot_type: u8 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8)
     };
     state
         .require(
@@ -1244,7 +1174,8 @@ pub(crate) async fn patch_list_slot_slot_type(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no slot")
         })?;
     span.record("status", 200);
@@ -1256,6 +1187,7 @@ pub(crate) async fn patch_list_slot_slot_type(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the gender of a slot",
     ),
 )]
 pub(crate) async fn patch_list_slot_gender(
@@ -1266,16 +1198,14 @@ pub(crate) async fn patch_list_slot_gender(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u8>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride", body.len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
@@ -1283,9 +1213,7 @@ pub(crate) async fn patch_list_slot_gender(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let gender: u8 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8)
     };
     state
         .require(
@@ -1302,7 +1230,8 @@ pub(crate) async fn patch_list_slot_gender(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no slot")
         })?;
     span.record("status", 200);

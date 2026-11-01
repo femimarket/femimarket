@@ -1,0 +1,20 @@
+OSRM, the Open Source Routing Machine, is a routing engine written in C++ over OpenStreetMap roads and paths. Its table
+service answers distances between many points at once, the matrix behind delivery and rota planning.
+
+A request names a list of coordinates and which are sources and which destinations. The answer is a grid:
+durations[i][j] in seconds and, when asked, distances[i][j] in metres, along the fastest route, not a straight line.
+The way of travel is a profile, car, bike or foot, fixed when the map data is prepared, so walking times come from a
+server prepared with the foot profile. The table is worked out per request; the docs do not say it is stored.
+
+Its weaknesses: preparing the data is slow, the README's 550 MB Mexico extract taking about 30 minutes, and each
+profile needs its own preparation. The demo server refuses large tables. The table is directional, so A to B can differ
+from B to A. A C++ server and its prepared files are a heavy dependency beside two tables. What can be built in house
+is the matrix: a pair of points as the key and their distance as the value, stored once and looked up rather than
+routed again.
+
+What it lacks for this goal: no names, no postcodes and no store, since every answer is recomputed where this goal
+wants a pure lookup. Its direction is a gap for a composite key built from two coordinates: the REQUIREMENTS do not say
+whether A to B and B to A share one row.
+
+Fit with the goal: the strongest on the distance between each pair, and on walking distances for rotas of people who
+walk; the weakest on names, and on keeping distances as a lookup keyed by the two coordinates.

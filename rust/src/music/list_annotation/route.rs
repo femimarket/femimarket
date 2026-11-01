@@ -1,12 +1,12 @@
+use crate::commands::serve::AppState;
+use crate::music::list_annotation::MusicListAnnotation;
+use axum::Router;
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
-use axum::Router;
-use axum_extra::headers::authorization::Bearer;
-use axum_extra::headers::Authorization;
 use axum_extra::TypedHeader;
-use crate::commands::serve::AppState;
-use crate::music::list_annotation::MusicListAnnotation;
+use axum_extra::headers::Authorization;
+use axum_extra::headers::authorization::Bearer;
 pub(crate) fn route() -> Router<AppState> {
     Router::new()
         .route(
@@ -34,6 +34,7 @@ pub(crate) fn route() -> Router<AppState> {
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "listed annotations",
     ),
 )]
 pub(crate) async fn list_annotation(
@@ -45,40 +46,31 @@ pub(crate) async fn list_annotation(
     let mut wanted: MusicListAnnotation = unsafe { std::mem::zeroed() };
     if let Some(filter) = headers.get("filter") {
         if filter.len() != 128 {
-            span.record("status", 400)
-                .record(
-                    "message",
-                    tracing::field::display(
-                        format_args!(
-                            "{} got {}",
-                            "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
-                            filter.len()
-                        ),
-                    ),
-                );
+            span.record("status", 400).record(
+                "message",
+                tracing::field::display(format_args!(
+                    "{} got {}",
+                    "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
+                    filter.len()
+                )),
+            );
             return Err((
                 StatusCode::BAD_REQUEST,
                 "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
             ));
         }
-        hex::decode_to_slice(
-                filter.as_bytes(),
-                unsafe {
-                    std::slice::from_raw_parts_mut(
-                        &mut wanted as *mut MusicListAnnotation as *mut u8,
-                        64,
-                    )
-                },
-            )
-            .map_err(|error| {
-                span.record("status", 400)
-                    .record("message", tracing::field::display(&error));
-                (StatusCode::BAD_REQUEST, "FILTER_NOT_HEX")
-            })?;
+        hex::decode_to_slice(filter.as_bytes(), unsafe {
+            std::slice::from_raw_parts_mut(&mut wanted as *mut MusicListAnnotation as *mut u8, 64)
+        })
+        .map_err(|error| {
+            span.record("status", 400)
+                .record("message", tracing::field::display(&error));
+            (StatusCode::BAD_REQUEST, "FILTER_NOT_HEX")
+        })?;
     }
     let ops: u64 = unsafe {
         std::ptr::read_unaligned(
-            (&wanted as *const MusicListAnnotation as *const u8).add(8) as *const u64,
+            (&wanted as *const MusicListAnnotation as *const u8).add(8) as *const u64
         )
     };
     state
@@ -89,15 +81,9 @@ pub(crate) async fn list_annotation(
             "only management may list annotations",
         )
         .await?;
-    let mut found: [std::mem::MaybeUninit<MusicListAnnotation>; 1000] = unsafe {
-        std::mem::MaybeUninit::uninit().assume_init()
-    };
-    let count = super::handle::list_annotation(
-            state.database.as_ref(),
-            &wanted,
-            ops,
-            &mut found,
-        )
+    let mut found: [std::mem::MaybeUninit<MusicListAnnotation>; 1000] =
+        unsafe { std::mem::MaybeUninit::uninit().assume_init() };
+    let count = super::handle::list_annotation(state.database.as_ref(), &wanted, ops, &mut found)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
@@ -110,7 +96,9 @@ pub(crate) async fn list_annotation(
             count * std::mem::size_of::<MusicListAnnotation>(),
         )
     };
-    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+    Ok(axum::response::Response::new(axum::body::Body::from(
+        bytes.to_vec(),
+    )))
 }
 #[tracing::instrument(
     skip_all,
@@ -118,6 +106,7 @@ pub(crate) async fn list_annotation(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "created an annotation",
     ),
 )]
 pub(crate) async fn post_list_annotation(
@@ -128,17 +117,14 @@ pub(crate) async fn post_list_annotation(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<MusicListAnnotation>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
@@ -152,12 +138,10 @@ pub(crate) async fn post_list_annotation(
             "only management may create annotations",
         )
         .await?;
-    let music_list_annotation = super::handle::post_list_annotation(
-            state.database.as_ref(),
-            unsafe {
-                std::ptr::read_unaligned(body.as_ptr() as *const MusicListAnnotation)
-            },
-        )
+    let music_list_annotation =
+        super::handle::post_list_annotation(state.database.as_ref(), unsafe {
+            std::ptr::read_unaligned(body.as_ptr() as *const MusicListAnnotation)
+        })
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
@@ -170,7 +154,9 @@ pub(crate) async fn post_list_annotation(
             std::mem::size_of::<MusicListAnnotation>(),
         )
     };
-    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+    Ok(axum::response::Response::new(axum::body::Body::from(
+        bytes.to_vec(),
+    )))
 }
 #[tracing::instrument(
     skip_all,
@@ -178,6 +164,7 @@ pub(crate) async fn post_list_annotation(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "updated an annotation",
     ),
 )]
 pub(crate) async fn put_list_annotation(
@@ -188,25 +175,21 @@ pub(crate) async fn put_list_annotation(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<MusicListAnnotation>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let music_list_annotation: MusicListAnnotation = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const MusicListAnnotation)
-    };
+    let music_list_annotation: MusicListAnnotation =
+        unsafe { std::ptr::read_unaligned(body.as_ptr() as *const MusicListAnnotation) };
     state
         .require(
             bearer.token(),
@@ -222,8 +205,10 @@ pub(crate) async fn put_list_annotation(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404)
-                .record("message", tracing::field::display(&music_list_annotation.id));
+            span.record("status", 404).record(
+                "message",
+                tracing::field::display(&music_list_annotation.id),
+            );
             (StatusCode::NOT_FOUND, "no annotation")
         })?;
     span.record("status", 200);
@@ -235,6 +220,7 @@ pub(crate) async fn put_list_annotation(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the line id of an annotation",
     ),
 )]
 pub(crate) async fn patch_list_annotation_line_id(
@@ -245,17 +231,14 @@ pub(crate) async fn patch_list_annotation_line_id(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u64>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
@@ -263,9 +246,7 @@ pub(crate) async fn patch_list_annotation_line_id(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let line_id: u64 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64)
     };
     state
         .require(
@@ -282,7 +263,8 @@ pub(crate) async fn patch_list_annotation_line_id(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no annotation")
         })?;
     span.record("status", 200);
@@ -294,6 +276,7 @@ pub(crate) async fn patch_list_annotation_line_id(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the annotation type of an annotation",
     ),
 )]
 pub(crate) async fn patch_list_annotation_annotation_type(
@@ -304,16 +287,14 @@ pub(crate) async fn patch_list_annotation_annotation_type(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u8>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride", body.len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
@@ -321,9 +302,7 @@ pub(crate) async fn patch_list_annotation_annotation_type(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let annotation_type: u8 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8)
     };
     state
         .require(
@@ -334,19 +313,20 @@ pub(crate) async fn patch_list_annotation_annotation_type(
         )
         .await?;
     super::handle::patch_list_annotation_annotation_type(
-            state.database.as_ref(),
-            id,
-            annotation_type,
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?
-        .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, "no annotation")
-        })?;
+        state.database.as_ref(),
+        id,
+        annotation_type,
+    )
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?
+    .ok_or_else(|| {
+        span.record("status", 404)
+            .record("message", tracing::field::display(&id));
+        (StatusCode::NOT_FOUND, "no annotation")
+    })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))
 }
@@ -356,6 +336,7 @@ pub(crate) async fn patch_list_annotation_annotation_type(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the value of an annotation",
     ),
 )]
 pub(crate) async fn patch_list_annotation_value(
@@ -366,17 +347,14 @@ pub(crate) async fn patch_list_annotation_value(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<[u8; 39]>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 47 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 47 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 47 byte stride",
@@ -384,9 +362,7 @@ pub(crate) async fn patch_list_annotation_value(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let value: [u8; 39] = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const [u8; 39],
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const [u8; 39])
     };
     state
         .require(
@@ -403,7 +379,8 @@ pub(crate) async fn patch_list_annotation_value(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no annotation")
         })?;
     span.record("status", 200);

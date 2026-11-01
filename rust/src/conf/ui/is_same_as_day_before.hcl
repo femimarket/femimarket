@@ -1,4 +1,4 @@
-id = 34764
+id = 55
 screen "is_same_as_day_before" {
     load {
         login {

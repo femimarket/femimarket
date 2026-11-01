@@ -1,0 +1,176 @@
+GET / serves index.hcl
+
+I can see categories
+
+I can see app icons
+
+I can see app names
+
+I can see app descriptions
+
+I can see recent apps
+
+I can see pinned apps
+
+I can see how many apps are pinned, as a number next to the Pinned heading
+
+
+App description is truncated if too long natively
+
+I can pin app via sheet
+
+There is no top app bar in non category view
+
+There is a top app bar in category view
+
+There is back button icon in category view
+
+There is a clear recent apps functionality that removes all recent apps
+
+index.hcl conditionally renders all apps and categorised
+
+categorised apps shows only apps in that category
+
+app data sits in index.hcl
+
+app data in index.hcl is not duplicated in branches but reused
+
+Tapping an app that isn’t pinned opens sheet
+
+The sheet shows the app’s icon
+
+The sheet shows the app’s title
+
+The sheet shows the app’s short line description
+
+The sheet shows the app’s category
+
+The sheet shows pin button
+
+The sheet shows optional source link button
+
+The sheet's optional source link button opens in browser
+
+The sheet shows short autoplay video preview of app
+
+the sheet's video spot shows a loading indicator until the video plays
+
+I can see pin like badge on app icon if app is pinned
+
+The sheet shows launch button
+
+On sheet launch button, navigate to selected app
+
+In non top app bar view, 1st item is page title
+
+the page title reads Discover
+
+In non top app bar view, search field is under title
+
+Tapping a pinned app opens it at once
+
+There is see all button near category
+
+On a category's see all button, navigate to category
+
+Pinned and recent apps saved to local storage
+
+Long pressing any app opens its sheet
+
+The sheet’s pin button reads Unpin for a pinned app and unpins it
+
+when app is launched, it is added to recent apps
+
+recent apps contain last 5
+
+search matches app name
+
+recent apps show newest first
+
+launching an app already in recent apps moves it to the front, never adds it twice
+
+a Clear button sits at the right of the Recent heading and removes all recent apps
+
+search filters the current view's apps by name as you type
+
+the sheet shows the app's maker
+
+our apps' maker is thebestapps
+
+no two apps share an icon
+
+UI test, a 200 character description is cut to its lines with an ellipsis at phone and desktop width
+
+UI test, See all opens the category view with its top app bar and only that category's apps, and back returns
+
+UI test, Clear empties Recent and its storage
+
+UI test, launching 6 apps keeps the last 5, newest first, and relaunching one moves it to the front
+
+UI test, Launch in the sheet opens the app and puts it first in Recent
+
+UI test, tapping a pinned app opens it with no sheet
+
+UI test, unpinning from a long press sheet removes it from Pinned and stays after a restart
+
+UI test, pinning from the sheet shows the app under Pinned with its badge and the count, and stays after a restart
+
+every app has a video preview
+
+Recent and Pinned are hidden while empty
+
+a search that matches nothing shows No apps match
+
+UI test, the sheet’s video starts playing on its own
+
+UI test, the source link opens the browser
+
+UI test, screenshots of the index page at phone and desktop width
+
+UI test, screenshots of a category view at phone and desktop width
+
+UI test, screenshots of an app's sheet at phone and desktop width
+
+test, no two apps in index.hcl share an icon
+
+test, no two apps in index.hcl share an image
+
+test, no two apps in index.hcl share an video
+
+UI test, search matches app name
+
+UI test, a search that matches nothing shows No apps match
+
+UI test, a page filled with 10 made-up colorful apps from different makers
+
+
+
+backend requests logged in the db
+
+frontend events logged in the db
+
+opening index page logs an opened event
+
+opening a category logs which category
+
+opening a sheet logs which app, and whether by tap or long press
+
+launching an app logs which app and where from: sheet, pinned or recent
+
+launching from a sheet logs the time from opening the sheet to launch
+
+pinning and unpinning log which app
+
+clearing recent logs a cleared event
+
+a search logs the text typed, once typing pauses, and how many apps matched
+
+a search that matches nothing logs its text
+
+opening the source link logs which app
+
+a video that fails to play logs which app
+
+test, every event kind the page writes is a known log kind
+
+test, a launch writes one launched row naming the app and where from

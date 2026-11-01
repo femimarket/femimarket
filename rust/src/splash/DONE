@@ -1,0 +1,91 @@
+plan:1 - mod.rs get_index answers index.hcl, parsed, at the root; the reader opens the root first.
+plan:1 - SplashUiTest.kt in scratch: theIndexIsDiscoverWithNoTopBarAndHidesEmptyRows passes.
+plan:3 - index.hcl draws one row per category, titled, from the categories state.
+plan:5 - index.hcl each tile shows its icon from mod.rs get_file, described "<name> icon".
+plan:7 - index.hcl each tile shows its name on one line.
+plan:9 - index.hcl each tile shows its description under the name.
+plan:11 - index.hcl draws Recent above the categories while it holds apps.
+plan:13 - index.hcl draws Pinned above Recent while it holds apps.
+plan:15 - index.hcl the Pinned heading carries a badge with size(pinned).
+plan:18 - index.hcl a tile's description has max_lines 2, ellipsed by the reader.
+plan:20 - index.hcl the sheet's Pin button appends the app's path to pinned.
+plan:22 - index.hcl the index scaffold has no top_app_bar.
+plan:24 - index.hcl the category scaffold has a top_app_bar titled with the category.
+plan:26 - index.hcl the category top_app_bar has back = true.
+plan:28 - index.hcl Clear sets recent to an empty list.
+plan:30 - index.hcl one if draws the index when category is empty, another the category view.
+plan:32 - index.hcl the category view shows only apps whose category matches.
+plan:34 - index.hcl the apps state holds every app's name, line, category, maker, icon, video, path and source.
+plan:36 - index.hcl both views read the one apps state.
+plan:38 - index.hcl a tap on an unpinned app opens the sheet through the taps effect.
+plan:40 - index.hcl the sheet shows the app's icon.
+plan:42 - index.hcl the sheet shows the app's name as its title.
+plan:44 - index.hcl the sheet shows the app's line.
+plan:46 - index.hcl the sheet shows the app's category.
+plan:48 - index.hcl the sheet's pin is a PushPin outlined toggle_button in a connected button_group with Launch, filled while the app is pinned.
+plan:50 - index.hcl the sheet shows a Source button when the app has a source.
+plan:52 - index.hcl Source runs open_uri with the app's source.
+plan:54 - index.hcl the sheet plays the app's video, looped and muted, 16:9 with large corners, between its name and its description.
+plan:56 - UiPartsText.kt DrawVideo draws a loading indicator over the video until it plays, scratch reader.
+plan:58 - index.hcl a pinned app's icon carries a PushPin badge described Pinned.
+plan:60 - index.hcl the sheet shows a Launch button.
+plan:62 - index.hcl Launch sets launching, and an effect navigates to that app's path.
+plan:64 - index.hcl the index's first item is the title text.
+plan:66 - index.hcl the title reads Discover.
+plan:68 - index.hcl the native search_bar, Material SearchBar, follows the title.
+plan:70 - index.hcl a tap on a pinned app sets launching through the taps effect, with no sheet.
+plan:72 - index.hcl each category row has a See all button.
+plan:74 - index.hcl See all navigates to the root with b category = the category.
+plan:76 - index.hcl pinned and recent are local states, keys ui.splash.pinned and ui.splash.recent.
+plan:78 - index.hcl a long press on a tile opens its sheet.
+plan:80 - index.hcl the pin icon button is described Unpin for a pinned app and removes it from pinned.
+plan:82 - index.hcl the launch effect appends the app to recent.
+plan:84 - index.hcl the launch effect keeps the last 5 of recent.
+plan:86 - index.hcl search keeps apps whose lower name contains the lower query.
+plan:88 - index.hcl Recent draws reverse(recent), newest first.
+plan:90 - index.hcl the launch effect removes the app from recent before appending it.
+plan:92 - index.hcl Clear sits at the right of the Recent heading.
+plan:94 - index.hcl a query replaces the rows with the matching apps as you type.
+plan:96 - index.hcl the sheet shows the app's maker.
+plan:98 - index.hcl Songs' maker is thebestapps.
+plan:100 - assets/ each app has its own icon file; no two are the same bytes.
+plan:102 - SplashUiTest.kt in scratch: aLongDescriptionIsCutToItsLinesAtPhoneAndDesktopWidth passes, Timer's 200-character line in 2 lines.
+plan:104 - SplashUiTest.kt in scratch: seeAllOpensTheCategoryViewWithItsTopBarAndBackReturns passes.
+plan:106 - SplashUiTest.kt in scratch: recentKeepsTheLastFiveNewestFirstAndClears passes, Recent gone after a restart.
+plan:108 - SplashUiTest.kt in scratch: recentKeepsTheLastFiveNewestFirstAndClears passes.
+plan:110 - SplashUiTest.kt in scratch: the launch tests pass: Launch navigates and the app is first in Recent.
+plan:112 - SplashUiTest.kt in scratch: pinningKeepsTheAppPinnedAndAPinnedAppOpensAtOnce passes.
+plan:114 - SplashUiTest.kt in scratch: pinningKeepsTheAppPinnedAndAPinnedAppOpensAtOnce unpins by long press, gone after a restart.
+plan:116 - SplashUiTest.kt in scratch: pinningKeepsTheAppPinnedAndAPinnedAppOpensAtOnce shows Pinned, the 1 badge and the pin badge after a restart.
+plan:118 - index.hcl every app names a video; assets/ holds one per app, generated placeholders for the made-up apps and Songs.
+plan:120 - index.hcl Pinned and Recent draw only while non-empty.
+plan:120 - SplashUiTest.kt in scratch: theIndexIsDiscoverWithNoTopBarAndHidesEmptyRows passes.
+plan:122 - index.hcl a query with no match shows No apps match.
+plan:124 - SplashUiTest.kt in scratch: theSheetShowsTheAppAndItsVideoPlaysOnItsOwn passes: the loader shows, then goes.
+plan:126 - SplashUiTest.kt in scratch: theSheetShowsTheAppAndItsVideoPlaysOnItsOwn records the opened address.
+plan:128 - SplashUiTest.kt in scratch: shots splash-index-phone and splash-index-desktop.
+plan:130 - SplashUiTest.kt in scratch: shots splash-category-phone and splash-category-desktop.
+plan:132 - SplashUiTest.kt in scratch: shots splash-sheet-phone and splash-sheet-desktop.
+plan:134 - tests/splash_page.rs no_two_apps_in_index_hcl_share_an_icon passes.
+plan:136 - tests/splash_page.rs no_two_apps_in_index_hcl_share_an_icon passes; icon and image are one file.
+plan:138 - tests/splash_page.rs no_two_apps_in_index_hcl_share_a_video passes.
+plan:140 - SplashUiTest.kt in scratch: searchMatchesAppNamesAndSaysWhenNothingMatches passes.
+plan:142 - SplashUiTest.kt in scratch: searchMatchesAppNamesAndSaysWhenNothingMatches passes.
+plan:144 - index.hcl holds 10 made-up apps from 10 makers in 5 categories, with generated icons.
+plan:144 - SplashUiTest.kt in scratch: theIndexIsDiscoverWithNoTopBarAndHidesEmptyRows checks their icons and names.
+plan:148 - mod.rs log_request writes one Log row per request: page, file or event.
+plan:150 - mod.rs post_log appends the page's 640-byte Log row, kinds 10 to 19.
+plan:152 - index.hcl load posts KIND_OPENED on the index.
+plan:154 - index.hcl load posts KIND_OPENED_CATEGORY with the category on a category view.
+plan:156 - index.hcl a sheet opening posts KIND_OPENED_SHEET with the app, VIA_TAP or VIA_LONG_PRESS.
+plan:158 - index.hcl the launch effect posts KIND_LAUNCHED with the app and VIA_SHEET or VIA_PINNED.
+plan:160 - index.hcl a launch from a sheet puts the time since the sheet opened in ms.
+plan:162 - index.hcl Pin and Unpin post KIND_PINNED and KIND_UNPINNED with the app.
+plan:164 - index.hcl Clear posts KIND_CLEARED_RECENT.
+plan:166 - index.hcl the search effect waits 800 ms, then posts KIND_SEARCHED with the text and the match count.
+plan:168 - index.hcl a search with no match posts its text with results 0.
+plan:170 - index.hcl Source posts KIND_OPENED_SOURCE with the app.
+plan:172 - index.hcl the video's on_error posts KIND_VIDEO_FAILED; UiPartsText.kt fires on_error, scratch reader; not tested.
+plan:174 - tests/splash_page.rs every_event_kind_the_page_writes_is_a_known_log_kind passes.
+plan:174 - SplashUiTest.kt in scratch: screenshotsAtDesktopWidthAndALaunchWritesItsRow finds only known kinds in the log table.
+plan:176 - SplashUiTest.kt in scratch: screenshotsAtDesktopWidthAndALaunchWritesItsRow passes: one LAUNCHED row, VIA_SHEET, music_songs.

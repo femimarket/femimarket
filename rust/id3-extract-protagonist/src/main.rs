@@ -16,8 +16,8 @@
 use std::path::PathBuf;
 
 use clap::Parser;
-use id3::frame::PictureType;
 use id3::Tag;
+use id3::frame::PictureType;
 
 #[derive(Parser)]
 #[command(name = "id3-extract-protagonist")]
@@ -40,7 +40,11 @@ fn main() {
         .expect("protagonist picture type inference failed");
 
     // "<audio-stem>-protagonist.<ext>", current directory, real extension.
-    let stem = cli.audio.file_stem().expect("no file name").to_string_lossy();
+    let stem = cli
+        .audio
+        .file_stem()
+        .expect("no file name")
+        .to_string_lossy();
     let filename = format!("{stem}-protagonist.{ext}");
 
     std::fs::write(&filename, &picture.data).expect("failed to write protagonist image");

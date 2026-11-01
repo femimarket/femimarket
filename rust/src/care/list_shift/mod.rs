@@ -12,7 +12,14 @@ pub struct CareListShift {
     pub start_time: u32,
     pub end_time: u32,
     pub status: u8,
-    _pad: [u8; 15],
+    _status_pad: [u8; 3],
+    /// seconds from midnight, 0 not clocked in
+    pub clock_in: u32,
+    /// seconds from midnight, 0 not clocked out
+    pub clock_out: u32,
+    /// 0 not rated
+    pub rating: u8,
+    _pad: [u8; 3],
 }
 impl CareListShift {
     pub const STATUS_FALSE: u8 = 0;
@@ -30,6 +37,9 @@ impl CareListShift {
     pub const FIELD_START_TIME: u32 = 4;
     pub const FIELD_END_TIME: u32 = 5;
     pub const FIELD_STATUS: u32 = 6;
+    pub const FIELD_CLOCK_IN: u32 = 7;
+    pub const FIELD_CLOCK_OUT: u32 = 8;
+    pub const FIELD_RATING: u32 = 9;
     pub fn passes<T: PartialOrd>(ops: u64, field: u32, actual: T, wanted: T) -> bool {
         match ((ops >> (3 * field)) & 7) as u8 {
             Self::OP_NONE => true,
@@ -51,8 +61,12 @@ impl CareListShift {
                 Self::FIELD_START_TIME,
                 self.start_time,
                 wanted.start_time,
-            ) && Self::passes(ops, Self::FIELD_END_TIME, self.end_time, wanted.end_time)
+            )
+            && Self::passes(ops, Self::FIELD_END_TIME, self.end_time, wanted.end_time)
             && Self::passes(ops, Self::FIELD_STATUS, self.status, wanted.status)
+            && Self::passes(ops, Self::FIELD_CLOCK_IN, self.clock_in, wanted.clock_in)
+            && Self::passes(ops, Self::FIELD_CLOCK_OUT, self.clock_out, wanted.clock_out)
+            && Self::passes(ops, Self::FIELD_RATING, self.rating, wanted.rating)
     }
     pub fn list_shift(&mut self) {}
     pub fn get_list_shift(&mut self) {}
@@ -64,5 +78,8 @@ impl CareListShift {
     pub fn patch_list_shift_start_time(&mut self) {}
     pub fn patch_list_shift_end_time(&mut self) {}
     pub fn patch_list_shift_status(&mut self) {}
+    pub fn patch_list_shift_clock_in(&mut self) {}
+    pub fn patch_list_shift_clock_out(&mut self) {}
+    pub fn patch_list_shift_rating(&mut self) {}
 }
 pub const KIND_CARE_LIST_SHIFT: u8 = 4;

@@ -1,6 +1,6 @@
+use crate::care::list_doc::{CareListDoc, KIND_CARE_LIST_DOC};
 use crate::db_service::DbService;
 use crate::id_service::IdService;
-use crate::care::list_doc::{CareListDoc, KIND_CARE_LIST_DOC};
 pub(crate) async fn list_doc(
     db_service: &impl DbService,
     wanted: &CareListDoc,
@@ -10,7 +10,7 @@ pub(crate) async fn list_doc(
     let count = db_service
         .filter1000(
             KIND_CARE_LIST_DOC,
-            |care_list_doc: &CareListDoc| { care_list_doc.passes_filter(wanted, ops) },
+            |care_list_doc: &CareListDoc| care_list_doc.passes_filter(wanted, ops),
             found,
         )
         .await?;
@@ -49,15 +49,12 @@ pub(crate) async fn put_list_doc(
             care_list_doc.kind = u16::from(KIND_CARE_LIST_DOC);
             care_list_doc.put_list_doc();
             db_service
-                .update_with_id(
-                    care_list_doc.id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_doc as *const CareListDoc) as *const u8,
-                            std::mem::size_of::<CareListDoc>(),
-                        )
-                    },
-                )
+                .update_with_id(care_list_doc.id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_doc as *const CareListDoc) as *const u8,
+                        std::mem::size_of::<CareListDoc>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -74,15 +71,12 @@ pub(crate) async fn patch_list_doc_user_id(
             care_list_doc.user_id = user_id;
             care_list_doc.patch_list_doc_user_id();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_doc as *const CareListDoc) as *const u8,
-                            std::mem::size_of::<CareListDoc>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_doc as *const CareListDoc) as *const u8,
+                        std::mem::size_of::<CareListDoc>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -99,15 +93,12 @@ pub(crate) async fn patch_list_doc_b_id(
             care_list_doc.b_id = b_id;
             care_list_doc.patch_list_doc_b_id();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_doc as *const CareListDoc) as *const u8,
-                            std::mem::size_of::<CareListDoc>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_doc as *const CareListDoc) as *const u8,
+                        std::mem::size_of::<CareListDoc>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -124,15 +115,12 @@ pub(crate) async fn patch_list_doc_doc_type(
             care_list_doc.doc_type = doc_type;
             care_list_doc.patch_list_doc_doc_type();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_doc as *const CareListDoc) as *const u8,
-                            std::mem::size_of::<CareListDoc>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_doc as *const CareListDoc) as *const u8,
+                        std::mem::size_of::<CareListDoc>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }

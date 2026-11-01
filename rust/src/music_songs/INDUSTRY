@@ -1,0 +1,16 @@
+Search follows Algolia's InstantSearch practice, built in house on this screen's one database, with no hosted
+service.
+
+Each song is a record whose attributes are searched in a fixed priority order: lyrics first, then name, then
+project, then every other attribute. A match in an earlier attribute ranks above a match in a later one, so the
+search is primed for lyrics while it still finds a song by any of its attributes.
+
+Every result carries its match: which attribute matched, and a short snippet of that attribute's text around the
+matched words, with the typed words marked so the person sees at a glance what the search matched by.
+
+Results refresh as the person types. A half typed word matches every word it begins. A misspelled word matches only
+if typo tolerance is first proven to stay fast at a hundred times the data; until then matching is exact and by
+prefix.
+
+A search reads only the word lists of the words typed, never every song, so its cost follows the number of matches,
+not the size of the library. With nothing typed, every song is listed in a set order, so the page can be browsed.

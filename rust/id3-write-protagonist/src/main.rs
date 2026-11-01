@@ -51,7 +51,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     //    than overwriting the source.)
     let mut tag = match Tag::read_from_path(&cli.audio) {
         Ok(tag) => tag,
-        Err(id3::Error { kind: id3::ErrorKind::NoTag, .. }) => Tag::new(),
+        Err(id3::Error {
+            kind: id3::ErrorKind::NoTag,
+            ..
+        }) => Tag::new(),
         Err(err) => return Err(err.into()),
     };
 

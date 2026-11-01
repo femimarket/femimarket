@@ -1,6 +1,6 @@
 use crate::db_service::DbService;
-use crate::id_service::IdService;
 use crate::geo::list_geo::{GeoListGeo, KIND_GEO_LIST_GEO};
+use crate::id_service::IdService;
 pub(crate) async fn list_geo(
     db_service: &impl DbService,
     wanted: &GeoListGeo,
@@ -10,7 +10,7 @@ pub(crate) async fn list_geo(
     let count = db_service
         .filter1000(
             KIND_GEO_LIST_GEO,
-            |geo_list_geo: &GeoListGeo| { geo_list_geo.passes_filter(wanted, ops) },
+            |geo_list_geo: &GeoListGeo| geo_list_geo.passes_filter(wanted, ops),
             found,
         )
         .await?;
@@ -49,15 +49,12 @@ pub(crate) async fn put_list_geo(
             geo_list_geo.kind = u16::from(KIND_GEO_LIST_GEO);
             geo_list_geo.put_list_geo();
             db_service
-                .update_with_id(
-                    geo_list_geo.id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&geo_list_geo as *const GeoListGeo) as *const u8,
-                            std::mem::size_of::<GeoListGeo>(),
-                        )
-                    },
-                )
+                .update_with_id(geo_list_geo.id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&geo_list_geo as *const GeoListGeo) as *const u8,
+                        std::mem::size_of::<GeoListGeo>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -74,15 +71,12 @@ pub(crate) async fn patch_list_geo_lat(
             geo_list_geo.lat = lat;
             geo_list_geo.patch_list_geo_lat();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&geo_list_geo as *const GeoListGeo) as *const u8,
-                            std::mem::size_of::<GeoListGeo>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&geo_list_geo as *const GeoListGeo) as *const u8,
+                        std::mem::size_of::<GeoListGeo>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -99,15 +93,12 @@ pub(crate) async fn patch_list_geo_long(
             geo_list_geo.long = long;
             geo_list_geo.patch_list_geo_long();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&geo_list_geo as *const GeoListGeo) as *const u8,
-                            std::mem::size_of::<GeoListGeo>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&geo_list_geo as *const GeoListGeo) as *const u8,
+                        std::mem::size_of::<GeoListGeo>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -124,15 +115,12 @@ pub(crate) async fn patch_list_geo_country(
             geo_list_geo.country = country;
             geo_list_geo.patch_list_geo_country();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&geo_list_geo as *const GeoListGeo) as *const u8,
-                            std::mem::size_of::<GeoListGeo>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&geo_list_geo as *const GeoListGeo) as *const u8,
+                        std::mem::size_of::<GeoListGeo>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -149,15 +137,12 @@ pub(crate) async fn patch_list_geo_postcode(
             geo_list_geo.postcode = postcode;
             geo_list_geo.patch_list_geo_postcode();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&geo_list_geo as *const GeoListGeo) as *const u8,
-                            std::mem::size_of::<GeoListGeo>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&geo_list_geo as *const GeoListGeo) as *const u8,
+                        std::mem::size_of::<GeoListGeo>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }

@@ -1,0 +1,13 @@
+geo follows OpenStreetMap's practice for named points, with one piece from OSRM's table service and one from what3words.
+
+From OpenStreetMap: every place is a point in one table, with an id, its latitude and longitude to seven decimal
+places, an optional name and an optional postcode. Anyone in the world adds a point and names it, and each point keeps
+who added or changed it and when. Most points have no postcode, so it is never required.
+
+From OSRM's table service: the distance between two points, in metres. OSRM works every answer out again on each
+request; here each distance is stored once and only looked up. OSRM's table is one way; here A to B is the same as B to
+A, so the key is the two points' coordinates in a fixed order and both directions find one row.
+
+From what3words: a short, memorable name that points to one place worldwide, so a name can stand in for a postcode.
+Unlike OpenStreetMap, two points never share a name. Unlike what3words, names are claimed by people, not handed out by
+mathematics, and names that sound alike close together are what misled people there.

@@ -13,7 +13,11 @@ pub fn print_body(
                 print_text(label.as_str().ok_or("a label is not text")?, out)?;
                 write(out, "\"")?;
             }
-            if block["body"].as_array().ok_or("a block has no body")?.is_empty() {
+            if block["body"]
+                .as_array()
+                .ok_or("a block has no body")?
+                .is_empty()
+            {
                 write(out, " {}\n")?;
             } else {
                 write(out, " {\n")?;
@@ -23,7 +27,10 @@ pub fn print_body(
             }
         } else if let Some(attr) = item.get("attr") {
             indent(out, depth)?;
-            write(out, attr["name"].as_str().ok_or("an attribute has no name")?)?;
+            write(
+                out,
+                attr["name"].as_str().ok_or("an attribute has no name")?,
+            )?;
             write(out, " = ")?;
             print_expr(&attr["expr"], out)?;
             write(out, "\n")?;

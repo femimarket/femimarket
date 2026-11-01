@@ -18,13 +18,16 @@
 
 use axum::routing::{get, post};
 use clap::Parser;
-use meta_service::{audio, DIR};
+use meta_service::{DIR, audio};
 use tower_http::cors::{Any, CorsLayer};
 use utoipa::OpenApi;
 use utoipa_swagger_ui::SwaggerUi;
 
 #[derive(Parser)]
-#[command(name = "meta-service", about = "Write femi metadata tags over HTTP, one endpoint per field")]
+#[command(
+    name = "meta-service",
+    about = "Write femi metadata tags over HTTP, one endpoint per field"
+)]
 struct Cli {
     /// Directory holding the media files (the dufs dir)
     dir: std::path::PathBuf,
@@ -34,25 +37,44 @@ struct Cli {
 
 #[derive(OpenApi)]
 #[openapi(paths(
-    meta_service::audio::id::get, meta_service::audio::id::post,
-    meta_service::audio::backed_up::get, meta_service::audio::backed_up::post,
-    meta_service::audio::name::get, meta_service::audio::name::post,
-    meta_service::audio::error::get, meta_service::audio::error::post,
-    meta_service::audio::genre::get, meta_service::audio::genre::post,
-    meta_service::audio::image::get, meta_service::audio::image::post,
-    meta_service::audio::like::get, meta_service::audio::like::post,
-    meta_service::audio::lyrics::get, meta_service::audio::lyrics::post,
-    meta_service::audio::edited_lyrics::get, meta_service::audio::edited_lyrics::post,
-    meta_service::audio::eleven_labs_forced_alignment::get, meta_service::audio::eleven_labs_forced_alignment::post,
-    meta_service::audio::protagonist::get, meta_service::audio::protagonist::post,
-    meta_service::audio::project::get, meta_service::audio::project::post,
-    meta_service::audio::uid::get, meta_service::audio::uid::post,
-    meta_service::audio::audio_lines::get, meta_service::audio::audio_lines::post,
-    meta_service::audio::word_alignments::get, meta_service::audio::word_alignments::post,
-    meta_service::audio::faqs::get, meta_service::audio::faqs::post,
-    meta_service::audio::social_media_blueprint::get, meta_service::audio::social_media_blueprint::post,
-    meta_service::audio::video::get, meta_service::audio::video::post,
-    meta_service::audio::lyric_tokens::get, meta_service::audio::lyric_tokens::post,
+    meta_service::audio::id::get,
+    meta_service::audio::id::post,
+    meta_service::audio::backed_up::get,
+    meta_service::audio::backed_up::post,
+    meta_service::audio::name::get,
+    meta_service::audio::name::post,
+    meta_service::audio::error::get,
+    meta_service::audio::error::post,
+    meta_service::audio::genre::get,
+    meta_service::audio::genre::post,
+    meta_service::audio::image::get,
+    meta_service::audio::image::post,
+    meta_service::audio::like::get,
+    meta_service::audio::like::post,
+    meta_service::audio::lyrics::get,
+    meta_service::audio::lyrics::post,
+    meta_service::audio::edited_lyrics::get,
+    meta_service::audio::edited_lyrics::post,
+    meta_service::audio::eleven_labs_forced_alignment::get,
+    meta_service::audio::eleven_labs_forced_alignment::post,
+    meta_service::audio::protagonist::get,
+    meta_service::audio::protagonist::post,
+    meta_service::audio::project::get,
+    meta_service::audio::project::post,
+    meta_service::audio::uid::get,
+    meta_service::audio::uid::post,
+    meta_service::audio::audio_lines::get,
+    meta_service::audio::audio_lines::post,
+    meta_service::audio::word_alignments::get,
+    meta_service::audio::word_alignments::post,
+    meta_service::audio::faqs::get,
+    meta_service::audio::faqs::post,
+    meta_service::audio::social_media_blueprint::get,
+    meta_service::audio::social_media_blueprint::post,
+    meta_service::audio::video::get,
+    meta_service::audio::video::post,
+    meta_service::audio::lyric_tokens::get,
+    meta_service::audio::lyric_tokens::post,
 ))]
 struct ApiDoc;
 
@@ -80,8 +102,14 @@ async fn main() {
         .route("/audio/lyrics/{file}", get(audio::lyrics::get))
         .route("/audio/editedLyrics", post(audio::edited_lyrics::post))
         .route("/audio/editedLyrics/{file}", get(audio::edited_lyrics::get))
-        .route("/audio/elevenLabsForcedAlignment", post(audio::eleven_labs_forced_alignment::post))
-        .route("/audio/elevenLabsForcedAlignment/{file}", get(audio::eleven_labs_forced_alignment::get))
+        .route(
+            "/audio/elevenLabsForcedAlignment",
+            post(audio::eleven_labs_forced_alignment::post),
+        )
+        .route(
+            "/audio/elevenLabsForcedAlignment/{file}",
+            get(audio::eleven_labs_forced_alignment::get),
+        )
         .route("/audio/protagonist", post(audio::protagonist::post))
         .route("/audio/protagonist/{file}", get(audio::protagonist::get))
         .route("/audio/project", post(audio::project::post))
@@ -91,11 +119,20 @@ async fn main() {
         .route("/audio/audioLines", post(audio::audio_lines::post))
         .route("/audio/audioLines/{file}", get(audio::audio_lines::get))
         .route("/audio/wordAlignments", post(audio::word_alignments::post))
-        .route("/audio/wordAlignments/{file}", get(audio::word_alignments::get))
+        .route(
+            "/audio/wordAlignments/{file}",
+            get(audio::word_alignments::get),
+        )
         .route("/audio/faqs", post(audio::faqs::post))
         .route("/audio/faqs/{file}", get(audio::faqs::get))
-        .route("/audio/socialMediaBlueprint", post(audio::social_media_blueprint::post))
-        .route("/audio/socialMediaBlueprint/{file}", get(audio::social_media_blueprint::get))
+        .route(
+            "/audio/socialMediaBlueprint",
+            post(audio::social_media_blueprint::post),
+        )
+        .route(
+            "/audio/socialMediaBlueprint/{file}",
+            get(audio::social_media_blueprint::get),
+        )
         .route("/audio/video", post(audio::video::post))
         .route("/audio/video/{file}", get(audio::video::get))
         .route("/audio/lyricTokens", post(audio::lyric_tokens::post))
@@ -115,7 +152,9 @@ async fn main() {
         // torn-tag bug). GlobalConcurrencyLimitLayer shares ONE semaphore across all routes.
         .layer(tower::limit::GlobalConcurrencyLimitLayer::new(1));
 
-    let listener = tokio::net::TcpListener::bind(("0.0.0.0", cli.port)).await.expect("bind");
+    let listener = tokio::net::TcpListener::bind(("0.0.0.0", cli.port))
+        .await
+        .expect("bind");
     println!(
         "meta-service serving {} on http://0.0.0.0:{} — swagger at /swagger-ui",
         DIR.get().unwrap().display(),

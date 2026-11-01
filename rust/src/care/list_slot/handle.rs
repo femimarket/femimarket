@@ -1,7 +1,7 @@
 use crate::care::list_shift::CareListShift;
+use crate::care::list_slot::{CareListSlot, KIND_CARE_LIST_SLOT};
 use crate::db_service::DbService;
 use crate::id_service::IdService;
-use crate::care::list_slot::{CareListSlot, KIND_CARE_LIST_SLOT};
 pub(crate) async fn list_slot(
     db_service: &impl DbService,
     user_id: u64,
@@ -10,17 +10,14 @@ pub(crate) async fn list_slot(
     ops: u64,
     found: &mut [std::mem::MaybeUninit<CareListSlot>; 1000],
 ) -> Result<usize, &'static str> {
-    let mut found_own: [std::mem::MaybeUninit<CareListShift>; 1000] = unsafe {
-        std::mem::MaybeUninit::uninit().assume_init()
-    };
+    let mut found_own: [std::mem::MaybeUninit<CareListShift>; 1000] =
+        unsafe { std::mem::MaybeUninit::uninit().assume_init() };
     let own_count = match user_type {
         crate::user::list_id::UserListId::USER_TYPE_STAFF => {
             db_service
                 .filter1000(
                     crate::care::list_shift::KIND_CARE_LIST_SHIFT,
-                    |care_list_shift: &CareListShift| {
-                        care_list_shift.staff_id == user_id
-                    },
+                    |care_list_shift: &CareListShift| care_list_shift.staff_id == user_id,
                     &mut found_own,
                 )
                 .await?
@@ -45,23 +42,21 @@ pub(crate) async fn list_slot(
         .await?;
     found[..count]
         .iter_mut()
-        .for_each(|care_list_slot| {
-            unsafe { care_list_slot.assume_init_mut() }.list_slot()
-        });
+        .for_each(|care_list_slot| unsafe { care_list_slot.assume_init_mut() }.list_slot());
     Ok(count)
 }
-pub(crate) async fn get_list_slot(
-    db_service: &impl DbService,
-    id: u64,
-) -> Result<Option<CareListSlot>, &'static str> {
-    match db_service.id::<CareListSlot>(id).await? {
-        Some(mut care_list_slot) => {
-            care_list_slot.get_list_slot();
-            Ok(Some(care_list_slot))
-        }
-        None => Ok(None),
-    }
-}
+// pub(crate) async fn get_list_slot(
+//     db_service: &impl DbService,
+//     id: u64,
+// ) -> Result<Option<CareListSlot>, &'static str> {
+//     match db_service.id::<CareListSlot>(id).await? {
+//         Some(mut care_list_slot) => {
+//             care_list_slot.get_list_slot();
+//             Ok(Some(care_list_slot))
+//         }
+//         None => Ok(None),
+//     }
+// }
 pub(crate) async fn post_list_slot(
     db_service: &(impl DbService + IdService),
     body: CareListSlot,
@@ -92,15 +87,12 @@ pub(crate) async fn put_list_slot(
             care_list_slot.kind = u16::from(KIND_CARE_LIST_SLOT);
             care_list_slot.put_list_slot();
             db_service
-                .update_with_id(
-                    care_list_slot.id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_slot as *const CareListSlot) as *const u8,
-                            std::mem::size_of::<CareListSlot>(),
-                        )
-                    },
-                )
+                .update_with_id(care_list_slot.id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_slot as *const CareListSlot) as *const u8,
+                        std::mem::size_of::<CareListSlot>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -117,15 +109,12 @@ pub(crate) async fn patch_list_slot_user_id(
             care_list_slot.user_id = user_id;
             care_list_slot.patch_list_slot_user_id();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_slot as *const CareListSlot) as *const u8,
-                            std::mem::size_of::<CareListSlot>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_slot as *const CareListSlot) as *const u8,
+                        std::mem::size_of::<CareListSlot>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -142,15 +131,12 @@ pub(crate) async fn patch_list_slot_start_time(
             care_list_slot.start_time = start_time;
             care_list_slot.patch_list_slot_start_time();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_slot as *const CareListSlot) as *const u8,
-                            std::mem::size_of::<CareListSlot>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_slot as *const CareListSlot) as *const u8,
+                        std::mem::size_of::<CareListSlot>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -167,15 +153,12 @@ pub(crate) async fn patch_list_slot_end_time(
             care_list_slot.end_time = end_time;
             care_list_slot.patch_list_slot_end_time();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_slot as *const CareListSlot) as *const u8,
-                            std::mem::size_of::<CareListSlot>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_slot as *const CareListSlot) as *const u8,
+                        std::mem::size_of::<CareListSlot>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -192,15 +175,12 @@ pub(crate) async fn patch_list_slot_duration_mins(
             care_list_slot.duration_mins = duration_mins;
             care_list_slot.patch_list_slot_duration_mins();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_slot as *const CareListSlot) as *const u8,
-                            std::mem::size_of::<CareListSlot>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_slot as *const CareListSlot) as *const u8,
+                        std::mem::size_of::<CareListSlot>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -217,15 +197,12 @@ pub(crate) async fn patch_list_slot_earliest_start(
             care_list_slot.earliest_start = earliest_start;
             care_list_slot.patch_list_slot_earliest_start();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_slot as *const CareListSlot) as *const u8,
-                            std::mem::size_of::<CareListSlot>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_slot as *const CareListSlot) as *const u8,
+                        std::mem::size_of::<CareListSlot>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -242,15 +219,12 @@ pub(crate) async fn patch_list_slot_latest_start(
             care_list_slot.latest_start = latest_start;
             care_list_slot.patch_list_slot_latest_start();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_slot as *const CareListSlot) as *const u8,
-                            std::mem::size_of::<CareListSlot>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_slot as *const CareListSlot) as *const u8,
+                        std::mem::size_of::<CareListSlot>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -267,15 +241,12 @@ pub(crate) async fn patch_list_slot_ideal_start(
             care_list_slot.ideal_start = ideal_start;
             care_list_slot.patch_list_slot_ideal_start();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_slot as *const CareListSlot) as *const u8,
-                            std::mem::size_of::<CareListSlot>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_slot as *const CareListSlot) as *const u8,
+                        std::mem::size_of::<CareListSlot>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -292,15 +263,12 @@ pub(crate) async fn patch_list_slot_permissioned_from(
             care_list_slot.permissioned_from = permissioned_from;
             care_list_slot.patch_list_slot_permissioned_from();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_slot as *const CareListSlot) as *const u8,
-                            std::mem::size_of::<CareListSlot>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_slot as *const CareListSlot) as *const u8,
+                        std::mem::size_of::<CareListSlot>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -317,15 +285,12 @@ pub(crate) async fn patch_list_slot_permissioned_to(
             care_list_slot.permissioned_to = permissioned_to;
             care_list_slot.patch_list_slot_permissioned_to();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_slot as *const CareListSlot) as *const u8,
-                            std::mem::size_of::<CareListSlot>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_slot as *const CareListSlot) as *const u8,
+                        std::mem::size_of::<CareListSlot>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -342,15 +307,12 @@ pub(crate) async fn patch_list_slot_weight(
             care_list_slot.weight = weight;
             care_list_slot.patch_list_slot_weight();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_slot as *const CareListSlot) as *const u8,
-                            std::mem::size_of::<CareListSlot>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_slot as *const CareListSlot) as *const u8,
+                        std::mem::size_of::<CareListSlot>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -367,15 +329,12 @@ pub(crate) async fn patch_list_slot_max_late_mins(
             care_list_slot.max_late_mins = max_late_mins;
             care_list_slot.patch_list_slot_max_late_mins();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_slot as *const CareListSlot) as *const u8,
-                            std::mem::size_of::<CareListSlot>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_slot as *const CareListSlot) as *const u8,
+                        std::mem::size_of::<CareListSlot>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -392,15 +351,12 @@ pub(crate) async fn patch_list_slot_max_early_leave_min(
             care_list_slot.max_early_leave_min = max_early_leave_min;
             care_list_slot.patch_list_slot_max_early_leave_min();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_slot as *const CareListSlot) as *const u8,
-                            std::mem::size_of::<CareListSlot>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_slot as *const CareListSlot) as *const u8,
+                        std::mem::size_of::<CareListSlot>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -417,15 +373,12 @@ pub(crate) async fn patch_list_slot_staffs_early_leave_count(
             care_list_slot.staffs_early_leave_count = staffs_early_leave_count;
             care_list_slot.patch_list_slot_staffs_early_leave_count();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_slot as *const CareListSlot) as *const u8,
-                            std::mem::size_of::<CareListSlot>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_slot as *const CareListSlot) as *const u8,
+                        std::mem::size_of::<CareListSlot>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -442,15 +395,12 @@ pub(crate) async fn patch_list_slot_staffs_required(
             care_list_slot.staffs_required = staffs_required;
             care_list_slot.patch_list_slot_staffs_required();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_slot as *const CareListSlot) as *const u8,
-                            std::mem::size_of::<CareListSlot>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_slot as *const CareListSlot) as *const u8,
+                        std::mem::size_of::<CareListSlot>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -467,15 +417,12 @@ pub(crate) async fn patch_list_slot_availability(
             care_list_slot.availability = availability;
             care_list_slot.patch_list_slot_availability();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_slot as *const CareListSlot) as *const u8,
-                            std::mem::size_of::<CareListSlot>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_slot as *const CareListSlot) as *const u8,
+                        std::mem::size_of::<CareListSlot>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -492,15 +439,12 @@ pub(crate) async fn patch_list_slot_slot_type(
             care_list_slot.slot_type = slot_type;
             care_list_slot.patch_list_slot_slot_type();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_slot as *const CareListSlot) as *const u8,
-                            std::mem::size_of::<CareListSlot>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_slot as *const CareListSlot) as *const u8,
+                        std::mem::size_of::<CareListSlot>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -517,15 +461,12 @@ pub(crate) async fn patch_list_slot_gender(
             care_list_slot.gender = gender;
             care_list_slot.patch_list_slot_gender();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_slot as *const CareListSlot) as *const u8,
-                            std::mem::size_of::<CareListSlot>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_slot as *const CareListSlot) as *const u8,
+                        std::mem::size_of::<CareListSlot>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }

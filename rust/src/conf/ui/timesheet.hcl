@@ -1,5 +1,12 @@
-id = 34740
 screen "timesheet" {
+    seed = "#6750A4"
+    transition {
+        enter = ["grow_in", "fade_in"]
+        exit = "fade_out"
+        pop_enter = "fade_in"
+        pop_exit = ["shrink_out", "fade_out"]
+        millis = 450
+    }
     state "day_names" {
         value = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
     }

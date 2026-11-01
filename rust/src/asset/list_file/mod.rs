@@ -60,7 +60,8 @@ impl AssetListFile {
                 Self::FIELD_ASSET_TYPE,
                 self.asset_type,
                 wanted.asset_type,
-            ) && Self::passes(ops, Self::FIELD_MIME, self.mime, wanted.mime)
+            )
+            && Self::passes(ops, Self::FIELD_MIME, self.mime, wanted.mime)
             && Self::passes(
                 ops,
                 Self::FIELD_PERMISSION,
@@ -68,10 +69,7 @@ impl AssetListFile {
                 wanted.permission,
             )
     }
-    pub fn file_name<'a>(
-        &self,
-        bytes: &'a mut [u8; 24],
-    ) -> Result<&'a str, &'static str> {
+    pub fn file_name<'a>(&self, bytes: &'a mut [u8; 24]) -> Result<&'a str, &'static str> {
         let ext = match self.mime {
             Self::MIME_AUDIO_MP3 => "mp3",
             Self::MIME_IMAGE_PNG => "png",

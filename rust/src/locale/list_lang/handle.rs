@@ -1,6 +1,6 @@
 use crate::db_service::DbService;
 use crate::id_service::IdService;
-use crate::locale::list_lang::{LocaleListLang, KIND_LOCALE_LIST_LANG};
+use crate::locale::list_lang::{KIND_LOCALE_LIST_LANG, LocaleListLang};
 pub(crate) async fn list_lang(
     db_service: &impl DbService,
     wanted: &LocaleListLang,
@@ -10,17 +10,13 @@ pub(crate) async fn list_lang(
     let count = db_service
         .filter1000(
             KIND_LOCALE_LIST_LANG,
-            |locale_list_lang: &LocaleListLang| {
-                locale_list_lang.passes_filter(wanted, ops)
-            },
+            |locale_list_lang: &LocaleListLang| locale_list_lang.passes_filter(wanted, ops),
             found,
         )
         .await?;
     found[..count]
         .iter_mut()
-        .for_each(|locale_list_lang| {
-            unsafe { locale_list_lang.assume_init_mut() }.list_lang()
-        });
+        .for_each(|locale_list_lang| unsafe { locale_list_lang.assume_init_mut() }.list_lang());
     Ok(count)
 }
 pub(crate) async fn post_list_lang(
@@ -53,15 +49,12 @@ pub(crate) async fn put_list_lang(
             locale_list_lang.kind = u16::from(KIND_LOCALE_LIST_LANG);
             locale_list_lang.put_list_lang();
             db_service
-                .update_with_id(
-                    locale_list_lang.id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&locale_list_lang as *const LocaleListLang) as *const u8,
-                            std::mem::size_of::<LocaleListLang>(),
-                        )
-                    },
-                )
+                .update_with_id(locale_list_lang.id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&locale_list_lang as *const LocaleListLang) as *const u8,
+                        std::mem::size_of::<LocaleListLang>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -78,15 +71,12 @@ pub(crate) async fn patch_list_lang_code2(
             locale_list_lang.code2 = code2;
             locale_list_lang.patch_list_lang_code2();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&locale_list_lang as *const LocaleListLang) as *const u8,
-                            std::mem::size_of::<LocaleListLang>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&locale_list_lang as *const LocaleListLang) as *const u8,
+                        std::mem::size_of::<LocaleListLang>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }

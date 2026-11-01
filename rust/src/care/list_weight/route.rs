@@ -1,17 +1,19 @@
+use crate::care::list_weight::CareListWeight;
+use crate::commands::serve::AppState;
+use axum::Router;
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
-use axum::Router;
-use axum_extra::headers::authorization::Bearer;
-use axum_extra::headers::Authorization;
 use axum_extra::TypedHeader;
-use crate::commands::serve::AppState;
-use crate::care::list_weight::CareListWeight;
+use axum_extra::headers::Authorization;
+use axum_extra::headers::authorization::Bearer;
 pub(crate) fn route() -> Router<AppState> {
     Router::new()
         .route(
             "/list-weight",
-            axum::routing::get(list_weight).post(post_list_weight).put(put_list_weight),
+            axum::routing::get(list_weight)
+                .post(post_list_weight)
+                .put(put_list_weight),
         )
         .route(
             "/list-weight/weight-penalty-uncovered-high-priority-multiplier",
@@ -41,9 +43,7 @@ pub(crate) fn route() -> Router<AppState> {
         )
         .route(
             "/list-weight/weight-penalty-per-minute-permissioned-stretch",
-            axum::routing::patch(
-                patch_list_weight_weight_penalty_per_minute_permissioned_stretch,
-            ),
+            axum::routing::patch(patch_list_weight_weight_penalty_per_minute_permissioned_stretch),
         )
         .route(
             "/list-weight/weight-penalty-per-minute-start-moved",
@@ -68,6 +68,7 @@ pub(crate) fn route() -> Router<AppState> {
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "listed weights",
     ),
 )]
 pub(crate) async fn list_weight(
@@ -79,40 +80,31 @@ pub(crate) async fn list_weight(
     let mut wanted: CareListWeight = unsafe { std::mem::zeroed() };
     if let Some(filter) = headers.get("filter") {
         if filter.len() != 128 {
-            span.record("status", 400)
-                .record(
-                    "message",
-                    tracing::field::display(
-                        format_args!(
-                            "{} got {}",
-                            "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
-                            filter.len()
-                        ),
-                    ),
-                );
+            span.record("status", 400).record(
+                "message",
+                tracing::field::display(format_args!(
+                    "{} got {}",
+                    "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
+                    filter.len()
+                )),
+            );
             return Err((
                 StatusCode::BAD_REQUEST,
                 "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
             ));
         }
-        hex::decode_to_slice(
-                filter.as_bytes(),
-                unsafe {
-                    std::slice::from_raw_parts_mut(
-                        &mut wanted as *mut CareListWeight as *mut u8,
-                        64,
-                    )
-                },
-            )
-            .map_err(|error| {
-                span.record("status", 400)
-                    .record("message", tracing::field::display(&error));
-                (StatusCode::BAD_REQUEST, "FILTER_NOT_HEX")
-            })?;
+        hex::decode_to_slice(filter.as_bytes(), unsafe {
+            std::slice::from_raw_parts_mut(&mut wanted as *mut CareListWeight as *mut u8, 64)
+        })
+        .map_err(|error| {
+            span.record("status", 400)
+                .record("message", tracing::field::display(&error));
+            (StatusCode::BAD_REQUEST, "FILTER_NOT_HEX")
+        })?;
     }
     let ops: u64 = unsafe {
         std::ptr::read_unaligned(
-            (&wanted as *const CareListWeight as *const u8).add(8) as *const u64,
+            (&wanted as *const CareListWeight as *const u8).add(8) as *const u64
         )
     };
     state
@@ -123,15 +115,9 @@ pub(crate) async fn list_weight(
             "only management may list weights",
         )
         .await?;
-    let mut found: [std::mem::MaybeUninit<CareListWeight>; 1000] = unsafe {
-        std::mem::MaybeUninit::uninit().assume_init()
-    };
-    let count = super::handle::list_weight(
-            state.database.as_ref(),
-            &wanted,
-            ops,
-            &mut found,
-        )
+    let mut found: [std::mem::MaybeUninit<CareListWeight>; 1000] =
+        unsafe { std::mem::MaybeUninit::uninit().assume_init() };
+    let count = super::handle::list_weight(state.database.as_ref(), &wanted, ops, &mut found)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
@@ -144,7 +130,9 @@ pub(crate) async fn list_weight(
             count * std::mem::size_of::<CareListWeight>(),
         )
     };
-    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+    Ok(axum::response::Response::new(axum::body::Body::from(
+        bytes.to_vec(),
+    )))
 }
 #[tracing::instrument(
     skip_all,
@@ -152,6 +140,7 @@ pub(crate) async fn list_weight(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "created a weight",
     ),
 )]
 pub(crate) async fn post_list_weight(
@@ -162,17 +151,14 @@ pub(crate) async fn post_list_weight(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<CareListWeight>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
@@ -186,15 +172,14 @@ pub(crate) async fn post_list_weight(
             "only management may create weights",
         )
         .await?;
-    let care_list_weight = super::handle::post_list_weight(
-            state.database.as_ref(),
-            unsafe { std::ptr::read_unaligned(body.as_ptr() as *const CareListWeight) },
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?;
+    let care_list_weight = super::handle::post_list_weight(state.database.as_ref(), unsafe {
+        std::ptr::read_unaligned(body.as_ptr() as *const CareListWeight)
+    })
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?;
     span.record("status", 200);
     let bytes = unsafe {
         std::slice::from_raw_parts(
@@ -202,7 +187,9 @@ pub(crate) async fn post_list_weight(
             std::mem::size_of::<CareListWeight>(),
         )
     };
-    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+    Ok(axum::response::Response::new(axum::body::Body::from(
+        bytes.to_vec(),
+    )))
 }
 #[tracing::instrument(
     skip_all,
@@ -210,6 +197,7 @@ pub(crate) async fn post_list_weight(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "updated a weight",
     ),
 )]
 pub(crate) async fn put_list_weight(
@@ -220,25 +208,21 @@ pub(crate) async fn put_list_weight(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<CareListWeight>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let care_list_weight: CareListWeight = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const CareListWeight)
-    };
+    let care_list_weight: CareListWeight =
+        unsafe { std::ptr::read_unaligned(body.as_ptr() as *const CareListWeight) };
     state
         .require(
             bearer.token(),
@@ -267,6 +251,7 @@ pub(crate) async fn put_list_weight(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the weight penalty uncovered high priority multiplier of a weight",
     ),
 )]
 pub(crate) async fn patch_list_weight_weight_penalty_uncovered_high_priority_multiplier(
@@ -277,17 +262,14 @@ pub(crate) async fn patch_list_weight_weight_penalty_uncovered_high_priority_mul
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<f64>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
@@ -295,9 +277,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_uncovered_high_priority_mul
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let weight_penalty_uncovered_high_priority_multiplier: f64 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const f64,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const f64)
     };
     state
         .require(
@@ -308,19 +288,20 @@ pub(crate) async fn patch_list_weight_weight_penalty_uncovered_high_priority_mul
         )
         .await?;
     super::handle::patch_list_weight_weight_penalty_uncovered_high_priority_multiplier(
-            state.database.as_ref(),
-            id,
-            weight_penalty_uncovered_high_priority_multiplier,
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?
-        .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, "no weight")
-        })?;
+        state.database.as_ref(),
+        id,
+        weight_penalty_uncovered_high_priority_multiplier,
+    )
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?
+    .ok_or_else(|| {
+        span.record("status", 404)
+            .record("message", tracing::field::display(&id));
+        (StatusCode::NOT_FOUND, "no weight")
+    })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))
 }
@@ -330,6 +311,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_uncovered_high_priority_mul
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the weight min same client gap mins of a weight",
     ),
 )]
 pub(crate) async fn patch_list_weight_weight_min_same_client_gap_mins(
@@ -340,17 +322,14 @@ pub(crate) async fn patch_list_weight_weight_min_same_client_gap_mins(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<i32>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride",
@@ -358,9 +337,7 @@ pub(crate) async fn patch_list_weight_weight_min_same_client_gap_mins(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let weight_min_same_client_gap_mins: i32 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32)
     };
     state
         .require(
@@ -371,19 +348,20 @@ pub(crate) async fn patch_list_weight_weight_min_same_client_gap_mins(
         )
         .await?;
     super::handle::patch_list_weight_weight_min_same_client_gap_mins(
-            state.database.as_ref(),
-            id,
-            weight_min_same_client_gap_mins,
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?
-        .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, "no weight")
-        })?;
+        state.database.as_ref(),
+        id,
+        weight_min_same_client_gap_mins,
+    )
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?
+    .ok_or_else(|| {
+        span.record("status", 404)
+            .record("message", tracing::field::display(&id));
+        (StatusCode::NOT_FOUND, "no weight")
+    })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))
 }
@@ -393,6 +371,7 @@ pub(crate) async fn patch_list_weight_weight_min_same_client_gap_mins(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the weight penalty non preferred worker of a weight",
     ),
 )]
 pub(crate) async fn patch_list_weight_weight_penalty_non_preferred_worker(
@@ -403,17 +382,14 @@ pub(crate) async fn patch_list_weight_weight_penalty_non_preferred_worker(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<i32>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride",
@@ -421,9 +397,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_non_preferred_worker(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let weight_penalty_non_preferred_worker: i32 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32)
     };
     state
         .require(
@@ -434,19 +408,20 @@ pub(crate) async fn patch_list_weight_weight_penalty_non_preferred_worker(
         )
         .await?;
     super::handle::patch_list_weight_weight_penalty_non_preferred_worker(
-            state.database.as_ref(),
-            id,
-            weight_penalty_non_preferred_worker,
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?
-        .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, "no weight")
-        })?;
+        state.database.as_ref(),
+        id,
+        weight_penalty_non_preferred_worker,
+    )
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?
+    .ok_or_else(|| {
+        span.record("status", 404)
+            .record("message", tracing::field::display(&id));
+        (StatusCode::NOT_FOUND, "no weight")
+    })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))
 }
@@ -456,6 +431,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_non_preferred_worker(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the weight penalty partial double up of a weight",
     ),
 )]
 pub(crate) async fn patch_list_weight_weight_penalty_partial_double_up(
@@ -466,17 +442,14 @@ pub(crate) async fn patch_list_weight_weight_penalty_partial_double_up(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<i32>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride",
@@ -484,9 +457,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_partial_double_up(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let weight_penalty_partial_double_up: i32 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32)
     };
     state
         .require(
@@ -497,19 +468,20 @@ pub(crate) async fn patch_list_weight_weight_penalty_partial_double_up(
         )
         .await?;
     super::handle::patch_list_weight_weight_penalty_partial_double_up(
-            state.database.as_ref(),
-            id,
-            weight_penalty_partial_double_up,
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?
-        .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, "no weight")
-        })?;
+        state.database.as_ref(),
+        id,
+        weight_penalty_partial_double_up,
+    )
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?
+    .ok_or_else(|| {
+        span.record("status", 404)
+            .record("message", tracing::field::display(&id));
+        (StatusCode::NOT_FOUND, "no weight")
+    })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))
 }
@@ -519,6 +491,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_partial_double_up(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the weight penalty per minute early leave of a weight",
     ),
 )]
 pub(crate) async fn patch_list_weight_weight_penalty_per_minute_early_leave(
@@ -529,17 +502,14 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_early_leave(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<i32>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride",
@@ -547,9 +517,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_early_leave(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let weight_penalty_per_minute_early_leave: i32 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32)
     };
     state
         .require(
@@ -560,19 +528,20 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_early_leave(
         )
         .await?;
     super::handle::patch_list_weight_weight_penalty_per_minute_early_leave(
-            state.database.as_ref(),
-            id,
-            weight_penalty_per_minute_early_leave,
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?
-        .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, "no weight")
-        })?;
+        state.database.as_ref(),
+        id,
+        weight_penalty_per_minute_early_leave,
+    )
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?
+    .ok_or_else(|| {
+        span.record("status", 404)
+            .record("message", tracing::field::display(&id));
+        (StatusCode::NOT_FOUND, "no weight")
+    })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))
 }
@@ -582,6 +551,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_early_leave(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the weight penalty per minute late of a weight",
     ),
 )]
 pub(crate) async fn patch_list_weight_weight_penalty_per_minute_late(
@@ -592,17 +562,14 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_late(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<i32>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride",
@@ -610,9 +577,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_late(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let weight_penalty_per_minute_late: i32 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32)
     };
     state
         .require(
@@ -623,19 +588,20 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_late(
         )
         .await?;
     super::handle::patch_list_weight_weight_penalty_per_minute_late(
-            state.database.as_ref(),
-            id,
-            weight_penalty_per_minute_late,
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?
-        .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, "no weight")
-        })?;
+        state.database.as_ref(),
+        id,
+        weight_penalty_per_minute_late,
+    )
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?
+    .ok_or_else(|| {
+        span.record("status", 404)
+            .record("message", tracing::field::display(&id));
+        (StatusCode::NOT_FOUND, "no weight")
+    })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))
 }
@@ -645,6 +611,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_late(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the weight penalty per minute permissioned stretch of a weight",
     ),
 )]
 pub(crate) async fn patch_list_weight_weight_penalty_per_minute_permissioned_stretch(
@@ -655,17 +622,14 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_permissioned_str
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<i32>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride",
@@ -673,9 +637,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_permissioned_str
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let weight_penalty_per_minute_permissioned_stretch: i32 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32)
     };
     state
         .require(
@@ -686,19 +648,20 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_permissioned_str
         )
         .await?;
     super::handle::patch_list_weight_weight_penalty_per_minute_permissioned_stretch(
-            state.database.as_ref(),
-            id,
-            weight_penalty_per_minute_permissioned_stretch,
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?
-        .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, "no weight")
-        })?;
+        state.database.as_ref(),
+        id,
+        weight_penalty_per_minute_permissioned_stretch,
+    )
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?
+    .ok_or_else(|| {
+        span.record("status", 404)
+            .record("message", tracing::field::display(&id));
+        (StatusCode::NOT_FOUND, "no weight")
+    })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))
 }
@@ -708,6 +671,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_permissioned_str
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the weight penalty per minute start moved of a weight",
     ),
 )]
 pub(crate) async fn patch_list_weight_weight_penalty_per_minute_start_moved(
@@ -718,17 +682,14 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_start_moved(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<i32>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride",
@@ -736,9 +697,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_start_moved(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let weight_penalty_per_minute_start_moved: i32 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32)
     };
     state
         .require(
@@ -749,19 +708,20 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_start_moved(
         )
         .await?;
     super::handle::patch_list_weight_weight_penalty_per_minute_start_moved(
-            state.database.as_ref(),
-            id,
-            weight_penalty_per_minute_start_moved,
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?
-        .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, "no weight")
-        })?;
+        state.database.as_ref(),
+        id,
+        weight_penalty_per_minute_start_moved,
+    )
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?
+    .ok_or_else(|| {
+        span.record("status", 404)
+            .record("message", tracing::field::display(&id));
+        (StatusCode::NOT_FOUND, "no weight")
+    })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))
 }
@@ -771,6 +731,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_start_moved(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the weight penalty per minute travel of a weight",
     ),
 )]
 pub(crate) async fn patch_list_weight_weight_penalty_per_minute_travel(
@@ -781,17 +742,14 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_travel(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<i32>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride",
@@ -799,9 +757,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_travel(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let weight_penalty_per_minute_travel: i32 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32)
     };
     state
         .require(
@@ -812,19 +768,20 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_travel(
         )
         .await?;
     super::handle::patch_list_weight_weight_penalty_per_minute_travel(
-            state.database.as_ref(),
-            id,
-            weight_penalty_per_minute_travel,
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?
-        .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, "no weight")
-        })?;
+        state.database.as_ref(),
+        id,
+        weight_penalty_per_minute_travel,
+    )
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?
+    .ok_or_else(|| {
+        span.record("status", 404)
+            .record("message", tracing::field::display(&id));
+        (StatusCode::NOT_FOUND, "no weight")
+    })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))
 }
@@ -834,6 +791,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_minute_travel(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the weight penalty per taxi journey of a weight",
     ),
 )]
 pub(crate) async fn patch_list_weight_weight_penalty_per_taxi_journey(
@@ -844,17 +802,14 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_taxi_journey(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<i32>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride",
@@ -862,9 +817,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_taxi_journey(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let weight_penalty_per_taxi_journey: i32 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32)
     };
     state
         .require(
@@ -875,19 +828,20 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_taxi_journey(
         )
         .await?;
     super::handle::patch_list_weight_weight_penalty_per_taxi_journey(
-            state.database.as_ref(),
-            id,
-            weight_penalty_per_taxi_journey,
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?
-        .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, "no weight")
-        })?;
+        state.database.as_ref(),
+        id,
+        weight_penalty_per_taxi_journey,
+    )
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?
+    .ok_or_else(|| {
+        span.record("status", 404)
+            .record("message", tracing::field::display(&id));
+        (StatusCode::NOT_FOUND, "no weight")
+    })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))
 }
@@ -897,6 +851,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_per_taxi_journey(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the weight penalty uncovered visit of a weight",
     ),
 )]
 pub(crate) async fn patch_list_weight_weight_penalty_uncovered_visit(
@@ -907,17 +862,14 @@ pub(crate) async fn patch_list_weight_weight_penalty_uncovered_visit(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<i32>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 12 byte stride",
@@ -925,9 +877,7 @@ pub(crate) async fn patch_list_weight_weight_penalty_uncovered_visit(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let weight_penalty_uncovered_visit: i32 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const i32)
     };
     state
         .require(
@@ -938,19 +888,20 @@ pub(crate) async fn patch_list_weight_weight_penalty_uncovered_visit(
         )
         .await?;
     super::handle::patch_list_weight_weight_penalty_uncovered_visit(
-            state.database.as_ref(),
-            id,
-            weight_penalty_uncovered_visit,
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?
-        .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
-            (StatusCode::NOT_FOUND, "no weight")
-        })?;
+        state.database.as_ref(),
+        id,
+        weight_penalty_uncovered_visit,
+    )
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?
+    .ok_or_else(|| {
+        span.record("status", 404)
+            .record("message", tracing::field::display(&id));
+        (StatusCode::NOT_FOUND, "no weight")
+    })?;
     span.record("status", 200);
     Ok(axum::response::Response::new(axum::body::Body::empty()))
 }

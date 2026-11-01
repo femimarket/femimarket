@@ -1,0 +1,230 @@
+plan:1 - the proxy in front answers the 401 with WWW-Authenticate Basic, 2026-10-29; mod.rs answers none, and login.hcl is no longer served.
+plan:1 - BasicLoginDialog.kt asks for the login on a Basic 401; Cancel shows the 401's text, or an empty page when it has none.
+plan:1 - SongsBasicUiTest.kt the dialog, a wrong password, Cancel with and without text, and a restart pass, in the scratch app copy only.
+plan:1 - tests/e2e/music_songs.rs a_get_with_no_login_is_served_because_the_proxy_in_front_checks_logins passes.
+plan:3 - mod.rs get_index serves index.hcl; the proxy has checked the login.
+plan:3 - tests/e2e/music_songs.rs authenticated_get_serves_index_hcl passes.
+plan:5 - HttpService.kt sends the saved Basic login, kept in kv, with every request at or under the page's path, 2026-10-29.
+plan:5 - HttpImages.kt loads covers through the app's HTTP client, so a cover carries the login and no key.
+plan:5 - mod.rs get_file checks FileQuery::valid only when a key is given; the song link carries it, since the audio player sends no login.
+plan:5 - mod.rs route() reads the username from the directories config folder, and writes a uuid v4's 32 hex characters when it is missing or empty.
+plan:5 - tests/e2e/music_songs.rs writes its own test username into each test home's config folder.
+plan:7 - index.hcl search_bar debounces typing.
+plan:7 - SongsUiTest.kt typing love quickly sends one search, not four.
+plan:9 - index.hcl play button calls audio.play on {id}.mp3.
+plan:9 - SongsUiTest.kt tapping play turns its button to pause.
+plan:11 - index.hcl pause button calls audio.pause.
+plan:11 - SongsUiTest.kt tapping pause turns its button back to play.
+plan:13 - index.hcl player bar slider calls audio.seek.
+plan:13 - SongsUiTest.kt scrubbing moves the song to 12 s.
+plan:15 - index.hcl upload button navigates to music_new_song.
+plan:15 - SongsUiTest.kt the upload button navigates to the upload page.
+plan:17 - index.hcl song click navigates to music/studio with the song id.
+plan:17 - SongsUiTest.kt a song click navigates to music/studio 1.
+plan:19 - blob/search.rs indexes lyrics, name, project and genre.
+plan:19 - tests/e2e/music_songs.rs search_matches_lyrics_name_project_and_genre passes.
+plan:21 - blob/search.rs sorts lyrics matches first.
+plan:21 - tests/e2e/music_songs.rs love_in_one_songs_lyrics_and_another_songs_name_lists_the_lyrics_song_first passes.
+plan:23 - index.hcl shows "Matched by" from the Search row's field.
+plan:23 - tests/e2e/music_songs.rs the_screens_matched_by_names_sit_at_their_search_field_consts passes.
+plan:23 - SongsShotTest.kt screenshot songs-*-2-search-love shows it.
+plan:25 - blob/search.rs holds one row per char prefix, 1 to 55 bytes, from every word start, 2026-10-29.
+plan:25 - mod.rs search is 62 tables, one per first byte a-z, 0-9, A-Z, built 8 at a time.
+plan:25 - mod.rs search_table picks a search's table by its first byte; any other byte answers 400.
+plan:25 - tests/e2e/music_songs.rs a_search_matches_word_starts_lov_and_love_find_love_and_lovely_and_lovely_finds_lovely passes.
+plan:27 - mod.rs get_list pages 20 songs.
+plan:27 - tests/e2e/music_songs.rs on_empty_search_the_client_lists_the_first_20_songs passes.
+plan:29 - index.hcl loading state says "Loading songs…" or Searching for "…".
+plan:29 - SongsUiTest.kt a slowed search shows the loading state, says what it searches for, and goes once answered.
+plan:31 - mod.rs every error says what happened, why, and what to do, 2026-10-29.
+plan:31 - index.hcl a failed search shows the server's error as sent.
+plan:31 - index.hcl a failed rating's snackbar shows the server's message, through error_into.
+plan:31 - UiCalls.kt a failed answer's error is the server's text; its status goes to error_status.
+plan:31 - UiRun.kt a new action dismisses the last action's snackbar.
+plan:31 - SongsShotTest.kt in scratch: "(love", a 500 search and a failed rating, phone and desktop.
+plan:31 - index.hcl a failed audio load shows "could not be played. Tap play to try again."
+plan:31 - AudioService.kt failed flag and UiEval.kt audio_failed() added 2026-10-28.
+plan:31 - SongsUiTest.kt a song whose audio cannot load says so, and playing again clears it.
+plan:31 - BasicLoginDialog.kt a wrong password asks again with "That username and password are wrong.", 2026-10-29.
+plan:33 - mod.rs log_request writes one Log row per request.
+plan:33 - mod.rs LOG_BYTES 2 GiB sparse holds 3.3 million rows, about 20 months of one user.
+plan:33 - tests/e2e/music_songs.rs a_backend_log_row_records_* tests pass.
+plan:33 - tests/e2e/music_songs.rs the_log_table_holds_3_million_requests_and_events passes.
+plan:35 - mod.rs post_log appends the screen's 640-byte Log row.
+plan:35 - index.hcl posts opened, searched, tapped-play and rated events.
+plan:35 - SongsUiTest.kt opened, searched, tapped-play and rated rows are written.
+plan:35 - tests/e2e/music_songs.rs every_event_kind_the_screen_writes_is_its_log_kind_const passes.
+plan:37 - mod.rs get_file serves files/{name}; a song link adds ?key=username.
+plan:37 - tests/e2e/music_songs.rs an_image_is_served_by_its_file_name passes.
+plan:37 - tests/e2e/music_songs.rs a_songs_audio_is_served_through_its_key_link_and_scrubs_by_byte_range passes.
+plan:39 - mod.rs get_search pages 20 by skip.
+plan:39 - tests/e2e/music_songs.rs search_paginates_20_results_at_a_time passes.
+plan:41 - index.hcl shows cover, name, project, genre and snippet.
+plan:41 - tests/e2e/music_songs.rs every_offset_the_screen_reads_matches_the_rows passes, row sizes included.
+plan:43 - index.hcl highlights typed words in the snippet.
+plan:43 - tests/e2e/music_songs.rs searching_love_shows_lines_starting_with_love passes.
+plan:45 - index.hcl gives each result its own play button.
+plan:45 - SongsUiTest.kt each result has its own play button.
+plan:47 - mod.rs get_search and get_list set the more header only when more is left.
+plan:47 - tests/e2e/music_songs.rs show_more_is_hidden_when_no_more_results_are_left passes.
+plan:49 - index.hcl fetches /song/{id}, /like/{id} and file links from search results.
+plan:49 - tests/e2e/music_songs.rs every_route_the_screens_call_is_a_route_mod_rs_serves passes.
+plan:51 - mod.rs get_like answers the rating as one byte.
+plan:51 - index.hcl shows "rated N" and a heart.
+plan:53 - mod.rs post_like writes the rating.
+plan:53 - tests/e2e/music_songs.rs setting_a_songs_like_rating_keeps_it passes.
+plan:53 - SongsUiTest.kt screenshot ui-rate shows it.
+plan:55 - blob/search.rs ranks name above project and genre.
+plan:55 - tests/e2e/music_songs.rs in_search_results_a_song_matched_by_name_ranks_above_project_and_project_above_genre passes.
+plan:57 - blob/search.rs ranks project above genre.
+plan:57 - tests/e2e/music_songs.rs in_search_results_a_song_matched_by_name_ranks_above_project_and_project_above_genre passes.
+plan:60 - mod.rs get_search cuts typed text to 55 bytes.
+plan:60 - tests/e2e/music_songs.rs typed_text_over_55_bytes_is_cut_to_55 passes.
+plan:62 - tests/e2e/music_songs.rs stress_test_search_filler_answers_within_16_ms_at_1000_songs_of_300_word_lyrics passes.
+plan:64 - tests/e2e/music_songs.rs stress_test_search_love_answers_within_16_ms_at_1000_songs_of_300_word_lyrics passes.
+plan:66 - tests/e2e/music_songs.rs stress_test_100_searches_at_once_all_answer_at_1000_songs_of_300_word_lyrics passes.
+plan:68 - tests/e2e/music_songs.rs stress_test_server_start_finishes_within_30_s_at_1000_songs_of_300_word_lyrics passes.
+plan:70 - tests/e2e/music_songs.rs fuzz_test_random_search_text_never_crashes_the_server passes.
+plan:72 - index.hcl song name has max_lines 1.
+plan:72 - SongsUiTest.kt a 128-byte name stays one line at phone and desktop width.
+plan:74 - the proxy in front answers 401 without the right login; mod.rs no longer checks it, 2026-10-29.
+plan:76 - index.hcl snippet has max_lines 2 with an ellipsis.
+plan:76 - SongsUiTest.kt a 4,096-byte lyric line is cut to 2 lines at phone and desktop width.
+plan:78 - index.hcl shows the loading state until the search answers.
+plan:78 - SongsUiTest.kt a slowed search shows the loading state, with the scratch server slowed.
+plan:80 - index.hcl shows the error text, and Try again only when no answer came or the server answered 500 or more.
+plan:80 - SongsUiTest.kt a failed search shows both, and try again reloads.
+plan:82 - index.hcl song click navigates to music/studio.
+plan:82 - SongsUiTest.kt a song click navigates to music/studio 1.
+plan:84 - index.hcl upload button navigates to music_new_song.
+plan:84 - SongsUiTest.kt the upload button navigates to the upload page.
+plan:86 - index.hcl hides Show more without the more header.
+plan:86 - SongsUiTest.kt show more is hidden once no more songs are left.
+plan:88 - index.hcl one Show more sets skip for list and search.
+plan:88 - SongsUiTest.kt show more adds the next songs on the list, song 24 listed.
+plan:88 - tests/e2e/music_songs.rs search_paginates_20_results_at_a_time proves search paging.
+plan:88 - SongsUiTest.kt has no search case: no scratch word is shared by 21 songs.
+plan:90 - mod.rs FileQuery::valid answers 403.
+plan:90 - tests/e2e/music_songs.rs malicious_user_test_a_file_link_without_the_key_is_refused passes.
+plan:92 - blob/search.rs matches bytes exactly, so case counts.
+plan:92 - tests/e2e/music_songs.rs searching_love_in_capitals_does_not_find_songs_with_love passes.
+plan:92 - SongsUiTest.kt searching LOVE does not find songs with love.
+plan:94 - index.hcl empty box lists the first 20.
+plan:94 - SongsUiTest.kt song 20 Lullaby is listed, song 21 Runaway is not.
+plan:96 - index.hcl empty box Show more adds 20 songs.
+plan:96 - tests/e2e/music_songs.rs on_an_empty_search_box_show_more_adds_the_next_20_songs passes.
+plan:96 - SongsUiTest.kt show more adds the next songs, song 24 listed.
+plan:98 - blob/search.rs sorts lyrics first.
+plan:98 - tests/e2e/music_songs.rs love_in_one_songs_lyrics_and_another_songs_name_lists_the_lyrics_song_first passes.
+plan:100 - index.hcl snippet text has highlight = query.
+plan:100 - SongsUiTest.kt searching love highlights love in the snippet.
+plan:102 - blob/search.rs indexes every char prefix, so "lov" finds love and lovely.
+plan:102 - tests/e2e/music_songs.rs proves it; SongsUiTest.kt's old "lov finds nothing" case is not rerun.
+plan:104 - index.hcl search_bar debounces typing.
+plan:104 - SongsUiTest.kt 1 search is sent for love typed quickly.
+plan:106 - mod.rs log_request writes the search's row.
+plan:106 - tests/e2e/music_songs.rs a_search_writes_one_backend_log_row passes.
+plan:108 - index.hcl posts a searched Log row.
+plan:108 - tests/e2e/music_songs.rs a_search_writes_one_frontend_event_row passes.
+plan:110 - tests/e2e/music_songs.rs stress_test_search_love_answers_as_fast_at_1000_songs_as_at_10_songs_of_300_word_lyrics passes.
+plan:112 - tests/e2e/music_songs.rs stress_test_search_love_answers_as_fast_at_10000_songs_as_at_1000_songs_of_300_word_lyrics passes.
+plan:114 - tests/e2e/music_songs.rs the 100,000-song test is ignored, run when asked.
+plan:114 - tests/e2e/music_songs.rs its last run passed with a 33 GB index built in 87-92 s.
+plan:116 - mod.rs post_like writes and get_like reads the stored rating.
+plan:116 - SongsUiTest.kt a rated song is still rated after the screen opens again.
+plan:116 - SongsUiTest.kt screenshot ui-rated-after-reopen shows it.
+plan:118 - index.hcl shows "rated N" and a heart.
+plan:118 - SongsUiTest.kt rating a song shows it rated.
+plan:120 - index.hcl the heart unrates to 0.
+plan:120 - SongsUiTest.kt unrating a song shows it unrated.
+plan:120 - SongsUiTest.kt screenshot ui-unrate shows it.
+plan:122 - index.hcl music player shows the playing song's image, 48 dp, left of the name and slider.
+plan:122 - SongsUiTest.kt the music player leaves room for the cover left of its name and slider, name at 64 dp.
+plan:122 - SongsUiTest.kt screenshot ui-audio-playing shows it.
+plan:124 - index.hcl music player slider sits in the middle column for scrubbing.
+plan:124 - SongsUiTest.kt scrubbing moves the song to 12 s.
+plan:126 - index.hcl music player play pause icon button sits right of the slider.
+plan:126 - SongsUiTest.kt the music player's play pause button is right of its slider.
+plan:128 - index.hcl the music player cover sits in a box whose on_click navigates to music_songs/player with the playing song id.
+plan:128 - SongsPlayerUiTest.kt tapping the music player image opens the full screen player, top music_songs/player 1.
+plan:130 - mod.rs get_player serves player.hcl at /music-songs/player.
+plan:130 - router.hcl routes music_songs/player as a folder page with transition open.
+plan:130 - tests/e2e/music_songs.rs get_of_the_player_serves_player_hcl passes.
+plan:132 - player.hcl the cover is 360 dp high, full width up to 480 dp, centred.
+plan:132 - SongsPlayerUiTest.kt screenshot player-phone-1-playing shows it.
+plan:134 - player.hcl the background is the song image, cropped, blur 40, under an on_surface@0.55 scrim.
+plan:134 - UiDraw.kt blur modifier added 2026-10-28.
+plan:136 - player.hcl the song name is headline_small, bold, one line.
+plan:136 - SongsPlayerUiTest.kt the full screen player shows the song name.
+plan:138 - player.hcl the project sits below the song name.
+plan:138 - SongsPlayerUiTest.kt the full screen player shows the project below the song name.
+plan:140 - player.hcl a slider scrubs through audio.seek.
+plan:140 - SongsPlayerUiTest.kt scrubbing in the full screen player moves the song to about 12 s.
+plan:142 - player.hcl the elapsed time, clock_minutes of the position, sits left under the slider.
+plan:142 - SongsPlayerUiTest.kt the elapsed time sits to the left, the remaining time to the right.
+plan:144 - player.hcl the remaining time, minus duration less position, sits right under the slider.
+plan:144 - SongsPlayerUiTest.kt the elapsed time sits to the left, the remaining time to the right.
+plan:146 - player.hcl a filled 72 dp play pause icon button sits centred below the slider.
+plan:146 - SongsPlayerUiTest.kt a large play pause button sits centred below the slider, 72 dp.
+plan:146 - SongsPlayerUiTest.kt pausing in the full screen player turns its button to play.
+plan:148 - player.hcl a Close icon button, described Close player, sits at top left.
+plan:148 - SongsPlayerUiTest.kt the exit icon button sits at top left.
+plan:150 - player.hcl the Close player button runs back.
+plan:150 - SongsPlayerUiTest.kt the exit icon button goes back to the songs page.
+plan:152 - Router.kt NavDisplay onBack calls goBack for every page, the player included.
+plan:152 - SongsPlayerUiTest.kt not proven: Escape in a desktop test left the player on top; system back needs an Android or web run.
+plan:154 - player.hcl shows "<name> could not be played. Tap play to try again." while audio_failed().
+plan:154 - SongsPlayerUiTest.kt the full screen player shows could not be played when the audio fails.
+plan:156 - player.hcl load posts a Log row of kind 21 naming the song.
+plan:156 - blob/log.rs KIND_OPENED_PLAYER 21 added; mod.rs post_log accepts it.
+plan:156 - SongsPlayerUiTest.kt opening the full screen player writes an opened-player row naming the song.
+plan:156 - tests/e2e/music_songs.rs opening_the_player_writes_one_opened_player_event_row passes.
+plan:156 - tests/e2e/music_songs.rs the_player_writes_its_opened_event_as_the_log_kind_const passes.
+plan:158 - index.hcl music player shows the song name above the slider.
+plan:158 - SongsUiTest.kt the music player shows the song name above the slider.
+plan:160 - SongsPlayerUiTest.kt tapping the music player image opens the full screen player.
+plan:162 - SongsPlayerUiTest.kt the exit icon button goes back to the songs page.
+plan:164 - SongsPlayerUiTest.kt the music player slider moved with the full screen player one, about 13 s.
+plan:164 - index.hcl playing, playing_name and playing_image are local states, so the music player survives the songs page reopening.
+plan:166 - SongsPlayerUiTest.kt a 128-byte song name stays one line in the full screen player at phone and desktop width.
+
+hook:1 - HOOK path line: the facts below apply to blob/*.rs.
+hook:2 - blob/*.rs 64-byte struct comments match the full struct's in Like, Log, Search and Song, checked 2026-10-28.
+hook:4 - HOOK path line: blob/*.rs.
+hook:5 - blob/*.rs 64-byte fields exist after byte 64 in Like, Log and Search.
+hook:5 - blob/song.rs Song64 is only _pad, so it copies nothing.
+hook:6 - HOOK continues hook:5.
+hook:8 - HOOK path line: blob/*.rs.
+hook:9 - blob/log.rs u8 kinds are named KIND_ consts.
+hook:9 - blob/search.rs u8 fields are named FIELD_ consts.
+hook:11 - HOOK path line: *.rs.
+hook:12 - mod.rs and blob/*.rs have no module or name stutter, checked 2026-10-28.
+hook:14 - HOOK path line: *.rs.
+hook:15 - mod.rs and blob/*.rs have no struct comments, only field comments, checked 2026-10-28.
+hook:17 - HOOK path line: *.rs.
+hook:18 - mod.rs route fns are get_index, get_player, get_search, get_list, get_song, get_like, get_file, post_like and post_log.
+hook:20 - HOOK path line: *.rs.
+hook:21 - mod.rs .body and Response::new only get the variable body, checked 2026-10-28.
+
+requirements:1 - mod.rs SONG_BYTES holds 121,000 songs.
+requirements:1 - mod.rs LIKE_BYTES holds 131,000 like rows.
+requirements:1 - mod.rs SEARCH_BYTES is 64 GiB sparse per table; 100,000 songs took 201 GB, 5 min to start, 2 µs a search.
+requirements:1 - tests/e2e/music_songs.rs the_song_and_like_tables_hold_100_times_the_1000_tested_songs passes.
+requirements:2 - mod.rs uses axum, tower_http, memmap2, zerocopy, directories and uuid only.
+requirements:2 - Cargo.toml ring removed.
+requirements:3 - mod.rs every handler ends in Ok(...) after ? steps, 2026-10-28.
+requirements:3 - mod.rs has no helper fns and no closure variables.
+requirements:4 - REQUIREMENTS signature line, signed 2026-10-25.
+
+test:1 - index.hcl loading states, proven at plan:78.
+test:2 - TEST continues test:1.
+test:3 - TEST continues test:1.
+test:5 - SongsUiTest.kt holds 37 UI PROOFs, in the scratch app copy only.
+test:5 - app/shared/build.gradle.kts repo jvmTest has no ui-test dependency yet.
+test:7 - mod.rs log_request, proven at plan:106.
+test:8 - mod.rs post_log, proven at plan:108.
+test:10 - tests/e2e/music_songs.rs stress tests, proven at plan:62-68 and 110-114.
+test:12 - tests/e2e/music_songs.rs fuzz test, proven at plan:70.
+test:14 - index.hcl UI degradation, proven at plan:72 and 76.
+test:16 - mod.rs malicious user: a wrong key is proven at plan:90; a missing login is the proxy's, plan:74.
+test:16 - mod.rs get_file answers 400 to ".." or "/" in a file name.

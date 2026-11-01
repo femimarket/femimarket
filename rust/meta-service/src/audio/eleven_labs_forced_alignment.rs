@@ -1,5 +1,5 @@
-use axum::extract::Path;
 use axum::Json;
+use axum::extract::Path;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -50,6 +50,10 @@ pub async fn post(Json(body): Json<AudioElevenLabsForcedAlignment>) -> &'static 
     params(("file" = String, Path, description = "Media file name, resolved in the served directory")),
     responses((status = 200, description = "the file's elevenLabsForcedAlignment tag, null when absent", body = Option<ForcedAlignment>)))]
 pub async fn get(Path(file): Path<String>) -> Json<Option<ForcedAlignment>> {
-    Json(crate::id3_read(&file, "elevenLabsForcedAlignment")
-        .map(|s| serde_path_to_error::deserialize(&mut serde_json::Deserializer::from_str(&s)).unwrap_or_else(|e| panic!("{file}: elevenLabsForcedAlignment: {e}"))))
+    Json(
+        crate::id3_read(&file, "elevenLabsForcedAlignment").map(|s| {
+            serde_path_to_error::deserialize(&mut serde_json::Deserializer::from_str(&s))
+                .unwrap_or_else(|e| panic!("{file}: elevenLabsForcedAlignment: {e}"))
+        }),
+    )
 }

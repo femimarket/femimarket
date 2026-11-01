@@ -1,0 +1,14 @@
+high quality ui ux focus
+
+use native components first unless otherwise would look better
+
+use native components for least amount of effort towards great ui ux unless otherwise is better
+
+have dedicated page for everything, not glorified index.hcl - every view has own screen
+
+prefer new screen over dialogs except when dialog doesn't represent input that
+is sufficiently addressed by form
+
+underlying system is bureaucratic and through, ui ux is sweet enough to hide that
+creating the difference between impractical and almost impractical to lowest common
+denominator

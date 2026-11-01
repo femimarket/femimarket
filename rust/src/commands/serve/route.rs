@@ -35,7 +35,10 @@ pub fn route() -> Router<AppState> {
                 .merge(crate::geo::list_geo::route::route())
                 .merge(crate::geo::list_tracker::route::route()),
         )
-        .nest("/asset", Router::new().merge(crate::asset::list_file::route::route()))
+        .nest(
+            "/asset",
+            Router::new().merge(crate::asset::list_file::route::route()),
+        )
         .nest(
             "/music",
             Router::new()
@@ -60,6 +63,18 @@ pub fn route() -> Router<AppState> {
         .nest(
             "/payment",
             Router::new().merge(crate::payment::list_payment::route::route()),
+        )
+        .nest(
+            "/rota",
+            Router::new()
+                .merge(crate::rota::ai_rules::route::route())
+                .merge(crate::rota::generate::route::route()),
+        )
+        .nest(
+            "/log",
+            Router::new()
+                .merge(crate::log::list_log::route::route())
+                .merge(crate::log::read_entry::route::route()),
         )
         .nest(
             "/ui",

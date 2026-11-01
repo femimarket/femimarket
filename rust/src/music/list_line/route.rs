@@ -1,19 +1,24 @@
+use crate::commands::serve::AppState;
+use crate::music::list_line::MusicListLine;
+use axum::Router;
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
-use axum::Router;
-use axum_extra::headers::authorization::Bearer;
-use axum_extra::headers::Authorization;
 use axum_extra::TypedHeader;
-use crate::commands::serve::AppState;
-use crate::music::list_line::MusicListLine;
+use axum_extra::headers::Authorization;
+use axum_extra::headers::authorization::Bearer;
 pub(crate) fn route() -> Router<AppState> {
     Router::new()
         .route(
             "/list-line",
-            axum::routing::get(list_line).post(post_list_line).put(put_list_line),
+            axum::routing::get(list_line)
+                .post(post_list_line)
+                .put(put_list_line),
         )
-        .route("/list-line/asset-id", axum::routing::patch(patch_list_line_asset_id))
+        .route(
+            "/list-line/asset-id",
+            axum::routing::patch(patch_list_line_asset_id),
+        )
 }
 #[tracing::instrument(
     skip_all,
@@ -21,6 +26,7 @@ pub(crate) fn route() -> Router<AppState> {
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "listed lines",
     ),
 )]
 pub(crate) async fn list_line(
@@ -32,41 +38,30 @@ pub(crate) async fn list_line(
     let mut wanted: MusicListLine = unsafe { std::mem::zeroed() };
     if let Some(filter) = headers.get("filter") {
         if filter.len() != 128 {
-            span.record("status", 400)
-                .record(
-                    "message",
-                    tracing::field::display(
-                        format_args!(
-                            "{} got {}",
-                            "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
-                            filter.len()
-                        ),
-                    ),
-                );
+            span.record("status", 400).record(
+                "message",
+                tracing::field::display(format_args!(
+                    "{} got {}",
+                    "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
+                    filter.len()
+                )),
+            );
             return Err((
                 StatusCode::BAD_REQUEST,
                 "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
             ));
         }
-        hex::decode_to_slice(
-                filter.as_bytes(),
-                unsafe {
-                    std::slice::from_raw_parts_mut(
-                        &mut wanted as *mut MusicListLine as *mut u8,
-                        64,
-                    )
-                },
-            )
-            .map_err(|error| {
-                span.record("status", 400)
-                    .record("message", tracing::field::display(&error));
-                (StatusCode::BAD_REQUEST, "FILTER_NOT_HEX")
-            })?;
+        hex::decode_to_slice(filter.as_bytes(), unsafe {
+            std::slice::from_raw_parts_mut(&mut wanted as *mut MusicListLine as *mut u8, 64)
+        })
+        .map_err(|error| {
+            span.record("status", 400)
+                .record("message", tracing::field::display(&error));
+            (StatusCode::BAD_REQUEST, "FILTER_NOT_HEX")
+        })?;
     }
     let ops: u64 = unsafe {
-        std::ptr::read_unaligned(
-            (&wanted as *const MusicListLine as *const u8).add(8) as *const u64,
-        )
+        std::ptr::read_unaligned((&wanted as *const MusicListLine as *const u8).add(8) as *const u64)
     };
     state
         .require(
@@ -76,15 +71,9 @@ pub(crate) async fn list_line(
             "only management may list lines",
         )
         .await?;
-    let mut found: [std::mem::MaybeUninit<MusicListLine>; 1000] = unsafe {
-        std::mem::MaybeUninit::uninit().assume_init()
-    };
-    let count = super::handle::list_line(
-            state.database.as_ref(),
-            &wanted,
-            ops,
-            &mut found,
-        )
+    let mut found: [std::mem::MaybeUninit<MusicListLine>; 1000] =
+        unsafe { std::mem::MaybeUninit::uninit().assume_init() };
+    let count = super::handle::list_line(state.database.as_ref(), &wanted, ops, &mut found)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
@@ -97,7 +86,9 @@ pub(crate) async fn list_line(
             count * std::mem::size_of::<MusicListLine>(),
         )
     };
-    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+    Ok(axum::response::Response::new(axum::body::Body::from(
+        bytes.to_vec(),
+    )))
 }
 #[tracing::instrument(
     skip_all,
@@ -105,6 +96,7 @@ pub(crate) async fn list_line(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "created a line",
     ),
 )]
 pub(crate) async fn post_list_line(
@@ -115,17 +107,14 @@ pub(crate) async fn post_list_line(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<MusicListLine>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
@@ -139,15 +128,14 @@ pub(crate) async fn post_list_line(
             "only management may create lines",
         )
         .await?;
-    let music_list_line = super::handle::post_list_line(
-            state.database.as_ref(),
-            unsafe { std::ptr::read_unaligned(body.as_ptr() as *const MusicListLine) },
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?;
+    let music_list_line = super::handle::post_list_line(state.database.as_ref(), unsafe {
+        std::ptr::read_unaligned(body.as_ptr() as *const MusicListLine)
+    })
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?;
     span.record("status", 200);
     let bytes = unsafe {
         std::slice::from_raw_parts(
@@ -155,7 +143,9 @@ pub(crate) async fn post_list_line(
             std::mem::size_of::<MusicListLine>(),
         )
     };
-    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+    Ok(axum::response::Response::new(axum::body::Body::from(
+        bytes.to_vec(),
+    )))
 }
 #[tracing::instrument(
     skip_all,
@@ -163,6 +153,7 @@ pub(crate) async fn post_list_line(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "updated a line",
     ),
 )]
 pub(crate) async fn put_list_line(
@@ -173,25 +164,21 @@ pub(crate) async fn put_list_line(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<MusicListLine>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let music_list_line: MusicListLine = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const MusicListLine)
-    };
+    let music_list_line: MusicListLine =
+        unsafe { std::ptr::read_unaligned(body.as_ptr() as *const MusicListLine) };
     state
         .require(
             bearer.token(),
@@ -220,6 +207,7 @@ pub(crate) async fn put_list_line(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the asset id of a line",
     ),
 )]
 pub(crate) async fn patch_list_line_asset_id(
@@ -230,17 +218,14 @@ pub(crate) async fn patch_list_line_asset_id(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u64>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
@@ -248,9 +233,7 @@ pub(crate) async fn patch_list_line_asset_id(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let asset_id: u64 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64)
     };
     state
         .require(
@@ -267,7 +250,8 @@ pub(crate) async fn patch_list_line_asset_id(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no line")
         })?;
     span.record("status", 200);

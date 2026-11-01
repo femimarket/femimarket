@@ -1,6 +1,6 @@
 use crate::db_service::DbService;
 use crate::id_service::IdService;
-use crate::payment::list_payment::{PaymentListPayment, KIND_PAYMENT_LIST_PAYMENT};
+use crate::payment::list_payment::{KIND_PAYMENT_LIST_PAYMENT, PaymentListPayment};
 pub(crate) async fn list_payment(
     db_service: &impl DbService,
     wanted: &PaymentListPayment,
@@ -16,11 +16,9 @@ pub(crate) async fn list_payment(
             found,
         )
         .await?;
-    found[..count]
-        .iter_mut()
-        .for_each(|payment_list_payment| {
-            unsafe { payment_list_payment.assume_init_mut() }.list_payment()
-        });
+    found[..count].iter_mut().for_each(|payment_list_payment| {
+        unsafe { payment_list_payment.assume_init_mut() }.list_payment()
+    });
     Ok(count)
 }
 pub(crate) async fn post_list_payment(
@@ -53,16 +51,12 @@ pub(crate) async fn put_list_payment(
             payment_list_payment.kind = u16::from(KIND_PAYMENT_LIST_PAYMENT);
             payment_list_payment.put_list_payment();
             db_service
-                .update_with_id(
-                    payment_list_payment.id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&payment_list_payment as *const PaymentListPayment)
-                                as *const u8,
-                            std::mem::size_of::<PaymentListPayment>(),
-                        )
-                    },
-                )
+                .update_with_id(payment_list_payment.id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&payment_list_payment as *const PaymentListPayment) as *const u8,
+                        std::mem::size_of::<PaymentListPayment>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -79,16 +73,12 @@ pub(crate) async fn patch_list_payment_user_id(
             payment_list_payment.user_id = user_id;
             payment_list_payment.patch_list_payment_user_id();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&payment_list_payment as *const PaymentListPayment)
-                                as *const u8,
-                            std::mem::size_of::<PaymentListPayment>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&payment_list_payment as *const PaymentListPayment) as *const u8,
+                        std::mem::size_of::<PaymentListPayment>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -105,16 +95,12 @@ pub(crate) async fn patch_list_payment_b_id(
             payment_list_payment.b_id = b_id;
             payment_list_payment.patch_list_payment_b_id();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&payment_list_payment as *const PaymentListPayment)
-                                as *const u8,
-                            std::mem::size_of::<PaymentListPayment>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&payment_list_payment as *const PaymentListPayment) as *const u8,
+                        std::mem::size_of::<PaymentListPayment>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -131,16 +117,12 @@ pub(crate) async fn patch_list_payment_pence(
             payment_list_payment.pence = pence;
             payment_list_payment.patch_list_payment_pence();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&payment_list_payment as *const PaymentListPayment)
-                                as *const u8,
-                            std::mem::size_of::<PaymentListPayment>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&payment_list_payment as *const PaymentListPayment) as *const u8,
+                        std::mem::size_of::<PaymentListPayment>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -157,16 +139,12 @@ pub(crate) async fn patch_list_payment_timestamp(
             payment_list_payment.timestamp = timestamp;
             payment_list_payment.patch_list_payment_timestamp();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&payment_list_payment as *const PaymentListPayment)
-                                as *const u8,
-                            std::mem::size_of::<PaymentListPayment>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&payment_list_payment as *const PaymentListPayment) as *const u8,
+                        std::mem::size_of::<PaymentListPayment>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -183,16 +161,12 @@ pub(crate) async fn patch_list_payment_until(
             payment_list_payment.until = until;
             payment_list_payment.patch_list_payment_until();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&payment_list_payment as *const PaymentListPayment)
-                                as *const u8,
-                            std::mem::size_of::<PaymentListPayment>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&payment_list_payment as *const PaymentListPayment) as *const u8,
+                        std::mem::size_of::<PaymentListPayment>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }

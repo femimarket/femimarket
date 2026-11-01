@@ -1,6 +1,6 @@
 use crate::db_service::DbService;
-use crate::id_service::IdService;
 use crate::geo::list_tracker::{GeoListTracker, KIND_GEO_LIST_TRACKER};
+use crate::id_service::IdService;
 pub(crate) async fn list_tracker(
     db_service: &impl DbService,
     wanted: &GeoListTracker,
@@ -10,17 +10,13 @@ pub(crate) async fn list_tracker(
     let count = db_service
         .filter1000(
             KIND_GEO_LIST_TRACKER,
-            |geo_list_tracker: &GeoListTracker| {
-                geo_list_tracker.passes_filter(wanted, ops)
-            },
+            |geo_list_tracker: &GeoListTracker| geo_list_tracker.passes_filter(wanted, ops),
             found,
         )
         .await?;
     found[..count]
         .iter_mut()
-        .for_each(|geo_list_tracker| {
-            unsafe { geo_list_tracker.assume_init_mut() }.list_tracker()
-        });
+        .for_each(|geo_list_tracker| unsafe { geo_list_tracker.assume_init_mut() }.list_tracker());
     Ok(count)
 }
 pub(crate) async fn post_list_tracker(
@@ -55,15 +51,12 @@ pub(crate) async fn put_list_tracker(
             geo_list_tracker.kind = u16::from(KIND_GEO_LIST_TRACKER);
             geo_list_tracker.put_list_tracker();
             db_service
-                .update_with_id(
-                    geo_list_tracker.id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&geo_list_tracker as *const GeoListTracker) as *const u8,
-                            std::mem::size_of::<GeoListTracker>(),
-                        )
-                    },
-                )
+                .update_with_id(geo_list_tracker.id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&geo_list_tracker as *const GeoListTracker) as *const u8,
+                        std::mem::size_of::<GeoListTracker>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -80,15 +73,12 @@ pub(crate) async fn patch_list_tracker_user_id(
             geo_list_tracker.user_id = user_id;
             geo_list_tracker.patch_list_tracker_user_id();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&geo_list_tracker as *const GeoListTracker) as *const u8,
-                            std::mem::size_of::<GeoListTracker>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&geo_list_tracker as *const GeoListTracker) as *const u8,
+                        std::mem::size_of::<GeoListTracker>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -105,15 +95,12 @@ pub(crate) async fn patch_list_tracker_lat(
             geo_list_tracker.lat = lat;
             geo_list_tracker.patch_list_tracker_lat();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&geo_list_tracker as *const GeoListTracker) as *const u8,
-                            std::mem::size_of::<GeoListTracker>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&geo_list_tracker as *const GeoListTracker) as *const u8,
+                        std::mem::size_of::<GeoListTracker>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -130,15 +117,12 @@ pub(crate) async fn patch_list_tracker_long(
             geo_list_tracker.long = long;
             geo_list_tracker.patch_list_tracker_long();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&geo_list_tracker as *const GeoListTracker) as *const u8,
-                            std::mem::size_of::<GeoListTracker>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&geo_list_tracker as *const GeoListTracker) as *const u8,
+                        std::mem::size_of::<GeoListTracker>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -155,15 +139,12 @@ pub(crate) async fn patch_list_tracker_timestamp(
             geo_list_tracker.timestamp = timestamp;
             geo_list_tracker.patch_list_tracker_timestamp();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&geo_list_tracker as *const GeoListTracker) as *const u8,
-                            std::mem::size_of::<GeoListTracker>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&geo_list_tracker as *const GeoListTracker) as *const u8,
+                        std::mem::size_of::<GeoListTracker>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }

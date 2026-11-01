@@ -1,0 +1,14 @@
+The directory follows Figma Community's practice for browsing a catalogue of tools, with one piece from Apple's App
+Clips: the card that introduces a tool before it opens.
+
+From Figma Community: the page opens on exploring. Apps are grouped by category and can be browsed without knowing
+what to look for, with search beside them for those who do. There is no install step: an app that has been opened
+appears under recently used, and an app a person pins stays at hand. Every app is shown in the same layout, while
+its own picture and words make it stand out, and apps by other makers sit beside ours, told apart by maker.
+
+From Apple's App Clips: tapping an app that is not pinned opens a light sheet instead of a full page. The sheet holds
+a picture that shows the app's value, never text in the picture, a title, one short line on what it does, and one
+large Open button. Open starts the app on its task, with no intro page of its own. Tapping a pinned app opens it at
+once.
+
+Every app must have its picture: Figma leaves pictures optional, and many tools there have none.

@@ -1,19 +1,24 @@
+use crate::commands::serve::AppState;
+use crate::locale::list_lang::LocaleListLang;
+use axum::Router;
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
-use axum::Router;
-use axum_extra::headers::authorization::Bearer;
-use axum_extra::headers::Authorization;
 use axum_extra::TypedHeader;
-use crate::commands::serve::AppState;
-use crate::locale::list_lang::LocaleListLang;
+use axum_extra::headers::Authorization;
+use axum_extra::headers::authorization::Bearer;
 pub(crate) fn route() -> Router<AppState> {
     Router::new()
         .route(
             "/list-lang",
-            axum::routing::get(list_lang).post(post_list_lang).put(put_list_lang),
+            axum::routing::get(list_lang)
+                .post(post_list_lang)
+                .put(put_list_lang),
         )
-        .route("/list-lang/code2", axum::routing::patch(patch_list_lang_code2))
+        .route(
+            "/list-lang/code2",
+            axum::routing::patch(patch_list_lang_code2),
+        )
 }
 #[tracing::instrument(
     skip_all,
@@ -21,6 +26,7 @@ pub(crate) fn route() -> Router<AppState> {
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "listed langs",
     ),
 )]
 pub(crate) async fn list_lang(
@@ -32,40 +38,31 @@ pub(crate) async fn list_lang(
     let mut wanted: LocaleListLang = unsafe { std::mem::zeroed() };
     if let Some(filter) = headers.get("filter") {
         if filter.len() != 128 {
-            span.record("status", 400)
-                .record(
-                    "message",
-                    tracing::field::display(
-                        format_args!(
-                            "{} got {}",
-                            "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
-                            filter.len()
-                        ),
-                    ),
-                );
+            span.record("status", 400).record(
+                "message",
+                tracing::field::display(format_args!(
+                    "{} got {}",
+                    "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
+                    filter.len()
+                )),
+            );
             return Err((
                 StatusCode::BAD_REQUEST,
                 "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
             ));
         }
-        hex::decode_to_slice(
-                filter.as_bytes(),
-                unsafe {
-                    std::slice::from_raw_parts_mut(
-                        &mut wanted as *mut LocaleListLang as *mut u8,
-                        64,
-                    )
-                },
-            )
-            .map_err(|error| {
-                span.record("status", 400)
-                    .record("message", tracing::field::display(&error));
-                (StatusCode::BAD_REQUEST, "FILTER_NOT_HEX")
-            })?;
+        hex::decode_to_slice(filter.as_bytes(), unsafe {
+            std::slice::from_raw_parts_mut(&mut wanted as *mut LocaleListLang as *mut u8, 64)
+        })
+        .map_err(|error| {
+            span.record("status", 400)
+                .record("message", tracing::field::display(&error));
+            (StatusCode::BAD_REQUEST, "FILTER_NOT_HEX")
+        })?;
     }
     let ops: u64 = unsafe {
         std::ptr::read_unaligned(
-            (&wanted as *const LocaleListLang as *const u8).add(8) as *const u64,
+            (&wanted as *const LocaleListLang as *const u8).add(8) as *const u64
         )
     };
     state
@@ -76,15 +73,9 @@ pub(crate) async fn list_lang(
             "only management may list langs",
         )
         .await?;
-    let mut found: [std::mem::MaybeUninit<LocaleListLang>; 1000] = unsafe {
-        std::mem::MaybeUninit::uninit().assume_init()
-    };
-    let count = super::handle::list_lang(
-            state.database.as_ref(),
-            &wanted,
-            ops,
-            &mut found,
-        )
+    let mut found: [std::mem::MaybeUninit<LocaleListLang>; 1000] =
+        unsafe { std::mem::MaybeUninit::uninit().assume_init() };
+    let count = super::handle::list_lang(state.database.as_ref(), &wanted, ops, &mut found)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
@@ -97,7 +88,9 @@ pub(crate) async fn list_lang(
             count * std::mem::size_of::<LocaleListLang>(),
         )
     };
-    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+    Ok(axum::response::Response::new(axum::body::Body::from(
+        bytes.to_vec(),
+    )))
 }
 #[tracing::instrument(
     skip_all,
@@ -105,6 +98,7 @@ pub(crate) async fn list_lang(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "created a lang",
     ),
 )]
 pub(crate) async fn post_list_lang(
@@ -115,17 +109,14 @@ pub(crate) async fn post_list_lang(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<LocaleListLang>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
@@ -139,15 +130,14 @@ pub(crate) async fn post_list_lang(
             "only management may create langs",
         )
         .await?;
-    let locale_list_lang = super::handle::post_list_lang(
-            state.database.as_ref(),
-            unsafe { std::ptr::read_unaligned(body.as_ptr() as *const LocaleListLang) },
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?;
+    let locale_list_lang = super::handle::post_list_lang(state.database.as_ref(), unsafe {
+        std::ptr::read_unaligned(body.as_ptr() as *const LocaleListLang)
+    })
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?;
     span.record("status", 200);
     let bytes = unsafe {
         std::slice::from_raw_parts(
@@ -155,7 +145,9 @@ pub(crate) async fn post_list_lang(
             std::mem::size_of::<LocaleListLang>(),
         )
     };
-    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+    Ok(axum::response::Response::new(axum::body::Body::from(
+        bytes.to_vec(),
+    )))
 }
 #[tracing::instrument(
     skip_all,
@@ -163,6 +155,7 @@ pub(crate) async fn post_list_lang(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "updated a lang",
     ),
 )]
 pub(crate) async fn put_list_lang(
@@ -173,25 +166,21 @@ pub(crate) async fn put_list_lang(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<LocaleListLang>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let locale_list_lang: LocaleListLang = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const LocaleListLang)
-    };
+    let locale_list_lang: LocaleListLang =
+        unsafe { std::ptr::read_unaligned(body.as_ptr() as *const LocaleListLang) };
     state
         .require(
             bearer.token(),
@@ -220,6 +209,7 @@ pub(crate) async fn put_list_lang(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the code2 of a lang",
     ),
 )]
 pub(crate) async fn patch_list_lang_code2(
@@ -230,17 +220,14 @@ pub(crate) async fn patch_list_lang_code2(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<[u8; 2]>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 10 byte stride",
@@ -248,9 +235,7 @@ pub(crate) async fn patch_list_lang_code2(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let code2: [u8; 2] = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const [u8; 2],
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const [u8; 2])
     };
     state
         .require(
@@ -267,7 +252,8 @@ pub(crate) async fn patch_list_lang_code2(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no lang")
         })?;
     span.record("status", 200);

@@ -1,12 +1,11 @@
+use crate::chat::reply::ChatReplyDto;
+use crate::commands::serve::AppState;
+use axum::Router;
 use axum::extract::State;
 use axum::http::StatusCode;
-use axum_extra::headers::authorization::Bearer;
-use axum_extra::headers::Authorization;
 use axum_extra::TypedHeader;
-use crate::db_service::DbService;
-use crate::chat::reply::ChatReplyDto;
-use axum::Router;
-use crate::commands::serve::AppState;
+use axum_extra::headers::Authorization;
+use axum_extra::headers::authorization::Bearer;
 pub(crate) fn route() -> Router<AppState> {
     Router::new().route("/reply", axum::routing::post(reply))
 }
@@ -17,6 +16,7 @@ pub(crate) fn route() -> Router<AppState> {
         file = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "replied in a chat",
     ),
 )]
 pub(crate) async fn reply(
@@ -50,53 +50,46 @@ pub(crate) async fn reply(
                 }
             };
             let comment = super::handle::reply(
-                    state.database.as_ref(),
-                    &state.media_dir,
-                    user_list_id.id,
-                    user_list_id.user_type,
-                    chat_reply_dto,
-                    tokio_util::io::StreamReader::new(
-                        field.map_err(std::io::Error::other),
-                    ),
-                )
-                .await
-                .map_err(|error| {
-                    span.record("status", 500).record("message", error);
-                    (StatusCode::INTERNAL_SERVER_ERROR, error)
-                })?;
+                state.database.as_ref(),
+                &state.media_dir,
+                user_list_id.id,
+                user_list_id.user_type,
+                chat_reply_dto,
+                tokio_util::io::StreamReader::new(field.map_err(std::io::Error::other)),
+            )
+            .await
+            .map_err(|error| {
+                span.record("status", 500).record("message", error);
+                (StatusCode::INTERNAL_SERVER_ERROR, error)
+            })?;
             span.record("status", 200);
-            return Ok(axum::response::Response::new(axum::body::Body::from(comment)));
+            return Ok(axum::response::Response::new(axum::body::Body::from(
+                comment,
+            )));
         }
         if field.name() == Some("dto") {
-            let bytes = field
-                .bytes()
-                .await
-                .map_err(|error| {
-                    span.record("status", 400)
-                        .record("message", tracing::field::display(&error));
-                    (StatusCode::BAD_REQUEST, "the 'dto' part could not be read")
-                })?;
-            if bytes.len() != std::mem::size_of::<ChatReplyDto>() {
+            let bytes = field.bytes().await.map_err(|error| {
                 span.record("status", 400)
-                    .record(
-                        "message",
-                        tracing::field::display(
-                            format_args!(
-                                "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride, got {}",
-                                bytes.len()
-                            ),
-                        ),
-                    );
+                    .record("message", tracing::field::display(&error));
+                (StatusCode::BAD_REQUEST, "the 'dto' part could not be read")
+            })?;
+            if bytes.len() != std::mem::size_of::<ChatReplyDto>() {
+                span.record("status", 400).record(
+                    "message",
+                    tracing::field::display(format_args!(
+                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride, got {}",
+                        bytes.len()
+                    )),
+                );
                 return Err((
                     StatusCode::BAD_REQUEST,
                     "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
                 ));
             }
-            sent = Some(unsafe {
-                std::ptr::read_unaligned(bytes.as_ptr() as *const ChatReplyDto)
-            });
+            sent = Some(unsafe { std::ptr::read_unaligned(bytes.as_ptr() as *const ChatReplyDto) });
         }
     }
-    span.record("status", 400).record("message", "no 'file' field in the form");
+    span.record("status", 400)
+        .record("message", "no 'file' field in the form");
     Err((StatusCode::BAD_REQUEST, "no 'file' field in the form"))
 }

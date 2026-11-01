@@ -1,5 +1,12 @@
-use crate::staff::{AMBI, ARI, BAT, CHID, DEWA, DIAN, EMMA, EVENING, FLOR, FREYA, FRIDAY, GAB, LINS, LISA, LUNCH, LYN, MANJ, MONDAY, MORNING, SATURDAY, SUNDAY, SURA, TEA, THURSDAY, TINA, TUESDAY, VICT, WEDNESDAY};
-use crate::user::{CHAN, EVEL, GAL, GAT, JED, JEN, JOTA, JOY, JULLIET, KAY, KEVI, MANA, RAMA, RAY, RHIA, SARA, WADE};
+use crate::staff::{
+    AMBI, ARI, BAT, CHID, DEWA, DIAN, EMMA, EVENING, FLOR, FREYA, FRIDAY, GAB, LINS, LISA, LUNCH,
+    LYN, MANJ, MONDAY, MORNING, SATURDAY, SUNDAY, SURA, TEA, THURSDAY, TINA, TUESDAY, VICT,
+    WEDNESDAY,
+};
+use crate::user::{
+    CHAN, EVEL, GAL, GAT, JED, JEN, JOTA, JOY, JULLIET, KAY, KEVI, MANA, RAMA, RAY, RHIA, SARA,
+    WADE,
+};
 
 /// Who is permitted, as pairs of ids, the carer first. With a service user: every visit of that service user. With a slot: that one visit. With another carer: the two may do a two-carer visit together.
 pub const WHITELISTS: &[(u64, u64)] = &[

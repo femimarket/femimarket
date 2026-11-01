@@ -1,4 +1,4 @@
-id = 34762
+id = 52
 screen "care_user_id" {
     load {
         login {

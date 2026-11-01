@@ -1,9 +1,9 @@
+use memmap2::MmapMut;
 use std::convert::Infallible;
 use std::fs::OpenOptions;
 use std::mem;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use memmap2::MmapMut;
 use tokio::sync::Mutex;
 pub struct FileDbService {
     mmap_mut: Mutex<MmapMut>,
@@ -22,7 +22,11 @@ impl FileDbService {
                 tokio::fs::create_dir_all(parent).await?;
             }
         }
-        let file = OpenOptions::new().read(true).write(true).create(true).open(path)?;
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .open(path)?;
         if file.metadata()?.len() < capacity_bytes {
             file.set_len(capacity_bytes)?;
         }
@@ -30,7 +34,8 @@ impl FileDbService {
         let len = mmap_mut
             .as_chunks::<64>()
             .0
-            .partition_point(|bytes| bytes != &[0u8; 64]) as u64 * 64;
+            .partition_point(|bytes| bytes != &[0u8; 64]) as u64
+            * 64;
         let current_id = len / 64;
         Ok(Self {
             mmap_mut: Mutex::new(mmap_mut),
@@ -79,13 +84,9 @@ impl crate::db_service::DbService for FileDbService {
         if offset + stride > self.len.load(Ordering::Relaxed) {
             return Ok(None);
         }
-        Ok(
-            Some(unsafe {
-                std::ptr::read_unaligned(
-                    mmap_mut.as_ptr().add(offset as usize) as *const T,
-                )
-            }),
-        )
+        Ok(Some(unsafe {
+            std::ptr::read_unaligned(mmap_mut.as_ptr().add(offset as usize) as *const T)
+        }))
     }
     /// Cache-Line Scan: Walks the mapped memory and keeps up to 1000 rows of this kind.
     async fn limit1000<'a, T: crate::db_service::FixedNativeRecord>(
@@ -95,8 +96,8 @@ impl crate::db_service::DbService for FileDbService {
     ) -> Result<usize, &'static str> {
         let mmap_mut = self.mmap_mut.lock().await;
         let mut count = 0;
-        for bytes in mmap_mut[..self.len.load(Ordering::Relaxed) as usize]
-            .chunks_exact(mem::size_of::<T>())
+        for bytes in
+            mmap_mut[..self.len.load(Ordering::Relaxed) as usize].chunks_exact(mem::size_of::<T>())
         {
             if bytes[crate::db_service::KIND_OFFSET] != kind {
                 continue;
@@ -123,8 +124,8 @@ impl crate::db_service::DbService for FileDbService {
     ) -> Result<usize, &'static str> {
         let mmap_mut = self.mmap_mut.lock().await;
         let mut count = 0;
-        for bytes in mmap_mut[..self.len.load(Ordering::Relaxed) as usize]
-            .chunks_exact(mem::size_of::<T>())
+        for bytes in
+            mmap_mut[..self.len.load(Ordering::Relaxed) as usize].chunks_exact(mem::size_of::<T>())
         {
             if bytes[crate::db_service::KIND_OFFSET] != kind {
                 continue;

@@ -1,6 +1,6 @@
 use crate::db_service::DbService;
 use crate::id_service::IdService;
-use crate::music::list_genre::{MusicListGenre, KIND_MUSIC_LIST_GENRE};
+use crate::music::list_genre::{KIND_MUSIC_LIST_GENRE, MusicListGenre};
 pub(crate) async fn list_genre(
     db_service: &impl DbService,
     wanted: &MusicListGenre,
@@ -10,17 +10,13 @@ pub(crate) async fn list_genre(
     let count = db_service
         .filter1000(
             KIND_MUSIC_LIST_GENRE,
-            |music_list_genre: &MusicListGenre| {
-                music_list_genre.passes_filter(wanted, ops)
-            },
+            |music_list_genre: &MusicListGenre| music_list_genre.passes_filter(wanted, ops),
             found,
         )
         .await?;
     found[..count]
         .iter_mut()
-        .for_each(|music_list_genre| {
-            unsafe { music_list_genre.assume_init_mut() }.list_genre()
-        });
+        .for_each(|music_list_genre| unsafe { music_list_genre.assume_init_mut() }.list_genre());
     Ok(count)
 }
 pub(crate) async fn post_list_genre(
@@ -53,15 +49,12 @@ pub(crate) async fn put_list_genre(
             music_list_genre.kind = u16::from(KIND_MUSIC_LIST_GENRE);
             music_list_genre.put_list_genre();
             db_service
-                .update_with_id(
-                    music_list_genre.id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&music_list_genre as *const MusicListGenre) as *const u8,
-                            std::mem::size_of::<MusicListGenre>(),
-                        )
-                    },
-                )
+                .update_with_id(music_list_genre.id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&music_list_genre as *const MusicListGenre) as *const u8,
+                        std::mem::size_of::<MusicListGenre>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -78,15 +71,12 @@ pub(crate) async fn patch_list_genre_value(
             music_list_genre.value = value;
             music_list_genre.patch_list_genre_value();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&music_list_genre as *const MusicListGenre) as *const u8,
-                            std::mem::size_of::<MusicListGenre>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&music_list_genre as *const MusicListGenre) as *const u8,
+                        std::mem::size_of::<MusicListGenre>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }

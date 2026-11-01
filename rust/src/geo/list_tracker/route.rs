@@ -1,13 +1,12 @@
-use crate::db_service::DbService;
+use crate::commands::serve::AppState;
+use crate::geo::list_tracker::GeoListTracker;
+use axum::Router;
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
-use axum::Router;
-use axum_extra::headers::authorization::Bearer;
-use axum_extra::headers::Authorization;
 use axum_extra::TypedHeader;
-use crate::commands::serve::AppState;
-use crate::geo::list_tracker::GeoListTracker;
+use axum_extra::headers::Authorization;
+use axum_extra::headers::authorization::Bearer;
 pub(crate) fn route() -> Router<AppState> {
     Router::new()
         .route(
@@ -16,9 +15,18 @@ pub(crate) fn route() -> Router<AppState> {
                 .post(post_list_tracker)
                 .put(put_list_tracker),
         )
-        .route("/list-tracker/user-id", axum::routing::patch(patch_list_tracker_user_id))
-        .route("/list-tracker/lat", axum::routing::patch(patch_list_tracker_lat))
-        .route("/list-tracker/long", axum::routing::patch(patch_list_tracker_long))
+        .route(
+            "/list-tracker/user-id",
+            axum::routing::patch(patch_list_tracker_user_id),
+        )
+        .route(
+            "/list-tracker/lat",
+            axum::routing::patch(patch_list_tracker_lat),
+        )
+        .route(
+            "/list-tracker/long",
+            axum::routing::patch(patch_list_tracker_long),
+        )
         .route(
             "/list-tracker/timestamp",
             axum::routing::patch(patch_list_tracker_timestamp),
@@ -30,6 +38,7 @@ pub(crate) fn route() -> Router<AppState> {
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "listed trackers",
     ),
 )]
 pub(crate) async fn list_tracker(
@@ -41,40 +50,31 @@ pub(crate) async fn list_tracker(
     let mut wanted: GeoListTracker = unsafe { std::mem::zeroed() };
     if let Some(filter) = headers.get("filter") {
         if filter.len() != 128 {
-            span.record("status", 400)
-                .record(
-                    "message",
-                    tracing::field::display(
-                        format_args!(
-                            "{} got {}",
-                            "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
-                            filter.len()
-                        ),
-                    ),
-                );
+            span.record("status", 400).record(
+                "message",
+                tracing::field::display(format_args!(
+                    "{} got {}",
+                    "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
+                    filter.len()
+                )),
+            );
             return Err((
                 StatusCode::BAD_REQUEST,
                 "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
             ));
         }
-        hex::decode_to_slice(
-                filter.as_bytes(),
-                unsafe {
-                    std::slice::from_raw_parts_mut(
-                        &mut wanted as *mut GeoListTracker as *mut u8,
-                        64,
-                    )
-                },
-            )
-            .map_err(|error| {
-                span.record("status", 400)
-                    .record("message", tracing::field::display(&error));
-                (StatusCode::BAD_REQUEST, "FILTER_NOT_HEX")
-            })?;
+        hex::decode_to_slice(filter.as_bytes(), unsafe {
+            std::slice::from_raw_parts_mut(&mut wanted as *mut GeoListTracker as *mut u8, 64)
+        })
+        .map_err(|error| {
+            span.record("status", 400)
+                .record("message", tracing::field::display(&error));
+            (StatusCode::BAD_REQUEST, "FILTER_NOT_HEX")
+        })?;
     }
     let ops: u64 = unsafe {
         std::ptr::read_unaligned(
-            (&wanted as *const GeoListTracker as *const u8).add(8) as *const u64,
+            (&wanted as *const GeoListTracker as *const u8).add(8) as *const u64
         )
     };
     state
@@ -85,15 +85,9 @@ pub(crate) async fn list_tracker(
             "only management may list trackers",
         )
         .await?;
-    let mut found: [std::mem::MaybeUninit<GeoListTracker>; 1000] = unsafe {
-        std::mem::MaybeUninit::uninit().assume_init()
-    };
-    let count = super::handle::list_tracker(
-            state.database.as_ref(),
-            &wanted,
-            ops,
-            &mut found,
-        )
+    let mut found: [std::mem::MaybeUninit<GeoListTracker>; 1000] =
+        unsafe { std::mem::MaybeUninit::uninit().assume_init() };
+    let count = super::handle::list_tracker(state.database.as_ref(), &wanted, ops, &mut found)
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
@@ -106,7 +100,9 @@ pub(crate) async fn list_tracker(
             count * std::mem::size_of::<GeoListTracker>(),
         )
     };
-    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+    Ok(axum::response::Response::new(axum::body::Body::from(
+        bytes.to_vec(),
+    )))
 }
 #[tracing::instrument(
     skip_all,
@@ -114,6 +110,7 @@ pub(crate) async fn list_tracker(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "created a tracker",
     ),
 )]
 pub(crate) async fn post_list_tracker(
@@ -123,16 +120,13 @@ pub(crate) async fn post_list_tracker(
 ) -> Result<axum::response::Response, (StatusCode, &'static str)> {
     let span = tracing::Span::current();
     if body.len() != std::mem::size_of::<GeoListTracker>() {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride, got {}",
-                        body.len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride, got {}",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
@@ -147,30 +141,25 @@ pub(crate) async fn post_list_tracker(
             "only management and staff may create trackers",
         )
         .await?;
-    let geo_list_tracker = super::handle::post_list_tracker(
-            state.database.as_ref(),
-            user_list_id.id,
-            unsafe { std::ptr::read_unaligned(body.as_ptr() as *const GeoListTracker) },
-        )
+    let geo_list_tracker =
+        super::handle::post_list_tracker(state.database.as_ref(), user_list_id.id, unsafe {
+            std::ptr::read_unaligned(body.as_ptr() as *const GeoListTracker)
+        })
         .await
         .map_err(|error| {
             span.record("status", 500).record("message", error);
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?;
     span.record("status", 200);
-    Ok(
-        axum::response::Response::new(
-            axum::body::Body::from(
-                unsafe {
-                    std::slice::from_raw_parts(
-                        &geo_list_tracker as *const GeoListTracker as *const u8,
-                        std::mem::size_of::<GeoListTracker>(),
-                    )
-                }
-                    .to_vec(),
-            ),
-        ),
-    )
+    Ok(axum::response::Response::new(axum::body::Body::from(
+        unsafe {
+            std::slice::from_raw_parts(
+                &geo_list_tracker as *const GeoListTracker as *const u8,
+                std::mem::size_of::<GeoListTracker>(),
+            )
+        }
+        .to_vec(),
+    )))
 }
 #[tracing::instrument(
     skip_all,
@@ -178,6 +167,7 @@ pub(crate) async fn post_list_tracker(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "updated a tracker",
     ),
 )]
 pub(crate) async fn put_list_tracker(
@@ -188,25 +178,21 @@ pub(crate) async fn put_list_tracker(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<GeoListTracker>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let geo_list_tracker: GeoListTracker = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const GeoListTracker)
-    };
+    let geo_list_tracker: GeoListTracker =
+        unsafe { std::ptr::read_unaligned(body.as_ptr() as *const GeoListTracker) };
     state
         .require(
             bearer.token(),
@@ -235,6 +221,7 @@ pub(crate) async fn put_list_tracker(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the user id of a tracker",
     ),
 )]
 pub(crate) async fn patch_list_tracker_user_id(
@@ -245,17 +232,14 @@ pub(crate) async fn patch_list_tracker_user_id(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u64>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
@@ -263,9 +247,7 @@ pub(crate) async fn patch_list_tracker_user_id(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let user_id: u64 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64)
     };
     state
         .require(
@@ -282,7 +264,8 @@ pub(crate) async fn patch_list_tracker_user_id(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no tracker")
         })?;
     span.record("status", 200);
@@ -294,6 +277,7 @@ pub(crate) async fn patch_list_tracker_user_id(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the lat of a tracker",
     ),
 )]
 pub(crate) async fn patch_list_tracker_lat(
@@ -304,17 +288,14 @@ pub(crate) async fn patch_list_tracker_lat(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<f64>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
@@ -322,9 +303,7 @@ pub(crate) async fn patch_list_tracker_lat(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let lat: f64 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const f64,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const f64)
     };
     state
         .require(
@@ -341,7 +320,8 @@ pub(crate) async fn patch_list_tracker_lat(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no tracker")
         })?;
     span.record("status", 200);
@@ -353,6 +333,7 @@ pub(crate) async fn patch_list_tracker_lat(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the long of a tracker",
     ),
 )]
 pub(crate) async fn patch_list_tracker_long(
@@ -363,17 +344,14 @@ pub(crate) async fn patch_list_tracker_long(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<f64>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
@@ -381,9 +359,7 @@ pub(crate) async fn patch_list_tracker_long(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let long: f64 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const f64,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const f64)
     };
     state
         .require(
@@ -400,7 +376,8 @@ pub(crate) async fn patch_list_tracker_long(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no tracker")
         })?;
     span.record("status", 200);
@@ -412,6 +389,7 @@ pub(crate) async fn patch_list_tracker_long(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the timestamp of a tracker",
     ),
 )]
 pub(crate) async fn patch_list_tracker_timestamp(
@@ -422,17 +400,14 @@ pub(crate) async fn patch_list_tracker_timestamp(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<i64>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
@@ -440,9 +415,7 @@ pub(crate) async fn patch_list_tracker_timestamp(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let timestamp: i64 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const i64,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const i64)
     };
     state
         .require(
@@ -459,7 +432,8 @@ pub(crate) async fn patch_list_tracker_timestamp(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no tracker")
         })?;
     span.record("status", 200);

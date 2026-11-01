@@ -158,7 +158,7 @@ fun ChatPost(state: State) {
         if (wide) {
             selected = (index + 1).toLong()
         } else {
-            state.nav.openChatThread((index + 1).toLong())
+            // state.nav.openChatThread((index + 1).toLong())
         }
         Unit
     }
@@ -201,7 +201,7 @@ fun ChatPost(state: State) {
                 FloatingActionButtonMenuItem(
                     onClick = {
                         expanded = false
-                        state.nav.openChatThread(null)
+                        // state.nav.openChatThread(null)
                     },
                     text = { Text(stringResource(Res.string.chat_staff_login)) },
                     icon = { Icon(Icons.AutoMirrored.Filled.Login, contentDescription = null) },

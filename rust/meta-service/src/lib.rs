@@ -15,7 +15,10 @@ pub fn id3_edit(file: &str, edit: impl FnOnce(&mut Tag)) {
     let path = DIR.get().expect("dir not set").join(file);
     let mut tag = match Tag::read_from_path(&path) {
         Ok(tag) => tag,
-        Err(id3::Error { kind: id3::ErrorKind::NoTag, .. }) => Tag::new(),
+        Err(id3::Error {
+            kind: id3::ErrorKind::NoTag,
+            ..
+        }) => Tag::new(),
         Err(e) => panic!("{file}: failed to read ID3 tag: {e}"),
     };
     edit(&mut tag);
@@ -41,7 +44,10 @@ pub fn id3_write(file: &str, tag_name: &str, value: &str) {
 pub fn id3_tag(file: &str) -> Option<Tag> {
     match Tag::read_from_path(DIR.get().expect("dir not set").join(file)) {
         Ok(tag) => Some(tag),
-        Err(id3::Error { kind: id3::ErrorKind::NoTag, .. }) => None,
+        Err(id3::Error {
+            kind: id3::ErrorKind::NoTag,
+            ..
+        }) => None,
         Err(e) => panic!("{file}: failed to read ID3 tag: {e}"),
     }
 }
@@ -49,7 +55,10 @@ pub fn id3_tag(file: &str) -> Option<Tag> {
 /// The custom-metadata read every audio field endpoint goes through — the TXXX frame's
 /// value, None when the frame (or the whole tag) is absent.
 pub fn id3_read(file: &str, tag_name: &str) -> Option<String> {
-    id3_tag(file)?.extended_texts().find(|x| x.description == tag_name).map(|x| x.value.clone())
+    id3_tag(file)?
+        .extended_texts()
+        .find(|x| x.description == tag_name)
+        .map(|x| x.value.clone())
 }
 
 /// The XMP write — reserved for the non-audio models (video/image); audio is id3.
@@ -57,7 +66,10 @@ pub fn xmp_write(file: &str, namespace: &str, prefix: &str, tag: &str, value: &s
     XmpMeta::register_namespace(namespace, prefix).expect("failed to register namespace");
     let mut xmp_file = XmpFile::new().expect("failed to init XmpFile");
     xmp_file
-        .open_file(DIR.get().expect("dir not set").join(file), OpenFileOptions::default().for_update())
+        .open_file(
+            DIR.get().expect("dir not set").join(file),
+            OpenFileOptions::default().for_update(),
+        )
         .unwrap_or_else(|e| panic!("{file}: failed to open file for update: {e}"));
     let mut meta = match xmp_file.xmp() {
         Some(existing) => existing,
@@ -65,6 +77,8 @@ pub fn xmp_write(file: &str, namespace: &str, prefix: &str, tag: &str, value: &s
     };
     meta.set_property(namespace, tag, &XmpValue::new(value.to_string()))
         .unwrap_or_else(|e| panic!("{file}: failed to set property {tag}: {e}"));
-    xmp_file.put_xmp(&meta).unwrap_or_else(|e| panic!("{file}: failed to put xmp: {e}"));
+    xmp_file
+        .put_xmp(&meta)
+        .unwrap_or_else(|e| panic!("{file}: failed to put xmp: {e}"));
     xmp_file.close();
 }

@@ -1,13 +1,13 @@
-use axum::body::Bytes;
-use crate::db_service::DbService;
 use crate::chat::list_post::ChatListPost;
-use crate::chat::list_reply::ChatListReply;
 use crate::chat::list_post_filter::ChatListPostFilterDto;
+use crate::chat::list_reply::ChatListReply;
+use crate::db_service::DbService;
+use axum::body::Bytes;
 pub(crate) async fn list_post_filter(
     db_service: &impl DbService,
     user_id: u64,
     user_type: u8,
-    chat_list_post_filter_dto: ChatListPostFilterDto,
+    _chat_list_post_filter_dto: ChatListPostFilterDto,
     text: &[u8],
 ) -> Result<Bytes, &'static str> {
     const MINUTE_MS: u64 = 60_000;
@@ -66,39 +66,34 @@ pub(crate) async fn list_post_filter(
     if seen != [true; 3] {
         return Err("the filter text needs a started_by, a replied_by and a time line");
     }
-    let mut found_posts: [std::mem::MaybeUninit<ChatListPost>; 1000] = unsafe {
-        std::mem::MaybeUninit::uninit().assume_init()
-    };
+    let mut found_posts: [std::mem::MaybeUninit<ChatListPost>; 1000] =
+        unsafe { std::mem::MaybeUninit::uninit().assume_init() };
     let wanted: ChatListPost = unsafe { std::mem::zeroed() };
     let post_count = crate::chat::list_post::handle::list_post(
-            db_service,
-            user_id,
-            user_type,
-            &wanted,
-            0,
-            &mut found_posts,
-        )
-        .await?;
+        db_service,
+        user_id,
+        user_type,
+        &wanted,
+        0,
+        &mut found_posts,
+    )
+    .await?;
     if post_count == 1000 {
         return Err("a read of 1,000 posts is cut short");
     }
     let posts = unsafe {
-        std::slice::from_raw_parts(
-            found_posts.as_ptr() as *const ChatListPost,
-            post_count,
-        )
+        std::slice::from_raw_parts(found_posts.as_ptr() as *const ChatListPost, post_count)
     };
     let now = chrono::Utc::now().timestamp_millis() as u64;
     let mut kept = [false; 1000];
     for (slot, post) in posts.iter().enumerate() {
         let age = now.saturating_sub(post.timestamp);
-        kept[slot] = (started_count == 0
-            || started[..started_count].contains(&post.user_id)) && age >= oldest_age_ms
+        kept[slot] = (started_count == 0 || started[..started_count].contains(&post.user_id))
+            && age >= oldest_age_ms
             && age < youngest_age_ms;
     }
-    let mut found_replies: [std::mem::MaybeUninit<ChatListReply>; 1000] = unsafe {
-        std::mem::MaybeUninit::uninit().assume_init()
-    };
+    let mut found_replies: [std::mem::MaybeUninit<ChatListReply>; 1000] =
+        unsafe { std::mem::MaybeUninit::uninit().assume_init() };
     let reply_count = match replied_count {
         0 => 0,
         _ => {
@@ -107,13 +102,9 @@ pub(crate) async fn list_post_filter(
                     crate::chat::list_reply::KIND_CHAT_LIST_REPLY,
                     |reply: &ChatListReply| {
                         replied[..replied_count].contains(&reply.user_id)
-                            && posts
-                                .iter()
-                                .zip(kept.iter())
-                                .any(|(post, kept)| {
-                                    *kept && post.id == reply.post_id
-                                        && post.user_id != reply.user_id
-                                })
+                            && posts.iter().zip(kept.iter()).any(|(post, kept)| {
+                                *kept && post.id == reply.post_id && post.user_id != reply.user_id
+                            })
                     },
                     &mut found_replies,
                 )
@@ -124,24 +115,20 @@ pub(crate) async fn list_post_filter(
         return Err("a read of 1,000 replies is cut short");
     }
     let replies = unsafe {
-        std::slice::from_raw_parts(
-            found_replies.as_ptr() as *const ChatListReply,
-            reply_count,
-        )
+        std::slice::from_raw_parts(found_replies.as_ptr() as *const ChatListReply, reply_count)
     };
     let mut answer = [0u8; 21_000];
     let mut unwritten = &mut answer[..];
     let mut first = true;
     for (slot, post) in posts.iter().enumerate() {
         let passes = kept[slot]
-            && (replied_count == 0
-                || replies.iter().any(|reply| reply.post_id == post.id));
+            && (replied_count == 0 || replies.iter().any(|reply| reply.post_id == post.id));
         if passes {
             std::io::Write::write_fmt(
-                    &mut unwritten,
-                    format_args!("{}{}", if first { "" } else { "," }, post.id),
-                )
-                .map_err(|_| "the answer is longer than 21,000 bytes")?;
+                &mut unwritten,
+                format_args!("{}{}", if first { "" } else { "," }, post.id),
+            )
+            .map_err(|_| "the answer is longer than 21,000 bytes")?;
             first = false;
         }
     }

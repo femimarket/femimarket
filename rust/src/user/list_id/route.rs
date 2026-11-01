@@ -1,21 +1,32 @@
-use axum::body::Bytes;
-use axum::extract::State;
-use axum::http::{HeaderMap, StatusCode};
-use axum::Router;
-use axum_extra::headers::authorization::Bearer;
-use axum_extra::headers::Authorization;
-use axum_extra::TypedHeader;
 use crate::commands::serve::AppState;
 use crate::user::list_id::UserListId;
+use axum::Router;
+use axum::body::Bytes;
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum_extra::TypedHeader;
+use axum_extra::headers::Authorization;
+use axum_extra::headers::authorization::Bearer;
 pub(crate) fn route() -> Router<AppState> {
     Router::new()
         .route(
             "/list-id",
-            axum::routing::get(list_id).post(post_list_id).put(put_list_id),
+            axum::routing::get(list_id)
+                .post(post_list_id)
+                .put(put_list_id),
         )
-        .route("/list-id/user-type", axum::routing::patch(patch_list_id_user_type))
-        .route("/list-id/password", axum::routing::patch(patch_list_id_password))
-        .route("/list-id/asset-id", axum::routing::patch(patch_list_id_asset_id))
+        .route(
+            "/list-id/user-type",
+            axum::routing::patch(patch_list_id_user_type),
+        )
+        .route(
+            "/list-id/password",
+            axum::routing::patch(patch_list_id_password),
+        )
+        .route(
+            "/list-id/asset-id",
+            axum::routing::patch(patch_list_id_asset_id),
+        )
 }
 #[tracing::instrument(
     skip_all,
@@ -23,13 +34,12 @@ pub(crate) fn route() -> Router<AppState> {
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "listed ids",
     ),
 )]
 pub(crate) async fn list_id(
     axum::extract::State(state): axum::extract::State<crate::commands::serve::AppState>,
-    axum_extra::TypedHeader(
-        axum_extra::headers::Authorization(bearer),
-    ): axum_extra::TypedHeader<
+    axum_extra::TypedHeader(axum_extra::headers::Authorization(bearer)): axum_extra::TypedHeader<
         axum_extra::headers::Authorization<axum_extra::headers::authorization::Bearer>,
     >,
     headers: axum::http::HeaderMap,
@@ -38,41 +48,33 @@ pub(crate) async fn list_id(
     let mut wanted: UserListId = unsafe { std::mem::zeroed() };
     if let Some(filter) = headers.get("filter") {
         if filter.len() != 128 {
-            span.record("status", 400)
-                .record(
-                    "message",
-                    tracing::field::display(
-                        format_args!(
-                            "{} got {}",
-                            "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
-                            filter.len()
-                        ),
-                    ),
-                );
+            span.record("status", 400).record(
+                "message",
+                tracing::field::display(format_args!(
+                    "{} got {}",
+                    "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
+                    filter.len()
+                )),
+            );
             return Err((
                 axum::http::StatusCode::BAD_REQUEST,
                 "FILTER_SIZE_MISMATCH: Expected exact 128 hex characters",
             ));
         }
-        hex::decode_to_slice(
-                filter.as_bytes(),
-                unsafe {
-                    std::slice::from_raw_parts_mut(
-                        &mut wanted as *mut UserListId as *mut u8,
-                        std::mem::size_of::<UserListId>(),
-                    )
-                },
+        hex::decode_to_slice(filter.as_bytes(), unsafe {
+            std::slice::from_raw_parts_mut(
+                &mut wanted as *mut UserListId as *mut u8,
+                std::mem::size_of::<UserListId>(),
             )
-            .map_err(|error| {
-                span.record("status", 400)
-                    .record("message", tracing::field::display(&error));
-                (axum::http::StatusCode::BAD_REQUEST, "FILTER_NOT_HEX")
-            })?;
+        })
+        .map_err(|error| {
+            span.record("status", 400)
+                .record("message", tracing::field::display(&error));
+            (axum::http::StatusCode::BAD_REQUEST, "FILTER_NOT_HEX")
+        })?;
     }
     let ops: u64 = unsafe {
-        std::ptr::read_unaligned(
-            (&wanted as *const UserListId as *const u8).add(8) as *const u64,
-        )
+        std::ptr::read_unaligned((&wanted as *const UserListId as *const u8).add(8) as *const u64)
     };
     state
         .require(
@@ -82,9 +84,8 @@ pub(crate) async fn list_id(
             "only management and staff may list ids",
         )
         .await?;
-    let mut found: [std::mem::MaybeUninit<UserListId>; 1000] = unsafe {
-        std::mem::MaybeUninit::uninit().assume_init()
-    };
+    let mut found: [std::mem::MaybeUninit<UserListId>; 1000] =
+        unsafe { std::mem::MaybeUninit::uninit().assume_init() };
     let count = super::handle::list_id(state.database.as_ref(), &wanted, ops, &mut found)
         .await
         .map_err(|error| {
@@ -92,19 +93,15 @@ pub(crate) async fn list_id(
             (axum::http::StatusCode::INTERNAL_SERVER_ERROR, error)
         })?;
     span.record("status", 200);
-    Ok(
-        axum::response::Response::new(
-            axum::body::Body::from(
-                unsafe {
-                    std::slice::from_raw_parts(
-                        found.as_ptr() as *const u8,
-                        count * std::mem::size_of::<UserListId>(),
-                    )
-                }
-                    .to_vec(),
-            ),
-        ),
-    )
+    Ok(axum::response::Response::new(axum::body::Body::from(
+        unsafe {
+            std::slice::from_raw_parts(
+                found.as_ptr() as *const u8,
+                count * std::mem::size_of::<UserListId>(),
+            )
+        }
+        .to_vec(),
+    )))
 }
 #[tracing::instrument(
     skip_all,
@@ -112,6 +109,7 @@ pub(crate) async fn list_id(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "created an id",
     ),
 )]
 pub(crate) async fn post_list_id(
@@ -122,17 +120,14 @@ pub(crate) async fn post_list_id(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<UserListId>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
@@ -146,15 +141,14 @@ pub(crate) async fn post_list_id(
             "only management may create ids",
         )
         .await?;
-    let user_list_id = super::handle::post_list_id(
-            state.database.as_ref(),
-            unsafe { std::ptr::read_unaligned(body.as_ptr() as *const UserListId) },
-        )
-        .await
-        .map_err(|error| {
-            span.record("status", 500).record("message", error);
-            (StatusCode::INTERNAL_SERVER_ERROR, error)
-        })?;
+    let user_list_id = super::handle::post_list_id(state.database.as_ref(), unsafe {
+        std::ptr::read_unaligned(body.as_ptr() as *const UserListId)
+    })
+    .await
+    .map_err(|error| {
+        span.record("status", 500).record("message", error);
+        (StatusCode::INTERNAL_SERVER_ERROR, error)
+    })?;
     span.record("status", 200);
     let bytes = unsafe {
         std::slice::from_raw_parts(
@@ -162,7 +156,9 @@ pub(crate) async fn post_list_id(
             std::mem::size_of::<UserListId>(),
         )
     };
-    Ok(axum::response::Response::new(axum::body::Body::from(bytes.to_vec())))
+    Ok(axum::response::Response::new(axum::body::Body::from(
+        bytes.to_vec(),
+    )))
 }
 #[tracing::instrument(
     skip_all,
@@ -170,6 +166,7 @@ pub(crate) async fn post_list_id(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "updated an id",
     ),
 )]
 pub(crate) async fn put_list_id(
@@ -180,25 +177,21 @@ pub(crate) async fn put_list_id(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<UserListId>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
         ));
     }
-    let user_list_id: UserListId = unsafe {
-        std::ptr::read_unaligned(body.as_ptr() as *const UserListId)
-    };
+    let user_list_id: UserListId =
+        unsafe { std::ptr::read_unaligned(body.as_ptr() as *const UserListId) };
     state
         .require(
             bearer.token(),
@@ -227,6 +220,7 @@ pub(crate) async fn put_list_id(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the user type of an id",
     ),
 )]
 pub(crate) async fn patch_list_id_user_type(
@@ -237,16 +231,14 @@ pub(crate) async fn patch_list_id_user_type(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u8>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride", body.len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 9 byte stride",
@@ -254,9 +246,7 @@ pub(crate) async fn patch_list_id_user_type(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let user_type: u8 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u8)
     };
     state
         .require(
@@ -273,7 +263,8 @@ pub(crate) async fn patch_list_id_user_type(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no id")
         })?;
     span.record("status", 200);
@@ -285,6 +276,7 @@ pub(crate) async fn patch_list_id_user_type(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the password of an id",
     ),
 )]
 pub(crate) async fn patch_list_id_password(
@@ -295,17 +287,14 @@ pub(crate) async fn patch_list_id_password(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<[u8; 32]>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 40 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 40 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 40 byte stride",
@@ -313,9 +302,7 @@ pub(crate) async fn patch_list_id_password(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let password: [u8; 32] = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const [u8; 32],
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const [u8; 32])
     };
     state
         .require(
@@ -332,7 +319,8 @@ pub(crate) async fn patch_list_id_password(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no id")
         })?;
     span.record("status", 200);
@@ -344,6 +332,7 @@ pub(crate) async fn patch_list_id_password(
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "changed the asset id of an id",
     ),
 )]
 pub(crate) async fn patch_list_id_asset_id(
@@ -354,17 +343,14 @@ pub(crate) async fn patch_list_id_asset_id(
     let span = tracing::Span::current();
     let expected_stride = std::mem::size_of::<u64>() + std::mem::size_of::<u64>();
     if body.len() != expected_stride {
-        span.record("status", 400)
-            .record(
-                "message",
-                tracing::field::display(
-                    format_args!(
-                        "{} got {}",
-                        "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride", body
-                        .len()
-                    ),
-                ),
-            );
+        span.record("status", 400).record(
+            "message",
+            tracing::field::display(format_args!(
+                "{} got {}",
+                "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
+                body.len()
+            )),
+        );
         return Err((
             StatusCode::BAD_REQUEST,
             "PAYLOAD_SIZE_MISMATCH: Expected exact 16 byte stride",
@@ -372,9 +358,7 @@ pub(crate) async fn patch_list_id_asset_id(
     }
     let id: u64 = unsafe { std::ptr::read_unaligned(body.as_ptr() as *const u64) };
     let asset_id: u64 = unsafe {
-        std::ptr::read_unaligned(
-            body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64,
-        )
+        std::ptr::read_unaligned(body.as_ptr().add(std::mem::size_of::<u64>()) as *const u64)
     };
     state
         .require(
@@ -391,7 +375,8 @@ pub(crate) async fn patch_list_id_asset_id(
             (StatusCode::INTERNAL_SERVER_ERROR, error)
         })?
         .ok_or_else(|| {
-            span.record("status", 404).record("message", tracing::field::display(&id));
+            span.record("status", 404)
+                .record("message", tracing::field::display(&id));
             (StatusCode::NOT_FOUND, "no id")
         })?;
     span.record("status", 200);

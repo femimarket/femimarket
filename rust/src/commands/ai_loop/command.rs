@@ -16,7 +16,7 @@ pub async fn command<
     let mut turn = 0;
     loop {
         if turn == MAX_TURNS {
-            return Err("the model did not finish within 8 turns");
+            return Err("the model did not finish within 12 turns");
         }
         turn += 1;
         let response = client
@@ -27,44 +27,44 @@ pub async fn command<
             .timeout(std::time::Duration::from_secs(TIMEOUT_SECONDS))
             .body(
                 serde_json::json!(
-                    { "model" : anthropic_model, "max_tokens" : MAX_TOKENS,
-                    "cache_control" : { "type" : "ephemeral" }, "system" : system,
-                    "tools" : tools, "messages" : messages }
+                    { "model" : anthropic_model, "max_tokens" : MAX_TOKENS, "system" : [{
+                    "type" : "text", "text" : system, "cache_control" : { "type" :
+                    "ephemeral" } }], "tools" : tools, "messages" : messages }
                 )
-                    .to_string(),
+                .to_string(),
             )
             .send()
             .await
             .map_err(|error| {
-                tracing::Span::current()
-                    .record("message", tracing::field::display(&error));
+                tracing::Span::current().record("message", tracing::field::display(&error));
                 "the model could not be reached"
             })?;
         let status = response.status();
-        let body = response
-            .bytes()
-            .await
-            .map_err(|error| {
-                tracing::Span::current()
-                    .record("message", tracing::field::display(&error));
-                "the model's answer could not be read"
-            })?;
+        let body = response.bytes().await.map_err(|error| {
+            tracing::Span::current().record("message", tracing::field::display(&error));
+            "the model's answer could not be read"
+        })?;
         if !status.is_success() {
-            tracing::Span::current()
-                .record(
-                    "message",
-                    tracing::field::display(
-                        format_args!("{status}: {}", String::from_utf8_lossy(& body)),
-                    ),
-                );
+            tracing::Span::current().record(
+                "message",
+                tracing::field::display(format_args!(
+                    "{status}: {}",
+                    String::from_utf8_lossy(&body)
+                )),
+            );
             return Err("the model refused the request");
         }
-        let reply: serde_json::Value = serde_json::from_slice(&body)
-            .map_err(|error| {
-                tracing::Span::current()
-                    .record("message", tracing::field::display(&error));
-                "the model's answer is not JSON"
-            })?;
+        let reply: serde_json::Value = serde_json::from_slice(&body).map_err(|error| {
+            tracing::Span::current().record("message", tracing::field::display(&error));
+            "the model's answer is not JSON"
+        })?;
+        tracing::info!(
+            input_tokens = reply["usage"]["input_tokens"].as_u64(),
+            output_tokens = reply["usage"]["output_tokens"].as_u64(),
+            cache_read_input_tokens = reply["usage"]["cache_read_input_tokens"].as_u64(),
+            cache_creation_input_tokens = reply["usage"]["cache_creation_input_tokens"].as_u64(),
+            "the model answered"
+        );
         let content = match reply["content"].as_array() {
             Some(content) => content,
             None => return Err("the model's answer has no content"),
@@ -87,34 +87,27 @@ pub async fn command<
         for block in content.iter().filter(|block| block["type"] == "tool_use") {
             let outcome = match block["name"].as_str() {
                 Some(name) => {
-                    let (kept, outcome) = tool(
-                            state,
-                            name.to_string(),
-                            block["input"].clone(),
-                        )
-                        .await;
+                    let (kept, outcome) =
+                        tool(state, name.to_string(), block["input"].clone()).await;
                     state = kept;
                     outcome
                 }
                 None => Err("the tool call has no name"),
             };
-            results
-                .push(
-                    match outcome {
-                        Ok(text) => {
-                            serde_json::json!(
-                                { "type" : "tool_result", "tool_use_id" : block["id"],
-                                "content" : text }
-                            )
-                        }
-                        Err(error) => {
-                            serde_json::json!(
-                                { "type" : "tool_result", "tool_use_id" : block["id"],
-                                "content" : error, "is_error" : true }
-                            )
-                        }
-                    },
-                );
+            results.push(match outcome {
+                Ok(text) => {
+                    serde_json::json!(
+                        { "type" : "tool_result", "tool_use_id" : block["id"],
+                        "content" : text }
+                    )
+                }
+                Err(error) => {
+                    serde_json::json!(
+                        { "type" : "tool_result", "tool_use_id" : block["id"],
+                        "content" : error, "is_error" : true }
+                    )
+                }
+            });
         }
         messages.push(serde_json::json!({ "role" : "assistant", "content" : content }));
         messages.push(serde_json::json!({ "role" : "user", "content" : results }));

@@ -1,0 +1,21 @@
+Telegram's mini apps are the practice of a messaging app that hosts other people's apps with no install: a mini
+app is a web app that opens inside Telegram in a sheet or full screen, the moment it is tapped.
+
+Discovery is a catalogue inside the app's own search: an Apps section with popular and recently used mini apps
+first, then categories to browse, and each app with an icon, a name and one line about what it does. Tapping one
+opens it at once; the first open asks nothing more than a confirmation to start it. Apps can also be opened from a
+link or a button in a chat, so most arrive through sharing rather than browsing.
+
+Every mini app keeps its own look inside one frame: Telegram draws the header, the close and back controls and the
+main button in a standard place, and passes the app the user's theme colours, while the app draws everything in
+between. That is how many makers' apps feel different yet behave the same way.
+
+It was built for third parties from the start: anyone can publish a mini app through Telegram's bot platform, and the
+catalogue lists them beside Telegram's own.
+
+What it lacks for this goal: there is no step that explains an app before it opens. The catalogue line is all a
+person learns; an app that needs explaining does it on its own first screen, the kind of intro page the goal wants
+gone.
+
+Fit with the goal: the strongest on instant opening and on third parties, with recently used apps one tap away;
+weaker on explaining an app before it opens.

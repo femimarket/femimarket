@@ -1,0 +1,166 @@
+unauthenticated GET /music-songs serve 401 with WWW-Authenticate: Basic login.hcl
+
+authenticated GET /music-songs serve index.hcl
+
+every request except image and audio links carries the shared username and password as HTTP Basic auth
+
+search text field debounce
+
+can play audio
+
+can pause audio
+
+can scrub audio
+
+upload button navigates away
+
+song click navigates away
+
+search matches lyrics, name, project and genre
+
+searched lyrics matches rank above name, project and genre
+
+each result shows what it matched by
+
+a search matches the start of words: a word is found from its first letter
+
+on empty search, client lists songs 20 at a time
+
+loading states are apparent during asynchronous tasks
+
+all errors and failure states need ui ux
+
+backend requests logged in the db
+
+frontend events logged in the db
+
+images and audio serve at links that carry the username as key
+
+search paginates 20 results at a time
+
+each result shows its cover, name, project, genre and the snippet that matched
+
+typed words are highlighted in each result
+
+each result has its own play button
+
+more info is in header response
+
+search results return songs and client uses results to fetch assets
+
+each result shows its like rating
+
+user can rate song
+
+in search results, a song matched by name ranks above a song matched by project or genre
+
+in search results, a song matched by project ranks above a song matched by genre
+
+
+typed text over 55 bytes is cut to 55
+
+stress test, search "filler", a word 30 songs share, answers within 16 ms at 1,000 songs of 300-word lyrics
+
+stress test, search "love" answers within 16 ms at 1,000 songs of 300-word lyrics
+
+stress test, 100 searches at once all answer at 1,000 songs of 300-word lyrics
+
+stress test, server start finishes within 30 s at 1,000 songs of 300-word lyrics
+
+fuzz test, random search text never crashes the server
+
+UI aesthetic degradation test, a 128-byte song name stays one line at phone and desktop width
+
+malicious user test, a request without the right username and password gets 401
+
+UI aesthetic degradation test, a song whose lyrics are one 4,096-byte line shows its snippet cut to 2 lines ending in ellipsis, at phone and desktop width
+
+UI test, a slowed search shows the loading state until it answers
+
+UI test, a failed search shows its error and a try again button
+
+UI test, a song click navigates to that song's studio
+
+UI test, the upload button navigates to the upload page
+
+UI test, show more is hidden when the more header is absent
+
+UI test, show more adds the next 20 results
+
+malicious user test, an image or audio link without the right key gets 403
+
+UI test, searching "LOVE" does not find songs with "love"
+
+UI test, an empty search box shows the first 20 songs
+
+UI test, on an empty search box, show more adds the next 20 songs
+
+UI test, "love" in one song's lyrics and another song's name lists the lyrics song first
+
+UI test, searching "love" highlights "love" in the snippet
+
+UI test, "lov" and "love" find songs with "love" and "lovely", and "lovely" finds songs with "lovely"
+
+UI test, typing "love" quickly sends one search, not four
+
+test, a search writes one backend log row
+
+test, a search writes one frontend event row
+
+stress test, search "love" answers as fast at 1,000 songs as at 10 songs of 300-word lyrics
+
+stress test, search "love" answers as fast at 10,000 songs as at 1,000 songs of 300-word lyrics
+
+stress test, search "love" answers as fast at 100,000 songs as at 1,000 songs of 300-word lyrics, run when asked since it fills about 33 GB
+
+UI test, setting a song's like rating keeps it after a reload
+
+UI test, a rated song shows its rating in its result
+
+UI test, unrating a song shows it unrated
+
+music player should show song image to left
+
+music player should show slider in middle for scrubbing
+
+music player should show play pause icon button to right
+
+music player image click opens full screen player
+
+fullscreen player page renders player.hcl
+
+fullscreen player page shows the song's image large and centred, near full width
+
+fullscreen player background is the song's image, blurred and darkened, behind the sharp cover
+
+fullscreen player page shows the song name in bold
+
+fullscreen player page shows project below song name
+
+fullscreen player page shows a slider for scrubbing
+
+fullscreen player page shows the elapsed time to the left of the slider
+
+fullscreen player page shows the remaining time to the right of the slider
+
+fullscreen player page shows a large play pause icon button centred below the slider
+
+full screen player shows a exit icon button at top left
+
+full screen player exit icon button goes back to the songs page
+
+full screen player system back goes back to the songs page
+
+full screen player shows "could not be played" when the song's audio fails
+
+full screen player opening is logged in the db
+
+music player shows the song name above the slider
+
+UI test, tapping the music player image opens the full screen player
+
+UI test, the exit icon button goes back to the songs page
+
+UI test, scrubbing in the full screen player moves the music player's slider too
+
+UI aesthetic degradation test, a 128-byte song name stays one line in the full screen player at phone and desktop width

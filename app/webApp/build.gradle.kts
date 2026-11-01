@@ -1,5 +1,10 @@
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
+buildscript {
+    repositories { mavenCentral() }
+    dependencies { classpath("dev.dirs:directories:26") }
+}
+
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.composeMultiplatform)
@@ -17,7 +22,12 @@ kotlin {
 
     @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
-        browser()
+        browser {
+            // The Rust server serves the web app from its cache folder, named as its directories crate names it.
+            distribution {
+                outputDirectory = file(dev.dirs.ProjectDirectories.from("market", "femi", "thebestapps").cacheDir)
+            }
+        }
         binaries.executable()
     }
 

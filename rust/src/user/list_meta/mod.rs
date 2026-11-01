@@ -105,9 +105,7 @@ impl UserListMeta {
         match ((ops >> (3 * field)) & 7) as u8 {
             Self::OP_NONE => true,
             Self::OP_EQ => actual == wanted,
-            Self::OP_STARTS_WITH => {
-                actual[..actual_len].starts_with(&wanted[..wanted_len])
-            }
+            Self::OP_STARTS_WITH => actual[..actual_len].starts_with(&wanted[..wanted_len]),
             Self::OP_CONTAINS => {
                 wanted_len == 0
                     || actual[..actual_len]
@@ -151,12 +149,7 @@ impl UserListMeta {
                 self.staff_call_per_day,
                 wanted.staff_call_per_day,
             )
-            && Self::passes_text(
-                ops,
-                Self::FIELD_USERNAME,
-                &self.username,
-                &wanted.username,
-            )
+            && Self::passes_text(ops, Self::FIELD_USERNAME, &self.username, &wanted.username)
     }
     pub fn list_meta(&mut self) {}
     pub fn post_list_meta(&mut self) {}

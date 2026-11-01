@@ -1,7 +1,7 @@
-use tokio::io::AsyncRead;
+use crate::asset::list_file::{AssetListFile, KIND_ASSET_LIST_FILE};
 use crate::db_service::DbService;
 use crate::id_service::IdService;
-use crate::asset::list_file::{AssetListFile, KIND_ASSET_LIST_FILE};
+use tokio::io::AsyncRead;
 pub(crate) async fn list_file(
     db_service: &impl DbService,
     user_id: u64,
@@ -10,9 +10,8 @@ pub(crate) async fn list_file(
     ops: u64,
     found: &mut [std::mem::MaybeUninit<AssetListFile>; 1000],
 ) -> Result<usize, &'static str> {
-    let mut found_can_read: [std::mem::MaybeUninit<
-        crate::graph::list_link::GraphListLink,
-    >; 1000] = unsafe { std::mem::MaybeUninit::uninit().assume_init() };
+    let mut found_can_read: [std::mem::MaybeUninit<crate::graph::list_link::GraphListLink>; 1000] =
+        unsafe { std::mem::MaybeUninit::uninit().assume_init() };
     let can_read_count = match user_type {
         crate::user::list_id::UserListId::USER_TYPE_STAFF => {
             db_service
@@ -74,9 +73,7 @@ pub(crate) async fn post_list_file(
     let mut file_name_bytes = [0u8; 24];
     let file_name = asset.file_name(&mut file_name_bytes)?;
     tracing::Span::current().record("file", file_name);
-    let mut file = tokio::fs::File::create(
-            std::path::Path::new(media_dir).join(file_name),
-        )
+    let mut file = tokio::fs::File::create(std::path::Path::new(media_dir).join(file_name))
         .await
         .map_err(|error| {
             tracing::Span::current().record("message", tracing::field::display(&error));
@@ -107,10 +104,11 @@ pub(crate) async fn put_list_file(
     mut reader: impl AsyncRead + Unpin,
 ) -> Result<(), &'static str> {
     let asset = match db_service.id::<AssetListFile>(id).await? {
-        Some(
-            asset,
-        ) if asset.kind == u16::from(KIND_ASSET_LIST_FILE)
-            && asset.user_id == user_id => asset,
+        Some(asset)
+            if asset.kind == u16::from(KIND_ASSET_LIST_FILE) && asset.user_id == user_id =>
+        {
+            asset
+        }
         _ => return Err("no file of this user"),
     };
     if asset.asset_type != asset_type || asset.mime != mime {
@@ -121,24 +119,20 @@ pub(crate) async fn put_list_file(
     tracing::Span::current().record("file", file_name);
     let path = std::path::Path::new(media_dir).join(file_name);
     let part = path.with_extension("part");
-    let mut file = tokio::fs::File::create(&part)
-        .await
-        .map_err(|error| {
-            tracing::Span::current().record("message", tracing::field::display(&error));
-            "asset file could not be created"
-        })?;
+    let mut file = tokio::fs::File::create(&part).await.map_err(|error| {
+        tracing::Span::current().record("message", tracing::field::display(&error));
+        "asset file could not be created"
+    })?;
     tokio::io::copy(&mut reader, &mut file)
         .await
         .map_err(|error| {
             tracing::Span::current().record("message", tracing::field::display(&error));
             "asset file could not be written"
         })?;
-    tokio::fs::rename(&part, &path)
-        .await
-        .map_err(|error| {
-            tracing::Span::current().record("message", tracing::field::display(&error));
-            "asset file could not be replaced"
-        })
+    tokio::fs::rename(&part, &path).await.map_err(|error| {
+        tracing::Span::current().record("message", tracing::field::display(&error));
+        "asset file could not be replaced"
+    })
 }
 pub(crate) async fn patch_list_file_user_id(
     db_service: &impl DbService,
@@ -150,15 +144,12 @@ pub(crate) async fn patch_list_file_user_id(
             asset_list_file.user_id = user_id;
             asset_list_file.patch_list_file_user_id();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&asset_list_file as *const AssetListFile) as *const u8,
-                            std::mem::size_of::<AssetListFile>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&asset_list_file as *const AssetListFile) as *const u8,
+                        std::mem::size_of::<AssetListFile>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -175,15 +166,12 @@ pub(crate) async fn patch_list_file_asset_type(
             asset_list_file.asset_type = asset_type;
             asset_list_file.patch_list_file_asset_type();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&asset_list_file as *const AssetListFile) as *const u8,
-                            std::mem::size_of::<AssetListFile>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&asset_list_file as *const AssetListFile) as *const u8,
+                        std::mem::size_of::<AssetListFile>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -200,15 +188,12 @@ pub(crate) async fn patch_list_file_mime(
             asset_list_file.mime = mime;
             asset_list_file.patch_list_file_mime();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&asset_list_file as *const AssetListFile) as *const u8,
-                            std::mem::size_of::<AssetListFile>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&asset_list_file as *const AssetListFile) as *const u8,
+                        std::mem::size_of::<AssetListFile>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -225,15 +210,12 @@ pub(crate) async fn patch_list_file_permission(
             asset_list_file.permission = permission;
             asset_list_file.patch_list_file_permission();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&asset_list_file as *const AssetListFile) as *const u8,
-                            std::mem::size_of::<AssetListFile>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&asset_list_file as *const AssetListFile) as *const u8,
+                        std::mem::size_of::<AssetListFile>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }

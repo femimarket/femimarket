@@ -1,7 +1,7 @@
 use crate::chat::list_post::ChatListPost;
+use crate::chat::pin::{ChatPin, KIND_CHAT_PIN};
 use crate::db_service::DbService;
 use crate::id_service::IdService;
-use crate::chat::pin::{ChatPin, KIND_CHAT_PIN};
 pub(crate) async fn pin(
     db_service: &impl DbService,
     user_id: u64,
@@ -33,15 +33,12 @@ pub(crate) async fn post_pin(
     body: ChatPin,
 ) -> Result<ChatPin, &'static str> {
     let post = match db_service.id::<ChatListPost>(body.post_id).await? {
-        Some(
-            post,
-        ) if post.kind == u16::from(crate::chat::list_post::KIND_CHAT_LIST_POST) => post,
+        Some(post) if post.kind == u16::from(crate::chat::list_post::KIND_CHAT_LIST_POST) => post,
         _ => return Err("no such post"),
     };
     if user_type == crate::user::list_id::UserListId::USER_TYPE_STAFF {
-        let mut found_invites: [std::mem::MaybeUninit<
-            crate::graph::list_link::GraphListLink,
-        >; 1000] = unsafe { std::mem::MaybeUninit::uninit().assume_init() };
+        let mut found_invites: [std::mem::MaybeUninit<crate::graph::list_link::GraphListLink>;
+            1000] = unsafe { std::mem::MaybeUninit::uninit().assume_init() };
         let invited = db_service
             .filter1000(
                 crate::graph::list_link::KIND_GRAPH_LIST_LINK,
@@ -54,14 +51,11 @@ pub(crate) async fn post_pin(
             )
             .await?;
         if body.user_id != user_id || (post.user_id != user_id && invited == 0) {
-            return Err(
-                "staff may create only their own pins, on their own or invited posts",
-            );
+            return Err("staff may create only their own pins, on their own or invited posts");
         }
     }
-    let mut found: [std::mem::MaybeUninit<ChatPin>; 1000] = unsafe {
-        std::mem::MaybeUninit::uninit().assume_init()
-    };
+    let mut found: [std::mem::MaybeUninit<ChatPin>; 1000] =
+        unsafe { std::mem::MaybeUninit::uninit().assume_init() };
     let existing = db_service
         .filter1000(
             crate::chat::pin::KIND_CHAT_PIN,
@@ -100,15 +94,12 @@ pub(crate) async fn put_pin(
             chat_pin.kind = u16::from(KIND_CHAT_PIN);
             chat_pin.put_pin();
             db_service
-                .update_with_id(
-                    chat_pin.id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&chat_pin as *const ChatPin) as *const u8,
-                            std::mem::size_of::<ChatPin>(),
-                        )
-                    },
-                )
+                .update_with_id(chat_pin.id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&chat_pin as *const ChatPin) as *const u8,
+                        std::mem::size_of::<ChatPin>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -125,15 +116,12 @@ pub(crate) async fn patch_pin_user_id(
             chat_pin.user_id = user_id;
             chat_pin.patch_pin_user_id();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&chat_pin as *const ChatPin) as *const u8,
-                            std::mem::size_of::<ChatPin>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&chat_pin as *const ChatPin) as *const u8,
+                        std::mem::size_of::<ChatPin>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -150,15 +138,12 @@ pub(crate) async fn patch_pin_post_id(
             chat_pin.post_id = post_id;
             chat_pin.patch_pin_post_id();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&chat_pin as *const ChatPin) as *const u8,
-                            std::mem::size_of::<ChatPin>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&chat_pin as *const ChatPin) as *const u8,
+                        std::mem::size_of::<ChatPin>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -173,9 +158,7 @@ pub(crate) async fn patch_pin_pinned(
     pinned: u8,
 ) -> Result<Option<()>, &'static str> {
     match db_service.id::<ChatPin>(id).await? {
-        Some(
-            mut chat_pin,
-        ) if chat_pin.kind == u16::from(crate::chat::pin::KIND_CHAT_PIN) => {
+        Some(mut chat_pin) if chat_pin.kind == u16::from(crate::chat::pin::KIND_CHAT_PIN) => {
             if user_type == crate::user::list_id::UserListId::USER_TYPE_STAFF
                 && chat_pin.user_id != user_id
             {
@@ -184,15 +167,12 @@ pub(crate) async fn patch_pin_pinned(
             chat_pin.pinned = pinned;
             chat_pin.patch_pin_pinned();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&chat_pin as *const ChatPin) as *const u8,
-                            std::mem::size_of::<ChatPin>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&chat_pin as *const ChatPin) as *const u8,
+                        std::mem::size_of::<ChatPin>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }

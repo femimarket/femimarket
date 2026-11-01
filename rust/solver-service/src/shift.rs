@@ -10,6 +10,5 @@ pub struct Shift {
     pub start_time: u16,
 }
 
-
 /// No visit is fixed to a carer on Monday.
 pub const SHIFTS: &[Shift] = &[];

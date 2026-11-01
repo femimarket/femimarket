@@ -1,0 +1,20 @@
+what3words, founded in London in 2013, gives every 3 metre square on Earth a fixed three word address. It is free to
+use through a website, iOS and Android apps, and an API that turns words into latitude and longitude and back; the
+company earns its money from businesses.
+
+The world is a grid of 57 trillion squares, and an algorithm, not a database, turns each square into three words from a
+fixed list: 40,000 words in English and 25,000 in each of about 60 other languages. The company says similar sounding
+addresses are placed far apart. The person types or says three words and the app shows the square on a map, with
+AutoSuggest offering close matches for a mistyped one.
+
+Its weaknesses are documented. Rudy Arthur's paper in PLoS ONE, October 2023, estimates that 20 to 25 percent of
+addresses have more than three confusable neighbours, and that AutoSuggest does not return enough results to tell them
+apart. Mountain rescue teams reported wrong locations for 45 calls in the twelve months to June 2021. The algorithm is
+patented and copyrighted, and an open copy was taken down in 2021, so it cannot be built in house, and the API is a
+hosted service. What can be built in house is the idea: a short, memorable name standing for a point.
+
+What it lacks for this goal: nobody chooses a name, since every square already has one by mathematics, the opposite of
+claiming a coordinate and naming it. It has no postcode and no distance between two addresses.
+
+Fit with the goal: the strongest on memorable human names that work globally in place of a postcode; the weakest on who
+names a place, since names are assigned rather than claimed, and on distances.

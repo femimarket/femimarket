@@ -1,8 +1,5 @@
 use super::*;
-pub fn print_expr(
-    expr: &Value,
-    out: &mut impl std::io::Write,
-) -> Result<(), &'static str> {
+pub fn print_expr(expr: &Value, out: &mut impl std::io::Write) -> Result<(), &'static str> {
     if let Some(text) = expr.get("str") {
         write(out, "\"")?;
         print_text(text.as_str().ok_or("a str is not text")?, out)?;

@@ -112,6 +112,10 @@ impl GraphListLink {
     pub const LINK_TYPE_GATEKEEP_ASSET_PUBLIC: u8 = 21;
     /// a_id an AssetListFile row any logged-in user may read, b_id 0
     pub const LINK_TYPE_GATEKEEP_ASSET_LOGGED_IN: u8 = 22;
+    /// a_id the provider's travel text file (one line per direction, `A to B: car N minutes, bike N minutes, walk N
+    /// minutes, public transport N minutes`, written by the rota assistant from what the provider gives), b_id the
+    /// rules file it belongs to
+    pub const LINK_TYPE_ASSET_TYPE_TEXT_ROTA_TRAVEL: u8 = 23;
     pub const OP_NONE: u8 = 0;
     pub const OP_EQ: u8 = 1;
     pub const OP_GT: u8 = 2;

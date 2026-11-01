@@ -1,0 +1,139 @@
+every change records who made it and when
+
+loading states are very apparent during asynchronous tasks
+
+all errors and failure states need ui ux
+
+backend requests logged in the db
+
+frontend events logged in the db
+
+anything past its review date shows as due
+
+a published code never changes meaning
+
+an emergency medicine past its expiry date shows as expired
+
+“no known allergies” is recorded as a choice, not left blank
+
+I can see a person’s week of visits on one screen
+
+I can add a visit that repeats on chosen days
+
+I can add an on-demand visit
+
+I can set a visit’s ideal start
+
+I can set a visit’s window it may move within
+
+I can set how many carers a visit needs
+
+I can set the visit gender requirements
+
+I can change a visit’s time without retyping its tasks
+
+I can find a person by name
+
+I can add a person
+
+I can pause a person’s care with a reason
+
+GET /homecare-user serves index.hcl
+
+index.hcl has people title
+
+index.hcl has description under title
+
+index.hcl has Add a person button
+
+index.hcl is ultimately list of people
+
+index.hcl people are displayed sorted by last name
+
+index.hcl person item shows their name
+
+index.hcl person item shows their NHS number as 3-3-4
+
+index.hcl person item shows their postcode
+
+index.hcl person item shows their name badge when paused or ended
+
+index.hcl search finds a person by name,NHS number and postcode
+
+index.hcl person past their review date shows “review due”
+
+index.hcl has search field
+
+index.hcl searches case insensitive
+
+index.hcl postcode is saved without space
+
+index.hcl search filters without a button as u type
+
+index.hcl has filter chip paused
+
+index.hcl has filter chip in care
+
+index.hcl has filter chip ended
+
+index.hcl tapping a person opens their page
+
+index.hcl a search that matches nobody says so and offers Add a person
+
+index.hcl a search logs its text and how many people matched
+
+index.hcl opening a person logs who was opened
+
+index.hcl initial fetch 90 item from person table
+
+index.hcl search returns 30 item paged result
+
+index.hcl filter chip paused shows paused people only
+
+index.hcl filter chip ended shows ended people only
+
+index.hcl filter chip in care shows active people only
+
+index.hcl ended badge shows its end date
+
+the people table is stored in A to Z order by last name
+
+adding a person appends them to the new person table
+
+on start, every row of new person table is merged to person table
+
+on start, new person table is emptied after the merge
+
+index.hcl search debounces type
+
+test index.hcl, adding Allen between Adeyemi and Bennett lists him between them after a restart
+
+test index.hcl, a postcode typed with a space finds the person whose postcode is saved without it
+
+test index.hcl, the Ended filter shows no active or paused person
+
+test index.hcl, typing a word quickly sends one search, not one per letter
+
+index.hcl scrolling near the end of list fetches next 30
+
+test index.hcl, scrolling near the end of list fetches next 30
+
+index.hcl scroll fetch stops when no more results
+
+test errors say what happened
+
+test errors say why it happened
+
+test errors say how to fix if applicable and with ui action
+
+stress test index.hcl, a fetch of subsequent person list within 16 ms at 10,000 people
+
+stress test, a start with 100 new people merges 10,000 people within 1 s
+
+index.hcl search runs on the server
+
+NHS number is saved without spaces
+
+server postcode search removes spaces
+
+server NHS number search removes spaces from what was typed

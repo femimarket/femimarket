@@ -1,7 +1,10 @@
 use clap::{Parser, Subcommand};
 
 #[derive(Parser)]
-#[command(name = "wordpress-service", about = "The WordPress site, served from its folder through php-fpm")]
+#[command(
+    name = "wordpress-service",
+    about = "The WordPress site, served from its folder through php-fpm"
+)]
 struct Cli {
     #[arg(long, env = "WORDPRESS")]
     wordpress: std::path::PathBuf,
@@ -38,6 +41,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::registry().with(filter).with(f).init();
 
     match cli.command {
-        Command::Serve { port } => wordpress_service::commands::serve::serve(&cli.wordpress, &cli.php_fpm, port).await,
+        Command::Serve { port } => {
+            wordpress_service::commands::serve::serve(&cli.wordpress, &cli.php_fpm, port).await
+        }
     }
 }

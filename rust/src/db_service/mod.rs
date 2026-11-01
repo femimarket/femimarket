@@ -7,10 +7,7 @@ pub trait DbService {
     /// Overwrite a record at an exact ID via O(1) memory offset arithmetic.
     async fn update_with_id(&self, id: u64, record: &[u8]) -> Result<(), &'static str>;
     /// Zero-copy fetch pointing straight into memory (`base_ptr + id * size`).
-    async fn id<'a, T: FixedNativeRecord>(
-        &'a self,
-        id: u64,
-    ) -> Result<Option<T>, &'static str>;
+    async fn id<'a, T: FixedNativeRecord>(&'a self, id: u64) -> Result<Option<T>, &'static str>;
     /// Read up to 1000 contiguous records into a caller-provided output slice.
     async fn limit1000<'a, T: FixedNativeRecord>(
         &'a self,

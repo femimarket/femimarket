@@ -34,7 +34,9 @@ struct WordAlignments(Vec<WordAlignment>);
 impl FromStr for WordAlignments {
     type Err = String;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        serde_json::from_str(s).map(WordAlignments).map_err(|e| e.to_string())
+        serde_json::from_str(s)
+            .map(WordAlignments)
+            .map_err(|e| e.to_string())
     }
 }
 
@@ -54,7 +56,10 @@ fn main() {
 
     let mut tag = match Tag::read_from_path(&cli.audio) {
         Ok(tag) => tag,
-        Err(id3::Error { kind: id3::ErrorKind::NoTag, .. }) => Tag::new(),
+        Err(id3::Error {
+            kind: id3::ErrorKind::NoTag,
+            ..
+        }) => Tag::new(),
         Err(e) => panic!("failed to read ID3 tag: {e}"),
     };
 

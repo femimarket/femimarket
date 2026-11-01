@@ -17,5 +17,3 @@ pub mod social_media_blueprint;
 pub mod uid;
 pub mod video;
 pub mod word_alignments;
-
-

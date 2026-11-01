@@ -1,6 +1,6 @@
+use crate::care::list_travel::{CareListTravel, KIND_CARE_LIST_TRAVEL};
 use crate::db_service::DbService;
 use crate::id_service::IdService;
-use crate::care::list_travel::{CareListTravel, KIND_CARE_LIST_TRAVEL};
 pub(crate) async fn list_travel(
     db_service: &impl DbService,
     wanted: &CareListTravel,
@@ -10,17 +10,13 @@ pub(crate) async fn list_travel(
     let count = db_service
         .filter1000(
             KIND_CARE_LIST_TRAVEL,
-            |care_list_travel: &CareListTravel| {
-                care_list_travel.passes_filter(wanted, ops)
-            },
+            |care_list_travel: &CareListTravel| care_list_travel.passes_filter(wanted, ops),
             found,
         )
         .await?;
     found[..count]
         .iter_mut()
-        .for_each(|care_list_travel| {
-            unsafe { care_list_travel.assume_init_mut() }.list_travel()
-        });
+        .for_each(|care_list_travel| unsafe { care_list_travel.assume_init_mut() }.list_travel());
     Ok(count)
 }
 pub(crate) async fn post_list_travel(
@@ -53,15 +49,12 @@ pub(crate) async fn put_list_travel(
             care_list_travel.kind = u16::from(KIND_CARE_LIST_TRAVEL);
             care_list_travel.put_list_travel();
             db_service
-                .update_with_id(
-                    care_list_travel.id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_travel as *const CareListTravel) as *const u8,
-                            std::mem::size_of::<CareListTravel>(),
-                        )
-                    },
-                )
+                .update_with_id(care_list_travel.id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_travel as *const CareListTravel) as *const u8,
+                        std::mem::size_of::<CareListTravel>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -78,15 +71,12 @@ pub(crate) async fn patch_list_travel_from_user_id(
             care_list_travel.from_user_id = from_user_id;
             care_list_travel.patch_list_travel_from_user_id();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_travel as *const CareListTravel) as *const u8,
-                            std::mem::size_of::<CareListTravel>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_travel as *const CareListTravel) as *const u8,
+                        std::mem::size_of::<CareListTravel>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -103,15 +93,12 @@ pub(crate) async fn patch_list_travel_to_user_id(
             care_list_travel.to_user_id = to_user_id;
             care_list_travel.patch_list_travel_to_user_id();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_travel as *const CareListTravel) as *const u8,
-                            std::mem::size_of::<CareListTravel>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_travel as *const CareListTravel) as *const u8,
+                        std::mem::size_of::<CareListTravel>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -128,15 +115,12 @@ pub(crate) async fn patch_list_travel_car(
             care_list_travel.car = car;
             care_list_travel.patch_list_travel_car();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_travel as *const CareListTravel) as *const u8,
-                            std::mem::size_of::<CareListTravel>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_travel as *const CareListTravel) as *const u8,
+                        std::mem::size_of::<CareListTravel>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -153,15 +137,12 @@ pub(crate) async fn patch_list_travel_bike(
             care_list_travel.bike = bike;
             care_list_travel.patch_list_travel_bike();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_travel as *const CareListTravel) as *const u8,
-                            std::mem::size_of::<CareListTravel>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_travel as *const CareListTravel) as *const u8,
+                        std::mem::size_of::<CareListTravel>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -178,15 +159,12 @@ pub(crate) async fn patch_list_travel_walk(
             care_list_travel.walk = walk;
             care_list_travel.patch_list_travel_walk();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_travel as *const CareListTravel) as *const u8,
-                            std::mem::size_of::<CareListTravel>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_travel as *const CareListTravel) as *const u8,
+                        std::mem::size_of::<CareListTravel>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -203,15 +181,12 @@ pub(crate) async fn patch_list_travel_transit(
             care_list_travel.transit = transit;
             care_list_travel.patch_list_travel_transit();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&care_list_travel as *const CareListTravel) as *const u8,
-                            std::mem::size_of::<CareListTravel>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&care_list_travel as *const CareListTravel) as *const u8,
+                        std::mem::size_of::<CareListTravel>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }

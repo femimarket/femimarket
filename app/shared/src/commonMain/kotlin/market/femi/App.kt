@@ -1,19 +1,12 @@
-package market.femi
-
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.tooling.preview.Preview
-import market.femi.ui.UiScreen
-
-@Composable
-fun App(
-    state: State= remember { State() }
-) {
-    UiScreen(state, "app", 0, "")
-}
-
-@Preview
-@Composable
-fun PreviewApp(){
-    App(fakeState())
-}
+//package market.femi
+//
+//import androidx.compose.runtime.Composable
+//import androidx.compose.runtime.remember
+//import market.femi.ui.State
+//import market.femi.ui.UiApp
+//
+//// This app is the reader opened at femi.market.
+//@Composable
+//fun App() {
+//    UiApp(remember { State("https://femi.market") })
+//}

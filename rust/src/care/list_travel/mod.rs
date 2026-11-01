@@ -52,7 +52,8 @@ impl CareListTravel {
                 Self::FIELD_TO_USER_ID,
                 self.to_user_id,
                 wanted.to_user_id,
-            ) && Self::passes(ops, Self::FIELD_CAR, self.car, wanted.car)
+            )
+            && Self::passes(ops, Self::FIELD_CAR, self.car, wanted.car)
             && Self::passes(ops, Self::FIELD_BIKE, self.bike, wanted.bike)
             && Self::passes(ops, Self::FIELD_WALK, self.walk, wanted.walk)
             && Self::passes(ops, Self::FIELD_TRANSIT, self.transit, wanted.transit)

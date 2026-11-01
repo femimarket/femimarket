@@ -1,6 +1,6 @@
 use crate::db_service::DbService;
 use crate::id_service::IdService;
-use crate::locale::list_word::{LocaleListWord, KIND_LOCALE_LIST_WORD};
+use crate::locale::list_word::{KIND_LOCALE_LIST_WORD, LocaleListWord};
 pub(crate) async fn list_word(
     db_service: &impl DbService,
     wanted: &LocaleListWord,
@@ -10,17 +10,13 @@ pub(crate) async fn list_word(
     let count = db_service
         .filter1000(
             KIND_LOCALE_LIST_WORD,
-            |locale_list_word: &LocaleListWord| {
-                locale_list_word.passes_filter(wanted, ops)
-            },
+            |locale_list_word: &LocaleListWord| locale_list_word.passes_filter(wanted, ops),
             found,
         )
         .await?;
     found[..count]
         .iter_mut()
-        .for_each(|locale_list_word| {
-            unsafe { locale_list_word.assume_init_mut() }.list_word()
-        });
+        .for_each(|locale_list_word| unsafe { locale_list_word.assume_init_mut() }.list_word());
     Ok(count)
 }
 pub(crate) async fn post_list_word(
@@ -53,15 +49,12 @@ pub(crate) async fn put_list_word(
             locale_list_word.kind = u16::from(KIND_LOCALE_LIST_WORD);
             locale_list_word.put_list_word();
             db_service
-                .update_with_id(
-                    locale_list_word.id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&locale_list_word as *const LocaleListWord) as *const u8,
-                            std::mem::size_of::<LocaleListWord>(),
-                        )
-                    },
-                )
+                .update_with_id(locale_list_word.id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&locale_list_word as *const LocaleListWord) as *const u8,
+                        std::mem::size_of::<LocaleListWord>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -78,15 +71,12 @@ pub(crate) async fn patch_list_word_lang_id(
             locale_list_word.lang_id = lang_id;
             locale_list_word.patch_list_word_lang_id();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&locale_list_word as *const LocaleListWord) as *const u8,
-                            std::mem::size_of::<LocaleListWord>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&locale_list_word as *const LocaleListWord) as *const u8,
+                        std::mem::size_of::<LocaleListWord>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -103,15 +93,12 @@ pub(crate) async fn patch_list_word_text(
             locale_list_word.text = text;
             locale_list_word.patch_list_word_text();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&locale_list_word as *const LocaleListWord) as *const u8,
-                            std::mem::size_of::<LocaleListWord>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&locale_list_word as *const LocaleListWord) as *const u8,
+                        std::mem::size_of::<LocaleListWord>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }

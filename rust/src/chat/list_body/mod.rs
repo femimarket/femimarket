@@ -48,9 +48,7 @@ impl ChatListBody {
         match ((ops >> (3 * field)) & 7) as u8 {
             Self::OP_NONE => true,
             Self::OP_EQ => actual == wanted,
-            Self::OP_STARTS_WITH => {
-                actual[..actual_len].starts_with(&wanted[..wanted_len])
-            }
+            Self::OP_STARTS_WITH => actual[..actual_len].starts_with(&wanted[..wanted_len]),
             Self::OP_CONTAINS => {
                 wanted_len == 0
                     || actual[..actual_len]

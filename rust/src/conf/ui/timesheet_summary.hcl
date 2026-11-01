@@ -1,4 +1,4 @@
-id = 34813
+id = 26
 screen "timesheet_summary" {
     load {
         login {

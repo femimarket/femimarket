@@ -1,4 +1,4 @@
-id = 34750
+id = 33
 screen "what_max_early_leave_min" {
     load {
         login {

@@ -10,17 +10,14 @@ pub async fn command(
     let mut written = 0;
     let mut skipped = 0;
     for file in files {
-        let mut reader = csv::Reader::from_path(file)
-            .map_err(|error| {
-                tracing::error!(path = % file.display(), % error, "postcode file");
-                "a postcode file could not be opened"
-            })?;
-        let headers = reader
-            .headers()
-            .map_err(|error| {
-                tracing::error!(path = % file.display(), % error, "postcode file");
-                "a postcode file has no header line"
-            })?;
+        let mut reader = csv::Reader::from_path(file).map_err(|error| {
+            tracing::error!(path = % file.display(), % error, "postcode file");
+            "a postcode file could not be opened"
+        })?;
+        let headers = reader.headers().map_err(|error| {
+            tracing::error!(path = % file.display(), % error, "postcode file");
+            "a postcode file has no header line"
+        })?;
         let column = |name: &str| {
             headers
                 .iter()
@@ -32,38 +29,28 @@ pub async fn command(
                     "a postcode file has no such field"
                 })
         };
-        let (postcode_index, lat_index, long_index) = (
-            column(postcode)?,
-            column(lat)?,
-            column(long)?,
-        );
+        let (postcode_index, lat_index, long_index) =
+            (column(postcode)?, column(lat)?, column(long)?);
         for record in reader.records() {
-            let record = record
-                .map_err(|error| {
-                    tracing::error!(path = % file.display(), % error, "postcode file");
-                    "a postcode file row could not be read"
-                })?;
-            let latitude: f64 = record[lat_index]
-                .parse()
-                .map_err(|error| {
-                    tracing::error!(
-                        path = % file.display(), field = lat, value = &
-                        record[lat_index], % error, "postcode file"
-                    );
-                    "a latitude is not a number"
-                })?;
-            let longitude: f64 = record[long_index]
-                .parse()
-                .map_err(|error| {
-                    tracing::error!(
-                        path = % file.display(), field = long, value = &
-                        record[long_index], % error, "postcode file"
-                    );
-                    "a longitude is not a number"
-                })?;
-            if !(-90.0..=90.0).contains(&latitude)
-                || !(-180.0..=180.0).contains(&longitude)
-            {
+            let record = record.map_err(|error| {
+                tracing::error!(path = % file.display(), % error, "postcode file");
+                "a postcode file row could not be read"
+            })?;
+            let latitude: f64 = record[lat_index].parse().map_err(|error| {
+                tracing::error!(
+                    path = % file.display(), field = lat, value = &
+                    record[lat_index], % error, "postcode file"
+                );
+                "a latitude is not a number"
+            })?;
+            let longitude: f64 = record[long_index].parse().map_err(|error| {
+                tracing::error!(
+                    path = % file.display(), field = long, value = &
+                    record[long_index], % error, "postcode file"
+                );
+                "a longitude is not a number"
+            })?;
+            if !(-90.0..=90.0).contains(&latitude) || !(-180.0..=180.0).contains(&longitude) {
                 skipped += 1;
                 continue;
             }

@@ -1,0 +1,20 @@
+Figma Community is the practice of a browsable catalogue of tools made by many people, where a tool is used
+straight away from its page rather than installed.
+
+The catalogue is browsed by category and sorted by trending or popular, each resource a card with a cover image, a
+name and its maker, with search beside it for those who know what they want. A person browses and finds tools they
+would not have known to search for.
+
+Tapping a card opens its page: the maker's cover and pictures of the tool in use where the maker added them, a
+description, and one main button, Open in, which runs the tool in a file. Plugins have had no install step since
+Figma dropped installing: a plugin that has run sits under recents, and one a person saves stays at hand.
+
+Every resource page has the same layout and the same buttons, while the cover, the video and the words are the
+maker's, so each tool can stand out within one uniform frame. Anyone with an account can publish, Figma's own
+resources sit beside third parties', and the page tells them apart by maker.
+
+What it lacks for this goal: a tool opens inside Figma's editor, a heavy app to start, so the first value is fast
+only once Figma is running; and the detail page is a full page rather than a light sheet.
+
+Fit with the goal: the strongest on exploring first, on recents and favourites, on explaining a tool before it is
+used, and on third parties; the opening is fast but not instant.

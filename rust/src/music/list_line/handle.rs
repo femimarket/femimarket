@@ -1,6 +1,6 @@
 use crate::db_service::DbService;
 use crate::id_service::IdService;
-use crate::music::list_line::{MusicListLine, KIND_MUSIC_LIST_LINE};
+use crate::music::list_line::{KIND_MUSIC_LIST_LINE, MusicListLine};
 pub(crate) async fn list_line(
     db_service: &impl DbService,
     wanted: &MusicListLine,
@@ -10,17 +10,13 @@ pub(crate) async fn list_line(
     let count = db_service
         .filter1000(
             KIND_MUSIC_LIST_LINE,
-            |music_list_line: &MusicListLine| {
-                music_list_line.passes_filter(wanted, ops)
-            },
+            |music_list_line: &MusicListLine| music_list_line.passes_filter(wanted, ops),
             found,
         )
         .await?;
     found[..count]
         .iter_mut()
-        .for_each(|music_list_line| {
-            unsafe { music_list_line.assume_init_mut() }.list_line()
-        });
+        .for_each(|music_list_line| unsafe { music_list_line.assume_init_mut() }.list_line());
     Ok(count)
 }
 pub(crate) async fn post_list_line(
@@ -53,15 +49,12 @@ pub(crate) async fn put_list_line(
             music_list_line.kind = u16::from(KIND_MUSIC_LIST_LINE);
             music_list_line.put_list_line();
             db_service
-                .update_with_id(
-                    music_list_line.id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&music_list_line as *const MusicListLine) as *const u8,
-                            std::mem::size_of::<MusicListLine>(),
-                        )
-                    },
-                )
+                .update_with_id(music_list_line.id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&music_list_line as *const MusicListLine) as *const u8,
+                        std::mem::size_of::<MusicListLine>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -78,15 +71,12 @@ pub(crate) async fn patch_list_line_asset_id(
             music_list_line.asset_id = asset_id;
             music_list_line.patch_list_line_asset_id();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&music_list_line as *const MusicListLine) as *const u8,
-                            std::mem::size_of::<MusicListLine>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&music_list_line as *const MusicListLine) as *const u8,
+                        std::mem::size_of::<MusicListLine>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }

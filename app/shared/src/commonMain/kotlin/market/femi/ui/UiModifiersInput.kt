@@ -1,0 +1,177 @@
+package market.femi.ui
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.MarqueeSpacing
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun UiScope.clickModifier(block: UiBlock, clicks: Boolean): Modifier {
+    val click = if (clicks) block.blocks("on_click").singleOrNull() else null
+    val long = if (clicks) block.blocks("on_long_press").singleOrNull() else null
+    val placed = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val window = LocalWindowInfo.current.containerSize
+    return Modifier.then(
+        when {
+            long != null ->
+                Modifier.combinedClickable(
+                        onClick = { if (click != null) run.fire(click, locals) },
+                        onLongClick = { run.fire(long, locals) },
+                    )
+                    .pointerInput(block.line) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                if (
+                                    event.type == PointerEventType.Press &&
+                                        event.buttons.isSecondaryPressed
+                                )
+                                    run.fire(long, locals)
+                            }
+                        }
+                    }
+            click != null ->
+                Modifier.onGloballyPositioned { placed[0] = it }
+                    .clickable {
+                        val coordinates = placed[0]
+                        if (coordinates != null) {
+                            val position = coordinates.positionInWindow()
+                            run.state.nav.tap =
+                                Rect(
+                                    position.x / window.width,
+                                    position.y / window.height,
+                                    (position.x + coordinates.size.width) / window.width,
+                                    (position.y + coordinates.size.height) / window.height,
+                                )
+                        }
+                        run.fire(click, locals)
+                    }
+            else -> Modifier
+        },
+    )
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun UiScope.dragModifier(block: UiBlock, clicks: Boolean): Modifier {
+    val drag = if (clicks) block.blocks("on_drag").singleOrNull() else null
+    val dragStart = if (clicks) block.blocks("on_drag_start").singleOrNull() else null
+    val axis = word(block, "drag")
+    val current = rememberUpdatedState(locals)
+    return Modifier.then(
+        if (drag == null && dragStart == null) Modifier
+        else
+            Modifier.pointerInput(block.line, axis) {
+                if (axis == "horizontal") {
+                    detectHorizontalDragGestures(
+                        onDragStart = {
+                            if (dragStart != null) run.fire(dragStart, current.value)
+                        },
+                        onHorizontalDrag = { change, amount ->
+                            change.consume()
+                            if (drag != null)
+                                run.fire(
+                                    drag,
+                                    current.value +
+                                        ("delta_x" to (amount / density).toDouble()) +
+                                        ("delta_y" to 0.0),
+                                )
+                        },
+                    )
+                } else {
+                    detectDragGestures(
+                        onDragStart = {
+                            if (dragStart != null) run.fire(dragStart, current.value)
+                        },
+                        onDrag = { change, amount ->
+                            change.consume()
+                            if (drag != null)
+                                run.fire(
+                                    drag,
+                                    current.value +
+                                        ("delta_x" to (amount.x / density).toDouble()) +
+                                        ("delta_y" to (amount.y / density).toDouble()),
+                                )
+                        },
+                    )
+                }
+            },
+    )
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun UiScope.zoomModifier(block: UiBlock, clicks: Boolean): Modifier {
+    val zoom = if (clicks) block.blocks("on_zoom").singleOrNull() else null
+    return Modifier.then(
+        if (zoom == null) Modifier
+        else
+            Modifier.transformable(
+                rememberTransformableState { _, zoomChange, _, _ ->
+                    run.fire(zoom, locals + ("it" to zoomChange.toDouble()))
+                },
+                canPan = { false },
+            ),
+    )
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun UiScope.paddingModifier(block: UiBlock): Modifier {
+    val sidePaddings = SIDE_PADDINGS.any { name -> amount(block, name) >= 0.0 }
+    return Modifier.then(
+            if (amount(block, "padding") >= 0.0) Modifier.padding(amount(block, "padding").dp)
+            else Modifier,
+        )
+        .then(
+            if (block.kind != "lazy_column" && sidePaddings)
+                Modifier.padding(
+                    start = maxOf(0.0, amount(block, "padding_start")).dp,
+                    top = maxOf(0.0, amount(block, "padding_top")).dp,
+                    end = maxOf(0.0, amount(block, "padding_end")).dp,
+                    bottom = maxOf(0.0, amount(block, "padding_bottom")).dp,
+                )
+            else Modifier,
+        )
+        .then(
+            if (
+                amount(block, "padding_horizontal") >= 0.0 ||
+                    amount(block, "padding_vertical") >= 0.0
+            )
+                Modifier.padding(
+                    horizontal = maxOf(0.0, amount(block, "padding_horizontal")).dp,
+                    vertical = maxOf(0.0, amount(block, "padding_vertical")).dp,
+                )
+            else Modifier,
+        )
+        .then(
+            if (flag(block, "marquee"))
+                Modifier.basicMarquee(iterations = Int.MAX_VALUE, spacing = MarqueeSpacing(0.dp))
+            else Modifier,
+        )
+}

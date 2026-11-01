@@ -120,9 +120,7 @@ impl CareListWeight {
     pub fn list_weight(&mut self) {}
     pub fn post_list_weight(&mut self) {}
     pub fn put_list_weight(&mut self) {}
-    pub fn patch_list_weight_weight_penalty_uncovered_high_priority_multiplier(
-        &mut self,
-    ) {}
+    pub fn patch_list_weight_weight_penalty_uncovered_high_priority_multiplier(&mut self) {}
     pub fn patch_list_weight_weight_min_same_client_gap_mins(&mut self) {}
     pub fn patch_list_weight_weight_penalty_non_preferred_worker(&mut self) {}
     pub fn patch_list_weight_weight_penalty_partial_double_up(&mut self) {}

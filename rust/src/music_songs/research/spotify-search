@@ -1,0 +1,19 @@
+Spotify's search is one box that searches every kind of thing at once and answers as the person types. Each
+keystroke refreshes the results, so the person narrows towards a song instead of submitting a query and waiting.
+
+Results are grouped: one top result first, then songs, then artists, albums and playlists, each group a short list
+that can be opened in full. Since October 2020 typing words from a song's lyrics also finds it, and such a result
+carries a small "Lyrics match" label, so the person knows why the song appeared, though not which words matched.
+
+Every result is drawn the same compact way: a square cover on the left, the title on the first line and the artist
+or kind on the second. A long list stays dense, yet each song is recognised by its art before its name is read.
+Tapping a song plays it at once while the person stays in search, and a menu on the row leads on to the song's album
+or artist, which is where this page would lead to the song's studio.
+
+With nothing typed, the search screen offers browsing tiles and recent searches, so the person can explore before
+knowing what they want. An item without art gets one generic placeholder, the same for every item, which falls
+short of this goal's unique default per song.
+
+Fit with the goal: strong on searching all attributes, on playing in place, and on rich rows in a small footprint;
+weak on showing what matched, which is a label rather than the words. Built in house, it needs one index over every
+attribute and a match reason returned with each result.

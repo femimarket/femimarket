@@ -3,8 +3,8 @@
 //! text, then end timestamp + empty token per word — the convention
 //! `read_edited_synced_lyrics` decodes.
 
-use axum::extract::Path;
 use axum::Json;
+use axum::extract::Path;
 use id3::frame::{SynchronisedLyrics, SynchronisedLyricsType, TimestampFormat};
 use id3::{Tag, TagLike, Version};
 use serde::{Deserialize, Serialize};
@@ -38,7 +38,10 @@ pub async fn post(Json(body): Json<AudioWordAlignments>) -> &'static str {
     let path = crate::DIR.get().expect("dir not set").join(&body.file);
     let mut tag = match Tag::read_from_path(&path) {
         Ok(tag) => tag,
-        Err(id3::Error { kind: id3::ErrorKind::NoTag, .. }) => Tag::new(),
+        Err(id3::Error {
+            kind: id3::ErrorKind::NoTag,
+            ..
+        }) => Tag::new(),
         Err(e) => panic!("{}: failed to read ID3 tag: {e}", body.file),
     };
     tag.add_frame(SynchronisedLyrics {
@@ -65,6 +68,11 @@ pub async fn post(Json(body): Json<AudioWordAlignments>) -> &'static str {
     params(("file" = String, Path, description = "Media file name, resolved in the served directory")),
     responses((status = 200, description = "the file's wordAlignments tag, empty when absent", body = Vec<WordAlignment>)))]
 pub async fn get(Path(file): Path<String>) -> Json<Vec<WordAlignment>> {
-    let Some(s) = crate::id3_read(&file, "wordAlignments") else { return Json(Vec::new()) };
-        Json(serde_path_to_error::deserialize(&mut serde_json::Deserializer::from_str(&s)).unwrap_or_else(|e| panic!("{file}: wordAlignments: {e}")))
+    let Some(s) = crate::id3_read(&file, "wordAlignments") else {
+        return Json(Vec::new());
+    };
+    Json(
+        serde_path_to_error::deserialize(&mut serde_json::Deserializer::from_str(&s))
+            .unwrap_or_else(|e| panic!("{file}: wordAlignments: {e}")),
+    )
 }

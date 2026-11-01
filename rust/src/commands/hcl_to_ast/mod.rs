@@ -1,17 +1,2 @@
-use hcl_edit::expr::{Expression, TraversalOperator, UnaryOperator};
-use hcl_edit::structure::{Body, Structure};
-use hcl_edit::template::Element;
-use hcl_edit::Span;
-use serde_json::{json, Value};
-pub mod command;
-pub use self::command::command;
-pub mod line;
-pub use self::line::line;
-pub mod list;
-pub use self::list::list;
-pub mod template;
-pub use self::template::template;
-pub mod expr;
-pub use self::expr::expr;
-pub mod body;
-pub use self::body::body;
+// Moved to core/hcl.rs; this name stays for the generated conf/db.rs.
+pub use crate::core::hcl::command;

@@ -1,6 +1,6 @@
 use crate::db_service::DbService;
 use crate::id_service::IdService;
-use crate::music::list_annotation::{MusicListAnnotation, KIND_MUSIC_LIST_ANNOTATION};
+use crate::music::list_annotation::{KIND_MUSIC_LIST_ANNOTATION, MusicListAnnotation};
 pub(crate) async fn list_annotation(
     db_service: &impl DbService,
     wanted: &MusicListAnnotation,
@@ -16,11 +16,9 @@ pub(crate) async fn list_annotation(
             found,
         )
         .await?;
-    found[..count]
-        .iter_mut()
-        .for_each(|music_list_annotation| {
-            unsafe { music_list_annotation.assume_init_mut() }.list_annotation()
-        });
+    found[..count].iter_mut().for_each(|music_list_annotation| {
+        unsafe { music_list_annotation.assume_init_mut() }.list_annotation()
+    });
     Ok(count)
 }
 pub(crate) async fn post_list_annotation(
@@ -53,16 +51,12 @@ pub(crate) async fn put_list_annotation(
             music_list_annotation.kind = u16::from(KIND_MUSIC_LIST_ANNOTATION);
             music_list_annotation.put_list_annotation();
             db_service
-                .update_with_id(
-                    music_list_annotation.id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&music_list_annotation as *const MusicListAnnotation)
-                                as *const u8,
-                            std::mem::size_of::<MusicListAnnotation>(),
-                        )
-                    },
-                )
+                .update_with_id(music_list_annotation.id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&music_list_annotation as *const MusicListAnnotation) as *const u8,
+                        std::mem::size_of::<MusicListAnnotation>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -79,16 +73,12 @@ pub(crate) async fn patch_list_annotation_line_id(
             music_list_annotation.line_id = line_id;
             music_list_annotation.patch_list_annotation_line_id();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&music_list_annotation as *const MusicListAnnotation)
-                                as *const u8,
-                            std::mem::size_of::<MusicListAnnotation>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&music_list_annotation as *const MusicListAnnotation) as *const u8,
+                        std::mem::size_of::<MusicListAnnotation>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -105,16 +95,12 @@ pub(crate) async fn patch_list_annotation_annotation_type(
             music_list_annotation.annotation_type = annotation_type;
             music_list_annotation.patch_list_annotation_annotation_type();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&music_list_annotation as *const MusicListAnnotation)
-                                as *const u8,
-                            std::mem::size_of::<MusicListAnnotation>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&music_list_annotation as *const MusicListAnnotation) as *const u8,
+                        std::mem::size_of::<MusicListAnnotation>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -131,16 +117,12 @@ pub(crate) async fn patch_list_annotation_value(
             music_list_annotation.value = value;
             music_list_annotation.patch_list_annotation_value();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&music_list_annotation as *const MusicListAnnotation)
-                                as *const u8,
-                            std::mem::size_of::<MusicListAnnotation>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&music_list_annotation as *const MusicListAnnotation) as *const u8,
+                        std::mem::size_of::<MusicListAnnotation>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }

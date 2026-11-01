@@ -1,6 +1,6 @@
 use crate::db_service::DbService;
 use crate::id_service::IdService;
-use crate::user::list_org_link::{UserListOrgLink, KIND_USER_LIST_ORG_LINK};
+use crate::user::list_org_link::{KIND_USER_LIST_ORG_LINK, UserListOrgLink};
 pub(crate) async fn list_org_link(
     db_service: &impl DbService,
     wanted: &UserListOrgLink,
@@ -10,17 +10,13 @@ pub(crate) async fn list_org_link(
     let count = db_service
         .filter1000(
             KIND_USER_LIST_ORG_LINK,
-            |user_list_org_link: &UserListOrgLink| {
-                user_list_org_link.passes_filter(wanted, ops)
-            },
+            |user_list_org_link: &UserListOrgLink| user_list_org_link.passes_filter(wanted, ops),
             found,
         )
         .await?;
-    found[..count]
-        .iter_mut()
-        .for_each(|user_list_org_link| {
-            unsafe { user_list_org_link.assume_init_mut() }.list_org_link()
-        });
+    found[..count].iter_mut().for_each(|user_list_org_link| {
+        unsafe { user_list_org_link.assume_init_mut() }.list_org_link()
+    });
     Ok(count)
 }
 pub(crate) async fn post_list_org_link(
@@ -53,15 +49,12 @@ pub(crate) async fn put_list_org_link(
             user_list_org_link.kind = u16::from(KIND_USER_LIST_ORG_LINK);
             user_list_org_link.put_list_org_link();
             db_service
-                .update_with_id(
-                    user_list_org_link.id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&user_list_org_link as *const UserListOrgLink) as *const u8,
-                            std::mem::size_of::<UserListOrgLink>(),
-                        )
-                    },
-                )
+                .update_with_id(user_list_org_link.id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&user_list_org_link as *const UserListOrgLink) as *const u8,
+                        std::mem::size_of::<UserListOrgLink>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -78,15 +71,12 @@ pub(crate) async fn patch_list_org_link_org_id(
             user_list_org_link.org_id = org_id;
             user_list_org_link.patch_list_org_link_org_id();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&user_list_org_link as *const UserListOrgLink) as *const u8,
-                            std::mem::size_of::<UserListOrgLink>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&user_list_org_link as *const UserListOrgLink) as *const u8,
+                        std::mem::size_of::<UserListOrgLink>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -103,15 +93,12 @@ pub(crate) async fn patch_list_org_link_b_id(
             user_list_org_link.b_id = b_id;
             user_list_org_link.patch_list_org_link_b_id();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&user_list_org_link as *const UserListOrgLink) as *const u8,
-                            std::mem::size_of::<UserListOrgLink>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&user_list_org_link as *const UserListOrgLink) as *const u8,
+                        std::mem::size_of::<UserListOrgLink>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }
@@ -128,15 +115,12 @@ pub(crate) async fn patch_list_org_link_b_kind(
             user_list_org_link.b_kind = b_kind;
             user_list_org_link.patch_list_org_link_b_kind();
             db_service
-                .update_with_id(
-                    id,
-                    unsafe {
-                        std::slice::from_raw_parts(
-                            (&user_list_org_link as *const UserListOrgLink) as *const u8,
-                            std::mem::size_of::<UserListOrgLink>(),
-                        )
-                    },
-                )
+                .update_with_id(id, unsafe {
+                    std::slice::from_raw_parts(
+                        (&user_list_org_link as *const UserListOrgLink) as *const u8,
+                        std::mem::size_of::<UserListOrgLink>(),
+                    )
+                })
                 .await?;
             Ok(Some(()))
         }

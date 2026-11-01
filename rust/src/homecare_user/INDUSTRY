@@ -1,0 +1,15 @@
+Care plans follow HL7 FHIR's CarePlan practice, built in house as fixed-size rows, with no FHIR server.
+
+A care plan is split the way FHIR splits it: the person, the conditions it addresses, their goals, and the activities
+that meet them, with allergies, diet and medicines each kept apart. Conditions, allergens, medicines and products are
+SNOMED CT codes, so a record means the same in every country.
+
+From PRSB's Care and Support Plan comes the order a person reads it in, which FHIR does not give: About Me first, in
+the person's own terms, such as how to talk with them and what helps them feel at ease; then their needs, their goals,
+and each activity with who does it.
+
+Both practices allow free text almost everywhere, so two conformant records can say the same thing differently. Here
+every value is a code, a number or a date, and the fields that keep a person safe must be filled in.
+
+FHIR's Slot holds no recurrence, so a working week of visits becomes forty separate slots. Here a visit is one row that
+says how it repeats, on which days, and the window it may start in.

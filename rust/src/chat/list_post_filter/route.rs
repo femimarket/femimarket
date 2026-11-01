@@ -1,12 +1,11 @@
+use crate::chat::list_post_filter::ChatListPostFilterDto;
+use crate::commands::serve::AppState;
+use axum::Router;
 use axum::extract::State;
 use axum::http::StatusCode;
-use axum_extra::headers::authorization::Bearer;
-use axum_extra::headers::Authorization;
 use axum_extra::TypedHeader;
-use crate::db_service::DbService;
-use crate::chat::list_post_filter::ChatListPostFilterDto;
-use axum::Router;
-use crate::commands::serve::AppState;
+use axum_extra::headers::Authorization;
+use axum_extra::headers::authorization::Bearer;
 pub(crate) fn route() -> Router<AppState> {
     Router::new().route("/list-post-filter", axum::routing::post(list_post_filter))
 }
@@ -16,6 +15,7 @@ pub(crate) fn route() -> Router<AppState> {
         user = tracing::field::Empty,
         status = tracing::field::Empty,
         message = tracing::field::Empty,
+        static_message = "filtered posts",
     ),
 )]
 pub(crate) async fn list_post_filter(
@@ -47,49 +47,42 @@ pub(crate) async fn list_post_filter(
                     ));
                 }
             };
-            let text = field
-                .bytes()
-                .await
-                .map_err(|error| {
-                    span.record("status", 400)
-                        .record("message", tracing::field::display(&error));
-                    (StatusCode::BAD_REQUEST, "the 'file' part could not be read")
-                })?;
+            let text = field.bytes().await.map_err(|error| {
+                span.record("status", 400)
+                    .record("message", tracing::field::display(&error));
+                (StatusCode::BAD_REQUEST, "the 'file' part could not be read")
+            })?;
             let answer = super::handle::list_post_filter(
-                    state.database.as_ref(),
-                    user_list_id.id,
-                    user_list_id.user_type,
-                    chat_list_post_filter_dto,
-                    &text,
-                )
-                .await
-                .map_err(|error| {
-                    span.record("status", 422).record("message", error);
-                    (StatusCode::UNPROCESSABLE_ENTITY, error)
-                })?;
+                state.database.as_ref(),
+                user_list_id.id,
+                user_list_id.user_type,
+                chat_list_post_filter_dto,
+                &text,
+            )
+            .await
+            .map_err(|error| {
+                span.record("status", 422).record("message", error);
+                (StatusCode::UNPROCESSABLE_ENTITY, error)
+            })?;
             span.record("status", 200);
-            return Ok(axum::response::Response::new(axum::body::Body::from(answer)));
+            return Ok(axum::response::Response::new(axum::body::Body::from(
+                answer,
+            )));
         }
         if field.name() == Some("dto") {
-            let bytes = field
-                .bytes()
-                .await
-                .map_err(|error| {
-                    span.record("status", 400)
-                        .record("message", tracing::field::display(&error));
-                    (StatusCode::BAD_REQUEST, "the 'dto' part could not be read")
-                })?;
-            if bytes.len() != std::mem::size_of::<ChatListPostFilterDto>() {
+            let bytes = field.bytes().await.map_err(|error| {
                 span.record("status", 400)
-                    .record(
-                        "message",
-                        tracing::field::display(
-                            format_args!(
-                                "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride, got {}",
-                                bytes.len()
-                            ),
-                        ),
-                    );
+                    .record("message", tracing::field::display(&error));
+                (StatusCode::BAD_REQUEST, "the 'dto' part could not be read")
+            })?;
+            if bytes.len() != std::mem::size_of::<ChatListPostFilterDto>() {
+                span.record("status", 400).record(
+                    "message",
+                    tracing::field::display(format_args!(
+                        "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride, got {}",
+                        bytes.len()
+                    )),
+                );
                 return Err((
                     StatusCode::BAD_REQUEST,
                     "PAYLOAD_SIZE_MISMATCH: Expected exact 64 byte stride",
@@ -100,6 +93,7 @@ pub(crate) async fn list_post_filter(
             });
         }
     }
-    span.record("status", 400).record("message", "no 'file' field in the form");
+    span.record("status", 400)
+        .record("message", "no 'file' field in the form");
     Err((StatusCode::BAD_REQUEST, "no 'file' field in the form"))
 }

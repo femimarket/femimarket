@@ -1,4 +1,4 @@
-id = 35031
+id = 18
 screen "care_chat_time" {
     load {
         login {
