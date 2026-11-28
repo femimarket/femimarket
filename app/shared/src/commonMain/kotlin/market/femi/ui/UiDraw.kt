@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.launch
@@ -37,11 +38,15 @@ val SLOTS =
         "record",
         "state",
         "load",
+        "steps",
         "transition",
         "top_app_bar",
         "app_bar_with_search",
         "bottom_bar",
         "floating_action_button",
+        "horizontal_floating_toolbar",
+        "vertical_floating_toolbar",
+        "snackbar_host",
         "below",
         "actions",
         "leading",
@@ -112,6 +117,8 @@ val PARTS: Map<String, @Composable (UiScope, UiBlock, Modifier) -> Unit> =
         "icon" to { scope, block, modifier -> DrawIcon(scope, block, modifier) },
         "badge" to { scope, block, modifier -> DrawBadge(scope, block, modifier) },
         "progress" to { scope, block, modifier -> DrawProgress(scope, block, modifier) },
+        "bars" to { scope, block, modifier -> DrawBars(scope, block, modifier) },
+        "arc" to { scope, block, modifier -> DrawArc(scope, block, modifier) },
         "spinner" to { scope, block, modifier -> DrawSpinner(scope, block, modifier) },
         "image" to { scope, block, modifier -> DrawImage(scope, block, modifier) },
         "video" to { scope, block, modifier -> DrawVideo(scope, block, modifier) },
@@ -166,6 +173,7 @@ val PARTS: Map<String, @Composable (UiScope, UiBlock, Modifier) -> Unit> =
         "dialog" to { scope, block, _ -> DrawDialog(scope, block) },
         "alert_dialog" to { scope, block, modifier -> DrawAlertDialog(scope, block, modifier) },
         "bottom_sheet" to { scope, block, _ -> DrawBottomSheet(scope, block) },
+        "animated_content" to { scope, block, modifier -> DrawAnimatedContent(scope, block, modifier) },
         "animated_visibility" to
             { scope, block, modifier ->
                 DrawAnimatedVisibility(scope, block, modifier)
@@ -212,7 +220,16 @@ internal fun UiTopBar(scope: UiScope, bar: UiBlock) {
     val navigation =
         @Composable {
             if (bar.attr("back") != null && truth(scope.eval(bar.required("back")))) {
-                IconButton(onClick = { scope.run.state.nav.goBack() }) {
+                // back_shared_bounds = key is Compose's Modifier.sharedBounds with that key on the back button, as
+                // shared_bounds is on any part: two pages' back buttons with one key are one button, which stays in
+                // its place while the pages change.
+                val sharedScope = LocalSharedTransition.current
+                IconButton(
+                    onClick = { scope.run.state.nav.goBack() },
+                    modifier =
+                        if (bar.attr("back_shared_bounds") == null || sharedScope == null) Modifier
+                        else with(sharedScope) { Modifier.sharedBounds(rememberSharedContentState(text(scope.eval(bar.required("back_shared_bounds")))), LocalNavAnimatedContentScope.current) },
+                ) {
                     Icon(
                         if (bar.attr("back_icon") == null) Icons.AutoMirrored.Filled.ArrowBack
                         else iconOf(text(scope.eval(bar.required("back_icon")))),

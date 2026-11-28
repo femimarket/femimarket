@@ -35,7 +35,15 @@ zerocopy = { version = "0.8.56", features = ["derive"] }
 thiserror = "2.0.19"
 directories = "5.0"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["tls12"] }
+hyper-util = { version = "0.1", features = ["server-auto", "tokio", "service"] }
 uuid = { workspace = true }
+
+# For build.rs, which turns the lyrics screens into JSON with src/core/hcl.rs.
+[build-dependencies]
+hcl-edit = "0.9.8"
+serde_json = { workspace = true }
+tracing = { version = "0.1.41" }
 
 [workspace]
 resolver = "3"

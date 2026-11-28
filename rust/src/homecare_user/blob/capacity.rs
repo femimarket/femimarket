@@ -2,11 +2,10 @@ use zerocopy::FromZeros;
 
 use crate::core::table::{Row, Stored, TableError};
 
-/// One decision they were assessed for: capacity is decided one decision at a time, never for the whole person.
 #[repr(C)]
 #[derive(zerocopy::FromBytes, zerocopy::IntoBytes, zerocopy::KnownLayout, zerocopy::Immutable)]
 pub struct Capacity64 {
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 0..8   (8 bytes)
     /// The day they were assessed, days since 1970.
     pub assessed: i32, // Offset 8..12  (4 bytes)
@@ -22,8 +21,10 @@ pub struct Capacity64 {
     pub liberty: u8, // Offset 22..23 (1 byte)
     /// 1: the regulator was told of the restriction.
     pub regulator_told: u8, // Offset 23..24 (1 byte)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 24..32 (8 bytes)
     /// Unused.
-    pub _pad: [u8; 40], // Offset 24..64 (40 bytes)
+    pub _pad_after_id: [u8; 32], // Offset 32..64 (32 bytes)
 }
 
 #[repr(C)]
@@ -31,7 +32,7 @@ pub struct Capacity64 {
 pub struct Capacity {
     /// The first 64 bytes: copied from the fields of the same names.
     _64: Capacity64, // Offset 0..64    (64 bytes)
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 64..72   (8 bytes)
     /// The server clock when it was added or last changed, ms since 1970.
     pub time: i64, // Offset 72..80   (8 bytes)
@@ -57,8 +58,10 @@ pub struct Capacity {
     pub _pad: [u8; 2], // Offset 98..100  (2 bytes)
     /// The day the restriction was applied for, days since 1970; 0 = not applied for.
     pub liberty_applied: i32, // Offset 100..104 (4 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 104..112 (8 bytes)
     /// Unused.
-    pub _pad2: [u8; 24], // Offset 104..128 (24 bytes)
+    pub _pad2_after_id: [u8; 16], // Offset 112..128 (16 bytes)
     /// Who added or last changed it.
     pub who: [u8; 32], // Offset 128..160 (32 bytes)
     /// Unused.
@@ -111,6 +114,7 @@ impl Row for Capacity {
     /// Zeroes the first 64 bytes, then copies into them the record's fields of the same names, verbatim.
     fn materialise(&mut self) {
         self._64 = Capacity64::new_zeroed();
+        self._64.id = self.id;
         self._64.person = self.person;
         self._64.assessed = self.assessed;
         self._64.liberty_start = self.liberty_start;

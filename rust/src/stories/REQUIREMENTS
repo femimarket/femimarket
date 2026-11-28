@@ -1,0 +1,24 @@
+In a feature film, the world is governed by causality
+(this happens, which causes that to happen).
+In a music video or short film, the world is governed by momentum
+(energy cannot be created or destroyed, only transferred).
+
+
+Images should have ability to swap character via
+image generation tools.
+
+Images should have ability to derive new images via
+image generation tools from itself.
+
+Foundation structure of options should be exhausted in
+enums leaving only the most necessary free form text
+input as user input. If there is a structure user input
+is not required. So only where there is not standardised input
+free form text from user can be used.
+
+Video and Image generation is dependent on comfyui api cloud
+whereby select models are supplied.
+
+text generation model is claude
+
+(Backend should be always open to running models locally if opportunity presents)

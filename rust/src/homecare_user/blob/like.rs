@@ -2,11 +2,10 @@ use zerocopy::FromZeros;
 
 use crate::core::table::{Row, Stored, TableError};
 
-/// One thing they love, like or dislike, or that upsets or calms them.
 #[repr(C)]
 #[derive(zerocopy::FromBytes, zerocopy::IntoBytes, zerocopy::KnownLayout, zerocopy::Immutable)]
 pub struct Like64 {
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 0..8   (8 bytes)
     /// The thing: one of the consts named by kind, such as ACTIVITY_ for KIND_ACTIVITY.
     pub code: u16, // Offset 8..10  (2 bytes)
@@ -15,7 +14,11 @@ pub struct Like64 {
     /// How they feel about it: one of the FEELING_ consts.
     pub feeling: u8, // Offset 11..12 (1 byte)
     /// Unused.
-    pub _pad: [u8; 52], // Offset 12..64 (52 bytes)
+    pub _pad: [u8; 4], // Offset 12..16 (4 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 16..24 (8 bytes)
+    /// Unused.
+    pub _pad_after_id: [u8; 40], // Offset 24..64 (40 bytes)
 }
 
 #[repr(C)]
@@ -23,7 +26,7 @@ pub struct Like64 {
 pub struct Like {
     /// The first 64 bytes: copied from the fields of the same names.
     _64: Like64, // Offset 0..64   (64 bytes)
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 64..72  (8 bytes)
     /// The server clock when it was added or last changed, ms since 1970.
     pub time: i64, // Offset 72..80  (8 bytes)
@@ -34,7 +37,9 @@ pub struct Like {
     /// How they feel about it: one of the FEELING_ consts.
     pub feeling: u8, // Offset 83..84  (1 byte)
     /// Unused.
-    pub _pad: [u8; 12], // Offset 84..96  (12 bytes)
+    pub _pad: [u8; 4], // Offset 84..88 (4 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 88..96 (8 bytes)
     /// Who added or last changed it.
     pub who: [u8; 32], // Offset 96..128 (32 bytes)
 }
@@ -226,6 +231,7 @@ impl Row for Like {
     /// Zeroes the first 64 bytes, then copies into them the record's fields of the same names, verbatim.
     fn materialise(&mut self) {
         self._64 = Like64::new_zeroed();
+        self._64.id = self.id;
         self._64.person = self.person;
         self._64.code = self.code;
         self._64.kind = self.kind;

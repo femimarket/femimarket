@@ -4,7 +4,16 @@ import io.ktor.client.request.get
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
 
-fun UiScope.functionAppend(args: List<Any?>): Any? = list(args[0]) + listOf(args[1])
+fun UiScope.functionAppend(args: List<Any?>): Any? {
+    val old = list(args[0])
+    if (old is UiAppended && old.size == old.items.size) {
+        old.items.add(args[1])
+        return UiAppended(old.items, old.size + 1)
+    }
+    val items = ArrayList(old)
+    items.add(args[1])
+    return UiAppended(items, items.size)
+}
 
 fun UiScope.functionRemove(args: List<Any?>): Any? {
     val position = positionOf(args[0], args[1])

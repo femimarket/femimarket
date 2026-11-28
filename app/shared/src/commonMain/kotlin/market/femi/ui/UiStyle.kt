@@ -1,10 +1,41 @@
 package market.femi.ui
 
+import io.ktor.client.statement.readRawBytes
+import io.ktor.client.request.get
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Compress
+import androidx.compose.material.icons.filled.Expand
+import androidx.compose.material.icons.filled.PauseCircle
+import androidx.compose.material.icons.filled.HeartBroken
+import androidx.compose.material.icons.filled.Straight
+import androidx.compose.material.icons.filled.TurnRight
+import androidx.compose.material.icons.filled.HorizontalRule
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.PersonOutline
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.Forest
+import androidx.compose.material.icons.filled.Casino
+import androidx.compose.material.icons.filled.FamilyRestroom
+import androidx.compose.material.icons.filled.Handshake
+import androidx.compose.material.icons.filled.SentimentVeryDissatisfied
+import androidx.compose.material.icons.filled.QuestionMark
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Contrast
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material.icons.filled.ZoomOut
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Chat
@@ -18,6 +49,7 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Cake
@@ -32,6 +64,12 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Forward5
+import androidx.compose.material.icons.filled.Replay5
+import androidx.compose.material.icons.filled.Lyrics
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Groups
@@ -89,6 +127,7 @@ fun alignmentOf(name: String): Alignment =
         "center_start" -> Alignment.CenterStart
         "center_end" -> Alignment.CenterEnd
         "top_center" -> Alignment.TopCenter
+        "bottom_center" -> Alignment.BottomCenter
         "start" -> Alignment.TopStart
         "end" -> Alignment.TopEnd
         "" -> Alignment.TopStart
@@ -131,6 +170,19 @@ fun UiScope.style(block: UiBlock): TextStyle {
             TEXT_STYLES[text(eval(style))]?.invoke(MaterialTheme.typography)
                 ?: error("no text style named ${text(eval(style))} at line ${block.line}")
     val font = block.attr("font")
+    // A font named by its URL is fetched once through the app's HTTP client, so it carries the page's login; the
+    // text draws in the base font until it arrives.
+    val fontUrl = if (font != null && text(eval(font)).contains("/")) text(eval(font)) else ""
+    LaunchedEffect(fontUrl) {
+        if (fontUrl != "" && loadedFonts[fontUrl] == null)
+            try {
+                loadedFonts[fontUrl] = fontFamilyOf(fontUrl, run.state.http.client.get(fontUrl).readRawBytes())
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                run.state.logger.e(e) { "[UiStyle] the font $fontUrl did not load" }
+            }
+    }
     val weight = block.attr("font_weight")
     val fontSize = block.attr("font_size")
     val lineHeight = block.attr("line_height")
@@ -139,6 +191,7 @@ fun UiScope.style(block: UiBlock): TextStyle {
         lineHeight = if (lineHeight == null) base.lineHeight else number(eval(lineHeight)).sp,
         fontFamily =
             if (font != null && text(eval(font)) == "monospace") FontFamily.Monospace
+            else if (fontUrl != "") loadedFonts[fontUrl] ?: base.fontFamily
             else base.fontFamily,
         fontWeight =
             if (weight == null) base.fontWeight
@@ -275,6 +328,13 @@ val ICONS: Map<String, ImageVector> =
         "ArrowBack" to Icons.AutoMirrored.Filled.ArrowBack,
         "ArrowForward" to Icons.AutoMirrored.Filled.ArrowForward,
         "Favorite" to Icons.Filled.Favorite,
+        "Forward5" to Icons.Filled.Forward5,
+        "Replay5" to Icons.Filled.Replay5,
+        "Lyrics" to Icons.Filled.Lyrics,
+        "Download" to Icons.Filled.Download,
+        "Sync" to Icons.Filled.Sync,
+        "ChevronRight" to Icons.Filled.ChevronRight,
+        "ChevronLeft" to Icons.Filled.ChevronLeft,
         "Pause" to Icons.Filled.Pause,
         "PlayArrow" to Icons.Filled.PlayArrow,
         "RocketLaunch" to Icons.Filled.RocketLaunch,
@@ -291,9 +351,31 @@ val ICONS: Map<String, ImageVector> =
         "ArrowDownward" to Icons.Filled.ArrowDownward,
         "ArrowUpward" to Icons.Filled.ArrowUpward,
         "AutoAwesome" to Icons.Filled.AutoAwesome,
+        "ContentCopy" to Icons.Filled.ContentCopy,
+        "Contrast" to Icons.Filled.Contrast,
         "Cake" to Icons.Filled.Cake,
         "CalendarMonth" to Icons.Filled.CalendarMonth,
         "Category" to Icons.Filled.Category,
+        "Compress" to Icons.Filled.Compress,
+        "Expand" to Icons.Filled.Expand,
+        "PauseCircle" to Icons.Filled.PauseCircle,
+        "HeartBroken" to Icons.Filled.HeartBroken,
+        "Straight" to Icons.Filled.Straight,
+        "TurnRight" to Icons.Filled.TurnRight,
+        "HorizontalRule" to Icons.Filled.HorizontalRule,
+        "SwapHoriz" to Icons.Filled.SwapHoriz,
+        "Shuffle" to Icons.Filled.Shuffle,
+        "VisibilityOff" to Icons.Filled.VisibilityOff,
+        "Block" to Icons.Filled.Block,
+        "PersonOutline" to Icons.Filled.PersonOutline,
+        "AccountBalance" to Icons.Filled.AccountBalance,
+        "Forest" to Icons.Filled.Forest,
+        "Casino" to Icons.Filled.Casino,
+        "FamilyRestroom" to Icons.Filled.FamilyRestroom,
+        "Handshake" to Icons.Filled.Handshake,
+        "SentimentVeryDissatisfied" to Icons.Filled.SentimentVeryDissatisfied,
+        "QuestionMark" to Icons.Filled.QuestionMark,
+        "WbSunny" to Icons.Filled.WbSunny,
         "Check" to Icons.Filled.Check,
         "Clear" to Icons.Filled.Clear,
         "Close" to Icons.Filled.Close,
@@ -323,6 +405,12 @@ val ICONS: Map<String, ImageVector> =
         "Wc" to Icons.Filled.Wc,
         "Work" to Icons.Filled.Work,
         "Videocam" to Icons.Filled.Videocam,
+        "Remove" to Icons.Filled.Remove,
+        "Save" to Icons.Filled.Save,
+        "Translate" to Icons.Filled.Translate,
+        "Upload" to Icons.Filled.Upload,
+        "ZoomIn" to Icons.Filled.ZoomIn,
+        "ZoomOut" to Icons.Filled.ZoomOut,
     )
 
 fun iconOf(name: String): ImageVector = ICONS[name] ?: error("no icon named $name")

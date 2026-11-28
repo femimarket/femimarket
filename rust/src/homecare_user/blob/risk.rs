@@ -5,7 +5,7 @@ use crate::core::table::{Row, Stored, TableError};
 #[repr(C)]
 #[derive(zerocopy::FromBytes, zerocopy::IntoBytes, zerocopy::KnownLayout, zerocopy::Immutable)]
 pub struct Risk64 {
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 0..8   (8 bytes)
     /// The day it was last looked at, days since 1970.
     pub reviewed: i32, // Offset 8..12  (4 bytes)
@@ -22,17 +22,19 @@ pub struct Risk64 {
     /// Its place among the measures for this risk, 1 first.
     pub step: u8, // Offset 19..20 (1 byte)
     /// Unused.
-    pub _pad: [u8; 44], // Offset 20..64 (44 bytes)
+    pub _pad: [u8; 4], // Offset 20..24 (4 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 24..32 (8 bytes)
+    /// Unused.
+    pub _pad_after_id: [u8; 32], // Offset 32..64 (32 bytes)
 }
 
-/// One measure that keeps one risk down: a risk with four measures is four rows with the same hazard, numbered by
-/// step.
 #[repr(C)]
 #[derive(zerocopy::FromBytes, zerocopy::IntoBytes, zerocopy::KnownLayout, zerocopy::Immutable)]
 pub struct Risk {
     /// The first 64 bytes: copied from the fields of the same names.
     _64: Risk64, // Offset 0..64    (64 bytes)
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 64..72   (8 bytes)
     /// The server clock when it was added or last changed, ms since 1970.
     pub time: i64, // Offset 72..80   (8 bytes)
@@ -61,7 +63,11 @@ pub struct Risk {
     /// Who does it: one of the BY_ consts.
     pub by: u8, // Offset 128..129 (1 byte)
     /// Unused.
-    pub _pad: [u8; 63], // Offset 129..192 (63 bytes)
+    pub _pad: [u8; 7], // Offset 129..136 (7 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 136..144 (8 bytes)
+    /// Unused.
+    pub _pad_after_id: [u8; 48], // Offset 144..192 (48 bytes)
 }
 
 impl Risk {
@@ -177,6 +183,7 @@ impl Row for Risk {
     /// Zeroes the first 64 bytes, then copies into them the record's fields of the same names, verbatim.
     fn materialise(&mut self) {
         self._64 = Risk64::new_zeroed();
+        self._64.id = self.id;
         self._64.person = self.person;
         self._64.reviewed = self.reviewed;
         self._64.hazard = self.hazard;

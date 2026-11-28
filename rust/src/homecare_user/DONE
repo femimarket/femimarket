@@ -1,0 +1,61 @@
+plan:3 - index.hcl the initial fetch and every search show a progress bar and "Loading people…" until they answer.
+plan:5 - index.hcl a failed fetch shows what didn't load, why, and what to do, where the list goes.
+plan:5 - UiCalls.kt reach turns a fetch with no answer into status 0, with offline set when the device has no connection.
+plan:5 - index.hcl no answer and offline says to connect, then Try again; no answer and online says femi isn't answering.
+plan:5 - index.hcl a 5xx shows the server's text and Try again; a 4xx shows its text and Reload the page.
+plan:7 - mod.rs log_request writes one log row per request, with its path, status and ms.
+plan:9 - mod.rs post_log writes the page's event rows; index.hcl logs opening the page, a search and opening a person.
+plan:11 - index.hcl a person past their review_due shows "review due" in the list.
+plan:35 - mod.rs get_people finds a person by first and last name, ignoring case.
+plan:37 - mod.rs post_person adds a person to the new person table; no add page is in source yet.
+plan:41 - mod.rs get_index serves index.hcl at GET /api/homecare-user.
+plan:43 - index.hcl has the title People.
+plan:45 - index.hcl has a description under the title.
+plan:47 - index.hcl has an Add a person button; the add page it opens is not in source yet.
+plan:49 - index.hcl is a list of people under the title, search and filter chips.
+plan:51 - mod.rs merge_new_people keeps the person table in last-name order, so get_people answers in it.
+plan:53 - index.hcl each person shows their name as Last, First.
+plan:55 - index.hcl each person shows their NHS number as 3-3-4.
+plan:57 - index.hcl each person shows their postcode.
+plan:59 - index.hcl a paused person shows a Paused badge; an ended person shows an Ended badge.
+plan:61 - mod.rs get_people searches first and last name, NHS number and postcode.
+plan:63 - index.hcl a person past their review_due shows "review due".
+plan:65 - index.hcl has a search field: a text field, since the reader's search_bar takes no typing on web.
+plan:67 - mod.rs get_people lowercases the typed name and the person's name before comparing.
+plan:69 - mod.rs post_person saves the postcode without spaces, in capitals.
+plan:71 - index.hcl the list fetches as you type, with no button.
+plan:73 - index.hcl has a Paused filter chip.
+plan:75 - index.hcl has an In care filter chip.
+plan:77 - index.hcl has an Ended filter chip.
+plan:79 - index.hcl tapping a person navigates to their page; the person page is not in source yet.
+plan:81 - index.hcl a search that matches nobody says No one matches and shows Add a person.
+plan:83 - index.hcl a search logs its text and how many people match, from the matches header.
+plan:85 - index.hcl opening a person logs their id.
+plan:87 - index.hcl the initial fetch asks for 90 people; mod.rs get_people answers 90 or 30 and refuses any other count.
+plan:89 - index.hcl a search fetches 30 at a time.
+plan:91 - mod.rs get_people with status 2 answers paused people only.
+plan:93 - mod.rs get_people with status 3 answers ended people only.
+plan:95 - mod.rs get_people with status 1 answers live people only.
+plan:97 - index.hcl an ended person's badge shows the day in blob/person.rs ended.
+plan:99 - mod.rs merge_new_people sorts the person table by last name, then first name, ignoring case.
+plan:99 - blob/person.rs each person stores their id, so rows move in the sort and ids don't.
+plan:101 - mod.rs post_person appends a new person to new/person with the highest id plus one.
+plan:103 - mod.rs merge_new_people appends new/person to the person table on start, then sorts it in place.
+plan:105 - mod.rs merge_new_people removes new/person after the merge.
+plan:107 - index.hcl waits until typing pauses for 300 ms before fetching.
+plan:109 - scratch src_test.py an added person is listed in last-name order after a restart; the test is not in the repo.
+plan:111 - scratch src_test.py "ls6 2" finds the person saved as LS62AB; the test is not in the repo.
+plan:113 - scratch src_test.py the Ended filter answers status 3 only; the test is not in the repo.
+plan:115 - scratch shoot.mjs typing "okaf" key by key sent one search; the test is not in the repo.
+plan:117 - index.hcl scrolling within 30 people of the end fetches the next 30.
+plan:119 - scratch shoot.mjs scrolling past 90 fetched 90, 120, 150 and on; the test is not in the repo.
+plan:121 - index.hcl stops fetching once the pages hold every match from the matches header.
+plan:123 - scratch shoot.mjs no answer, offline, 500 and 400 each say what didn't load; the test is not in the repo.
+plan:125 - scratch shoot.mjs each error says why; the test is not in the repo.
+plan:127 - scratch shoot.mjs Try again after no answer or a 5xx, Reload after a 4xx, each brought the list back; the test is not in the repo.
+plan:129 - not built in source: measured 0.05 ms in the scratch copy on its own records, not on these.
+plan:131 - not built in source: measured 7 ms in the scratch copy on its own records, not on these.
+plan:133 - mod.rs get_people searches on the server.
+plan:135 - blob/person.rs nhs_number is a number, so it has no spaces.
+plan:137 - mod.rs get_people takes spaces out of the typed text before matching postcodes.
+plan:139 - mod.rs get_people takes spaces out of the typed text before matching NHS numbers.

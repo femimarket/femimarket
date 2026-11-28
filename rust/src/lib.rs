@@ -22,6 +22,7 @@ pub mod db_service;
 pub mod file;
 #[allow(clippy::all, clippy::cognitive_complexity)]
 pub mod geo;
+pub mod homecare_user;
 #[allow(clippy::all, clippy::cognitive_complexity)]
 pub mod graph;
 #[allow(async_fn_in_trait)]
@@ -34,6 +35,7 @@ pub mod log;
 #[allow(clippy::all, clippy::cognitive_complexity)]
 pub mod music;
 pub mod music_songs;
+pub mod lyrics;
 #[allow(clippy::all, clippy::cognitive_complexity)]
 pub mod payment;
 #[allow(clippy::all, clippy::cognitive_complexity)]
@@ -43,6 +45,8 @@ pub mod solver_service;
 pub mod splash;
 #[allow(clippy::all, clippy::cognitive_complexity)]
 pub mod splash_homecare;
+#[allow(clippy::all, clippy::cognitive_complexity)]
+pub mod timesheet;
 #[allow(clippy::all, clippy::cognitive_complexity)]
 pub mod ui;
 #[allow(clippy::all, clippy::cognitive_complexity)]

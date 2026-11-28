@@ -1,0 +1,21 @@
+StudioBinder's shot list is the film industry's own practice for planning a shoot as data: one row per shot, one column
+per decision. Directors, cinematographers and first assistant directors fill it in together.
+
+A script is imported and each scene gets its own list; with no script, as for a music video, a blank list is started
+(guide of September 2024). Each shot is then specified by picking, not typing: shot size from a list (long, medium,
+close-up), shot type for the camera's height, angle, framing and focus (eye level, high angle, low angle), movement
+(static, tilt, pan, tracking, dolly), the equipment that carries the camera (sticks, dolly, crane, handheld), lens in
+millimetres, frame rate and sound. A short description is the only free text. A reference picture can be attached to a
+shot, and the same rows show as a storyboard in board view. Shots are grouped into camera setups, reordered by dragging
+and printed as a PDF.
+
+Its documented weaknesses: a choice outside the lists falls back to typed text (Custom Shot Size, Custom Shot Type), an
+angle that changes during a take has no field and goes in the description, and it generates nothing: pictures are
+uploaded by hand. It has no timeline and no audio. The suite is hosted and not needed; its columns and lists are common
+film knowledge and can be built in house as enums.
+
+For this GOAL it lacks everything after the plan: generation, characters kept the same across shots, iteration, a song
+to plan against, and rules such as momentum that tie one shot to the next.
+
+Fit with the goal: strongest on the foundation, a shot fully described by discrete values with free text only where no
+list exists. Weakest on producing or iterating any media.

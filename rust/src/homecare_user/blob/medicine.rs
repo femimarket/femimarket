@@ -5,7 +5,7 @@ use crate::core::table::{Row, Stored, TableError};
 #[repr(C)]
 #[derive(zerocopy::FromBytes, zerocopy::IntoBytes, zerocopy::KnownLayout, zerocopy::Immutable)]
 pub struct Medicine64 {
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 0..8   (8 bytes)
     /// The first day it is done, days since 1970; 0 = from the start of care.
     pub start: i32, // Offset 8..12  (4 bytes)
@@ -26,19 +26,19 @@ pub struct Medicine64 {
     /// Its place among the instructions for this person at this minute, 1 first.
     pub step: u8, // Offset 25..26 (1 byte)
     /// Unused.
-    pub _pad: [u8; 38], // Offset 26..64 (38 bytes)
+    pub _pad: [u8; 6], // Offset 26..32 (6 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 32..40 (8 bytes)
+    /// Unused.
+    pub _pad_after_id: [u8; 24], // Offset 40..64 (24 bytes)
 }
 
-/// One medicine at one time of day: a medicine taken morning and evening has rows at both.
-///
-/// One row is one instruction: a task of four instructions is four rows with the same person, minute and days,
-/// numbered by step.
 #[repr(C)]
 #[derive(zerocopy::FromBytes, zerocopy::IntoBytes, zerocopy::KnownLayout, zerocopy::Immutable)]
 pub struct Medicine {
     /// The first 64 bytes: copied from the fields of the same names.
     _64: Medicine64, // Offset 0..64    (64 bytes)
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 64..72   (8 bytes)
     /// The server clock when it was added or last changed, ms since 1970.
     pub time: i64, // Offset 72..80   (8 bytes)
@@ -105,7 +105,11 @@ pub struct Medicine {
     /// What to watch for or avoid, one bit each: the WARNING_ consts.
     pub warnings: u32, // Offset 168..172 (4 bytes)
     /// Unused.
-    pub _pad2: [u8; 20], // Offset 172..192 (20 bytes)
+    pub _pad2: [u8; 4], // Offset 172..176 (4 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 176..184 (8 bytes)
+    /// Unused.
+    pub _pad2_after_id: [u8; 8], // Offset 184..192 (8 bytes)
 }
 
 impl Medicine {
@@ -363,6 +367,7 @@ impl Row for Medicine {
     /// Zeroes the first 64 bytes, then copies into them the record's fields of the same names, verbatim.
     fn materialise(&mut self) {
         self._64 = Medicine64::new_zeroed();
+        self._64.id = self.id;
         self._64.person = self.person;
         self._64.start = self.start;
         self._64.stop = self.stop;

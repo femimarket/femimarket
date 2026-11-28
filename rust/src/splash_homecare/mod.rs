@@ -40,7 +40,7 @@ pub async fn page() -> Result<axum::response::Response, (StatusCode, &'static st
     })?;
     let body = axum::body::Body::from(page);
     let response = axum::response::Response::builder()
-        .header(axum::http::header::CONTENT_TYPE, "application/hcl+json")
+        .header(axum::http::header::CONTENT_TYPE, "application/json")
         .body(body)
         .map_err(|_| {
             (

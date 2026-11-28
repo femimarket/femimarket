@@ -1,0 +1,19 @@
+Harvest is time tracking for agencies, consultancies and teams that bill by the hour. Its timesheet is where every
+member records where the day went, and what its invoices and reports read.
+
+A Day/Week toggle switches the timesheet's two views. In the Day view the person presses Track time, picks a project and
+task by typing its name and pressing Enter, adds a note, then starts a timer or types a duration. In the Week view each
+project and task pair is a row and each day a column: Add row, or the N key, picks the pair, and the person types hours
+into the cells, moving between days with Tab. A new week copies last week's rows without their hours, so a regular week
+is already laid out. Approval locks time. (Help pages read 1 November 2026, undated.)
+
+Its documented limits: the Week view holds no notes, and cannot be used when notes are required or time is kept as start
+and end times; rows only come from projects an Administrator has assigned; copying old rows cannot be switched off.
+Harvest is a hosted, web based service with no offline mode described, which REQUIREMENTS rule out. The practice itself,
+a grid of rows that carries over week to week, is small and can be built in house.
+
+It lacks everything beyond hours: no mileage, materials or industry lines, no way to choose what a line holds, and
+approval stays with the account's Administrators and Managers, never someone the person picks.
+
+Fit with the goal: strongest on filling in past and live time alike, a timer for now and a week grid for days gone, and
+on a grid a regular week fills in seconds; weakest on any industry, since every line is project, task and hours.

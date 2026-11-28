@@ -5,7 +5,7 @@ use crate::core::table::{Row, Stored, TableError};
 #[repr(C)]
 #[derive(zerocopy::FromBytes, zerocopy::IntoBytes, zerocopy::KnownLayout, zerocopy::Immutable)]
 pub struct Allergy64 {
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 0..8   (8 bytes)
     /// What sets it off, a SNOMED CT substance id, such as 764146007 for penicillin; 0 with none_known.
     pub substance: u64, // Offset 8..16  (8 bytes)
@@ -22,17 +22,19 @@ pub struct Allergy64 {
     /// Its place among the instructions for this allergy, 1 first; 0 = no instruction.
     pub step: u8, // Offset 25..26 (1 byte)
     /// Unused.
-    pub _pad: [u8; 38], // Offset 26..64 (38 bytes)
+    pub _pad: [u8; 6], // Offset 26..32 (6 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 32..40 (8 bytes)
+    /// Unused.
+    pub _pad_after_id: [u8; 24], // Offset 40..64 (24 bytes)
 }
 
-/// One instruction for one allergy: an allergy with four things to do when they react is four rows with the same
-/// substance, numbered by step. An allergy with none_known, or with nothing to do, is one row with step 0.
 #[repr(C)]
 #[derive(zerocopy::FromBytes, zerocopy::IntoBytes, zerocopy::KnownLayout, zerocopy::Immutable)]
 pub struct Allergy {
     /// The first 64 bytes: copied from the fields of the same names.
     _64: Allergy64, // Offset 0..64    (64 bytes)
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 64..72   (8 bytes)
     /// What sets it off, a SNOMED CT substance id, such as 764146007 for penicillin; 0 with none_known.
     pub substance: u64, // Offset 72..80   (8 bytes)
@@ -69,7 +71,9 @@ pub struct Allergy {
     /// Minutes, for ACTION_REPEAT_AFTER and WHEN_AFTER_MINUTES; 0 otherwise.
     pub minutes: u8, // Offset 117..118 (1 byte)
     /// Unused.
-    pub _pad: [u8; 10], // Offset 118..128 (10 bytes)
+    pub _pad: [u8; 2], // Offset 118..120 (2 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 120..128 (8 bytes)
     /// Who added or last changed it.
     pub who: [u8; 32], // Offset 128..160 (32 bytes)
     /// Unused.
@@ -156,6 +160,7 @@ impl Row for Allergy {
     /// Zeroes the first 64 bytes, then copies into them the record's fields of the same names, verbatim.
     fn materialise(&mut self) {
         self._64 = Allergy64::new_zeroed();
+        self._64.id = self.id;
         self._64.person = self.person;
         self._64.substance = self.substance;
         self._64.expiry = self.expiry;

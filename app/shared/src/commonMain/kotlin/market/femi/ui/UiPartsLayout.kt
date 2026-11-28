@@ -8,6 +8,8 @@
 
 package market.femi.ui
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +25,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
+import androidx.window.core.layout.WindowSizeClass
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.material3.HorizontalFloatingToolbar
+import androidx.compose.material3.VerticalFloatingToolbar
+import androidx.compose.material3.FloatingToolbarExitDirection
+import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -33,6 +43,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -47,6 +61,33 @@ fun DrawScreen(scope: UiScope, block: UiBlock) {
 
 @Composable
 fun DrawScaffold(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
+    // horizontal_floating_toolbar and vertical_floating_toolbar are Material's two floating toolbars, each drawn as
+    // the page wrote it: `when` leaves it out while false, expanded is the component's own, align and the offsets
+    // place it in the scaffold's content box, and scroll_behavior = "exit_always" with exit_direction is
+    // FloatingToolbarDefaults.exitAlwaysScrollBehavior, tied to the content's scrolling as Compose ties it.
+    val horizontal = block.blocks("horizontal_floating_toolbar").filter { it.attr("when") == null || scope.flag(it, "when") }
+    val vertical = block.blocks("vertical_floating_toolbar").filter { it.attr("when") == null || scope.flag(it, "when") }
+    val behaviors =
+        (horizontal + vertical).map { bar ->
+            if (bar.attr("scroll_behavior") == null) null
+            else
+                when (scope.word(bar, "scroll_behavior")) {
+                    "exit_always" ->
+                        FloatingToolbarDefaults.exitAlwaysScrollBehavior(
+                            exitDirection =
+                                when (scope.word(bar, "exit_direction")) {
+                                    "bottom" -> FloatingToolbarExitDirection.Bottom
+                                    "end" -> FloatingToolbarExitDirection.End
+                                    "top" -> FloatingToolbarExitDirection.Top
+                                    "start" -> FloatingToolbarExitDirection.Start
+                                    else -> error("exit_direction is bottom, end, top or start")
+                                }
+                        )
+                    else -> error("scroll_behavior is exit_always")
+                }
+        }
+    // snackbar_host: where the page's messages show, with the modifiers the page gives it.
+    val snackbarHost = block.blocks("snackbar_host").singleOrNull()
     Scaffold(
         modifier = scope.modifier(block, modifier),
         topBar = {
@@ -57,11 +98,37 @@ fun DrawScaffold(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) 
         floatingActionButton = {
             for (fab in block.blocks("floating_action_button")) UiDraw(scope, fab.body)
         },
-        snackbarHost = { SnackbarHost(scope.run.snackbar) },
+        snackbarHost = {
+            SnackbarHost(scope.run.snackbar, modifier = if (snackbarHost == null) Modifier else scope.modifier(snackbarHost))
+        },
         containerColor = scope.colorAttr(block, "color", MaterialTheme.colorScheme.background),
     ) { padding ->
-        Box(modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
+        // The box fills the space the scaffold gives, so the toolbar stands at the screen's bottom edge from the
+        // first frame, not at the bottom of whatever content has loaded so far.
+        Box(
+            modifier =
+                Modifier.fillMaxSize()
+                    .padding(padding)
+                    .consumeWindowInsets(padding)
+                    .then(behaviors.fold(Modifier as Modifier) { all, behavior -> if (behavior == null) all else all.nestedScroll(behavior) })
+        ) {
             UiDrawChildren(scope, block.body) { s, b -> s.boxPlace(b, this) }
+            for ((index, bar) in horizontal.withIndex())
+                HorizontalFloatingToolbar(
+                    expanded = scope.flag(bar, "expanded"),
+                    modifier = scope.modifier(bar, scope.boxPlace(bar, this)),
+                    scrollBehavior = behaviors[index],
+                ) {
+                    UiDrawChildren(scope, bar.body) { s, b -> s.rowPlace(b, this) }
+                }
+            for ((index, bar) in vertical.withIndex())
+                VerticalFloatingToolbar(
+                    expanded = scope.flag(bar, "expanded"),
+                    modifier = scope.modifier(bar, scope.boxPlace(bar, this)),
+                    scrollBehavior = behaviors[horizontal.size + index],
+                ) {
+                    UiDrawChildren(scope, bar.body) { s, b -> s.columnPlace(b, this) }
+                }
         }
     }
 }
@@ -158,4 +225,36 @@ fun DrawSpacer(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
 @Composable
 fun DrawDivider(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
     HorizontalDivider(modifier = scope.modifier(block, modifier))
+}
+
+// An arc: part of the circle that fills the block, from `start` degrees through `sweep` degrees, clockwise with 0 at
+// three o'clock as Compose's drawArc has them, a line `stroke` dp wide with round ends, in `color`.
+@Composable
+fun DrawArc(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
+    val color = scope.colorAttr(block, "color", MaterialTheme.colorScheme.primary)
+    val start = scope.amount(block, "start").toFloat()
+    val sweep = scope.amount(block, "sweep").toFloat()
+    val stroke = scope.amount(block, "stroke").toFloat()
+    Canvas(modifier = scope.modifier(block, modifier)) {
+        val width = stroke.dp.toPx()
+        drawArc(color, start, sweep, false, Offset(width / 2, width / 2), Size(size.width - width, size.height - width), style = Stroke(width, cap = StrokeCap.Round))
+    }
+}
+
+// Bars from bytes: one vertical bar per byte of `values`, 0 to 255 as none to the block's whole height, drawn in
+// `color`, the bars sharing the block's width. A sound's loudness over time, or any run of levels.
+@Composable
+fun DrawBars(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
+    val values = scope.eval(block.required("values")) as? ByteArray ?: ByteArray(0)
+    val color = scope.colorAttr(block, "color", MaterialTheme.colorScheme.primary)
+    Canvas(modifier = scope.modifier(block, modifier)) {
+        if (values.isEmpty()) return@Canvas
+        val step = size.width / values.size
+        val middle = size.height / 2
+        for (index in values.indices) {
+            val half = (values[index].toInt() and 0xFF) / 255f * middle
+            val x = index * step + step / 2
+            drawLine(color, Offset(x, middle - half), Offset(x, middle + half), strokeWidth = maxOf(1f, step * 0.7f))
+        }
+    }
 }

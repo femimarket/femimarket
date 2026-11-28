@@ -111,6 +111,16 @@ impl<T: Row + Stored + FromBytes + IntoBytes + KnownLayout + Immutable> Table<T>
         Ok(id.checked_sub(1).and_then(|index| rows.get(index as usize)))
     }
 
+    /// Row `id` (1-based), in place, to change. The caller runs materialise on it once it has.
+    pub fn id_mut(&mut self, id: u64) -> Result<Option<&mut T>, TableError> {
+        let count = self.count;
+        let (rows, _) = <[T]>::mut_from_prefix_with_elems(&mut self.map[..], count)
+            .map_err(|_| TableError::Records)?;
+        Ok(id
+            .checked_sub(1)
+            .and_then(|index| rows.get_mut(index as usize)))
+    }
+
     /// The rows whose first 64 bytes `keep` accepts, in place: a scan reads only those 64 bytes of each row.
     pub fn filter64<'a>(
         &'a self,

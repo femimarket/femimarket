@@ -8,6 +8,13 @@
 
 package market.femi.ui
 
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.Spring
@@ -109,6 +116,43 @@ fun DrawBottomSheet(scope: UiScope, block: UiBlock) {
         ModalBottomSheet(onDismissRequest = { scope.fire(block, "on_dismiss") }, sheetState = sheetState) {
             UiDraw(scope, block.body)
         }
+    }
+}
+
+// animated_content { key, as, enter, exit, animate }: when key changes, the children drawn for the old key leave with exit
+// while the ones for the new key come in with enter. enter and exit are lists of slide_up, slide_down, fade and scale.
+@Composable
+fun DrawAnimatedContent(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
+    val name = block.literal("as")
+    val offsets = scope.motion<IntOffset>(block) ?: tween()
+    val floats = scope.motion<Float>(block) ?: tween()
+    val enters = scope.list(scope.eval(block.required("enter"))).map { text(it) }
+    val exits = scope.list(scope.eval(block.required("exit"))).map { text(it) }
+    AnimatedContent(
+        targetState = scope.eval(block.required("key")),
+        transitionSpec = {
+            enters.fold(EnterTransition.None) { all, word ->
+                all + when (word) {
+                    "slide_up" -> slideInVertically(offsets) { it }
+                    "slide_down" -> slideInVertically(offsets) { -it }
+                    "fade" -> fadeIn(floats)
+                    "scale" -> scaleIn(floats)
+                    else -> error("animated_content enters with slide_up, slide_down, fade or scale, not $word")
+                }
+            } togetherWith
+                exits.fold(ExitTransition.None) { all, word ->
+                    all + when (word) {
+                        "slide_up" -> slideOutVertically(offsets) { -it }
+                        "slide_down" -> slideOutVertically(offsets) { it }
+                        "fade" -> fadeOut(floats)
+                        "scale" -> scaleOut(floats)
+                        else -> error("animated_content exits with slide_up, slide_down, fade or scale, not $word")
+                    }
+                }
+        },
+        modifier = scope.modifier(block, modifier),
+    ) { shown ->
+        UiDraw(scope.with(name, shown), block.body)
     }
 }
 
@@ -284,7 +328,7 @@ fun DrawSearchBar(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier)
 @Composable
 fun DrawConstraints(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
     BoxWithConstraints(
-        modifier = scope.modifier(block, modifier),
+        modifier = scope.modifier(block, modifier, clicks = true),
         contentAlignment = alignmentOf(scope.word(block, "content_align")),
     ) {
         val width = maxWidth.value.toDouble()

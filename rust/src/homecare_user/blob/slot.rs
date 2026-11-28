@@ -5,7 +5,7 @@ use crate::core::table::{Row, Stored, TableError};
 #[repr(C)]
 #[derive(zerocopy::FromBytes, zerocopy::IntoBytes, zerocopy::KnownLayout, zerocopy::Immutable)]
 pub struct Slot64 {
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 0..8   (8 bytes)
     /// The first day of the slot, days since 1970; 0 = from the start of care.
     pub start: i32, // Offset 8..12  (4 bytes)
@@ -40,16 +40,19 @@ pub struct Slot64 {
     /// What sort of visit: one of the KIND_ consts.
     pub kind: u8, // Offset 35..36 (1 byte)
     /// Unused.
-    pub _pad: [u8; 28], // Offset 36..64 (28 bytes)
+    pub _pad: [u8; 4], // Offset 36..40 (4 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 40..48 (8 bytes)
+    /// Unused.
+    pub _pad_after_id: [u8; 16], // Offset 48..64 (16 bytes)
 }
 
-/// One slot: a visit they need, daily, weekly or when asked for.
 #[repr(C)]
 #[derive(zerocopy::FromBytes, zerocopy::IntoBytes, zerocopy::KnownLayout, zerocopy::Immutable)]
 pub struct Slot {
     /// The first 64 bytes: copied from the fields of the same names.
     _64: Slot64, // Offset 0..64    (64 bytes)
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 64..72   (8 bytes)
     /// The server clock when it was added or last changed, ms since 1970.
     pub time: i64, // Offset 72..80   (8 bytes)
@@ -92,7 +95,11 @@ pub struct Slot {
     /// The most minutes a carer may leave before the visit's end; 0 = not at all.
     pub early_leave_minutes: u8, // Offset 141..142 (1 byte)
     /// Unused.
-    pub _pad: [u8; 50], // Offset 142..192 (50 bytes)
+    pub _pad: [u8; 2], // Offset 142..144 (2 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 144..152 (8 bytes)
+    /// Unused.
+    pub _pad_after_id: [u8; 40], // Offset 152..192 (40 bytes)
 }
 
 impl Slot {
@@ -139,6 +146,7 @@ impl Row for Slot {
     /// Zeroes the first 64 bytes, then copies into them the record's fields of the same names, verbatim.
     fn materialise(&mut self) {
         self._64 = Slot64::new_zeroed();
+        self._64.id = self.id;
         self._64.person = self.person;
         self._64.start = self.start;
         self._64.stop = self.stop;

@@ -59,6 +59,8 @@ fun UiScope.rowArrangement(block: UiBlock): Arrangement.Horizontal {
     return when {
         spaced != null && word == "end" ->
             Arrangement.spacedBy(number(eval(spaced)).dp, Alignment.End)
+        spaced != null && word == "center" ->
+            Arrangement.spacedBy(number(eval(spaced)).dp, Alignment.CenterHorizontally)
         spaced != null -> Arrangement.spacedBy(number(eval(spaced)).dp)
         word == "space_between" -> Arrangement.SpaceBetween
         word == "center" -> Arrangement.Center

@@ -52,6 +52,10 @@ fun UiScope.list(of: Any?): List<Any?> =
 
 fun UiScope.map(of: Any?): LinkedHashMap<String, Any?> =
     when (of) {
+        is UiRecordRow ->
+            LinkedHashMap<String, Any?>().also { copy ->
+                for ((key, field) in of.rows.record.fields) copy[key] = of.read(field)
+            }
         is Map<*, *> ->
             LinkedHashMap<String, Any?>().also { copy ->
                 for ((key, value) in of) copy[text(key)] = value

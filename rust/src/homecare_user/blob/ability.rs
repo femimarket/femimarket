@@ -2,11 +2,10 @@ use zerocopy::FromZeros;
 
 use crate::core::table::{Row, Stored, TableError};
 
-/// How well they manage one part of life, and the aids they use for it.
 #[repr(C)]
 #[derive(zerocopy::FromBytes, zerocopy::IntoBytes, zerocopy::KnownLayout, zerocopy::Immutable)]
 pub struct Ability64 {
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 0..8   (8 bytes)
     /// The aids they use for it, one bit each: the AID_ consts.
     pub aids: u64, // Offset 8..16  (8 bytes)
@@ -19,7 +18,11 @@ pub struct Ability64 {
     /// The side that is weaker or worse: one of the SIDE_ consts.
     pub side: u8, // Offset 19..20 (1 byte)
     /// Unused.
-    pub _pad: [u8; 44], // Offset 20..64 (44 bytes)
+    pub _pad: [u8; 4], // Offset 20..24 (4 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 24..32 (8 bytes)
+    /// Unused.
+    pub _pad_after_id: [u8; 32], // Offset 32..64 (32 bytes)
 }
 
 #[repr(C)]
@@ -27,7 +30,7 @@ pub struct Ability64 {
 pub struct Ability {
     /// The first 64 bytes: copied from the fields of the same names.
     _64: Ability64, // Offset 0..64   (64 bytes)
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 64..72  (8 bytes)
     /// The aids they use for it, one bit each: the AID_ consts.
     pub aids: u64, // Offset 72..80  (8 bytes)
@@ -45,6 +48,8 @@ pub struct Ability {
     pub _pad: [u8; 4], // Offset 92..96  (4 bytes)
     /// Who added or last changed it.
     pub who: [u8; 32], // Offset 96..128 (32 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 128..136 (8 bytes)
 }
 
 impl Ability {
@@ -157,6 +162,7 @@ impl Row for Ability {
     /// Zeroes the first 64 bytes, then copies into them the record's fields of the same names, verbatim.
     fn materialise(&mut self) {
         self._64 = Ability64::new_zeroed();
+        self._64.id = self.id;
         self._64.person = self.person;
         self._64.aids = self.aids;
         self._64.area = self.area;
@@ -170,7 +176,7 @@ impl Row for Ability {
     }
 }
 
-const _: () = assert!(std::mem::size_of::<Ability>() == 128);
+const _: () = assert!(std::mem::size_of::<Ability>() == 136);
 const _: () = assert!(std::mem::offset_of!(Ability, _64) == 0);
 
 impl Stored for Ability {

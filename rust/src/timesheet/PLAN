@@ -1,0 +1,119 @@
+First open shows the template screen
+
+The page’s colour glows behind the focal element, and there are no dividers or boxes.
+
+Every tappable element springs when pressed.
+
+A screen shows saved values at once and never waits on the network to draw.
+
+Offline storage first optimistic syncing
+
+Empty template shows hours
+
+Hours line takes a start and an end typed with the native time picker.
+
+Hours line has “Start the clock”, which opens the live clock screen.
+
+Live clock screen shows today's lines
+
+timesheet.hcl a past day has no “Start the clock”, only typed times.
+
+timesheet.hcl top right back arrow goes to yesterday.
+
+timesheet.hcl the worked total under the title updates as the times or break change.
+
+timesheet.hcl Add a line lists the lines current view doesn’t have yet, and a new one slides in.
+
+timesheet.hcl a line you keep using starts showing up by itself, and can still be removed.
+
+timesheet.hcl Hours has no ×, because it can’t be removed.
+
+timesheet.hcl the break only counts when there’s a Break line.
+
+timesheet.hcl “Hand in the day” works once START and END are set.
+
+timesheet.hcl once handed in, entry is locked
+
+timesheet.hcl x removes a line from this entry; “Add a line” can bring it back.
+
+timesheet.hcl opens the template screen when no template has been picked yet.
+
+timesheet.hcl saves template picked locally
+
+timesheet.hcl top right forward arrow goes to the next day, up to today.
+
+
+components - Time span: a start and an end; native time picker or the live clock. Used by Hours.
+components - Length of time: native time picker for hours and minutes. Used by Break, Overtime and Travel time.
+components - Number: number field with the number keyboard. Used by Mileage and Expenses.
+components - Items with amounts: input chips, each a name and an amount. Used by Materials and Equipment.
+components - Name: text field with names used before as one-tap chips. Used by Person visited, Client or job, Site and Task.
+components - Photos: camera or photo picker. Used by Photo and receipts.
+components - Checklist: checkboxes.
+components - Text: multi-line text field. Used by Note.
+
+
+timesheet.hcl handing in an entry opens the summary.hcl
+
+summary.hcl shows Week and History as one segmented button
+
+summary.hcl shows week no.
+
+summary.hcl shows date period
+
+summary.hcl shows list of week days
+
+summary.hcl shows weekday hours
+
+summary.hcl shows date under weekday
+
+summary.hcl shows blank line when hours is 0
+
+summary.hcl shows meter for each weekday
+
+summary.hcl shows the meter full for the day with the most hours that week, and the other days' meters shorter by comparison
+
+summary.hcl tapping a History button shows that history list view
+
+summary.hcl tapping a day opens entries.hcl
+
+summary.hcl tapping Week when on history goes back to this week.
+
+summary.hcl week view is default
+
+summary.hcl has total hours as title
+
+summary.hcl shows "handed in" under a date when any entry that day is handed in
+
+summary.hcl shows "not filled in, tap to fill" under a date when today or day has passed and has no entry
+
+summary.hcl shows "to come" under a date for days after today
+
+summary.hcl shows under the title which days have an entry handed in
+
+summary.hcl shows "Hand in the week" once every day has an entry handed in
+
+summary.hcl History lists every earlier week, newest first
+
+entries.hcl lists the day's entries, newest first
+
+entries.hcl each entry shows its start–end and hours
+
+entries.hcl each entry shows handed in and the time it was handed in
+
+entries.hcl shows the day's total hours under the title
+
+entries.hcl tapping an entry opens it in timesheet.hcl
+
+pdf.hcl has 1st title
+
+pdf.hcl has 2nd title for the hours
+
+pdf.hcl has 3rd text title
+
+pdf.hcl has from and to section
+
+pdf.hcl as 3 connected buttons
+
+pdf.hcl has download button
+

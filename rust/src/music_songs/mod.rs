@@ -30,8 +30,6 @@ pub struct State {
     // The shared username, then zeros to 32 bytes, read from the music_songs config folder: a Log row's who as it is,
     // and the key a song's audio link carries.
     pub username: [u8; 32],
-    // The config folder: its authbasic file holds the Basic logins, one `name password` line each.
-    pub config: &'static std::path::Path,
     // The folder of the tables; the songs' files are in its files/ folder.
     pub dir: &'static std::path::Path,
 }
@@ -97,7 +95,7 @@ impl State {
         let TypedHeader(Authorization(basic)) =
             auth.as_ref().map_err(|_| AppError::Unauthorized)?;
         // No authbasic file is the server's fault, not the visitor's: no login could work, so none is asked for.
-        let logins = tokio::fs::read_to_string(self.config.join("authbasic"))
+        let logins = tokio::fs::read_to_string(&*crate::core::dirs::AUTHBASIC)
             .await
             .map_err(|_| {
                 AppError::Status(
@@ -149,12 +147,12 @@ impl SearchQuery {
 }
 
 impl FileQuery {
-    fn valid(&self, state: &State) -> Result<(), (StatusCode, &'static str)> {
+    fn valid(&self, _state: &State) -> Result<(), (StatusCode, &'static str)> {
         let Some(key) = &self.key else {
             return Ok(());
         };
         // The same logins authorize checks, so the name the page logged in with is a key that works.
-        let logins = std::fs::read_to_string(state.config.join("authbasic")).map_err(|_| {
+        let logins = std::fs::read_to_string(&*crate::core::dirs::AUTHBASIC).map_err(|_| {
             (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "Songs can't check logins. The server has no authbasic file. Add one to its config folder.",
@@ -205,16 +203,11 @@ static RATINGS: [u8; 256] = {
     ratings
 };
 
-// The platform's music_songs folders, from the directories crate: data for the tables, in a folder named after this
-// module, config for the login.
-static DIRS: std::sync::OnceLock<directories::ProjectDirs> = std::sync::OnceLock::new();
+// The music_songs data folder, named after this module, inside the platform's data folder.
 static DIR: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
 
 pub fn route() -> Router {
-    let dirs = DIRS.get_or_init(|| {
-        directories::ProjectDirs::from("market", "femi", "thebestapps")
-            .expect("this user has no home folder for the music_songs data")
-    });
+    let dirs = &*crate::core::dirs::DIRS;
     let dir = DIR.get_or_init(|| {
         dirs.data_dir().join(
             module_path!()
@@ -273,14 +266,13 @@ pub fn route() -> Router {
             log: std::sync::Mutex::new(log),
             like: std::sync::Mutex::new(like),
             username,
-            config: dirs.config_dir(),
             dir,
         }
     });
 
     Router::new()
-        .route("/api/music-songs", axum::routing::get(get_index))
-        .route("/api/music-songs/player", axum::routing::get(get_player))
+        .route("/music_songs/index.hcl", axum::routing::get(get_index))
+        .route("/music_songs/player.hcl", axum::routing::get(get_player))
         .route("/api/music-songs/search", axum::routing::get(get_search))
         .route("/api/music-songs/list", axum::routing::get(get_list))
         .route("/api/music-songs/song/{id}", axum::routing::get(get_song))
@@ -311,7 +303,7 @@ async fn get_index(
         .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let body = Body::from(page);
     let response = Response::builder()
-        .header(header::CONTENT_TYPE, "application/hcl+json")
+        .header(header::CONTENT_TYPE, "application/json")
         .body(body)
         .map_err(|_| {
             (
@@ -338,7 +330,7 @@ async fn get_player(
         .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let body = Body::from(page);
     let response = Response::builder()
-        .header(header::CONTENT_TYPE, "application/hcl+json")
+        .header(header::CONTENT_TYPE, "application/json")
         .body(body)
         .map_err(|_| {
             (
@@ -574,10 +566,10 @@ async fn post_log(
 }
 
 async fn log_request(
-    axum::extract::State(state): axum::extract::State<&'static State>,
-    axum::extract::ConnectInfo(address): axum::extract::ConnectInfo<std::net::SocketAddr>,
-    request: Request,
-    next: axum::middleware::Next,
+        axum::extract::State(state): axum::extract::State<&'static State>,
+        axum::extract::ConnectInfo(address): axum::extract::ConnectInfo<std::net::SocketAddr>,
+        request: Request,
+        next: axum::middleware::Next,
 ) -> Response {
     let started = std::time::Instant::now();
     let mut row = Log::new_zeroed();

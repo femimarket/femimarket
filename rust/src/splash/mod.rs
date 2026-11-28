@@ -37,17 +37,12 @@ const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src/splash/assets");
 // The page, read from disk on every request, so an edit shows on the next load without a rebuild.
 const INDEX: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src/splash/index.hcl");
 
-// The platform's splash folders, from the directories crate: data for the tables, in a folder named after this module.
-static DIRS: std::sync::OnceLock<directories::ProjectDirs> = std::sync::OnceLock::new();
+// The splash data folder, named after this module, inside the platform's data folder.
 static DIR: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
 
 pub fn route() -> Router {
-    let dirs = DIRS.get_or_init(|| {
-        directories::ProjectDirs::from("market", "femi", "thebestapps")
-            .expect("this user has no home folder for the splash data")
-    });
     let dir = DIR.get_or_init(|| {
-        dirs.data_dir().join(
+        crate::core::dirs::DIRS.data_dir().join(
             module_path!()
                 .rsplit("::")
                 .next()
@@ -64,7 +59,7 @@ pub fn route() -> Router {
     });
 
     Router::new()
-        .route("/api", axum::routing::get(get_index))
+        .route("/.hcl", axum::routing::get(get_index))
         .route("/api/splash/file/{name}", axum::routing::get(get_file))
         .route("/api/splash/log", axum::routing::post(post_log))
         .route_layer(axum::middleware::from_fn_with_state(state, log_request))
@@ -83,7 +78,7 @@ async fn get_index() -> Result<Response, (StatusCode, &'static str)> {
         .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let body = Body::from(page);
     let response = Response::builder()
-        .header(header::CONTENT_TYPE, "application/hcl+json")
+        .header(header::CONTENT_TYPE, "application/json")
         .body(body)
         .map_err(|_| {
             (

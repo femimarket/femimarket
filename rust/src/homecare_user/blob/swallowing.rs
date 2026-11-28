@@ -2,11 +2,10 @@ use zerocopy::FromZeros;
 
 use crate::core::table::{Row, Stored, TableError};
 
-/// What the speech and language therapist set for eating and drinking safely.
 #[repr(C)]
 #[derive(zerocopy::FromBytes, zerocopy::IntoBytes, zerocopy::KnownLayout, zerocopy::Immutable)]
 pub struct Swallowing64 {
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 0..8   (8 bytes)
     /// The day the therapist signed it, days since 1970.
     pub signed_off: i32, // Offset 8..12  (4 bytes)
@@ -19,7 +18,11 @@ pub struct Swallowing64 {
     /// 1: they are also fed through a tube into the stomach.
     pub tube: u8, // Offset 16..17 (1 byte)
     /// Unused.
-    pub _pad: [u8; 47], // Offset 17..64 (47 bytes)
+    pub _pad: [u8; 7], // Offset 17..24 (7 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 24..32 (8 bytes)
+    /// Unused.
+    pub _pad_after_id: [u8; 32], // Offset 32..64 (32 bytes)
 }
 
 #[repr(C)]
@@ -27,7 +30,7 @@ pub struct Swallowing64 {
 pub struct Swallowing {
     /// The first 64 bytes: copied from the fields of the same names.
     _64: Swallowing64, // Offset 0..64    (64 bytes)
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 64..72   (8 bytes)
     /// The server clock when it was added or last changed, ms since 1970.
     pub time: i64, // Offset 72..80   (8 bytes)
@@ -65,8 +68,8 @@ pub struct Swallowing {
     pub _pad: [u8; 1], // Offset 111..112 (1 byte)
     /// The therapist's HCPC registration, such as SL12345: only they may change the levels.
     pub assessor: [u8; 8], // Offset 112..120 (8 bytes)
-    /// Unused.
-    pub _pad2: [u8; 8], // Offset 120..128 (8 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 120..128 (8 bytes)
     /// Who added or last changed it.
     pub who: [u8; 32], // Offset 128..160 (32 bytes)
     /// Foods never to give, one bit each: the FOOD_ consts.
@@ -156,6 +159,7 @@ impl Row for Swallowing {
     /// Zeroes the first 64 bytes, then copies into them the record's fields of the same names, verbatim.
     fn materialise(&mut self) {
         self._64 = Swallowing64::new_zeroed();
+        self._64.id = self.id;
         self._64.person = self.person;
         self._64.signed_off = self.signed_off;
         self._64.upright_minutes = self.upright_minutes;

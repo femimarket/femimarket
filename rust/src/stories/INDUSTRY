@@ -1,0 +1,16 @@
+Every storyboard follows the film industry's shot list, as StudioBinder keeps it, as its base, built in house as fields
+of the shot.
+
+From the shot list, a scene is a list of shots, and a shot is one row described by picking from lists: shot size, the
+camera's height, angle, framing and focus, movement, the camera's support, lens, frame rate and sound, with a
+description as the only free text. Its weaknesses are kept: the lists are exhaustive, nothing falls back to typed text,
+and a value that changes during a shot has its own field.
+
+From LTX Studio, for the generation the shot list lacks: characters, objects and locations saved once and tagged into
+shots to stay the same; media generated from each shot; a retake of part of a shot; a timeline of the shots. Its
+weaknesses are kept: no prompt is ever written, and the board leaves as data.
+
+From Neural Frames, for the song: the track analysed into tempo, beats, sections and stems on the timeline, informing a
+generation without coupling.
+
+Generation runs on the ComfyUI cloud API and Claude. None of the three gives the rules of causality and momentum.

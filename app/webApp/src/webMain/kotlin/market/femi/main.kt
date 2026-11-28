@@ -51,12 +51,12 @@ fun main() {
         // The reader's server is the site the page came from, as a browser's page asks its own origin.
         val state = remember { State(window.location.origin) }
         LaunchedEffect(Unit) {
-            window.location.pathname.removePrefix("/").let { name ->
+            window.location.pathname.trimStart('/').let { name ->
                 if (name.isNotEmpty()) state.nav.navigateTo(routeOf(name + window.location.search))
             }
             window.addEventListener("popstate") {
                 when (val stack = (window.history.state as? JsString)?.toString()) {
-                    null -> window.location.pathname.removePrefix("/").let { name ->
+                    null -> window.location.pathname.trimStart('/').let { name ->
                         if (name.isNotEmpty()) state.nav.navigateTo(routeOf(name + window.location.search))
                     }
                     else -> stack.lines().map { name -> routeOf(name) }.let { restored ->

@@ -15,6 +15,12 @@ fun UiRun.applySeed(screen: UiBlock) {
             error("$name has seed $word; a seed is a #rrggbb colour")
         state.uiSeeds[name] = Color(("FF" + word.substring(1)).toLong(HEX_RADIX))
     }
+    val style = screen.attr("style")
+    if (style != null) {
+        val word = text(scope.eval(style))
+        state.uiStyles[name] = com.materialkolor.PaletteStyle.entries.firstOrNull { it.name.lowercase() == word.replace("_", "") }
+            ?: error("$name has style $word; a style is one of ${com.materialkolor.PaletteStyle.entries.joinToString { it.name.lowercase() }}")
+    }
 }
 
 fun UiRun.seedValues(screen: UiBlock) {

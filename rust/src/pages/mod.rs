@@ -69,7 +69,7 @@ pub async fn page(
     let body = Body::from(tree);
     let response = axum::response::Response::builder()
         .status(status)
-        .header(header::CONTENT_TYPE, "application/hcl+json")
+        .header(header::CONTENT_TYPE, "application/json")
         .body(body)
         .map_err(|_| {
             (

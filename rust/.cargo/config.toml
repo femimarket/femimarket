@@ -1,7 +1,8 @@
 [env]
 HOST = "femi.market"
-DATABASE_URL = "mysql://u:abc123@localhost"
 MATRIX_URL = "https://matrix.femi.market"
+MATRIX_HOSTS = "matrix.femi.market,chat.femi.market"
+MATRIX_HTTPS = "68.183.47.31:8443"
 MOTIS_URL = "http://localhost:9011"
 USER_URL = "https://femi.market/api/user"
 GEO_DATABASE_URL = "postgres://u@localhost/postgres"

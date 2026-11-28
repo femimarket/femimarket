@@ -1,6 +1,7 @@
 package market.femi.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.MarqueeSpacing
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -57,7 +58,10 @@ fun UiScope.clickModifier(block: UiBlock, clicks: Boolean): Modifier {
                     }
             click != null ->
                 Modifier.onGloballyPositioned { placed[0] = it }
-                    .clickable {
+                    .clickable(
+                        interactionSource = null,
+                        indication = if (block.attr("indication") == UiNull) null else LocalIndication.current,
+                    ) {
                         val coordinates = placed[0]
                         if (coordinates != null) {
                             val position = coordinates.positionInWindow()
@@ -81,16 +85,20 @@ fun UiScope.clickModifier(block: UiBlock, clicks: Boolean): Modifier {
 fun UiScope.dragModifier(block: UiBlock, clicks: Boolean): Modifier {
     val drag = if (clicks) block.blocks("on_drag").singleOrNull() else null
     val dragStart = if (clicks) block.blocks("on_drag_start").singleOrNull() else null
+    val dragEnd = if (clicks) block.blocks("on_drag_end").singleOrNull() else null
     val axis = word(block, "drag")
     val current = rememberUpdatedState(locals)
     return Modifier.then(
-        if (drag == null && dragStart == null) Modifier
+        if (drag == null && dragStart == null && dragEnd == null) Modifier
         else
             Modifier.pointerInput(block.line, axis) {
                 if (axis == "horizontal") {
                     detectHorizontalDragGestures(
                         onDragStart = {
                             if (dragStart != null) run.fire(dragStart, current.value)
+                        },
+                        onDragEnd = {
+                            if (dragEnd != null) run.fire(dragEnd, current.value)
                         },
                         onHorizontalDrag = { change, amount ->
                             change.consume()
@@ -107,6 +115,9 @@ fun UiScope.dragModifier(block: UiBlock, clicks: Boolean): Modifier {
                     detectDragGestures(
                         onDragStart = {
                             if (dragStart != null) run.fire(dragStart, current.value)
+                        },
+                        onDragEnd = {
+                            if (dragEnd != null) run.fire(dragEnd, current.value)
                         },
                         onDrag = { change, amount ->
                             change.consume()

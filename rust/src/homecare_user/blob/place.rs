@@ -2,11 +2,10 @@ use zerocopy::FromZeros;
 
 use crate::core::table::{Row, Stored, TableError};
 
-/// Where one thing is kept in their home, so a carer new to it finds it at once.
 #[repr(C)]
 #[derive(zerocopy::FromBytes, zerocopy::IntoBytes, zerocopy::KnownLayout, zerocopy::Immutable)]
 pub struct Place64 {
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 0..8   (8 bytes)
     /// The thing: one of the THING_ consts.
     pub thing: u16, // Offset 8..10  (2 bytes)
@@ -15,7 +14,11 @@ pub struct Place64 {
     /// The floor, 0 ground, 1 first, -1 basement.
     pub floor: i8, // Offset 11..12 (1 byte)
     /// Unused.
-    pub _pad: [u8; 52], // Offset 12..64 (52 bytes)
+    pub _pad: [u8; 4], // Offset 12..16 (4 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 16..24 (8 bytes)
+    /// Unused.
+    pub _pad_after_id: [u8; 40], // Offset 24..64 (40 bytes)
 }
 
 #[repr(C)]
@@ -23,7 +26,7 @@ pub struct Place64 {
 pub struct Place {
     /// The first 64 bytes: copied from the fields of the same names.
     _64: Place64, // Offset 0..64    (64 bytes)
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 64..72   (8 bytes)
     /// The server clock when it was added or last changed, ms since 1970.
     pub time: i64, // Offset 72..80   (8 bytes)
@@ -48,7 +51,11 @@ pub struct Place {
     /// Which way from the landmark: one of the SIDE_ consts.
     pub side: u8, // Offset 97..98   (1 byte)
     /// Unused.
-    pub _pad: [u8; 30], // Offset 98..128  (30 bytes)
+    pub _pad: [u8; 6], // Offset 98..104 (6 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 104..112 (8 bytes)
+    /// Unused.
+    pub _pad_after_id: [u8; 16], // Offset 112..128 (16 bytes)
     /// Who added or last changed it.
     pub who: [u8; 32], // Offset 128..160 (32 bytes)
     /// Unused.
@@ -207,6 +214,7 @@ impl Row for Place {
     /// Zeroes the first 64 bytes, then copies the person, the thing, the room and the floor into them.
     fn materialise(&mut self) {
         self._64 = Place64::new_zeroed();
+        self._64.id = self.id;
         self._64.person = self.person;
         self._64.thing = self.thing;
         self._64.room = self.room;

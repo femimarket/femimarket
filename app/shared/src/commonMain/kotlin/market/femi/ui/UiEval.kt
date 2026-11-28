@@ -14,9 +14,9 @@ const val BITS_PER_BYTE = 8
 const val MAX_EXACT_DOUBLE = 9007199254740992.0
 const val CORNER_COUNT = 4
 
-val STEP_OWN_ATTRIBUTES = setOf("name", "into", "header_into", "as")
+val STEP_OWN_ATTRIBUTES = setOf("name", "into", "header_into", "status_into", "as", "update")
 
-val HTTP_OWN_ARGUMENTS = setOf("url", "basic", "header", "or", "error_into")
+val HTTP_OWN_ARGUMENTS = setOf("url", "basic", "header", "headers", "password", "or", "error_into")
 
 val MONTHS =
     listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -46,6 +46,8 @@ val FUNCTIONS: Map<String, UiScope.(List<Any?>) -> Any?> =
         "replace" to { args -> functionReplace(args) },
         "substr" to { args -> functionSubstr(args) },
         "bytes_len" to { args -> functionBytesLen(args) },
+        "base64" to { args -> functionBase64(args) },
+        "from_base64" to { args -> functionFromBase64(args) },
         "record" to { args -> functionRecord(args) },
         "bytes_number" to { args -> functionBytesNumber(args) },
         "bytes_text" to { args -> functionBytesText(args) },
@@ -103,7 +105,20 @@ val FUNCTIONS: Map<String, UiScope.(List<Any?>) -> Any?> =
         "date_millis" to { args -> functionDateMillis(args) },
         "back_count" to { _ -> functionBackCount() },
         "api_url" to { _ -> functionApiUrl() },
-        "basic_username" to { args -> functionBasicUsername(args) },
+        // WindowSizeClass.isWidthAtLeastBreakpoint and its breakpoint, FloatingToolbarDefaults' two sizes in dp: the
+        // libraries' own values under their own names.
+        "is_width_at_least_breakpoint" to { args -> (run.state.windowSizeClass ?: error("no window yet")).isWidthAtLeastBreakpoint(number(args[0]).toInt()) },
+        "width_dp_expanded_lower_bound" to { _ -> androidx.window.core.layout.WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND.toDouble() },
+        "floating_toolbar_screen_offset" to { _ -> androidx.compose.material3.FloatingToolbarDefaults.ScreenOffset.value.toDouble() },
+        "floating_toolbar_container_size" to { _ -> androidx.compose.material3.FloatingToolbarDefaults.ContainerSize.value.toDouble() },
+        "uuid" to { _ -> functionUuid() },
+        "online" to { _ -> deviceOnline() },
+        "bytes_join" to { args -> functionBytesJoin(args) },
+        "bytes_slice" to { args -> functionBytesSlice(args) },
+        "rows_put" to { args -> functionRowsPut(args) },
+        "rows_without" to { args -> functionRowsWithout(args) },
+        // kept(key): the text saved on this device under that key, "" when none (the settings store, one read).
+        "kept" to { args -> run.state.kv.getStringOrNull(text(args.single())) ?: "" },
         "audio_playing" to { _ -> functionAudioPlaying() },
         "audio_position" to { _ -> functionAudioPosition() },
         "audio_duration" to { _ -> functionAudioDuration() },
@@ -126,12 +141,18 @@ val STEPS: Map<String, suspend UiScope.(UiBlock) -> Unit> =
         "scroll_to" to { block -> stepScrollTo(block) },
         "snackbar" to { block -> stepSnackbar(block) },
         "wait" to { block -> stepWait(block) },
+        "launch" to { block -> stepLaunch(block) },
+        "while" to { block -> stepWhile(block) },
+        "run" to { block -> stepRun(block) },
         "if" to { block -> stepIf(block) },
         "else" to { _ -> },
         "for" to { block -> stepFor(block) },
     )
 
 class UiScope(val run: UiRun, val locals: Map<String, Any?>) {
+    // The plain values of the compiled body this scope runs, or null outside one.
+    var plain: UiPlain? = null
+
     fun with(name: String, value: Any?): UiScope = UiScope(run, locals + (name to value))
 
     fun lookup(name: String): Any? =
@@ -141,24 +162,7 @@ class UiScope(val run: UiRun, val locals: Map<String, Any?>) {
             else -> error("no value named $name")
         }
 
-    fun eval(expr: UiExpr): Any? =
-        when (expr) {
-            is UiStr,
-            is UiTpl,
-            is UiNum,
-            is UiBool,
-            UiNull -> evalLiteral(expr)
-            is UiList,
-            is UiObj -> evalCollection(expr)
-            is UiVar -> lookup(expr.name)
-            is UiGet -> get(eval(expr.of), expr.key)
-            is UiIndex -> index(eval(expr.of), eval(expr.at))
-            is UiCall -> call(expr.name, expr.args.map { eval(it) })
-            is UiOp -> evalOp(expr)
-            is UiNot,
-            is UiNeg,
-            is UiCond -> evalLogic(expr)
-        }
+    fun eval(expr: UiExpr): Any? = run.compiled(expr)(this)
 
     fun call(name: String, args: List<Any?>): Any? {
         val function = FUNCTIONS[name] ?: error("no function named $name")
@@ -171,6 +175,8 @@ class UiScope(val run: UiRun, val locals: Map<String, Any?>) {
     }
 
     fun stepsNow(body: List<UiNode>) {
+        val compiled = run.compiledSteps(body)
+        if (compiled != null) return runPlain(compiled)
         for (node in body) if (node is UiBlock)
             when (node.kind) {
                 "set" -> run.values[node.literal("name")] = eval(node.required("value"))
@@ -204,6 +210,8 @@ class UiScope(val run: UiRun, val locals: Map<String, Any?>) {
     }
 
     suspend fun steps(body: List<UiNode>) {
+        val compiled = run.compiledSteps(body)
+        if (compiled != null) return runPlain(compiled)
         for (node in body) if (node is UiBlock) step(node)
     }
 
@@ -256,6 +264,7 @@ fun truth(value: Any?): Boolean =
 
 fun same(left: Any?, right: Any?): Boolean =
     when {
+        left is Double && right is Double -> left == right
         left == null || right == null -> left == null && right == null
         isWord(left) || isWord(right) -> left == right
         isCollection(left) || isCollection(right) -> left == right

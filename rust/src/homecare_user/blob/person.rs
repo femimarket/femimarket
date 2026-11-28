@@ -94,7 +94,7 @@ pub struct Person {
     pub lives: u8, // Offset 208..209 (1 byte)
     /// The pets in the home, one bit each: the PET_ consts.
     pub pets: u8, // Offset 209..210 (1 byte)
-    /// Whether they have written down the care they want at the end of life: 1 yes, 2 no, 0 not known.
+    /// Whether they have written down the care they want at the end of life: one of the ADVANCE_CARE_PLAN_ consts.
     pub advance_care_plan: u8, // Offset 210..211 (1 byte)
     /// The most different carers who may visit them in one day, so they see familiar faces; 0 = no limit.
     pub distinct_staff_per_day: u8, // Offset 211..212 (1 byte)
@@ -114,8 +114,10 @@ pub struct Person {
     pub _pad2: [u8; 3], // Offset 221..224 (3 bytes)
     /// The day the whole care plan was last reviewed, days since 1970; 0 = never.
     pub reviewed: i32, // Offset 224..228 (4 bytes)
-    /// Unused.
-    pub _pad3: [u8; 12], // Offset 228..240 (12 bytes)
+    /// The day care ended, days since 1970; 0 = it hasn't ended.
+    pub ended: i32, // Offset 228..232 (4 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 232..240 (8 bytes)
     /// Who added or last changed it.
     pub who: [u8; 32], // Offset 240..272 (32 bytes)
     /// Their first name.
@@ -258,6 +260,10 @@ impl Person {
     pub const PET_CAT: u8 = 2;
     pub const PET_BIRD: u8 = 4;
     pub const PET_OTHER: u8 = 8;
+
+    pub const ADVANCE_CARE_PLAN_NOT_KNOWN: u8 = 0;
+    pub const ADVANCE_CARE_PLAN_YES: u8 = 1;
+    pub const ADVANCE_CARE_PLAN_NO: u8 = 2;
 
     pub const FUNERAL_NOT_KNOWN: u8 = 0;
     pub const FUNERAL_BURIAL: u8 = 1;

@@ -3,6 +3,7 @@ package market.femi.ui
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.openFilePicker
+import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
 import io.ktor.client.request.get
 import kotlin.math.roundToInt
@@ -33,10 +34,15 @@ suspend fun UiScope.stepPickFile(block: UiBlock) {
             "image" -> FileKitType.Image
             "video" -> FileKitType.Video
             "document" -> FileKitType.File("pdf")
-            else -> error("pick_file knows image, video and document, not $kind")
+            "audio" -> FileKitType.File("mp3", "m4a", "wav", "ogg", "flac", "aac")
+            else -> error("pick_file knows image, video, document and audio, not $kind")
         }
     val file = FileKit.openFilePicker(type = type)
-    run.values[block.literal("into")] = if (file == null) null else file.readBytes()
+    // file_into: the picked file itself, for http.file to copy a piece at a time; into: its bytes, read whole.
+    if (block.attr("file_into") != null) run.values[block.literal("file_into")] = file
+    if (block.attr("into") != null) run.values[block.literal("into")] = if (file == null) null else file.readBytes()
+    // name_into: the picked file's own name, as it was on the phone.
+    if (block.attr("name_into") != null) run.values[block.literal("name_into")] = if (file == null) "" else file.name
 }
 
 suspend fun UiScope.stepScrollTo(block: UiBlock) {

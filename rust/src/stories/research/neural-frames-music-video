@@ -1,0 +1,21 @@
+Neural Frames is the practice of generating a music video against the song itself. It is built for musicians, and its
+site says more than 100,000 use it.
+
+A track is uploaded and analysed first: tempo, beats, the song's sections (intro, verse, chorus, bridge, outro) and
+separate stems such as vocals, drums, bass and melody. Autopilot then lays out a storyboard synced to those sections and
+generates the whole video in a few clicks. In the timeline editor the stems sit like tracks in an audio workstation, and
+any stem can drive a visual value, so a kick drum pushes a zoom or a vocal phrase shifts the colours. Changes are asked
+for in chat ("warmer colours in the chorus") rather than by rewriting prompts. A trained custom model keeps a character
+or a style the same across scenes, and the site now lists lip sync, lyric videos and multi-character consistency.
+
+Its documented weaknesses (review of August 2026): no storyboard or scene planning for a story, little narrative or
+camera control, and credits that work out near ten dollars a finished minute. It is a hosted service on its own choice
+of models, which REQUIREMENTS replace with the ComfyUI cloud API and Claude. The song analysis, the sections as
+structure and a stem driving a value can be built in house.
+
+For this GOAL it lacks film foundations entirely: no shots, sizes, angles or montage, no enums of intent, and its output
+is the video, not reusable storyboard data. Audio is also coupled to the picture, where the GOAL wants a relationship
+without coupling.
+
+Fit with the goal: strongest on turning a song into structure and on a timeline where audio informs generation. Weakest
+on story, shot grammar and treating the data as the product.

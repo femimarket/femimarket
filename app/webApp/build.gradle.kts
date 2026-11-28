@@ -13,6 +13,8 @@ plugins {
     alias(libs.plugins.openapiGenerator)
 }
 
+val web = file(dev.dirs.ProjectDirectories.from("market", "femi", "thebestapps").cacheDir)
+
 kotlin {
     js {
         browser()
@@ -25,7 +27,7 @@ kotlin {
         browser {
             // The Rust server serves the web app from its cache folder, named as its directories crate names it.
             distribution {
-                outputDirectory = file(dev.dirs.ProjectDirectories.from("market", "femi", "thebestapps").cacheDir)
+                outputDirectory = web
             }
         }
         binaries.executable()
@@ -92,3 +94,16 @@ kotlin {
     }
 }
 
+// The service worker's SHELL line becomes this build's app files, so the worker keeps them all and drops an older
+// build's. A changed list is a changed worker, so the browser installs it on the next load. The images under
+// composeResources are not listed: each is kept when a page first uses it.
+tasks.named("wasmJsBrowserDistribution") {
+    val out: File = web
+    doLast {
+        val files = out.listFiles()!!
+            .filter { it.isFile && !it.name.endsWith(".map") && it.name != "sw.js" && !it.name.endsWith(".LICENSE.txt") }
+            .map { "/" + it.name }.sorted()
+        val sw = out.resolve("sw.js")
+        sw.writeText(sw.readText().replace(Regex("const SHELL = \\[[^\\]]*\\];"), "const SHELL = [${files.joinToString(", ") { "'$it'" }}];"))
+    }
+}

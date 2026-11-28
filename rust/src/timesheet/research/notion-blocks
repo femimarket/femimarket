@@ -1,0 +1,21 @@
+Notion is a workspace where people build pages, wikis and trackers out of blocks: the best known example of building
+from predefined pieces without a form builder.
+
+Every line of a page is a block. Typing / on an empty line opens the block menu, narrowed by typing a name such as
+/bullet or /check, with recently used blocks first; it groups blocks as Basic, Database, Media, Embeds and Advanced. A
+six-dot handle drags a block into place, with blue guides showing where it lands, and opens Turn into, Duplicate, Move
+to and Delete, so a block changes kind without being rebuilt. A database block holds rows with typed properties: text,
+number, select, status, date with optional time and end date, person, file, checkbox, formula, relation and rollup. On a
+phone there is no / menu: blocks come from a toolbar above the keyboard. (Notion help pages read 1 November 2026; they
+show no dates.)
+
+Its documented limits: no default style or full width, no alignment, toggles with no default state, and a / menu that
+cannot be turned off. Its offline help page no longer exists, and Notion is a hosted service with a heavy client, both
+ruled out by REQUIREMENTS. The practice is light: a fixed menu of typed blocks, a handle to move and turn them, and
+typed row properties, all of which can be built in house as timesheet lines.
+
+It lacks a timesheet's meaning: a block is generic, so hours, totals and handing in are left for each person to
+assemble, and a blank page needs learning before any first value, far from instant first time to value.
+
+Fit with the goal: strongest on building from predefined pieces picked from a menu; weakest on the bureaucratic
+timesheet underneath, on instant first value and on offline.

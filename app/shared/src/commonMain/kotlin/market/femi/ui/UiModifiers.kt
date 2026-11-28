@@ -1,5 +1,20 @@
 package market.femi.ui
 
+import androidx.compose.animation.SharedTransitionScope
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -41,23 +56,78 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 
+// An element with on_click can read `pressed`, true while a finger or the mouse is down on it, in its look attributes.
 @Composable
 fun UiScope.modifier(
     block: UiBlock,
     modifier: Modifier = Modifier,
     clicks: Boolean = false,
-): Modifier =
-    modifier
+): Modifier {
+    val pressed = if (block.blocks("on_click").isEmpty()) null else remember { mutableStateOf(false) }
+    val look = if (pressed == null) this else with("pressed", pressed.value)
+    // shared_bounds = key is Compose's Modifier.sharedBounds with that key, in the Router's shared transition and this
+    // screen's own visibility scope. resize_mode = "scale_to_bounds" or "remeasure_to_bounds" is its resizeMode, by
+    // ResizeMode's own names; with none, sharedBounds' own default.
+    val sharedBounds = if (block.attr("shared_bounds") == null) "" else text(eval(block.required("shared_bounds")))
+    val sharedScope = LocalSharedTransition.current
+    return modifier
         .then(marginModifier(block))
+        .then(
+            if (sharedBounds == "" || sharedScope == null) Modifier
+            else with(sharedScope) {
+                when (if (block.attr("resize_mode") == null) "" else text(eval(block.required("resize_mode")))) {
+                    "" -> Modifier.sharedBounds(rememberSharedContentState(sharedBounds), LocalNavAnimatedContentScope.current)
+                    "scale_to_bounds" -> Modifier.sharedBounds(rememberSharedContentState(sharedBounds), LocalNavAnimatedContentScope.current, resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds())
+                    "remeasure_to_bounds" -> Modifier.sharedBounds(rememberSharedContentState(sharedBounds), LocalNavAnimatedContentScope.current, resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds)
+                    else -> error("resize_mode is scale_to_bounds or remeasure_to_bounds")
+                }
+            }
+        )
         .then(fillModifier(block))
         .then(scrollModifier(block))
         .then(sizeModifier(block))
-        .then(lookModifier(block))
-        .then(surfaceModifier(block))
+        .then(look.lookModifier(block))
+        .then(look.surfaceModifier(block))
+        .then(
+            if (pressed == null) Modifier
+            else
+                Modifier.pointerInput(block.line) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        pressed.value = true
+                        waitForUpOrCancellation(pass = PointerEventPass.Initial)
+                        pressed.value = false
+                    }
+                },
+        )
         .then(clickModifier(block, clicks))
         .then(dragModifier(block, clicks))
         .then(zoomModifier(block, clicks))
         .then(paddingModifier(block))
+}
+
+// How a changing attribute moves to its new value, from the block's animate: { spring = { damping, stiffness } } or
+// { millis }. Without animate it jumps.
+fun <T> UiScope.motion(block: UiBlock): FiniteAnimationSpec<T>? {
+    val animate = block.attr("animate")
+    if (animate == null) return null
+    val spec = map(eval(animate))
+    val bounce = spec["spring"]
+    return if (bounce == null) tween(number(spec["millis"]).toInt())
+    else spring(number(map(bounce)["damping"]).toFloat(), number(map(bounce)["stiffness"]).toFloat())
+}
+
+@Composable
+fun UiScope.moving(block: UiBlock, value: Float): Float {
+    val spec = motion<Float>(block)
+    return if (spec == null) value else animateFloatAsState(value, spec).value
+}
+
+@Composable
+fun UiScope.movingColor(block: UiBlock, value: Color): Color {
+    val spec = motion<Color>(block)
+    return if (spec == null) value else animateColorAsState(value, spec).value
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -202,13 +272,31 @@ fun UiScope.lookModifier(block: UiBlock): Modifier {
             if (block.attr("offset_x") == null && block.attr("offset_y") == null) Modifier
             else
                 Modifier.offset(
-                    x = (if (block.attr("offset_x") == null) 0.0 else amount(block, "offset_x")).dp,
-                    y = (if (block.attr("offset_y") == null) 0.0 else amount(block, "offset_y")).dp,
+                    x = moving(block, (if (block.attr("offset_x") == null) 0.0 else amount(block, "offset_x")).toFloat()).dp,
+                    y = moving(block, (if (block.attr("offset_y") == null) 0.0 else amount(block, "offset_y")).toFloat()).dp,
                 ),
         )
         .then(
-            if (amount(block, "alpha") >= 0.0) Modifier.alpha(amount(block, "alpha").toFloat())
+            if (amount(block, "alpha") >= 0.0) Modifier.alpha(moving(block, amount(block, "alpha").toFloat()))
             else Modifier,
+        )
+        .then(
+            // rotate = degrees turns the part about its centre, clockwise, as Compose's rotationZ does.
+            if (block.attr("rotate") == null) Modifier
+            else {
+                val turn = moving(block, amount(block, "rotate").toFloat())
+                Modifier.graphicsLayer { rotationZ = turn }
+            },
+        )
+        .then(
+            if (block.attr("scale") == null) Modifier
+            else {
+                val scale = moving(block, amount(block, "scale").toFloat())
+                Modifier.graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+            },
         )
         .then(
             if (amount(block, "blur") >= 0.0) Modifier.blur(amount(block, "blur").dp) else Modifier,
@@ -234,7 +322,7 @@ fun UiScope.surfaceModifier(block: UiBlock): Modifier {
         )
         .then(
             if (word(block, "background") != "")
-                Modifier.background(colorOf(word(block, "background")))
+                Modifier.background(movingColor(block, colorOf(word(block, "background"))))
             else Modifier,
         )
         .then(
@@ -242,7 +330,7 @@ fun UiScope.surfaceModifier(block: UiBlock): Modifier {
             else
                 Modifier.background(
                     Brush.linearGradient(
-                        list(eval(block.required("gradient"))).map { colorOf(text(it)) },
+                        list(eval(block.required("gradient"))).map { movingColor(block, colorOf(text(it))) },
                     ),
                 ),
         )

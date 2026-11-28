@@ -137,6 +137,7 @@ kotlin {
             implementation(libs.composemediaplayer.audio)
 
             implementation(libs.filekit.core)
+            implementation(libs.androidx.datastore.core.okio)
             implementation(libs.filekit.dialogs)
             implementation(libs.filekit.dialogs.compose)
             implementation(libs.filekit.coil)
@@ -148,6 +149,8 @@ kotlin {
 
             implementation(libs.human.readable)
 
+            implementation(libs.koog.agents)
+            implementation(libs.koog.agents.additions)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
@@ -176,6 +179,10 @@ kotlin {
         jvmMain.dependencies {
             implementation(libs.ktor.client.okhttp)
 //            implementation(libs.sqlite.driver)
+        }
+        jvmTest.dependencies {
+            implementation(libs.compose.uiTest)
+            implementation(compose.desktop.currentOs)
         }
     }
 }

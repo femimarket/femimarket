@@ -1,0 +1,19 @@
+{
+  "main": {
+    "pms": {
+      "identity": {
+        "language": "pms"
+      },
+      "localeDisplayNames": {
+        "territories": {
+          "AT": "Àustria",
+          "CH": "Svìssera",
+          "FR": "Fransa",
+          "IT": "Italia",
+          "SI": "Slovenia",
+          "SM": "Repùblica ëd San Marin"
+        }
+      }
+    }
+  }
+}

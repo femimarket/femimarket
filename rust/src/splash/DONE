@@ -89,3 +89,10 @@ plan:172 - index.hcl the video's on_error posts KIND_VIDEO_FAILED; UiPartsText.k
 plan:174 - tests/splash_page.rs every_event_kind_the_page_writes_is_a_known_log_kind passes.
 plan:174 - SplashUiTest.kt in scratch: screenshotsAtDesktopWidthAndALaunchWritesItsRow finds only known kinds in the log table.
 plan:176 - SplashUiTest.kt in scratch: screenshotsAtDesktopWidthAndALaunchWritesItsRow passes: one LAUNCHED row, VIA_SHEET, music_songs.
+plan:34 - index.hcl Lyrics is in the apps state: name, line "Write lyrics, then time each word to your song", category Music, maker, icon, video, path lyrics (splash INDUSTRY: one short line on what the app does)
+plan:62 - index.hcl Launch on the Lyrics sheet navigates to the lyrics screen (same launch as Songs and Timesheet)
+plan:98 - index.hcl Lyrics' maker is thebestapps (splash PLAN)
+plan:100 - assets/lyrics.png a speech bubble with lines and a note on near-black plum, a different shape and colour from every other icon (Material "Lyrics" symbol; Apple HIG: one concept, simple background)
+plan:118 - assets/lyrics.mp4 four seconds, the card layout of the other apps' videos, the phone showing the real timing screen as each word lights up (App Store preview videos are recordings of the app)
+plan:134 - assets/ no two splash assets share bytes, checked by hash after adding lyrics.png and lyrics.mp4 (test)
+plan:178 - index.hcl tapped_group, and shared_bounds on the tapped group's icon (Material container transform; approved)

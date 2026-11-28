@@ -13,11 +13,13 @@ screen "splash" {
     }
     state "apps" {
         value = [
-            { name = "Songs", line = "Search, play and explore your songs", category = "Music", maker = "thebestapps", icon = "music.png", video = "songs.mp4", path = "music_songs", source = "" }
+            { name = "Songs", line = "Search, play and explore your songs", category = "Music", maker = "thebestapps", icon = "music.png", video = "songs.mp4", path = "music_songs", source = "" },
+            { name = "Timesheet", line = "Log your hours each day and hand them in", category = "Work", maker = "thebestapps", icon = "timesheet.png", video = "timesheet.mp4", path = "timesheet", source = "" },
+            { name = "Lyrics", line = "Write lyrics, then time each word to your song", category = "Music", maker = "thebestapps", icon = "lyrics.png", video = "lyrics.mp4", path = "lyrics", source = "" }
         ]
     }
     state "categories" {
-        value = ["Music"]
+        value = ["Music", "Work"]
     }
     // Set from the navigation's b: the category whose view this is; empty on the index.
     state "category" {
@@ -48,6 +50,10 @@ screen "splash" {
         value = 0
     }
     state "tapped" {
+        value = ""
+    }
+    # Which group of tiles the tapped tile is in: an app can show in more than one.
+    state "tapped_group" {
         value = ""
     }
     state "taps" {
@@ -142,7 +148,19 @@ screen "splash" {
         if {
             when = launching == "music_songs"
             navigate {
-                screen = "music_songs"
+                screen = "music_songs/index"
+            }
+        }
+        if {
+            when = launching == "timesheet"
+            navigate {
+                screen = "timesheet"
+            }
+        }
+        if {
+            when = launching == "lyrics"
+            navigate {
+                screen = "lyrics"
             }
         }
         if {
@@ -278,6 +296,10 @@ screen "splash" {
                                         value = app.path
                                     }
                                     set {
+                                        name = "tapped_group"
+                                        value = "group_1"
+                                    }
+                                    set {
                                         name = "taps"
                                         value = taps + 1
                                     }
@@ -299,6 +321,9 @@ screen "splash" {
                                     }
                                 }
                                 box {
+                                    # The tapped tile's icon and the app it opens carry one shared name, so the app grows out of the icon.
+                                    shared_bounds = tapped == app.path && tapped_group == "group_1" ? "app_${app.path}" : ""
+                                    resize_mode = "remeasure_to_bounds"
                                     size = 72
                                     image {
                                         url = "${api_url()}/api/splash/file/${app.icon}"
@@ -404,6 +429,10 @@ screen "splash" {
                                             value = app.path
                                         }
                                         set {
+                                            name = "tapped_group"
+                                            value = "group_2"
+                                        }
+                                        set {
                                             name = "taps"
                                             value = taps + 1
                                         }
@@ -425,6 +454,9 @@ screen "splash" {
                                         }
                                     }
                                     box {
+                                        # The tapped tile's icon and the app it opens carry one shared name, so the app grows out of the icon.
+                                        shared_bounds = tapped == app.path && tapped_group == "group_2" ? "app_${app.path}" : ""
+                                        resize_mode = "remeasure_to_bounds"
                                         size = 72
                                         image {
                                             url = "${api_url()}/api/splash/file/${app.icon}"
@@ -505,6 +537,10 @@ screen "splash" {
                                                 value = app.path
                                             }
                                             set {
+                                                name = "tapped_group"
+                                                value = "group_3"
+                                            }
+                                            set {
                                                 name = "taps"
                                                 value = taps + 1
                                             }
@@ -526,6 +562,9 @@ screen "splash" {
                                             }
                                         }
                                         box {
+                                            # The tapped tile's icon and the app it opens carry one shared name, so the app grows out of the icon.
+                                            shared_bounds = tapped == app.path && tapped_group == "group_3" ? "app_${app.path}" : ""
+                                            resize_mode = "remeasure_to_bounds"
                                             size = 72
                                             image {
                                                 url = "${api_url()}/api/splash/file/${app.icon}"
@@ -618,6 +657,10 @@ screen "splash" {
                                                 value = app.path
                                             }
                                             set {
+                                                name = "tapped_group"
+                                                value = "group_4"
+                                            }
+                                            set {
                                                 name = "taps"
                                                 value = taps + 1
                                             }
@@ -639,6 +682,9 @@ screen "splash" {
                                             }
                                         }
                                         box {
+                                            # The tapped tile's icon and the app it opens carry one shared name, so the app grows out of the icon.
+                                            shared_bounds = tapped == app.path && tapped_group == "group_4" ? "app_${app.path}" : ""
+                                            resize_mode = "remeasure_to_bounds"
                                             size = 72
                                             image {
                                                 url = "${api_url()}/api/splash/file/${app.icon}"
@@ -722,6 +768,10 @@ screen "splash" {
                                     value = app.path
                                 }
                                 set {
+                                    name = "tapped_group"
+                                    value = "group_5"
+                                }
+                                set {
                                     name = "taps"
                                     value = taps + 1
                                 }
@@ -743,6 +793,116 @@ screen "splash" {
                                 }
                             }
                             box {
+                                # The tapped tile's icon and the app it opens carry one shared name, so the app grows out of the icon.
+                                shared_bounds = tapped == app.path && tapped_group == "group_5" ? "app_${app.path}" : ""
+                                resize_mode = "remeasure_to_bounds"
+                                size = 72
+                                image {
+                                    url = "${api_url()}/api/splash/file/${app.icon}"
+                                    size = 72
+                                    shape = "large"
+                                    content_scale = "crop"
+                                    description = "${app.name} icon"
+                                }
+                                if {
+                                    when = contains(pinned, app.path)
+                                    box {
+                                        align = "top_end"
+                                        size = 24
+                                        shape = "circle"
+                                        background = "primary"
+                                        content_align = "center"
+                                        icon {
+                                            name = "PushPin"
+                                            size = 14
+                                            tint = "on_primary"
+                                            description = "Pinned"
+                                        }
+                                    }
+                                }
+                            }
+                            text {
+                                value = app.name
+                                style = "label_large"
+                                max_lines = 1
+                            }
+                            text {
+                                value = app.line
+                                style = "body_small"
+                                color = "on_surface_variant"
+                                max_lines = 2
+                            }
+                        }
+                    }
+                }
+            }
+            row {
+                fill_max_width = true
+                align = "center"
+                text {
+                    value = "Work"
+                    style = "title_medium"
+                    weight = 1
+                }
+                text_button {
+                    label = "See all"
+                    description = "See all Work"
+                    on_click {
+                        navigate {
+                            screen = ""
+                            b = "category=Work"
+                        }
+                    }
+                }
+            }
+            row {
+                fill_max_width = true
+                scroll = "horizontal"
+                spaced_by = 8
+                for {
+                    over = apps
+                    as = "app"
+                    if {
+                        when = app.category == "Work"
+                        column {
+                            width = 112
+                            spaced_by = 6
+                            shape = "medium"
+                            padding = 4
+                            on_click {
+                                set {
+                                    name = "tapped"
+                                    value = app.path
+                                }
+                                set {
+                                    name = "tapped_group"
+                                    value = "group_6"
+                                }
+                                set {
+                                    name = "taps"
+                                    value = taps + 1
+                                }
+                            }
+                            on_long_press {
+                                set {
+                                    name = "sheet"
+                                    value = app
+                                }
+                                set {
+                                    name = "sheet_opened"
+                                    value = now()
+                                }
+                                call {
+                                    name = "http.post"
+                                    url = "${api_url()}/api/splash/log"
+                                    body = bytes_put_text(bytes_put_number(bytes_put_number(bytes_new(640), 94, 1, 12), 95, 1, 2), 144, app.path)
+                                    or = ""
+                                }
+                            }
+                            box {
+                                # The tapped tile's icon and the app it opens carry one shared name, so the app grows out of the icon.
+                                shared_bounds = tapped == app.path && tapped_group == "group_6" ? "app_${app.path}" : ""
+                                resize_mode = "remeasure_to_bounds"
                                 size = 72
                                 image {
                                     url = "${api_url()}/api/splash/file/${app.icon}"

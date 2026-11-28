@@ -1,0 +1,20 @@
+Connecteam is a work app for deskless teams: cleaners, care workers, builders, field technicians and shop staff. Its
+time clock is how those workers record shifts, and its timesheets are how their managers check and pay them.
+
+The worker clocks in and out from the mobile app, a shared Kiosk tablet, the Desktop Time Clock, an NFC tag or the day's
+schedule. An admin decides whether people may clock into scheduled shifts, clock in without one, or both, and whether a
+job must be picked; switching job mid-shift is a punch of its own. With location tracking on, each punch carries a GPS
+pin shown on the Today tab and the timesheet, and it can be required, so a phone without location cannot clock in.
+Admins can let workers edit shifts and breaks or add missing ones, optionally sent for approval. Missing punches are
+flagged, and timesheets go to payroll, QuickBooks Online or Gusto. (Help articles dated August 2026.)
+
+Its documented weakness is offline: every way of clocking needs a connection for every punch (help article, 9 August
+2026); only custom clocks built on its API queue punches and sync later, and a 2024 article lists offline as a feature
+request. It is a hosted service, which REQUIREMENTS rule out; jobs and approval can both be built in house on the
+page's own store, offline first.
+
+It lacks lines beyond time, and past days come only as manual additions an admin may approve: a timesheet is shifts and
+breaks, not chosen line items, and only managers approve.
+
+Fit with the goal: strongest on real time across every frontline industry, with an approval trail to learn from for
+sign-off later; weakest on offline, which REQUIREMENTS put first, and on building your own timesheet.

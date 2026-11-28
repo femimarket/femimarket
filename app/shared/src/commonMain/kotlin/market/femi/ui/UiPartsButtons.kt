@@ -8,6 +8,9 @@
 
 package market.femi.ui
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.SuggestionChipDefaults
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +26,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -32,6 +36,7 @@ import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.OutlinedToggleButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
@@ -105,7 +110,41 @@ fun DrawOutlinedButton(scope: UiScope, block: UiBlock, modifier: Modifier = Modi
 
 @Composable
 fun DrawIconButton(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
-    if (scope.flag(block, "filled")) {
+    // checked = expr makes it Material's icon toggle button: the tap fires on_click, the page's state sets checked.
+    // With filled, Material's filled toggle: a checked one is filled with the primary colour.
+    if (block.attr("checked") != null && scope.flag(block, "filled")) {
+        val checked = scope.flag(block, "checked")
+        FilledIconToggleButton(
+            checked = checked,
+            onCheckedChange = { scope.fire(block, "on_click") },
+            enabled = block.attr("enabled") == null || scope.flag(block, "enabled"),
+            modifier = scope.modifier(block, modifier),
+            shapes = IconButtonDefaults.toggleableShapes(),
+        ) {
+            Icon(
+                iconOf(scope.word(block, if (checked && block.attr("checked_icon") != null) "checked_icon" else "icon")),
+                contentDescription =
+                    if (block.attr("description") == null) null
+                    else scope.word(block, "description"),
+            )
+        }
+    } else if (block.attr("checked") != null) {
+        val checked = scope.flag(block, "checked")
+        IconToggleButton(
+            checked = checked,
+            onCheckedChange = { scope.fire(block, "on_click") },
+            enabled = block.attr("enabled") == null || scope.flag(block, "enabled"),
+            modifier = scope.modifier(block, modifier),
+            shapes = IconButtonDefaults.toggleableShapes(),
+        ) {
+            Icon(
+                iconOf(scope.word(block, if (checked && block.attr("checked_icon") != null) "checked_icon" else "icon")),
+                contentDescription =
+                    if (block.attr("description") == null) null
+                    else scope.word(block, "description"),
+            )
+        }
+    } else if (scope.flag(block, "filled")) {
         FilledIconButton(
             onClick = { scope.fire(block, "on_click") },
             enabled = block.attr("enabled") == null || scope.flag(block, "enabled"),
@@ -306,6 +345,14 @@ fun DrawSuggestionChip(scope: UiScope, block: UiBlock, modifier: Modifier = Modi
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
         SuggestionChip(
             onClick = { scope.fire(block, "on_click") },
+            border =
+                if (block.attr("outline_width") == null) SuggestionChipDefaults.suggestionChipBorder(enabled = true)
+                else if (scope.amount(block, "outline_width") == 0.0) null
+                else BorderStroke(scope.amount(block, "outline_width").dp, scope.colorOf(scope.word(block, "outline_color"))),
+            colors =
+                SuggestionChipDefaults.suggestionChipColors(
+                    containerColor = scope.colorAttr(block, "container_color", Color.Transparent),
+                ),
             label = {
                 Text(
                     text = text(scope.eval(block.required("label"))),

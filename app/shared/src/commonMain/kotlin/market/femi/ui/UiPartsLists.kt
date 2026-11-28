@@ -47,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -67,6 +68,17 @@ fun DrawSegmentedRow(scope: UiScope, block: UiBlock, modifier: Modifier = Modifi
                     ),
                 enabled =
                     button.attr("enabled") == null || truth(scope.eval(button.required("enabled"))),
+                // The row's border_color, active_container_color, inactive_container_color, active_content_color and
+                // inactive_content_color, each else Material's own.
+                colors =
+                    SegmentedButtonDefaults.colors(
+                        activeBorderColor = scope.colorAttr(block, "border_color", SegmentedButtonDefaults.colors().activeBorderColor),
+                        inactiveBorderColor = scope.colorAttr(block, "border_color", SegmentedButtonDefaults.colors().inactiveBorderColor),
+                        activeContainerColor = scope.colorAttr(block, "active_container_color", SegmentedButtonDefaults.colors().activeContainerColor),
+                        inactiveContainerColor = scope.colorAttr(block, "inactive_container_color", SegmentedButtonDefaults.colors().inactiveContainerColor),
+                        activeContentColor = scope.colorAttr(block, "active_content_color", SegmentedButtonDefaults.colors().activeContentColor),
+                        inactiveContentColor = scope.colorAttr(block, "inactive_content_color", SegmentedButtonDefaults.colors().inactiveContentColor),
+                    ),
                 label = { Text(text(scope.eval(button.required("label")))) },
             )
         }
@@ -126,6 +138,12 @@ fun DrawMenu(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
     DropdownMenu(
         expanded = scope.flag(block, "expanded"),
         onDismissRequest = { scope.fire(block, "on_dismiss") },
+        // anchor_x and anchor_y move where the menu opens from its parent's bottom-left corner, in dp; either may be negative.
+        offset =
+            DpOffset(
+                if (block.attr("anchor_x") == null) 0.dp else number(scope.eval(block.required("anchor_x"))).dp,
+                if (block.attr("anchor_y") == null) 0.dp else number(scope.eval(block.required("anchor_y"))).dp,
+            ),
         modifier = scope.modifier(block, modifier),
     ) {
         UiDraw(scope, block.body)
@@ -141,6 +159,11 @@ fun DrawItem(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
             if (block.attr("icon") == null) null
             else {
                 { Icon(iconOf(scope.word(block, "icon")), contentDescription = null) }
+            },
+        trailingIcon =
+            if (block.attr("trailing_icon") == null) null
+            else {
+                { Icon(iconOf(scope.word(block, "trailing_icon")), contentDescription = null) }
             },
         modifier = scope.modifier(block, modifier),
     )

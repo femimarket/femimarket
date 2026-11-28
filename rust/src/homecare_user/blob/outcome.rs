@@ -2,11 +2,10 @@ use zerocopy::FromZeros;
 
 use crate::core::table::{Row, Stored, TableError};
 
-/// One thing they want their care to achieve.
 #[repr(C)]
 #[derive(zerocopy::FromBytes, zerocopy::IntoBytes, zerocopy::KnownLayout, zerocopy::Immutable)]
 pub struct Outcome64 {
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 0..8   (8 bytes)
     /// The day to look at it again, days since 1970.
     pub review: i32, // Offset 8..12  (4 bytes)
@@ -15,7 +14,11 @@ pub struct Outcome64 {
     /// How far it has come: one of the PROGRESS_ consts.
     pub progress: u8, // Offset 14..15 (1 byte)
     /// Unused.
-    pub _pad: [u8; 49], // Offset 15..64 (49 bytes)
+    pub _pad: [u8; 1], // Offset 15..16 (1 byte)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 16..24 (8 bytes)
+    /// Unused.
+    pub _pad_after_id: [u8; 40], // Offset 24..64 (40 bytes)
 }
 
 #[repr(C)]
@@ -23,7 +26,7 @@ pub struct Outcome64 {
 pub struct Outcome {
     /// The first 64 bytes: copied from the fields of the same names.
     _64: Outcome64, // Offset 0..64   (64 bytes)
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 64..72  (8 bytes)
     /// The server clock when it was added or last changed, ms since 1970.
     pub time: i64, // Offset 72..80  (8 bytes)
@@ -35,8 +38,8 @@ pub struct Outcome {
     pub progress: u8, // Offset 86..87  (1 byte)
     /// How staff help most, one of the HELP_ consts.
     pub help: u8, // Offset 87..88  (1 byte)
-    /// Unused.
-    pub _pad: [u8; 8], // Offset 88..96  (8 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 88..96 (8 bytes)
     /// Who added or last changed it.
     pub who: [u8; 32], // Offset 96..128 (32 bytes)
 }
@@ -83,6 +86,7 @@ impl Row for Outcome {
     /// Zeroes the first 64 bytes, then copies into them the record's fields of the same names, verbatim.
     fn materialise(&mut self) {
         self._64 = Outcome64::new_zeroed();
+        self._64.id = self.id;
         self._64.person = self.person;
         self._64.review = self.review;
         self._64.goal = self.goal;

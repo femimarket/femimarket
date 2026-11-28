@@ -1,0 +1,156 @@
+i can create a writing
+
+i can save a writing
+
+i can edit a writing
+
+i can annotate a writing
+
+i can upload mp3 song
+
+I can time mp3 song words
+
+mp3 song words are saved in format where each word in timed start and end
+
+mp3 song lyric format is SYLT
+
+lyrics can be extracted from mp3 song and saved as writing
+
+test uploaded song with incorrect sylt format
+
+test uploaded song with uslt format
+
+test saving lyric on to mp3 song
+
+uploads are streamed never received all in memory
+
+app is protected 401
+
+i can export writing for external llm systems and prompts
+
+each word is saved in SYLT as an entry at its start and an empty entry at its end
+
+test a saved song's SYLT reads back each word's start and end as timed
+
+if uploaded sylt is not in our sylt format, convert to our format silently
+
+timing words happen on a timeline view
+
+in timeline view, each lane is a word block
+
+word blocks can be dragged horizontally, expanded and decreased
+
+each line should be able to indicate languages in line
+
+a writing indicate languages used
+
+sections can be visually differentiated
+
+stress test 10k writings
+reader: table.read name, as → the device table's rows as that record (DataStore read); test: a table written then read gives the same bytes
+reader: table.append name, body → rows added to the device table (DataStore update); test: two appends read back in order
+reader: table.set name, body → the device table replaced (DataStore update); test: set with fewer bytes shrinks it
+reader: http.post and http.patch take headers = { name = value } (Ktor header); test: If-Match reaches the test server
+reader: http.head url, header_into → one response header, no body (Ktor head); test: Content-Length of a table route
+reader: launch name { steps } runs steps in the background, one job per name, a second launch of a running name is ignored (coroutine Job per name, WorkManager KEEP); test: two launches of one name run once
+reader: file.size, file.read name, at, count, file.append, file.cut, file.url exposed as calls (the expect fns already there); test: a file written in two pieces reads back whole
+reader: remove local, batch and since from http.*, the queue and batches and etags tables, replayQueue, replayBatches, keepTag, keptBytes, the sync job; test: grep finds none; web, jvm, android, ios compile
+reader: remove UiLocal.kt's filterRows and mergeRows if no binding needs them
+server: every table GET answers HEAD with Content-Length (axum does this for Bytes bodies; test: curl -I each lyrics table route)
+lyrics.hcl: plus writes the new writing to table api.lyrics.writings and a line to table queue, then launch "send"; test: offline, plus opens the writing at once
+lyrics.hcl: launch "send" loop: while online and queue has lines, send the first with If-Match from table etags, on 2xx drop it and keep the ETag, on 412 drop every line under that address and set a flag, else wait 1 s doubling to 60 s; test: a 500 for 10 s gives retries at 1, 2, 4, 8 s then a full drain in order
+lyrics.hcl: top bar Sync icon left of the plus; tap shows a full-screen block: total bytes from http.head of each table, a progress bar, Cancel; fetches each table in pages into the device tables, then returns to the list; test: screenshot of the block mid-way; cancel leaves the tables as they were
+lyrics.hcl: opening the list reads the device tables only, no server call; test: offline open shows the writings
+write.hcl: the 67 local writes become table.append or table.set plus a queue line, each followed by launch "send"; test: tick on a 250 ms connection switches view with text under 0.5 s and the server has every row within 4 s
+write.hcl: the 32 reads become table.read; test: reload after tick shows the device rows
+write.hcl: the 412 flag reloads the writing from the server and shows the existing snackbar; test: patch a row on a second device, then save here
+write.hcl and lyrics.hcl: the 12 batch logs become table.append to a logs table and a launch "send_logs" that posts 100 rows a request and cuts the table; test: 250 rows go in 3 requests
+language.hcl: the 37 local writes and 16 reads as in write.hcl; test: pick a language offline, then online, the server has it
+time.hcl: the 18 local writes and 8 reads as in write.hcl; test: tap a word offline, the time shows and later reaches the server
+time.hcl: the song file: file.append pieces from the picked file, queue a line per piece, "send" PUTs each piece the server's /have lacks; test: a 2-piece upload with the second refused once completes on retry
+lyrics DONE: one line per plan line with the practice (offline-first guide, WorkManager backoff, HTTP If-Match, explicit sync as Salesforce Field Service)
+reader: kept(key) gives the text saved on the device under that key (the settings store, one read); basic_username, http.login and the login flag gone; test: kept("http.basic") after a login holds the dialog's line
+reader: the login dialog keeps a site as its origin, "https://femi.market", the text api_url() gives, so a screen can find its line; test: the saved line starts with the origin
+server: every lyrics screen is public except sync.hcl; the data routes keep the login; test: curl lyrics.hcl 200, sync.hcl 401, writings 401
+lyrics.hcl: the Sync icon opens lyrics/sync; the sync block inside the list is gone; test: tap opens the sync screen or the login dialog
+sync.hcl: a login-protected screen with Sync now, the progress block, Cancel and how the last sync ended; test: with a login, Sync now pulls and says "Synced N KB."
+senders: a 401 stops the sender until the next save or Sync, no backoff; test: no login, plus, the writing's POST gets 401 and the login dialog opens once
+music_songs/index.hcl: the username for the song file's key read from kept("http.basic"); test: the URL carries ?key= after a login
+server: each lyrics file has its own route, so a page address such as /lyrics/sync or /lyrics/write/123 falls through to the app; test: curl /lyrics/sync gives the app page, /lyrics/write.hcl the screen
+senders: the writes are sent only while a login for this server is saved on the device; the logs are sent always; test: open, write and tick with no login show no login box, the logs arrive, the writes wait
+senders: each screen reads this server's login from kept("http.basic") and sends it itself with basic on every call; test: after logging in on /lyrics/sync.hcl, saves to /api/lyrics go up with no second dialog and no 401
+sync.hcl: opening it starts the senders; test: after the login on Sync the queue is empty within seconds
+server: /api/lyrics/logs takes logs without a login; test: a POST of one row with no login answers 200, the writings still 401
+sync.hcl: one status card says the state in large type (changes waiting, the sync's phase, or Up to date), last synced under it, the progress bar inside it while syncing; who and which server on one line below; Sync now, and Cancel while syncing; test: screenshots waiting, mid-sync on a slow connection, and done
+reader: uuid() gives a new random UUID as text; test: a picked sound's name is 36 characters of 8-4-4-4-12 hex
+time.hcl: a picked file whose ending is not mp3, m4a, wav, ogg, flac or aac is refused with a message; test: pick song.txt, the message shows and nothing is kept
+time.hcl: a picked sound is kept on the device as a new UUID and its own ending; test: pick song.mp3 offline, the device holds <uuid>.mp3, 3,520,931 bytes, and it plays
+uploads: the sound's row keeps the name its file is kept under and the name the user's file had, on the device and the server; test: the row reads <uuid>.mp3 and song.mp3, and the timing screen shows song.mp3 between the two times
+server: a piece is kept in files/<the device's name>, the name checked as a UUID and an allowed ending before it is a path; a new name for a writing replaces its file; test: the same name both sides, byte for byte; ../../evil.sh and a .exe answer 400; a second name removes the first file
+server: have answers for the named file only; test: the old name's have is 404 after a new name arrives
+sync.hcl: Sync pulls the sounds' rows and every page of the languages; test: a second device plays the sound under the same name; 8,325 languages arrive, not 100
+time.hcl: another device's sound is fetched only with its row, a login and a connection, the login sent with basic; test: the timing screen of a writing with no sound, signed out, sends no file request and shows no login box
+writings: a writing's id is its row, on the device its row in the device's list and on the server its row there, each the count and one when it is added; the row is 231,808 bytes; test: plus opens /lyrics/write/1 then /lyrics/write/2, and after sign-in the server's rows hold id 1 and 2
+writings: a writing's key is a UUID its device makes at plus, 16 bytes at the end of the row, the row 231,824 bytes; test: plus opens /lyrics/write?writing=<uuid>, and after Sync the server's row holds that key
+server: every writing and file address takes the writing's row number and goes straight to that row; a create answers the row it made; test: the screens' requests go to /api/lyrics/writings/2/... and answer 200, and the device's row holds the id the create answered
+uploads: a sound's row names its writing by the writing's row, the device's on the device and the server's on the server, the row 1,304 bytes; Sync gives each fetched row the device's number; test: pick beat.mp3 on writing 2, the server's row reads writing 2 and its file is the picked file byte for byte, a second device shows beat.mp3 on /lyrics/time/2 after Sync
+logs: a log row names its writing by its id on the server, in writing, 8 bytes at 88; test: the server's log rows for the two writings read 1 and 2
+screens: the writing goes between screens as its row number in the address; test: the list, the writing and the timing screens of one writing show /lyrics/write/2 and /lyrics/time/2, the language screen writing=2
+screens: the writing goes between screens as writing=<uuid> in the address; test: the list, the writing, the timing and the language screens of one writing show the same UUID
+old data: the app holds no migration; the server's writing rows are the same size and need no change, and a device is cleared and then synced from the server; test: the tmp server on a clone of the live writings, a clean browser after Sync opens Hello at /lyrics/write/1, an edit reaches the server and a new writing becomes row 2
+migration: a program outside the repo turns stored writings, uploads and sound files into the new rows and names, into a new folder; test: data made by the code before this change opens on the new server from a fresh device, and from the device that made it after one Sync
+server: a piece of a sound is refused when no writing has its key; test: a piece for an unknown UUID answers 404 and leaves no file and no row, and picking a sound in the app still works
+time.hcl: the timing screen declares the log row the other screens declare; test: a clash on the timing screen writes log event 109 for the writing
+reader: a device list is a plain file of rows, read and written directly, and DataStore leaves the reader's code; test: every lyrics flow passes as before and no DataStore import is left in the reader
+reader: table.write writes the named fields of one row, or the whole row, at their place in the list's file and nothing else, the row found by a field's value; test: with 100 writings, a tick leaves the first 100 rows' bytes the same and writes about 2 KB to the list
+reader: each write in place is first noted in a side file with a checksum and flushed, then written to the list, then the side file is removed; a list's first use after a start writes a whole note again and drops a damaged one; test: the worker stopped between the two writes shows the new value after a restart; a cut-off note and one with a wrong checksum leave the list as it was
+reader: table.append puts rows on the end of the file without rewriting it; test: a new writing among 100 leaves the 100 rows' bytes the same
+reader: table.set and table.update write a new file and swap it in for the old one in one step; test: the worker stopped mid-write leaves the old list whole
+reader: table.read with where and is reads only the row a field's value names; test: opening one of 100 writings reads 233,440 bytes of the list, not 23 MB
+web: list files are read and written by a worker with the browser's in-place file access; test: the flows above run in Chrome
+screens: the version saved after each sent change uses table.write (5 places); test: one tick with 100 writings on the device writes about 2 KB to the writings list
+screens: each field change on a writing uses table.write (12 places); test: each change reaches the device's file and the server as before
+screens: a clash reload writes the fresh writing over its own row with table.write (5 places), in place of the bytes_join that failed; test: after a change on another device the writing is reloaded and log event 109 is written, on the writing and the timing screens
+screens: the sender and the writing, timing and language screens read only their own writing (16 places); test: a 200-word tick with 100 writings is all sent in under 5 s
+upgrade: lists saved by the code before open unchanged; test: a device with 101 writings made before the change shows them after it with no Sync
+measure: one tick with 100 writings on the device, before and after, in bytes written and milliseconds
+senders: a sent change is marked sent where it sits in the to-send list and the list is emptied once when all are sent; test: a 200-word save with 100 writings writes about 1.2 MB in all, not 41.6 MB
+screens: a screen reloaded by another device's change says so when it opens again, from its own kept note; test: after a 412 on the writing screen "This writing changed on another device, so it was reloaded." is on screen
+write.hcl: a save's changes reach the to-send list in one write; test: a 412 on a save's first change sends no other change of that save and the server's writing is as it was
+write.hcl: the text is saved as it is typed, one second after the last key, on the device and queued for the server from the first row that changed; the tick only closes the editor; test: type and reload without a tick and the lines are there; one more line on a 206-word writing sends 15 requests, not about 430
+write.hcl: a word kept by an edit keeps its row, its times with it; test: a word timed at 4000 ms keeps that time after a word is added to the line above
+logs: a log row names its writing once, by its id; test: no row holds a key
+reader: table.read and table.write take row, a row's number from 1, and go to its place with no search; test: every flow above runs with each screen reading its writing by row
+senders: a queued change's address holds {id} and gets the writing's id on the server when it is sent; a new writing's POST answer gives that id and it is kept in the device's row; test: a writing made and typed before sign-in reaches the server as row 1 with its lines after sign-in
+clash: a 412 fetches the writing by id and its parts by id; test: a second device's change makes the first device's later change answer 412, the first device shows the second's text and the server's row is as the second left it
+sign-in: the Sync page opening marks the device signed in, kept on the device, since the server gives that page only to a login it accepts; the senders send while the app holds a login or that mark is set, and a 401 clears it; test: a browser that signs in through its own box, the app holding no login, sends an unsent writing on Sync and an edit made after; a browser that never signs in sends no writing; sign-in through the app's own box sends as before
+sync.hcl: the line reads Signed in on the site when the app holds no name, Signed in as the name when it does; test: after the browser's own box the line reads Signed in on 127.0.0.1:8955
+line.hcl: a tap on a line opens the line's own page with every question on it, one control for each, set by a tap or a drag; test: every control set once saves its answer on the device and queues its change
+line.hcl: two views of the same controls, the plugin view first and the plain view, switched by a toggle in the top bar and kept on the device; test: switched to plain, a line opened afresh shows the plain view, and the toggle switches back
+line.hcl: the plugin view names each control and its two ends and shows no answer word; test: with every control set, no answer word is on the page
+reader: rotate, arc, a filled toggle icon button and more icon names; test: the line page draws its knobs, gauge and toggle
+notes: a writing holds one note for each line, 256 bytes, in slots at the end of its row; the server answers a writing's notes and sets one line's note, and a line cut away takes its note; test: on a writing saved at the old size and grown, a note set on line 2 is answered on line 2, a slot past the lines is 404, and cutting the lines clears it
+line.hcl: a note box for the line, saved one second after the last key on the device and queued for the server, taking only what fits its slot; test: a note typed is on the device and in the queue, shows after the line is opened again, and a letter past what fits is not taken
+line.hcl: in the plugin view the note is a box of one height with no name in the panel's lettering, in the plain view a card named Note holding a text area of one height; test: the longest note leaves every control and card where it was
+write.hcl: a save carries each line's note with the line's text, as its answers go, and sends it again for the line's new place; test: with two lines swapped the note is on its line and queued for its new slot
+sync: Sync and the clash reload bring a writing's notes; test: a note typed on one signed-in device reaches the server, and a second empty device shows it on the line after Sync
+reader: a page's transition takes motion_scheme, slide_animation_spec, fade_animation_spec and distance, each the library's own name, with millis as before; test: a page with them slides 30 dp and fades on the expressive scheme, a page with millis runs as before
+reader: shared_bounds and resize_mode on any part go to Compose's sharedBounds as written; test: two pages holding a part with one key show it move and resize from the first to the second
+reader: backdrop on a page fills behind it with the named scheme colour for as long as the page is in the stack; test: no frame of any page change shows the window's grey
+reader: the scaffold takes horizontal_floating_toolbar, vertical_floating_toolbar and snackbar_host blocks, and the page reads the window's width through is_width_at_least_breakpoint, width_dp_expanded_lower_bound, floating_toolbar_screen_offset and floating_toolbar_container_size; test: at 390 wide the toolbar is at the bottom centre, at 1000 wide at the end's centre
+lyrics.hcl, write.hcl: a writing's row grows into its page and the page shrinks back into the row, the + button the same for a new writing; test: the frames of opening and returning show one box going from the row's place to the page's and back
+write.hcl: the toolbar is drawn in one place from the page's first frame and not at all while a line is edited; test: no frame shows it at the start edge, none shows it empty
+write.hcl: each line is a segmented list item; test: a line hovered and a line pressed show the item's own state layer inside its shape
+time.hcl, language.hcl, sync.hcl, line.hcl: each opens sliding from the end with a fade and returns the other way; test: the frames of each show it
+AndroidManifest.xml: the back swipe moves the page with the finger; test: on a phone a back swipe half done shows the page beneath
+write.hcl: a click on a line opens the line's page once; test: one click on a line's words puts one line page on the stack and back returns to the writing
+reader: back_shared_bounds on a top bar goes to Compose's sharedBounds on its back button, and write.hcl and line.hcl carry one key; test: back clicked every 10 ms from 0 to 160 ms after the line page opens, and after returning from it, works every time at 390 and at 1200 wide
+reader: a constraints block takes on_click and the drags as every layout block does; test: on the time page a drag across half the play bar moves a 20 second sound by 10 seconds
+line.hcl: every slider and knob takes the width its box is given, with no fixed width; test: at 390 and at 1200 wide each control spans the page's column
+reader: indication on a clickable part goes to Compose's clickable as written, and line.hcl's slider tap zones carry indication = null; test: a slider pressed shows no state layer
+line.hcl: a slider's handle stays where it is let go; test: no frame after a drag ends shows the handle at its old stop
+line.hcl: Thing is the first stop on the REACH slider and the pad beside the slider is gone; test: the slider shows nine stops and a drag to the first saves 9
+line.hcl: in the plugin view the controls' ends read Near and Far, Apart and Closer, Cold and Warm, Light and Heavy; test: the plugin view shows them and the plain view its own words
+line.hcl: in the plugin view DEPTH is one pad, dragged to one of six places, with − under its left and + under its right, and TWIST is on its own row; test: the dot dragged to each place saves 1, 2, 3, 4, 5 and 6
+line.hcl: in the plugin view one gap of 48 separates every row; test: the picture of the page shows the same gap between each pair of rows
+blob: one file for each table, a writing's sections, lines, parts, phrases and notes in the writing's file; test: the folder holds a file for each of writing, language, log, upload, word and rhyme, and the server builds

@@ -4,9 +4,9 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.platform.UriHandler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -16,8 +16,10 @@ import kotlinx.serialization.json.JsonElement
 
 class UiRun(val state: State, val name: String, val a: Long, val b: String) {
     var given: List<UiNode> = emptyList()
-    val values = mutableStateMapOf<String, Any?>()
+    val values = UiValues()
     val records = HashMap<String, UiRecord>()
+    val compiledExprs = HashMap<UiExpr, UiCompiled>()
+    val compiledBodies = HashMap<List<UiNode>, UiCompiledSteps?>()
     var tree by mutableStateOf<UiBlock?>(null)
     var loaded by mutableStateOf(false)
     val lists = HashMap<String, LazyListState>()
@@ -26,6 +28,7 @@ class UiRun(val state: State, val name: String, val a: Long, val b: String) {
     val snackbar = SnackbarHostState()
     var density = 1f
     lateinit var uriHandler: UriHandler
+    lateinit var clipboard: ClipboardManager
     lateinit var frameScope: CoroutineScope
 
     val scope: UiScope
@@ -75,8 +78,6 @@ class UiRun(val state: State, val name: String, val a: Long, val b: String) {
         val flag = if (busy == null) "" else block.literal("busy")
         values["error"] = ""
         values["error_status"] = 0.0
-        // A new action's answer replaces the last action's snackbar: one message on screen at a time.
-        snackbar.currentSnackbarData?.dismiss()
         try {
             if (flag.isNotEmpty()) values[flag] = true
             try {
@@ -109,6 +110,7 @@ class UiRun(val state: State, val name: String, val a: Long, val b: String) {
     fun keep() {
         val screen = tree
         if (screen == null) return
+        applySeed(screen)
         for (kept in screen.blocks("state")) if (
             kept.attr("local") != null && truth(scope.eval(kept.required("local")))
         ) {
@@ -163,12 +165,18 @@ class UiRun(val state: State, val name: String, val a: Long, val b: String) {
         }
     }
 
+    // The screen's `steps "name" { … }` blocks: steps a `run` or `launch` names, written once and used from many places.
+    fun stepsNamed(name: String): List<UiNode> {
+        val screen = tree ?: error("no screen to find steps $name in")
+        return screen.blocks("steps").firstOrNull { it.label == name }?.body ?: error("no steps named $name")
+    }
+
     suspend fun open() {
         val screen = readScreen()
         if (screen.kind != "screen") error("the file of $name does not hold a screen")
-        applySeed(screen)
         for (declared in screen.blocks("record")) records[declared.label] = uiRecord(declared)
         seedValues(screen)
+        applySeed(screen)
         applyGiven()
         tree = screen
         for (load in screen.blocks("load")) scope.steps(load.body)

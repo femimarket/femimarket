@@ -5,7 +5,7 @@ use crate::core::table::{Row, Stored, TableError};
 #[repr(C)]
 #[derive(zerocopy::FromBytes, zerocopy::IntoBytes, zerocopy::KnownLayout, zerocopy::Immutable)]
 pub struct Contact64 {
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 0..8   (8 bytes)
     /// Who they are to the person: one of the ROLE_ consts.
     pub role: u8, // Offset 8..9   (1 byte)
@@ -14,7 +14,11 @@ pub struct Contact64 {
     /// What they may do, one bit each: the FLAG_ consts.
     pub flags: u8, // Offset 10..11 (1 byte)
     /// Unused.
-    pub _pad: [u8; 53], // Offset 11..64 (53 bytes)
+    pub _pad: [u8; 5], // Offset 11..16 (5 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 16..24 (8 bytes)
+    /// Unused.
+    pub _pad_after_id: [u8; 40], // Offset 24..64 (40 bytes)
 }
 
 #[repr(C)]
@@ -22,7 +26,7 @@ pub struct Contact64 {
 pub struct Contact {
     /// The first 64 bytes: copied from the fields of the same names.
     _64: Contact64, // Offset 0..64    (64 bytes)
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 64..72   (8 bytes)
     /// The server clock when it was added or last changed, ms since 1970.
     pub time: i64, // Offset 72..80   (8 bytes)
@@ -54,8 +58,8 @@ pub struct Contact {
     pub email: [u8; 64], // Offset 240..304 (64 bytes)
     /// Their postcode; zeroes = not known.
     pub postcode: [u8; 8], // Offset 304..312 (8 bytes)
-    /// Unused.
-    pub _pad2: [u8; 8], // Offset 312..320 (8 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 312..320 (8 bytes)
 }
 
 impl Contact {
@@ -119,6 +123,7 @@ impl Row for Contact {
     /// Zeroes the first 64 bytes, then copies the person, the role, the call order and the flags into them.
     fn materialise(&mut self) {
         self._64 = Contact64::new_zeroed();
+        self._64.id = self.id;
         self._64.person = self.person;
         self._64.role = self.role;
         self._64.call_order = self.call_order;

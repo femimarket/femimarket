@@ -174,3 +174,7 @@ a video that fails to play logs which app
 test, every event kind the page writes is a known log kind
 
 test, a launch writes one launched row naming the app and where from
+
+the tapped app's icon grows into the app's page on launch, when that page carries the icon's key
+
+test, launching Lyrics shows the icon's box go to the page's place

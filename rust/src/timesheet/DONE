@@ -1,0 +1,82 @@
+plan:1 - template.hcl first open shows the template screen
+plan:3 - timesheet.hcl the page glows in the colour of the line in focus, fading between colours with animate = fade
+plan:3 - timesheet.hcl no dividers, boxes or outlines: chips and the switch are drawn without outline strokes
+plan:5 - timesheet.hcl every tappable element springs when pressed: scale = pressed ? 0.92 : 1 with animate = press
+plan:5 - template.hcl every tappable element springs when pressed: scale = pressed ? 0.92 : 1 with animate = press
+plan:7 - timesheet.hcl draws from the phone's copy at once; the server is fetched after the screen draws
+plan:9 - timesheet.hcl every change is saved on the phone at once and sent behind it
+plan:9 - timesheet.hcl with no connection it shows saved on this phone and tries again every 15 seconds
+plan:11 - template.hcl Start empty opens timesheet.hcl with just Hours
+plan:13 - timesheet.hcl a Time span line's start and end come from the native time picker
+plan:19 - timesheet.hcl a past day has no Start the clock, only typed times
+plan:21 - timesheet.hcl the back arrow goes to the day before
+plan:23 - timesheet.hcl the worked total updates as the times or a taken-off length change
+plan:25 - timesheet.hcl Add a line lists the eight components, then the person names the line
+plan:25 - timesheet.hcl the names offered leave out lines the entry already has
+plan:25 - timesheet.hcl a new line slides in
+plan:27 - timesheet.hcl a line in each of the last 3 changed entries shows up by itself, marked kept from your last 3 days
+plan:27 - timesheet.hcl a kept line can still be removed
+plan:29 - timesheet.hcl a Time span line has no × while it is the entry's only one
+plan:31 - timesheet.hcl a Length of time line comes off the hours only when its take-it-off switch is on
+plan:33 - timesheet.hcl Hand in the day works once every Time span has a start and an end
+plan:35 - timesheet.hcl a handed-in entry is locked: no ×, no Add a line, taps change nothing
+plan:35 - mod.rs the server refuses any change to a handed-in entry, its lines and items
+plan:37 - timesheet.hcl × takes a line off this entry
+plan:37 - timesheet.hcl Add a line offers a taken-off line back first, with its unit and take-off setting
+plan:39 - timesheet.hcl opens the template screen when no template has been picked
+plan:41 - template.hcl the picked template and its lines are kept on the phone
+plan:43 - timesheet.hcl the forward arrow goes to the next day, up to today
+plan:46 - timesheet.hcl Time span: start and end from the native time picker
+plan:47 - timesheet.hcl Length of time: hours and minutes from the native time picker
+plan:48 - timesheet.hcl Number: one number from the number keyboard, shown with the unit the person gave the line
+plan:49 - timesheet.hcl Items with amounts: input chips of a name and an amount; tap one to change it or take it off
+plan:50 - timesheet.hcl Name: one name, with names used before as one-tap chips
+plan:51 - timesheet.hcl Photos: the phone's photo picker; the photo uploads and shows on the line
+plan:51 - timesheet.hcl Photos: a photo is kept on the phone until a send gives it the server's name, so it works with no connection
+plan:52 - timesheet.hcl Checklist: native checkboxes; things used before are offered when adding
+plan:53 - timesheet.hcl Text: free writing over several lines, in a sheet
+plan:56 - timesheet.hcl handing in an entry opens summary.hcl on that entry's week
+plan:58 - summary.hcl Week and History are one segmented button
+plan:60 - summary.hcl shows the week no., the ISO week of the week's Thursday
+plan:62 - summary.hcl shows the week's first and last date
+plan:64 - summary.hcl lists the seven days of the week, Monday first
+plan:66 - summary.hcl each day shows its hours from its handed-in entries
+plan:68 - summary.hcl each day shows its date under the weekday
+plan:70 - summary.hcl a day with 0 hours shows a blank line
+plan:72 - summary.hcl each day has a meter
+plan:74 - summary.hcl the day with the most hours has a full meter, the others shorter by comparison
+plan:76 - summary.hcl tapping History shows the history list
+plan:78 - summary.hcl tapping a day opens entries.hcl on that day
+plan:80 - summary.hcl tapping Week on history goes back to this week
+plan:82 - summary.hcl opens on the week view
+plan:84 - summary.hcl the week's total hours are the title
+plan:86 - summary.hcl a day with an entry handed in shows handed in
+plan:88 - summary.hcl today or a past day with no entry handed in shows not filled in, tap to fill
+plan:90 - summary.hcl a day after today shows to come
+plan:92 - summary.hcl under the title names the days with an entry handed in
+plan:94 - summary.hcl Hand in the week shows once all seven days have an entry handed in
+plan:96 - summary.hcl History lists every earlier week with a handed-in entry, newest first
+plan:98 - entries.hcl lists the day's entries, newest first
+plan:100 - entries.hcl each entry shows its start–end and hours
+plan:102 - entries.hcl each entry shows handed in and the time it was handed in
+plan:104 - entries.hcl the day's total hours are under the title
+plan:106 - entries.hcl tapping an entry opens it in index.hcl, on that entry
+hook:2 - blob/*.rs each 64-byte struct field has the same comment as its field after byte 64
+hook:5 - blob/*.rs every 64-byte struct field exists by the same name after byte 64
+hook:9 - blob/line.rs a line's component is one of the COMPONENT_ consts
+hook:12 - mod.rs no module or name stutter
+hook:15 - blob/*.rs no comment on a struct, only on its fields
+hook:18 - mod.rs every route fn name starts with its http method
+hook:21 - mod.rs every response body is one variable
+hook:24 - mod.rs the only top-level fns are the route fns and route
+requirements:1 - timesheet.hcl offline first: the phone holds the first copy of every entry
+requirements:3 - timesheet.hcl the page glows in the colour of the line in focus
+requirements:5 - timesheet.hcl draws the phone's copy at once, before any answer from the server
+requirements:7 - timesheet.hcl every tappable element springs when pressed
+requirements:9 - timesheet.hcl huge display titles over small muted labels
+requirements:13 - timesheet.hcl no divider lines, outline strokes or boxed containers
+requirements:15 - timesheet.hcl times, lengths and the worked total roll digit by digit: each character in an animated_content
+requirements:15 - timesheet.hcl the glow glides between colours and new lines glide in
+requirements:17 - template.hcl first-time users see the template screen
+requirements:19 - tests type every value in the app; nothing is seeded
+requirements:21 - template.hcl the Care worker template was built by typing in the app

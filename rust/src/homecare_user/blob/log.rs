@@ -24,7 +24,9 @@ pub struct Log64 {
     /// The caller's address.
     pub ip: [u8; 16], // Offset 39..55 (16 bytes)
     /// Unused.
-    pub _pad: [u8; 9], // Offset 55..64 (9 bytes)
+    pub _pad: [u8; 1], // Offset 55..56 (1 byte)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 56..64 (8 bytes)
 }
 
 #[repr(C)]
@@ -50,8 +52,8 @@ pub struct Log {
     pub kind: u8, // Offset 102..103 (1 byte)
     /// The table it concerns: one of the TABLE_ consts.
     pub table: u8, // Offset 103..104 (1 byte)
-    /// Unused.
-    pub _pad: [u8; 8], // Offset 104..112 (8 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 104..112 (8 bytes)
     /// Who called.
     pub who: [u8; 32], // Offset 112..144 (32 bytes)
     /// The caller's address.
@@ -109,6 +111,7 @@ impl Row for Log {
     /// always gives the same bytes.
     fn materialise(&mut self) {
         self._64 = Log64::new_zeroed();
+        self._64.id = self.id;
         self._64.time = self.time;
         self._64.session = self.session;
         self._64.person = self.person;

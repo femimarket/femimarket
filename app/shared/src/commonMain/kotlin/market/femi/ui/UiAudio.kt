@@ -7,6 +7,9 @@ import io.github.kdroidfilter.composemediaplayer.audio.AudioPlayer
 import io.github.kdroidfilter.composemediaplayer.audio.AudioPlayerState
 import io.github.kdroidfilter.composemediaplayer.audio.ErrorListener
 
+/** The sound's position in milliseconds where the platform reads it finer than the library does, else null. */
+expect fun audioPositionMs(): Long?
+
 /** One audio player, as a page's audio element: ComposeMediaPlayer's AudioPlayer, whose position and state `sync` reads each frame. */
 class Audio(private val player: AudioPlayer = AudioPlayer()) {
     private var currentUrl: String? = null
@@ -36,7 +39,7 @@ class Audio(private val player: AudioPlayer = AudioPlayer()) {
 
     fun sync() {
         player.currentDuration()?.let { duration = it / 1000.0 }
-        positionSec = (player.currentPosition() ?: 0L) / 1000.0
+        positionSec = (audioPositionMs() ?: player.currentPosition() ?: 0L) / 1000.0
         isPlaying = player.currentPlayerState() == AudioPlayerState.PLAYING
     }
 }

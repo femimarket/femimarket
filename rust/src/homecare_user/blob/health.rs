@@ -5,7 +5,7 @@ use crate::core::table::{Row, Stored, TableError};
 #[repr(C)]
 #[derive(zerocopy::FromBytes, zerocopy::IntoBytes, zerocopy::KnownLayout, zerocopy::Immutable)]
 pub struct Health64 {
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 0..8   (8 bytes)
     /// The server clock when it was added or last changed, ms since 1970.
     pub time: i64, // Offset 8..16  (8 bytes)
@@ -30,7 +30,11 @@ pub struct Health64 {
     /// 1: they are fed through a tube into the stomach.
     pub tube_fed: u8, // Offset 33..34 (1 byte)
     /// Unused.
-    pub _pad: [u8; 30], // Offset 34..64 (30 bytes)
+    pub _pad: [u8; 6], // Offset 34..40 (6 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 40..48 (8 bytes)
+    /// Unused.
+    pub _pad_after_id: [u8; 16], // Offset 48..64 (16 bytes)
 }
 
 #[repr(C)]
@@ -38,7 +42,7 @@ pub struct Health64 {
 pub struct Health {
     /// The first 64 bytes: copied from the fields of the same names.
     _64: Health64, // Offset 0..64    (64 bytes)
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 64..72   (8 bytes)
     /// The server clock when it was added or last changed, ms since 1970.
     pub time: i64, // Offset 72..80   (8 bytes)
@@ -63,7 +67,11 @@ pub struct Health {
     /// 1: they are fed through a tube into the stomach.
     pub tube_fed: u8, // Offset 97..98   (1 byte)
     /// Unused.
-    pub _pad: [u8; 30], // Offset 98..128  (30 bytes)
+    pub _pad: [u8; 6], // Offset 98..104 (6 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 104..112 (8 bytes)
+    /// Unused.
+    pub _pad_after_id: [u8; 16], // Offset 112..128 (16 bytes)
     /// Who added or last changed it.
     pub who: [u8; 32], // Offset 128..160 (32 bytes)
     /// Unused.
@@ -122,6 +130,7 @@ impl Row for Health {
     /// Zeroes the first 64 bytes, then copies into them the record's fields of the same names, verbatim.
     fn materialise(&mut self) {
         self._64 = Health64::new_zeroed();
+        self._64.id = self.id;
         self._64.person = self.person;
         self._64.time = self.time;
         self._64.weight_grams = self.weight_grams;

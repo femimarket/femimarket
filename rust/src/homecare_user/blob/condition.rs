@@ -2,12 +2,10 @@ use zerocopy::FromZeros;
 
 use crate::core::table::{Row, Stored, TableError};
 
-/// One illness, injury, operation or finding, as a SNOMED CT concept: its name comes from the terminology, not this
-/// row.
 #[repr(C)]
 #[derive(zerocopy::FromBytes, zerocopy::IntoBytes, zerocopy::KnownLayout, zerocopy::Immutable)]
 pub struct Condition64 {
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 0..8   (8 bytes)
     /// The SNOMED CT concept id, such as 13645005 for COPD.
     pub snomed: u64, // Offset 8..16  (8 bytes)
@@ -18,7 +16,11 @@ pub struct Condition64 {
     /// The side of the body it affects: one of the SIDE_ consts.
     pub side: u8, // Offset 21..22 (1 byte)
     /// Unused.
-    pub _pad: [u8; 42], // Offset 22..64 (42 bytes)
+    pub _pad: [u8; 2], // Offset 22..24 (2 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 24..32 (8 bytes)
+    /// Unused.
+    pub _pad_after_id: [u8; 32], // Offset 32..64 (32 bytes)
 }
 
 #[repr(C)]
@@ -26,7 +28,7 @@ pub struct Condition64 {
 pub struct Condition {
     /// The first 64 bytes: copied from the fields of the same names.
     _64: Condition64, // Offset 0..64   (64 bytes)
-    /// The person it is for: row n of person is person n.
+    /// The person it is for: the person's id.
     pub person: u64, // Offset 64..72  (8 bytes)
     /// The SNOMED CT concept id, such as 13645005 for COPD.
     pub snomed: u64, // Offset 72..80  (8 bytes)
@@ -42,6 +44,8 @@ pub struct Condition {
     pub _pad: [u8; 2], // Offset 94..96  (2 bytes)
     /// Who added or last changed it.
     pub who: [u8; 32], // Offset 96..128 (32 bytes)
+    /// This row's own id: given once when the row is first written, never changed, and what other rows link to.
+    pub id: u64, // Offset 128..136 (8 bytes)
 }
 
 impl Condition {
@@ -64,6 +68,7 @@ impl Row for Condition {
     /// Zeroes the first 64 bytes, then copies into them the record's fields of the same names, verbatim.
     fn materialise(&mut self) {
         self._64 = Condition64::new_zeroed();
+        self._64.id = self.id;
         self._64.person = self.person;
         self._64.snomed = self.snomed;
         self._64.since = self.since;
@@ -76,7 +81,7 @@ impl Row for Condition {
     }
 }
 
-const _: () = assert!(std::mem::size_of::<Condition>() == 128);
+const _: () = assert!(std::mem::size_of::<Condition>() == 136);
 const _: () = assert!(std::mem::offset_of!(Condition, _64) == 0);
 
 impl Stored for Condition {

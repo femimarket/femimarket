@@ -1,0 +1,11 @@
+Notion's blocks are the base. A day is a stack of line items picked from one fixed menu, the way Notion's / menu
+offers typed blocks: hours, break, travel, materials, person visited, client, note and the rest, each a native control.
+A line is added, removed or moved, never designed, so it is no form builder. Learned from Notion's weaknesses: its
+blocks are generic, so here each line already knows what it means on a timesheet; its blank page needs learning, so a
+first-time template sets the starting lines; it is hosted and heavy, so the lines are built in house, offline first.
+
+From Harvest's weekly timesheet come the pieces blocks lack. Hours are filled in live by a clock or afterwards by
+typing, for today or any past day. Days add up to a week with one total, the week is handed in, and handing in locks
+it for the record. Lines a person keeps using carry over to the next days. Learned from Harvest's weaknesses: a
+carried-over line can always be removed, every line works in every view, and approval is shaped so a person can later
+pick who signs a line, not only an admin.

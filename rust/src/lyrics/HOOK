@@ -1,0 +1,45 @@
+blob/*.rs
+- 64byte struct need to have exact same comments
+
+blob/*.rs
+- 64byte struct fields needs to exist exactly somewhere after because they
+taken verbatim from existing bytes after 64th
+
+blob/*.rs
+for u8 enums use named constants
+
+*.rs
+no module or name stutter after rust/src/<name>/
+
+*.rs
+no comment on struct except its fields
+
+*.rs
+every route fn name starts with http method
+
+*.rs
+response.body only ever gets 1 variable body::empty() not an expression
+
+mod.rs
+The only top level fns i want to see are the route fns and route
+
+mod.rs
+route responses should only return existing data models or binary files
+
+mod.rs
+patch endpoints are per field so a patch endpoint only can change 1 field and dedicated to that 1 field
+
+*.rs
+Our code allocates nothing while serving a request. Every request costs a fixed amount per row, the same under every condition.
+
+*.rs
+NO HELPER FNS UNLESS APPROVED
+
+*.rs
+post takes only its data model as body
+
+*.rs
+API DOES NOT COUPLE ENDPOINTS OR PERFORMS JOIN EXCEPT APPROVED.
+
+*.rs
+Any kind of searching needs pagination api

@@ -8,6 +8,7 @@
 
 package market.femi.ui
 
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.padding
@@ -211,6 +212,12 @@ fun DrawSwitch(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
             else {
                 { scope.fireWith(block, "on_change", it) }
             },
+        colors =
+            SwitchDefaults.colors(
+                checkedTrackColor = scope.colorAttr(block, "checked_track_color", SwitchDefaults.colors().checkedTrackColor),
+                uncheckedTrackColor = scope.colorAttr(block, "unchecked_track_color", SwitchDefaults.colors().uncheckedTrackColor),
+                uncheckedBorderColor = scope.colorAttr(block, "unchecked_border_color", SwitchDefaults.colors().uncheckedBorderColor),
+            ),
         modifier = scope.modifier(block, modifier),
     )
 }

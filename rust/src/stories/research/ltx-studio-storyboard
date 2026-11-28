@@ -1,0 +1,20 @@
+LTX Studio, by Lightricks, is the practice of making an AI film from a storyboard instead of from single prompts.
+Filmmakers, advertising agencies and content teams use it.
+
+A script or brief is uploaded and split into scenes and shots, with each scene's shot count shown before anything is
+generated (Storyboard Generator, rebuilt January 2026). Characters, objects and locations named in the script are pulled
+out as Elements, saved once and tagged into any shot with @, so a face or prop stays the same across shots; changing an
+Element changes every shot that tags it. Camera motion is picked from presets, not written: dolly, crane, pan, tilt,
+handheld, static. Retake regenerates only a chosen 2 to 16 seconds of a shot, blended with the frames around it. Audio-
+to-Video shapes a shot's timing and motion to a sound file. A timeline joins shots with voice, music and captions.
+
+Its documented weaknesses (review updated May 2026): a shot is 3 to 20 seconds, rendering slows at busy hours and the
+learning curve is steep. Retake and Audio-to-Video still ask for a written prompt. It is a hosted product on its own
+models, which REQUIREMENTS replace with the ComfyUI cloud API and Claude; the board, the Elements, the presets and the
+partial retake can be built in house on those.
+
+For this GOAL it lacks structure below the shot: no enums for shot size, angle, lens or lighting, no film grammar such
+as montage, no rules of momentum, and no way to take the board out as data. Iteration is by hand.
+
+Fit with the goal: strongest on storyboard first, on characters and locations reused across shots, and on preset camera
+moves. Weakest on prompts still being written and on the board staying locked inside the product.

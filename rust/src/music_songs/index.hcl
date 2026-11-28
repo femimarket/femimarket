@@ -64,7 +64,23 @@ screen "music_songs" {
         local = true
         key = "ui.music_songs.playing_image"
     }
+    # The username of the login the reader's dialog saved for this server, read from the saved text: one line per
+    # site, "origin\trealm\tpath\tusername:password"; "" when none.
+    state "username" {
+        value = ""
+    }
     load {
+        for {
+            over = split(kept("http.basic"), "\n")
+            as = "saved"
+            if {
+                when = starts_with(saved, "${api_url()}\t")
+                set {
+                    name = "username"
+                    value = split(split(saved, "\t")[3], ":")[0]
+                }
+            }
+        }
         if {
             when = audio_duration() == 0
             set {
@@ -434,7 +450,7 @@ screen "music_songs" {
                                     else {
                                         call {
                                             name = "audio.play"
-                                            url = "${api_url()}/api/music-songs/file/${results[i].id}.mp3${basic_username("${api_url()}/api/music-songs") == "" ? "" : "?key=${url_encode(basic_username("${api_url()}/api/music-songs"))}"}"
+                                            url = "${api_url()}/api/music-songs/file/${results[i].id}.mp3${username == "" ? "" : "?key=${url_encode(username)}"}"
                                         }
                                         set {
                                             name = "playing"

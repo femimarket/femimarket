@@ -1,0 +1,15 @@
+{
+  "main": {
+    "quc": {
+      "identity": {
+        "language": "quc"
+      },
+      "localeDisplayNames": {
+        "territories": {
+          "GT": "Guatemala",
+          "MK": "Macedonia del Norte"
+        }
+      }
+    }
+  }
+}

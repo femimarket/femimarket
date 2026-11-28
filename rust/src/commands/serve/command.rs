@@ -36,9 +36,7 @@ pub async fn command(
         .ok_or("no SERVICE_ variable set")?;
     // Each host's certificate and key, <host>.crt and <host>.key, and its www.'s, sit in the ssl folder of the
     // server's config folder from the directories crate: you copy them there.
-    let dirs = directories::ProjectDirs::from("market", "femi", "thebestapps")
-        .ok_or("this user has no home folder for the server's config")?;
-    let ssl_dir = dirs.config_dir().join("ssl");
+    let ssl_dir = crate::core::dirs::DIRS.config_dir().join("ssl");
     let provider = rustls::crypto::ring::default_provider();
     let mut resolver = rustls::server::ResolvesServerCertUsingSni::new();
     for service in &services {
