@@ -437,3 +437,5 @@ composeApp/src/jvmMain/resources/natives/
 *.md
 
 repo_backup.bundle
+
+!/README.MD
