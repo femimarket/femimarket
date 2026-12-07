@@ -82,7 +82,6 @@ kotlin {
 
 
             implementation(libs.openai.client)
-            implementation("io.github.shivathapaa:logger:1.4.0")
             implementation(libs.kotlinx.datetime)
 
             implementation(libs.compose.components.resources)
@@ -106,4 +105,16 @@ tasks.named("wasmJsBrowserDistribution") {
         val sw = out.resolve("sw.js")
         sw.writeText(sw.readText().replace(Regex("const SHELL = \\[[^\\]]*\\];"), "const SHELL = [${files.joinToString(", ") { "'$it'" }}];"))
     }
+}
+
+// media.video.worker.js is a file of its own, outside the app's bundle, so it imports mediabunny as mediabunny's own
+// module file. That file is copied from the npm package this build installs, so the worker and the app's bundle
+// are always the one version named in app/shared/build.gradle.kts.
+tasks.named<Copy>("wasmJsProcessResources") {
+    dependsOn(":kotlinWasmNpmInstall")
+    from(rootProject.layout.buildDirectory.file("wasm/node_modules/mediabunny/dist/bundles/mediabunny.min.mjs"))
+}
+tasks.named<Copy>("jsProcessResources") {
+    dependsOn(":kotlinNpmInstall")
+    from(rootProject.layout.buildDirectory.file("js/node_modules/mediabunny/dist/bundles/mediabunny.min.mjs"))
 }

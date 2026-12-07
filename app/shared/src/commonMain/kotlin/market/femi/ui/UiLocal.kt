@@ -17,9 +17,26 @@ expect suspend fun tableWrite(name: String, at: Long, bytes: ByteArray)
  *  move), so a stop mid-write leaves the old file. */
 expect suspend fun tableReplace(name: String, bytes: ByteArray)
 
+/** The table file `name` cut to its first `size` bytes: what is after them is gone and no other byte is touched. */
+expect suspend fun tableCut(name: String, size: Long)
+
+/** `value` written as JSON into the table file `name` at `at` by kotlinx.serialization's own encodeToBufferedSink,
+ *  straight into the file: no text and no bytes of it are made first. The file is made when needed. It returns once
+ *  the device has them on disk. */
+expect suspend fun <T> tableEncode(name: String, at: Long, json: kotlinx.serialization.json.Json, serializer: kotlinx.serialization.SerializationStrategy<T>, value: T)
+
+/** The JSON values of the table file `name`, one after another with white space between, read by
+ *  kotlinx.serialization's own decodeBufferedSourceToSequence straight from the file: its bytes are not read into
+ *  memory first and no text of them is made. None when there is no file. */
+expect suspend fun <T> tableDecode(name: String, json: kotlinx.serialization.json.Json, deserializer: kotlinx.serialization.DeserializationStrategy<T>): List<T>
+
 /** The place of the first row of the table file `name`, its rows `stride` bytes long, whose bytes at `at` are
  *  `value`; -1 when no row has them. Only those bytes of each row are read. */
 expect suspend fun tableFind(name: String, stride: Int, at: Int, value: ByteArray): Long
+
+/** The names of the table files that start with `prefix`, in no order. A table's side files (its journal, a
+ *  replacement being written) are not tables and are left out. */
+expect suspend fun tableList(prefix: String): List<String>
 
 /** The table file `from` renamed to `to` in one step, replacing any table of that name (an atomic move). */
 expect suspend fun tableRename(from: String, to: String)

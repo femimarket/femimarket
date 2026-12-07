@@ -33,23 +33,82 @@ val CALLS: Map<String, suspend UiScope.(UiBlock, Map<String, Any?>) -> Any?> =
         "table.set" to { _, args -> run.state.tables.locked(text(args["table"])) { tableReplace(text(args["table"]), bytes(args["body"])) }; null },
         "table.update" to { block, args -> callTableUpdate(block, args) },
         "table.write" to { block, args -> callTableWrite(block, args) },
+        "table.cut" to { _, args -> run.state.tables.locked(text(args["table"])) { tableCut(text(args["table"]), number(args["size"]).toLong()) }; null },
         "table.size" to { _, args -> run.state.tables.locked(text(args["table"])) { tableSize(text(args["table"])) }.toDouble() },
+        "table.list" to { _, args -> tableList(text(args["prefix"])) },
         "table.rename" to { _, args -> run.state.tables.rename(text(args["from"]), text(args["to"])); null },
         "table.delete" to { _, args -> run.state.tables.delete(text(args["table"])); null },
         "online.wait" to { _, _ -> awaitOnline(); null },
         "kv.set" to { _, args -> run.state.kv.putString(text(args["key"]), text(args["value"])); null },
+        // folder.create: a folder among the device's files, `folder = "a/b"`; a file is written inside one only once it is there.
+        "folder.create" to { _, args -> folderCreate(text(args["folder"])); null },
         "file.size" to { _, args -> fileSize(text(args["file"])).toDouble() },
         "file.read" to { _, args -> fileRead(text(args["file"]), number(args["at"]).toLong(), number(args["count"]).toInt()) },
         "file.write" to { _, args -> fileWrite(text(args["file"]), number(args["at"]).toLong(), bytes(args["body"])); null },
         "file.append" to { _, args -> fileAppend(text(args["file"]), bytes(args["body"])); null },
         "file.cut" to { _, args -> fileCut(text(args["file"]), number(args["size"]).toLong()); null },
         "file.close" to { _, args -> fileClose(text(args["file"])); null },
+        "file.delete" to { _, args -> fileDelete(text(args["file"])); null },
         "file.url" to { _, args -> fileUrl(text(args["file"])) },
         "file.keep" to { _, args -> fileKeep(text(args["file"]), args["body"] as? io.github.vinceglb.filekit.PlatformFile ?: error("file.keep takes a picked file")).toDouble() },
+        // The metadata calls (UiMeta.kt), on a file this device keeps under `file`. The ID3 ones take an MP3. id3.read:
+        // its ID3 tag as JSON text, binaries listed by reference. id3.write: the JSON object `patch` applied to the tag.
+        // id3.embed_picture and id3.embed_object: the file `in_path` put into the tag as a picture or as an object, each
+        // with its own details. id3.extract_picture and id3.extract_object: the picture of a `kind`, or the object of a
+        // `description`, written as the file `out_path`. The XMP ones take any kind of file that holds XMP (MP3, MP4, MOV, JPEG, PNG, WAV, …). xmp.read: its
+        // XMP as XML text. xmp.write: one XMP property set. xmp.delete: one XMP property, or one item of a list, taken out.
+        "id3.read" to { _, args -> readId3(text(args["file"])) },
+        "id3.write" to { _, args -> writeId3(text(args["file"]), text(args["patch"])); null },
+        "xmp.read" to { _, args -> readXmp(text(args["file"])) },
+        "xmp.write" to { _, args -> writeXmp(text(args["file"]), text(args["namespace"]), text(args["key"]), text(args["value"])); null },
+        "xmp.delete" to { _, args -> deleteXmp(text(args["file"]), text(args["namespace"]), text(args["key"])); null },
+        "id3.extract_picture" to { _, args -> extractId3Picture(text(args["file"]), text(args["kind"]), text(args["out_path"])); null },
+        "id3.extract_object" to { _, args -> extractId3Object(text(args["file"]), text(args["description"]), text(args["out_path"])); null },
+        "id3.embed_picture" to { _, args -> embedId3Picture(text(args["file"]), text(args["in_path"]), text(args["mime"]), text(args["kind"]), text(args["description"])); null },
+        "id3.embed_object" to { _, args -> embedId3Object(text(args["file"]), text(args["in_path"]), text(args["mime"]), text(args["file_name"]), text(args["description"])); null },
+        // hcl.check: "" when `text` is a page this reader can open, else why not, with the line.
+        "hcl.check" to { _, args -> hclCheck(text(args["text"])) },
+        // page.picture: the screen as the app draws it now, whichever page is showing, as the bytes of a PNG. `per_dp`
+        // is how many pixels one dp gets (1: a place in the picture is that place in dp); with none, the screen's own.
+        "page.picture" to { _, args -> pagePicture(if (args["per_dp"] == null) 0.0 else number(args["per_dp"])) },
+        // page.look and page.fire are of the page that asks, or, with `screen`, of another page that is open now: an
+        // app the asking page loaded over itself, by its name ("chat" is the page named nothing).
+        "page.look" to { _, args ->
+            val named = if (args["screen"] == null) "" else text(args["screen"])
+            (if (named == "") this else (run.state.nav.runs.entries.firstOrNull { (key, _) -> key is UiRoute && (if (key.name.isEmpty()) "chat" else key.name) == named }?.value ?: error("no page named $named is open now")).scope).aiLook(if (args["detail"] == null) "" else text(args["detail"]))
+        },
+        // page.fire: the event that starts at `line`, as page.look gives it, run as a finger runs it (aiFire). `rows`:
+        // one number for each list around the control, from 1. `values`: what the hand itself gives the event (it,
+        // delta_x, tap_x). `event`: another event of the same control.
+        "page.fire" to { _, args ->
+            val named = if (args["screen"] == null) "" else text(args["screen"])
+            val page = if (named == "") this else (run.state.nav.runs.entries.firstOrNull { (key, _) -> key is UiRoute && (if (key.name.isEmpty()) "chat" else key.name) == named }?.value ?: error("no page named $named is open now")).scope
+            val screen = page.run.tree ?: error("no page is open")
+            val line = number(args["line"]).toInt()
+            page.aiFire(screen.body, line, if (args["event"] == null) "" else text(args["event"]), if (args["rows"] == null) emptyList() else list(args["rows"]), if (args["values"] == null) emptyMap() else (args["values"] as Map<*, *>).entries.associate { text(it.key) to it.value }, "")
+                ?: "no event of a control on this page starts at line $line: page.look gives each control with the lines its events start at"
+        },
+        "page.run" to { _, args -> aiRun(text(args["hcl"])) },
+        "reader.grammar" to { _, args -> readerGrammar(if (args["of"] == null) "" else text(args["of"])) },
+        "koog.agent.run" to { _, args -> callKoogAgentRun(args) },
+        // Koog's ChatHistoryProvider.load for the conversation `conversation_id`, which is kept in the table `table`,
+        // named whole: its messages in order, Koog's own, handed on as they are. The page reads them with role(),
+        // parts(), text(), tool(), args(), output() and is_error().
+        "koog.chat_history_provider.load" to { _, args -> KoogFileChatHistoryProvider(run.state.tables, text(args["table"])).load(text(args["conversation_id"])) },
         "audio.play" to { _, args -> run.state.audio.play(text(args["url"])) },
         "clipboard.copy" to { _, args -> run.clipboard.setText(AnnotatedString(text(args["text"]))) },
         "audio.pause" to { _, _ -> run.state.audio.pause() },
         "audio.seek" to { _, args -> run.state.audio.seek(number(args["seconds"])) },
+        // The timeline engine, each call one of its own methods under its own name; a clip's handle is the answer.
+        "timeline.add_audio_clip" to { _, args -> callTimelineAddAudioClip(args) },
+        "timeline.add_video_clip" to { _, args -> run.state.media.timeline.addVideoClip(text(args["asset_id"]), number(args["start_ms"]).toLong(), number(args["duration_ms"]).toLong()).toDouble() },
+        "timeline.move_clip" to { _, args -> run.state.media.timeline.moveClip(number(args["handle"]).toInt(), number(args["new_start_ms"]).toLong()); null },
+        "timeline.remove_clip" to { _, args -> run.state.media.timeline.removeClip(number(args["handle"]).toInt()); null },
+        "audio_engine.play" to { _, _ -> run.state.media.audioEngine.play(); null },
+        "audio_engine.pause" to { _, _ -> run.state.media.audioEngine.pause(); null },
+        "audio_engine.seek_ms" to { _, args -> run.state.media.audioEngine.seekMs(number(args["ms"]).toLong()); run.state.media.currentFrame = run.state.media.audioEngine.currentFrame; null },
+        // The dragged frame is shown at once: the count the page reads moves with the finger, not a frame later.
+        "video_engine.on_scrub_frame" to { _, args -> run.state.media.texture = run.state.media.videoEngine.onScrubFrame(number(args["dragged_frame"]).toLong()); run.state.media.currentFrame = number(args["dragged_frame"]).toLong(); run.state.media.isPlaying = false; null },
     )
 
 // A body as bytes: bytes as they are, rows as their bytes, anything else as its text.
@@ -244,10 +303,16 @@ suspend fun UiScope.callTableUpdate(block: UiBlock, args: Map<String, Any?>): An
 // whose field `where` holds `is`, found by reading only that field of each row, as UPDATE … WHERE finds one, or row
 // `row`, counted from 1, at its place. `set`
 // names the fields to write and their values, each written as rows_put writes it. `body` is the whole row instead,
-// and with no such row it is added at the end, as an upsert adds one.
+// and with no such row it is added at the end, as an upsert adds one. With `at` and no `as`, `body` is written at
+// byte `at` of the file, as table.read reads with `at` and `count`: a record that holds lists of smaller records is
+// changed at the place of one of them.
 @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
 suspend fun UiScope.callTableWrite(block: UiBlock, args: Map<String, Any?>): Any? {
     val name = text(args["table"])
+    if (args["at"] != null) {
+        run.state.tables.locked(name) { run.state.tables.write(name, listOf(number(args["at"]).toLong() to bytes(args["body"]))) }
+        return null
+    }
     val record = run.records[block.literal("as")] ?: error("no record named ${block.literal("as")}")
     run.state.tables.locked(name) {
         val row = if (args["row"] != null) number(args["row"]).toLong().let { if (it < 1 || it * record.size > tableSize(name)) -1L else it - 1 } else {

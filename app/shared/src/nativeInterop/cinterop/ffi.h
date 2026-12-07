@@ -10,46 +10,18 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-int id3_read_lyrics(const uint8_t *input, uintptr_t in_len, char *out, int out_cap);
-
-int id3_read_edited_lyrics(const uint8_t *input, uintptr_t in_len, char *out, int out_cap);
-
-int id3_read_album(const uint8_t *input, uintptr_t in_len, char *out, int out_cap);
-
-int id3_read_genre(const uint8_t *input, uintptr_t in_len, char *out, int out_cap);
-
-int id3_read_suno_clip_id(const uint8_t *input, uintptr_t in_len, char *out, int out_cap);
+/**
+ * HCL text `(input, input_len)` in; the page's tree out as its JSON text, caller-owned bytes of `*out_len` length
+ * (freed with `free()`, as `out_bytes` hands every buffer over). A text that is not a page gives a null pointer with
+ * `*out_len = 0`, and the line and the parser's own words are written into `error` as `write_str` writes a string.
+ */
+uint8_t *hcl_to_ast(const uint8_t *input,
+                    uintptr_t input_len,
+                    uintptr_t *out_len,
+                    char *error,
+                    int error_len);
 
 int inf_read_extension(const uint8_t *input, uintptr_t in_len, char *out, int out_cap);
-
-uint8_t *id3_read_cover(const uint8_t *input, uintptr_t in_len, uintptr_t *out_len);
-
-uint8_t *id3_write_edited_lyrics(const uint8_t *input,
-                                 uintptr_t in_len,
-                                 const char *text,
-                                 uintptr_t *out_len);
-
-/**
- * Protagonist-picture write. Embeds `picture` (raw image bytes) as the APIC
- * LeadArtist frame, leaving cover/lyrics/other frames intact. Both `input` and
- * `picture` are borrowed `(ptr, len)` inputs; returns the new file bytes via the
- * owned-pointer shape (null on error, e.g. image-type inference failure).
- */
-uint8_t *id3_write_protagonist(const uint8_t *input,
-                               uintptr_t in_len,
-                               const uint8_t *picture,
-                               uintptr_t picture_len,
-                               uintptr_t *out_len);
-
-/**
- * SYLT edited-alignment write. `content` is a JSON string of `WordAlignment`
- * list: `[{"text":"...","start":0.123,"end":0.456}, ...]`. Returns new file
- * bytes via the owned-pointer shape (null on error).
- */
-uint8_t *id3_write_edited_synced_lyrics(const uint8_t *input,
-                                        uintptr_t in_len,
-                                        const char *content,
-                                        uintptr_t *out_len);
 
 /**
  * Construct an engine and return its opaque handle. REAL (does not panic).
@@ -92,16 +64,6 @@ uint8_t aud_state(uint64_t handle);
 void cod_extract_rgba(const char *input_path, const char *output_path);
 
 /**
- * Returns a JSON string of `List<WordAlignment>`: `[{"text":"...","start":0.123,"end":0.456}, ...]`.
- * `null` (return -1) when no edited SYLT frame exists.
- * Rust does all the SYLT parsing and word-boundary plumbing; Kotlin just deserializes.
- */
-int id3_read_edited_synced_lyrics(const uint8_t *input,
-                                  uintptr_t in_len,
-                                  char *out,
-                                  int out_cap);
-
-/**
  * Decode a file at `path` into a sound slot; returns duration SECONDS.
  */
 double aud_load_path(uint64_t handle, const char *path);
@@ -113,14 +75,87 @@ double aud_load_path(uint64_t handle, const char *path);
  */
 int64_t aud_decode_to_16k_mono_f32(const char *_input_path, const char *_out_path);
 
-int xmp_read_original_document_id(const uint8_t *input, uintptr_t in_len, char *out, int out_cap);
+uint8_t *read_id3(const uint8_t *path,
+                  uintptr_t path_len,
+                  uintptr_t *out_len,
+                  char *error,
+                  int error_len);
 
-int xmp_read_genre(const uint8_t *input, uintptr_t in_len, char *out, int out_cap);
+int write_id3(const uint8_t *path,
+              uintptr_t path_len,
+              const uint8_t *patch,
+              uintptr_t patch_len,
+              char *error,
+              int error_len);
 
-int xmp_read_lyrics(const uint8_t *input, uintptr_t in_len, char *out, int out_cap);
+uint8_t *read_xmp(const uint8_t *path,
+                  uintptr_t path_len,
+                  uintptr_t *out_len,
+                  char *error,
+                  int error_len);
 
-int xmp_read_rating(const uint8_t *input, uintptr_t in_len, char *out, int out_cap);
+int write_xmp(const uint8_t *path,
+              uintptr_t path_len,
+              const uint8_t *namespace_,
+              uintptr_t namespace_len,
+              const uint8_t *key,
+              uintptr_t key_len,
+              const uint8_t *value,
+              uintptr_t value_len,
+              char *error,
+              int error_len);
 
-int xmp_read_project_name(const uint8_t *input, uintptr_t in_len, char *out, int out_cap);
+int delete_xmp(const uint8_t *path,
+               uintptr_t path_len,
+               const uint8_t *namespace_,
+               uintptr_t namespace_len,
+               const uint8_t *key,
+               uintptr_t key_len,
+               char *error,
+               int error_len);
+
+int extract_id3_picture(const uint8_t *path,
+                        uintptr_t path_len,
+                        const uint8_t *kind,
+                        uintptr_t kind_len,
+                        const uint8_t *out_path,
+                        uintptr_t out_path_len,
+                        char *error,
+                        int error_len);
+
+int extract_id3_object(const uint8_t *path,
+                       uintptr_t path_len,
+                       const uint8_t *description,
+                       uintptr_t description_len,
+                       const uint8_t *out_path,
+                       uintptr_t out_path_len,
+                       char *error,
+                       int error_len);
+
+int embed_id3_picture(const uint8_t *path,
+                      uintptr_t path_len,
+                      const uint8_t *in_path,
+                      uintptr_t in_path_len,
+                      const uint8_t *mime,
+                      uintptr_t mime_len,
+                      const uint8_t *kind,
+                      uintptr_t kind_len,
+                      const uint8_t *description,
+                      uintptr_t description_len,
+                      char *error,
+                      int error_len);
+
+int embed_id3_object(const uint8_t *path,
+                     uintptr_t path_len,
+                     const uint8_t *in_path,
+                     uintptr_t in_path_len,
+                     const uint8_t *mime,
+                     uintptr_t mime_len,
+                     const uint8_t *file_name,
+                     uintptr_t file_name_len,
+                     const uint8_t *description,
+                     uintptr_t description_len,
+                     char *error,
+                     int error_len);
 
 #endif  /* METADATA_FFI_H */

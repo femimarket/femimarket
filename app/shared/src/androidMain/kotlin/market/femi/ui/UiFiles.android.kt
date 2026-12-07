@@ -59,3 +59,11 @@ actual suspend fun fileAppend(name: String, bytes: ByteArray) {
 actual suspend fun fileCut(name: String, size: Long) {
     FileSystem.SYSTEM.openReadWrite("${FileKit.filesDir.path}/files/$name".toPath()).use { it.resize(size) }
 }
+
+actual suspend fun fileDelete(name: String) {
+    FileSystem.SYSTEM.delete("${FileKit.filesDir.path}/files/$name".toPath(), mustExist = false)
+}
+
+actual suspend fun folderCreate(name: String) {
+    FileSystem.SYSTEM.createDirectories("${FileKit.filesDir.path}/files/$name".toPath())
+}

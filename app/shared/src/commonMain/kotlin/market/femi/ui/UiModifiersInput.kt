@@ -1,5 +1,6 @@
 package market.femi.ui
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.MarqueeSpacing
@@ -7,6 +8,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
@@ -80,6 +82,23 @@ fun UiScope.clickModifier(block: UiBlock, clicks: Boolean): Modifier {
     )
 }
 
+// on_tap: a tap anywhere on the block, with where it landed, tap_x and tap_y in dp from the block's top left, as
+// Compose's detectTapGestures gives the tap's offset.
+@Composable
+fun UiScope.tapModifier(block: UiBlock, clicks: Boolean): Modifier {
+    val tap = if (clicks) block.blocks("on_tap").singleOrNull() else null
+    val current = rememberUpdatedState(locals)
+    return Modifier.then(
+        if (tap == null) Modifier
+        else
+            Modifier.pointerInput(block.line) {
+                detectTapGestures { offset ->
+                    run.fire(tap, current.value + ("tap_x" to (offset.x / density).toDouble()) + ("tap_y" to (offset.y / density).toDouble()))
+                }
+            },
+    )
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun UiScope.dragModifier(block: UiBlock, clicks: Boolean): Modifier {
@@ -108,6 +127,25 @@ fun UiScope.dragModifier(block: UiBlock, clicks: Boolean): Modifier {
                                     current.value +
                                         ("delta_x" to (amount / density).toDouble()) +
                                         ("delta_y" to 0.0),
+                                )
+                        },
+                    )
+                } else if (axis == "hold") {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = {
+                            if (dragStart != null) run.fire(dragStart, current.value)
+                        },
+                        onDragEnd = {
+                            if (dragEnd != null) run.fire(dragEnd, current.value)
+                        },
+                        onDrag = { change, amount ->
+                            change.consume()
+                            if (drag != null)
+                                run.fire(
+                                    drag,
+                                    current.value +
+                                        ("delta_x" to (amount.x / density).toDouble()) +
+                                        ("delta_y" to (amount.y / density).toDouble()),
                                 )
                         },
                     )

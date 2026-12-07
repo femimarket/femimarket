@@ -1,0 +1,10 @@
+# Kotlin/Native cinterop over libmedia.a, the timeline engine's native half on iOS: the C sound engine
+# (audio_engine.h), the sound-file decoder (audio_decode.h), the mp4 decoder (video_decoder.h) and the view that
+# shows its pictures (video_view.h, Objective-C). The sources and build_ios.sh are in ../media; the static
+# library's filename and per-SDK folder are passed as extraOpts from build.gradle.kts, as ffi's are, because the
+# phone and simulator libraries are different files.
+package = media
+language = Objective-C
+headers = audio_engine.h audio_decode.h video_decoder.h video_view.h
+headerFilter = audio_engine.h audio_decode.h video_decoder.h video_view.h
+linkerOpts = -framework AudioToolbox -framework CoreAudio -framework AVFoundation -framework CoreVideo -framework CoreMedia -framework VideoToolbox -framework Accelerate -framework UIKit -framework QuartzCore

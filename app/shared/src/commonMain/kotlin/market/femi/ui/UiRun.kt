@@ -48,13 +48,7 @@ class UiRun(val state: State, val name: String, val a: Long, val b: String) {
             try {
                 scope.stepsNow(block.body)
                 keep()
-            } catch (e: IllegalStateException) {
-                state.logger.e(e) { "[UiScreen] ${e.message}" }
-                values["error"] = e.message ?: e.toString()
-            } catch (e: IllegalArgumentException) {
-                state.logger.e(e) { "[UiScreen] ${e.message}" }
-                values["error"] = e.message ?: e.toString()
-            } catch (e: NoSuchElementException) {
+            } catch (e: RuntimeException) {
                 state.logger.e(e) { "[UiScreen] ${e.message}" }
                 values["error"] = e.message ?: e.toString()
             } catch (e: IOException) {
@@ -88,13 +82,7 @@ class UiRun(val state: State, val name: String, val a: Long, val b: String) {
             keep()
         } catch (e: CancellationException) {
             throw e
-        } catch (e: IllegalStateException) {
-            state.logger.e(e) { "[UiScreen] ${e.message}" }
-            values["error"] = e.message ?: e.toString()
-        } catch (e: IllegalArgumentException) {
-            state.logger.e(e) { "[UiScreen] ${e.message}" }
-            values["error"] = e.message ?: e.toString()
-        } catch (e: NoSuchElementException) {
+        } catch (e: RuntimeException) {
             state.logger.e(e) { "[UiScreen] ${e.message}" }
             values["error"] = e.message ?: e.toString()
         } catch (e: IOException) {

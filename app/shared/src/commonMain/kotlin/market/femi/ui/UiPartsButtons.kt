@@ -66,8 +66,8 @@ fun DrawButton(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
             CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
         } else {
             if (scope.word(block, "icon") != "")
-                Icon(iconOf(scope.word(block, "icon")), contentDescription = null)
-            Text(text(scope.eval(block.required("label"))))
+                Icon(scope.icon(block, "icon"), contentDescription = null)
+            Text(scope.shown(block, "label"))
         }
     }
 }
@@ -83,9 +83,9 @@ fun DrawTextButton(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier
             CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
         } else {
             if (scope.word(block, "icon") != "")
-                Icon(iconOf(scope.word(block, "icon")), contentDescription = null)
+                Icon(scope.icon(block, "icon"), contentDescription = null)
             Text(
-                text(scope.eval(block.required("label"))),
+                scope.shown(block, "label"),
                 style =
                     if (scope.word(block, "style") == "")
                         androidx.compose.material3.LocalTextStyle.current
@@ -103,8 +103,8 @@ fun DrawOutlinedButton(scope: UiScope, block: UiBlock, modifier: Modifier = Modi
         modifier = scope.modifier(block, modifier),
     ) {
         if (scope.word(block, "icon") != "")
-            Icon(iconOf(scope.word(block, "icon")), contentDescription = null)
-        Text(text(scope.eval(block.required("label"))))
+            Icon(scope.icon(block, "icon"), contentDescription = null)
+        Text(scope.shown(block, "label"))
     }
 }
 
@@ -122,10 +122,10 @@ fun DrawIconButton(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier
             shapes = IconButtonDefaults.toggleableShapes(),
         ) {
             Icon(
-                iconOf(scope.word(block, if (checked && block.attr("checked_icon") != null) "checked_icon" else "icon")),
+                scope.icon(block, if (checked && block.attr("checked_icon") != null) "checked_icon" else "icon"),
                 contentDescription =
                     if (block.attr("description") == null) null
-                    else scope.word(block, "description"),
+                    else scope.shown(block, "description"),
             )
         }
     } else if (block.attr("checked") != null) {
@@ -138,10 +138,10 @@ fun DrawIconButton(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier
             shapes = IconButtonDefaults.toggleableShapes(),
         ) {
             Icon(
-                iconOf(scope.word(block, if (checked && block.attr("checked_icon") != null) "checked_icon" else "icon")),
+                scope.icon(block, if (checked && block.attr("checked_icon") != null) "checked_icon" else "icon"),
                 contentDescription =
                     if (block.attr("description") == null) null
-                    else scope.word(block, "description"),
+                    else scope.shown(block, "description"),
             )
         }
     } else if (scope.flag(block, "filled")) {
@@ -152,10 +152,10 @@ fun DrawIconButton(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier
             shapes = IconButtonDefaults.shapes(),
         ) {
             Icon(
-                iconOf(scope.word(block, "icon")),
+                scope.icon(block, "icon"),
                 contentDescription =
                     if (block.attr("description") == null) null
-                    else scope.word(block, "description"),
+                    else scope.shown(block, "description"),
             )
         }
     } else if (scope.flag(block, "outlined")) {
@@ -166,10 +166,10 @@ fun DrawIconButton(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier
             shapes = IconButtonDefaults.shapes(),
         ) {
             Icon(
-                iconOf(scope.word(block, "icon")),
+                scope.icon(block, "icon"),
                 contentDescription =
                     if (block.attr("description") == null) null
-                    else scope.word(block, "description"),
+                    else scope.shown(block, "description"),
             )
         }
     } else {
@@ -177,12 +177,13 @@ fun DrawIconButton(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier
             onClick = { scope.fire(block, "on_click") },
             enabled = block.attr("enabled") == null || scope.flag(block, "enabled"),
             modifier = scope.modifier(block, modifier),
+            colors = IconButtonDefaults.iconButtonColors(contentColor = scope.colorAttr(block, "content_color", Color.Unspecified)),
         ) {
             Icon(
-                iconOf(scope.word(block, "icon")),
+                scope.icon(block, "icon"),
                 contentDescription =
                     if (block.attr("description") == null) null
-                    else scope.word(block, "description"),
+                    else scope.shown(block, "description"),
             )
         }
     }
@@ -212,14 +213,14 @@ fun DrawButtonGroup(scope: UiScope, block: UiBlock, modifier: Modifier = Modifie
             val content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
                 if (scope.word(button, "icon") != "")
                     Icon(
-                        iconOf(scope.word(button, "icon")),
+                        scope.icon(button, "icon"),
                         contentDescription =
                             if (button.attr("description") == null) null
-                            else scope.word(button, "description"),
+                            else scope.shown(button, "description"),
                     )
                 if (scope.word(button, "icon") != "" && button.attr("label") != null)
                     androidx.compose.foundation.layout.Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                if (button.attr("label") != null) Text(text(scope.eval(button.required("label"))))
+                if (button.attr("label") != null) Text(scope.shown(button, "label"))
             }
             if (button.kind == "button")
                 Button(
@@ -258,19 +259,19 @@ fun DrawFab(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
         modifier = scope.modifier(block, modifier),
     ) {
         Icon(
-            iconOf(scope.word(block, "icon")),
+            scope.icon(block, "icon"),
             contentDescription =
-                if (block.attr("description") == null) null else scope.word(block, "description"),
+                if (block.attr("description") == null) null else scope.shown(block, "description"),
         )
     }
 }
 
 @Composable
 fun DrawExtendedFab(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
-    val label = text(scope.eval(block.required("label")))
+    val label = scope.shown(block, "label")
     ExtendedFloatingActionButton(
         onClick = { scope.fire(block, "on_click") },
-        icon = { Icon(iconOf(scope.word(block, "icon")), contentDescription = null) },
+        icon = { Icon(scope.icon(block, "icon"), contentDescription = null) },
         text = { Text(label) },
         modifier = scope.modifier(block, modifier).semantics { contentDescription = label },
     )
@@ -280,11 +281,11 @@ fun DrawExtendedFab(scope: UiScope, block: UiBlock, modifier: Modifier = Modifie
 fun DrawAssistChip(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
     AssistChip(
         onClick = { scope.fire(block, "on_click") },
-        label = { Text(text(scope.eval(block.required("label")))) },
+        label = { Text(scope.shown(block, "label")) },
         leadingIcon =
             if (block.attr("icon") == null) null
             else {
-                { Icon(iconOf(scope.word(block, "icon")), contentDescription = null) }
+                { Icon(scope.icon(block, "icon"), contentDescription = null) }
             },
         modifier = scope.modifier(block, modifier),
     )
@@ -296,13 +297,23 @@ fun DrawFilterChip(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier
         selected = scope.flag(block, "selected"),
         onClick = { scope.fire(block, "on_click") },
         label = {
-            if (block.attr("label") != null) Text(text(scope.eval(block.required("label"))))
+            // label_width_max = dp, as on an input chip: a label wider than that is one line cut with "…".
+            if (block.attr("label") != null)
+                Text(
+                    scope.shown(block, "label"),
+                    maxLines = if (scope.amount(block, "label_width_max") >= 0.0) 1 else Int.MAX_VALUE,
+                    overflow = if (scope.amount(block, "label_width_max") >= 0.0) TextOverflow.Ellipsis else TextOverflow.Clip,
+                    modifier =
+                        if (scope.amount(block, "label_width_max") >= 0.0)
+                            Modifier.widthIn(max = scope.amount(block, "label_width_max").dp)
+                        else Modifier,
+                )
             else Row { UiDraw(scope, block.blocks("label").flatMap { it.body }) }
         },
         trailingIcon =
             if (block.attr("icon") == null) null
             else {
-                { Icon(iconOf(scope.word(block, "icon")), contentDescription = null) }
+                { Icon(scope.icon(block, "icon"), contentDescription = null) }
             },
         modifier = scope.modifier(block, modifier),
     )
@@ -315,7 +326,7 @@ fun DrawInputChip(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier)
         onClick = { scope.fire(block, "on_click") },
         label = {
             Text(
-                text(scope.eval(block.required("label"))),
+                scope.shown(block, "label"),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier =
@@ -329,10 +340,10 @@ fun DrawInputChip(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier)
             else {
                 {
                     Icon(
-                        iconOf(scope.word(block, "icon")),
+                        scope.icon(block, "icon"),
                         contentDescription =
                             if (block.attr("description") == null) null
-                            else scope.word(block, "description"),
+                            else scope.shown(block, "description"),
                     )
                 }
             },
@@ -355,7 +366,7 @@ fun DrawSuggestionChip(scope: UiScope, block: UiBlock, modifier: Modifier = Modi
                 ),
             label = {
                 Text(
-                    text = text(scope.eval(block.required("label"))),
+                    text = scope.shown(block, "label"),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

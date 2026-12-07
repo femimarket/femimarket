@@ -49,6 +49,7 @@ val SLOTS =
         "snackbar_host",
         "below",
         "actions",
+        "navigation",
         "leading",
         "trailing",
         "headline",
@@ -65,6 +66,9 @@ val SLOTS =
         "toggle_button",
         "label",
         "engine",
+        "colors",
+        "typography",
+        "results",
     )
 
 @Composable
@@ -75,7 +79,7 @@ fun UiDrawChildren(scope: UiScope, nodes: List<UiNode>, place: (UiScope, UiBlock
     for (node in nodes) if (node is UiBlock)
         when (node.kind) {
             "if" ->
-                if (truth(scope.eval(node.required("when"))))
+                if (scope.flag(node, "when"))
                     UiDrawChildren(
                         scope,
                         node.body.filterNot { it is UiBlock && it.kind == "else" },
@@ -88,8 +92,8 @@ fun UiDrawChildren(scope: UiScope, nodes: List<UiNode>, place: (UiScope, UiBlock
                         place,
                     )
             "for" -> {
-                val over = scope.eval(node.required("over"))
-                val name = node.literal("as")
+                val over = scope.rows(node, "over")
+                val name = scope.word(node, "as")
                 for (position in 0 until scope.size(over)) UiDrawChildren(
                     scope.with(name, scope.item(over, position)),
                     node.body,
@@ -113,6 +117,7 @@ val PARTS: Map<String, @Composable (UiScope, UiBlock, Modifier) -> Unit> =
         "spacer" to { scope, block, modifier -> DrawSpacer(scope, block, modifier) },
         "divider" to { scope, block, modifier -> DrawDivider(scope, block, modifier) },
         "text" to { scope, block, modifier -> DrawText(scope, block, modifier) },
+        "markdown" to { scope, block, modifier -> DrawMarkdown(scope, block, modifier) },
         "text_field" to { scope, block, modifier -> DrawTextField(scope, block, modifier) },
         "icon" to { scope, block, modifier -> DrawIcon(scope, block, modifier) },
         "badge" to { scope, block, modifier -> DrawBadge(scope, block, modifier) },
@@ -122,6 +127,7 @@ val PARTS: Map<String, @Composable (UiScope, UiBlock, Modifier) -> Unit> =
         "spinner" to { scope, block, modifier -> DrawSpinner(scope, block, modifier) },
         "image" to { scope, block, modifier -> DrawImage(scope, block, modifier) },
         "video" to { scope, block, modifier -> DrawVideo(scope, block, modifier) },
+        "video_engine" to { scope, block, modifier -> DrawVideoEngine(scope, block, modifier) },
         "carousel" to { scope, block, modifier -> DrawCarousel(scope, block, modifier) },
         "embed" to { scope, block, _ -> DrawEmbed(scope, block) },
         "button" to { scope, block, modifier -> DrawButton(scope, block, modifier) },
@@ -187,21 +193,20 @@ val PARTS: Map<String, @Composable (UiScope, UiBlock, Modifier) -> Unit> =
 @Composable
 fun UiDrawBlock(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
     if (SLOTS.contains(block.kind) || block.kind.startsWith("on_")) return
-    val draw = PARTS[block.kind] ?: error("no part named ${block.kind} at line ${block.line}")
-    draw(scope, block, modifier)
+    val draw = PARTS[block.kind]
+    // A word the reader has no part for is said in its place.
+    if (draw == null) Text("no part named ${block.kind} at line ${block.line}") else draw(scope, block, modifier)
 }
 
 @Composable
 fun UiEffect(scope: UiScope, block: UiBlock) {
-    val keysExpr = block.attr("keys")
-    val keys = if (keysExpr == null) emptyList<Any?>() else scope.list(scope.eval(keysExpr))
+    val keys = if (block.attr("keys") == null) emptyList<Any?>() else scope.rows(block, "keys")
     LaunchedEffect(keys) { scope.run.perform(block, scope.locals) }
 }
 
 @Composable
 internal fun UiSlot(scope: UiScope, block: UiBlock, name: String, blockName: String = name) {
-    val attr = block.attr(name)
-    if (attr != null) Text(text(scope.eval(attr)))
+    if (block.attr(name) != null) Text(scope.shown(block, name))
     else UiDraw(scope, block.blocks(blockName).flatMap { it.body })
 }
 
@@ -212,14 +217,16 @@ internal fun UiTopBar(scope: UiScope, bar: UiBlock) {
     val title =
         @Composable {
             Text(
-                text(scope.eval(bar.required("title"))),
+                scope.shown(bar, "title"),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
     val navigation =
         @Composable {
-            if (bar.attr("back") != null && truth(scope.eval(bar.required("back")))) {
+            // navigation { } holds the parts drawn at the bar's start, where back sits: TopAppBar's navigationIcon.
+            for (navigation in bar.blocks("navigation")) UiDraw(scope, navigation.body)
+            if (bar.attr("back") != null && scope.flag(bar, "back")) {
                 // back_shared_bounds = key is Compose's Modifier.sharedBounds with that key on the back button, as
                 // shared_bounds is on any part: two pages' back buttons with one key are one button, which stays in
                 // its place while the pages change.
@@ -228,14 +235,14 @@ internal fun UiTopBar(scope: UiScope, bar: UiBlock) {
                     onClick = { scope.run.state.nav.goBack() },
                     modifier =
                         if (bar.attr("back_shared_bounds") == null || sharedScope == null) Modifier
-                        else with(sharedScope) { Modifier.sharedBounds(rememberSharedContentState(text(scope.eval(bar.required("back_shared_bounds")))), LocalNavAnimatedContentScope.current) },
+                        else with(sharedScope) { Modifier.sharedBounds(rememberSharedContentState(scope.word(bar, "back_shared_bounds")), LocalNavAnimatedContentScope.current) },
                 ) {
                     Icon(
                         if (bar.attr("back_icon") == null) Icons.AutoMirrored.Filled.ArrowBack
-                        else iconOf(text(scope.eval(bar.required("back_icon")))),
+                        else scope.icon(bar, "back_icon"),
                         contentDescription =
                             if (bar.attr("back_description") == null) "Back"
-                            else text(scope.eval(bar.required("back_description"))),
+                            else scope.shown(bar, "back_description"),
                     )
                 }
             }
@@ -244,7 +251,7 @@ internal fun UiTopBar(scope: UiScope, bar: UiBlock) {
     val colors =
         if (
             bar.attr("tone") != null &&
-                text(scope.eval(bar.required("tone"))) == "primary_container"
+                scope.word(bar, "tone") == "primary_container"
         ) {
             TopAppBarDefaults.topAppBarColors(
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -265,7 +272,7 @@ internal fun UiTopBar(scope: UiScope, bar: UiBlock) {
         } else {
             TopAppBar(
                 title = title,
-                subtitle = { Text(text(scope.eval(subtitle))) },
+                subtitle = { Text(scope.shown(bar, "subtitle"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = navigation,
                 actions = { UiDrawChildren(scope, actions) { s, b -> s.rowPlace(b, this) } },
                 colors = colors,
@@ -281,10 +288,10 @@ internal fun UiAppBarWithSearch(scope: UiScope, bar: UiBlock) {
     val searchBarState = rememberSearchBarState()
     val textFieldState = rememberTextFieldState()
     val coroutine = rememberCoroutineScope()
-    val into = bar.literal("into")
-    val expanded = bar.literal("expanded")
+    val into = scope.word(bar, "into")
+    val expanded = scope.word(bar, "expanded")
     val typed = textFieldState.text.toString()
-    val open = truth(scope.run.values[expanded])
+    val open = (scope.run.values[expanded] == true)
     LaunchedEffect(typed) {
         if (scope.run.values[into] != typed.trim()) scope.run.values[into] = typed.trim()
     }
@@ -298,7 +305,7 @@ internal fun UiAppBarWithSearch(scope: UiScope, bar: UiBlock) {
                 textFieldState = textFieldState,
                 searchBarState = searchBarState,
                 onSearch = { coroutine.launch { searchBarState.animateToCollapsed() } },
-                placeholder = { Text(text(scope.eval(bar.required("placeholder")))) },
+                placeholder = { Text(scope.shown(bar, "placeholder")) },
                 leadingIcon = {
                     if (searchBarState.currentValue == SearchBarValue.Expanded) {
                         IconButton(

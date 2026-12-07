@@ -9,6 +9,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Compress
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Expand
 import androidx.compose.material.icons.filled.PauseCircle
 import androidx.compose.material.icons.filled.HeartBroken
@@ -69,8 +73,10 @@ import androidx.compose.material.icons.filled.Replay5
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LocationOn
@@ -134,6 +140,19 @@ fun alignmentOf(name: String): Alignment =
         else -> error("no alignment named $name")
     }
 
+// An alignment by the name an attribute gives: not given is the top start, and so is a name the reader has no
+// alignment for, or one that cannot be worked out, which the page's `error` then says.
+fun UiScope.alignment(block: UiBlock, name: String): Alignment =
+    if (block.attr(name) == null) Alignment.TopStart
+    else
+        try {
+            alignmentOf(text(eval(block.required(name))))
+        } catch (e: RuntimeException) {
+            run.state.logger.e(e) { "[UiDraw] ${e.message}" }
+            run.values["error"] = (e.message ?: e.toString()).take(300)
+            Alignment.TopStart
+        }
+
 val TEXT_STYLES: Map<String, (Typography) -> TextStyle> =
     mapOf(
         "display_large" to { typography -> typography.displayLarge },
@@ -163,16 +182,15 @@ val FONT_WEIGHTS: Map<String, FontWeight> =
 
 @Composable
 fun UiScope.style(block: UiBlock): TextStyle {
-    val style = block.attr("style")
-    val base =
-        if (style == null) androidx.compose.material3.LocalTextStyle.current
-        else
-            TEXT_STYLES[text(eval(style))]?.invoke(MaterialTheme.typography)
-                ?: error("no text style named ${text(eval(style))} at line ${block.line}")
-    val font = block.attr("font")
+    // A style the reader has none for leaves the text in the style around it, and the page's `error` says which.
+    val styleName = word(block, "style")
+    val named = if (styleName == "") null else TEXT_STYLES[styleName]
+    if (styleName != "" && named == null) run.values["error"] = "no text style named $styleName at line ${block.line}"
+    val base = if (named == null) androidx.compose.material3.LocalTextStyle.current else named(MaterialTheme.typography)
+    val fontName = word(block, "font")
     // A font named by its URL is fetched once through the app's HTTP client, so it carries the page's login; the
     // text draws in the base font until it arrives.
-    val fontUrl = if (font != null && text(eval(font)).contains("/")) text(eval(font)) else ""
+    val fontUrl = if (fontName.contains("/")) fontName else ""
     LaunchedEffect(fontUrl) {
         if (fontUrl != "" && loadedFonts[fontUrl] == null)
             try {
@@ -183,28 +201,27 @@ fun UiScope.style(block: UiBlock): TextStyle {
                 run.state.logger.e(e) { "[UiStyle] the font $fontUrl did not load" }
             }
     }
-    val weight = block.attr("font_weight")
-    val fontSize = block.attr("font_size")
-    val lineHeight = block.attr("line_height")
+    // A size or a line height not given, failed or under 0 is the base's: a text cannot be drawn with one under 0.
+    val fontSize = amount(block, "font_size")
+    val lineHeight = amount(block, "line_height")
+    val weightName = word(block, "font_weight")
+    val weight = if (weightName == "") null else FONT_WEIGHTS[weightName]
+    if (weightName != "" && weight == null) run.values["error"] = "no font weight named $weightName at line ${block.line}"
     return base.copy(
-        fontSize = if (fontSize == null) base.fontSize else number(eval(fontSize)).sp,
-        lineHeight = if (lineHeight == null) base.lineHeight else number(eval(lineHeight)).sp,
+        fontSize = if (fontSize < 0.0) base.fontSize else fontSize.sp,
+        lineHeight = if (lineHeight < 0.0) base.lineHeight else lineHeight.sp,
         fontFamily =
-            if (font != null && text(eval(font)) == "monospace") FontFamily.Monospace
+            if (fontName == "monospace") FontFamily.Monospace
             else if (fontUrl != "") loadedFonts[fontUrl] ?: base.fontFamily
             else base.fontFamily,
-        fontWeight =
-            if (weight == null) base.fontWeight
-            else
-                FONT_WEIGHTS[text(eval(weight))]
-                    ?: error("no font weight named ${text(eval(weight))} at line ${block.line}"),
+        fontWeight = weight ?: base.fontWeight,
     )
 }
 
 @Composable
 fun UiScope.colorAttr(block: UiBlock, name: String, absent: Color): Color {
-    val color = block.attr(name)
-    return if (color == null) absent else colorOf(text(eval(color)))
+    val named = word(block, name)
+    return if (named == "") absent else colorOf(named)
 }
 
 val SCHEME_COLORS: Map<String, (ColorScheme) -> Color> =
@@ -240,14 +257,20 @@ val SCHEME_COLORS: Map<String, (ColorScheme) -> Color> =
 fun UiScope.colorOf(name: String): Color {
     val at = name.indexOf('@')
     val scheme = SCHEME_COLORS[name]
+    val alpha = if (at == -1) null else name.substring(at + 1).toFloatOrNull()
+    val hex = if (name.startsWith("#") && name.length == HEX_COLOR_LENGTH) name.substring(1).toLongOrNull(HEX_RADIX) else null
     return when {
-        at != -1 -> colorOf(name.substring(0, at)).copy(alpha = name.substring(at + 1).toFloat())
+        alpha != null -> colorOf(name.substring(0, at)).copy(alpha = alpha)
         name == "content" -> LocalContentColor.current
         name == "transparent" -> Color.Transparent
-        name.startsWith("#") && name.length == HEX_COLOR_LENGTH ->
-            Color(("FF" + name.substring(1)).toLong(HEX_RADIX))
+        hex != null -> Color(0xFF000000 or hex)
         scheme != null -> scheme(MaterialTheme.colorScheme)
-        else -> error("no color named $name")
+        // A name the reader has no colour for is no colour: what is drawn takes the colour around it, and the page's
+        // `error` says which name.
+        else -> {
+            run.values["error"] = "no color named $name"
+            Color.Unspecified
+        }
     }
 }
 
@@ -303,23 +326,26 @@ val MATERIAL_SHAPES: Map<String, RoundedPolygon> =
 fun UiScope.shapeOf(name: String): Shape {
     val theme = THEME_SHAPES[name]
     val material = MATERIAL_SHAPES[name]
+    val rounded = if (name.startsWith("rounded:")) name.removePrefix("rounded:").toDoubleOrNull() else null
+    val corners = if (name.startsWith("corners:")) name.removePrefix("corners:").split(",").mapNotNull { it.toDoubleOrNull() } else emptyList()
     return when {
         name == "circle" -> CircleShape
         theme != null -> theme(MaterialTheme.shapes)
         material != null -> material.toShape()
-        name.startsWith("rounded:") ->
-            RoundedCornerShape(name.removePrefix("rounded:").toDouble().dp)
-        name.startsWith("corners:") -> {
-            val corners = name.removePrefix("corners:").split(",").map { it.toDouble().dp }
-            if (corners.size != CORNER_COUNT) error("corners wants four sizes, not ${corners.size}")
+        rounded != null -> RoundedCornerShape(rounded.dp)
+        corners.size == CORNER_COUNT ->
             RoundedCornerShape(
-                topStart = corners[0],
-                topEnd = corners[1],
-                bottomEnd = corners[2],
-                bottomStart = corners[3],
+                topStart = corners[0].dp,
+                topEnd = corners[1].dp,
+                bottomEnd = corners[2].dp,
+                bottomStart = corners[3].dp,
             )
+        // A name the reader has no shape for, or sizes that are not numbers or not four, is the plain rectangle, and
+        // the page's `error` says which name.
+        else -> {
+            run.values["error"] = "no shape named $name"
+            androidx.compose.ui.graphics.RectangleShape
         }
-        else -> error("no shape named $name")
     }
 }
 
@@ -334,6 +360,7 @@ val ICONS: Map<String, ImageVector> =
         "Download" to Icons.Filled.Download,
         "Sync" to Icons.Filled.Sync,
         "ChevronRight" to Icons.Filled.ChevronRight,
+        "DragIndicator" to Icons.Filled.DragIndicator,
         "ChevronLeft" to Icons.Filled.ChevronLeft,
         "Pause" to Icons.Filled.Pause,
         "PlayArrow" to Icons.Filled.PlayArrow,
@@ -377,6 +404,10 @@ val ICONS: Map<String, ImageVector> =
         "QuestionMark" to Icons.Filled.QuestionMark,
         "WbSunny" to Icons.Filled.WbSunny,
         "Check" to Icons.Filled.Check,
+        "History" to Icons.Filled.History,
+        "ExpandLess" to Icons.Filled.ExpandLess,
+        "ExpandMore" to Icons.Filled.ExpandMore,
+        "Stop" to Icons.Filled.Stop,
         "Clear" to Icons.Filled.Clear,
         "Close" to Icons.Filled.Close,
         "DateRange" to Icons.Filled.DateRange,
@@ -384,6 +415,7 @@ val ICONS: Map<String, ImageVector> =
         "Description" to Icons.Filled.Description,
         "Dns" to Icons.Filled.Dns,
         "Edit" to Icons.Filled.Edit,
+        "Folder" to Icons.Filled.Folder,
         "Forum" to Icons.Filled.Forum,
         "Groups" to Icons.Filled.Groups,
         "LocationOn" to Icons.Filled.LocationOn,
@@ -414,3 +446,32 @@ val ICONS: Map<String, ImageVector> =
     )
 
 fun iconOf(name: String): ImageVector = ICONS[name] ?: error("no icon named $name")
+
+// An icon by the name an attribute gives. A name the reader has no icon for, one that cannot be worked out, or none
+// at all is the question mark, and the page's `error` says which.
+fun UiScope.icon(block: UiBlock, name: String): ImageVector =
+    try {
+        iconOf(text(eval(block.required(name))))
+    } catch (e: RuntimeException) {
+        run.state.logger.e(e) { "[UiDraw] ${e.message}" }
+        run.values["error"] = (e.message ?: e.toString()).take(300)
+        ICONS.getValue("QuestionMark")
+    }
+
+// fallback_fonts = [{ url, ranges = "0600-06FF 0750-077F" }], as each font's address and the letters it is for: a
+// letter in a font's ranges is drawn in that font, as a web page's unicode-range does. Not given, or failed, is none.
+fun UiScope.fonts(block: UiBlock): List<Pair<String, List<IntRange>>> =
+    if (block.attr("fallback_fonts") == null) emptyList()
+    else
+        try {
+            list(eval(block.required("fallback_fonts"))).map { fallback ->
+                text(get(fallback, "url")) to
+                    text(get(fallback, "ranges")).split(" ").map { range ->
+                        range.substringBefore("-").toInt(16)..range.substringAfter("-").toInt(16)
+                    }
+            }
+        } catch (e: RuntimeException) {
+            run.state.logger.e(e) { "[UiDraw] ${e.message}" }
+            run.values["error"] = (e.message ?: e.toString()).take(300)
+            emptyList()
+        }

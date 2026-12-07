@@ -43,6 +43,7 @@ pub mod rota;
 #[allow(clippy::all, clippy::cognitive_complexity)]
 pub mod solver_service;
 pub mod splash;
+pub mod stories;
 #[allow(clippy::all, clippy::cognitive_complexity)]
 pub mod splash_homecare;
 #[allow(clippy::all, clippy::cognitive_complexity)]

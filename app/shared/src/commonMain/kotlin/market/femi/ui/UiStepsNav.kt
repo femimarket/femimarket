@@ -23,6 +23,33 @@ suspend fun UiScope.stepReopen() {
     uiReopens.intValue += 1
 }
 
+// reload: a page's file is read again and shown in place of the tree the page had, wherever that page is open.
+// `screen` names the page; with none it is the page on top, whichever page runs the step. Every route kept in the
+// router for that file gets the new text, so the page is never opened from an older one, and each one whose screen is
+// shown goes on with it at once: every value it holds is kept as it is, a record the new text has is read, and a state
+// the page did not have is made with its own value. The new text's load is not run: the page goes on from where it is.
+// A page open nowhere is left alone: its file is read when it is opened.
+suspend fun UiScope.stepReload(block: UiBlock) {
+    val nav = run.state.nav
+    val top = nav.route
+    val named = if (block.attr("screen") != null) text(eval(block.required("screen"))) else if (top != null) top.name else return
+    // The page named nothing is chat.hcl (fetchPage), so that name and "chat" are one file.
+    var screen: UiBlock? = null
+    for (route in nav.pages.keys.toList()) if (route is UiRoute && (if (route.name.isEmpty()) "chat" else route.name) == (if (named.isEmpty()) "chat" else named)) {
+        val read = screen ?: nav.fetchPage(named)
+        if (read.kind != "screen") error("the file of $named does not hold a screen")
+        screen = read
+        nav.pages[route] = read
+        val open = nav.runs[route]
+        if (open != null && open.tree != null) {
+            for (declared in read.blocks("record")) open.records[declared.label] = uiRecord(declared)
+            for (kept in read.blocks("state")) if (!open.values.containsKey(kept.label)) open.values[kept.label] = open.scope.eval(kept.required("value"))
+            open.applySeed(read)
+            open.tree = read
+        }
+    }
+}
+
 suspend fun UiScope.stepOpenUri(block: UiBlock) {
     run.uriHandler.openUri(text(eval(block.required("url"))))
 }

@@ -80,10 +80,18 @@ fun DrawScaffold(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) 
                                     "end" -> FloatingToolbarExitDirection.End
                                     "top" -> FloatingToolbarExitDirection.Top
                                     "start" -> FloatingToolbarExitDirection.Start
-                                    else -> error("exit_direction is bottom, end, top or start")
+                                    // A direction that is none of the four is the bottom, and the page's `error` says so.
+                                    else -> {
+                                        scope.run.values["error"] = "exit_direction is bottom, end, top or start"
+                                        FloatingToolbarExitDirection.Bottom
+                                    }
                                 }
                         )
-                    else -> error("scroll_behavior is exit_always")
+                    // A scroll_behavior that is not the one word is none, and the page's `error` says so.
+                    else -> {
+                        scope.run.values["error"] = "scroll_behavior is exit_always"
+                        null
+                    }
                 }
         }
     // snackbar_host: where the page's messages show, with the modifiers the page gives it.
@@ -191,7 +199,7 @@ fun DrawFlowRow(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
 fun DrawBox(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
     Box(
         modifier = scope.modifier(block, modifier, clicks = true),
-        contentAlignment = alignmentOf(scope.word(block, "content_align")),
+        contentAlignment = scope.alignment(block, "content_align"),
     ) {
         UiDrawChildren(scope, block.body) { s, b -> s.boxPlace(b, this) }
     }
@@ -245,7 +253,7 @@ fun DrawArc(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
 // `color`, the bars sharing the block's width. A sound's loudness over time, or any run of levels.
 @Composable
 fun DrawBars(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
-    val values = scope.eval(block.required("values")) as? ByteArray ?: ByteArray(0)
+    val values = scope.given(block, "values") as? ByteArray ?: ByteArray(0)
     val color = scope.colorAttr(block, "color", MaterialTheme.colorScheme.primary)
     Canvas(modifier = scope.modifier(block, modifier)) {
         if (values.isEmpty()) return@Canvas

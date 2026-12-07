@@ -16,6 +16,9 @@ class State(val apiUrl: String, val kv: Settings = Settings()) {
     val logger = Logger
     val http = Http(kv)
     val audio = Audio()
+    // The timeline engine, made on first use: making it opens the sound device.
+    val mediaLazy = lazy { Media() }
+    val media by mediaLazy
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val nav = RouterState(this)
     val tables = Tables()

@@ -39,12 +39,6 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.NavDisplay
 import io.ktor.client.request.get
-import io.ktor.client.request.header
-import io.ktor.client.statement.readRawBytes
-import io.ktor.http.ContentType
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.contentType
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.io.IOException
@@ -54,6 +48,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import co.touchlab.kermit.Logger
+import market.femi.firstPageHcl
 
 class RouterState(private val state: State) {
     private val logger = Logger.withTag("RouterState")
@@ -70,6 +65,9 @@ class RouterState(private val state: State) {
     val opened = mutableMapOf<NavKey, Rect>()
     // Each route's page as its URL answered, fetched before the route is shown, so its own transition is known.
     val pages = mutableMapOf<NavKey, UiBlock>()
+    // Each route's page as it runs while its screen is shown (UiScreen), so a page whose file was read again (the
+    // reload step) is given the new text where it is open, by a step of another page too.
+    val runs = mutableMapOf<NavKey, UiRun>()
     // Each route whose URL answered 401 after the login dialog, with the answer's text: its screen draws the 401 page.
     val unauthorized = mutableStateMapOf<NavKey, String>()
     // Each route whose URL answered 404: its screen draws the 404 page.
@@ -121,42 +119,26 @@ class RouterState(private val state: State) {
         }
     }
 
-    // A page is what its URL answers, as in a browser: a screen is the HCL file the name names, at its address on the
-    // site with .hcl added. A page, which the server sends parsed, is drawn, any other answer's text is shown as text,
-    // and an answer with nothing in it is an empty page. A 401 with WWW-Authenticate: Basic is asked in the login dialog by the HTTP layer first; a
-    // 401 still answered after it is UiUnauthorized.
+    // A page is an HCL file among the files this device keeps (fileRead): the file of the page's name with .hcl added,
+    // and chat.hcl for the page named nothing, the one the app opens on. The text is turned into the tree here, by
+    // the converter inside the app (hclToAst): no server is asked. A name this device keeps no file for is
+    // UiNotFound, and a text that is not a page is refused with the converter's own words, shown by the screen as any
+    // page's error is.
     suspend fun fetchPage(name: String, query: String = ""): UiBlock {
-        val address = "${state.apiUrl}/$name.hcl" + if (query.isEmpty()) "" else "?$query"
-        // A parsed page is kept on the device once seen, so the screen opens without a connection. The tag the
-        // server gave it is kept in kv under "etag." and the address, as the Basic logins are, and sent back, so an
-        // unchanged screen is answered 304 with no body and the kept copy is used.
-        var source: io.ktor.client.statement.HttpResponse? = null
-        val bytes = state.keptBytes(address) {
-            val tag = state.kv.getStringOrNull("etag.$address")
-            val answer = state.http.client.get(address) { if (tag != null) header(HttpHeaders.IfNoneMatch, tag) }
-            source = answer
-            if (answer.status == HttpStatusCode.NotModified) state.tables.locked(tableName(address)) { tableRead(tableName(address), 0, tableSize(tableName(address)).toInt()) }
-            else if (answer.contentType()?.match(ContentType.Application.Json) == true) {
-                answer.headers[HttpHeaders.ETag]?.let { state.kv.putString("etag.$address", it) }
-                answer.readRawBytes()
-            } else ByteArray(0)
+        val file = if (name.isEmpty()) "chat.hcl" else "$name.hcl"
+        val size = fileSize(file)
+        if (size < 0) throw UiNotFound("This device keeps no file named $file.")
+        val text = fileRead(file, 0, size.toInt()).decodeToString()
+        val tree = try {
+            hclToAst(text)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RuntimeException) {
+            error(e.message ?: "the page $name could not be read")
         }
-        val answered = source
-        if (answered == null || answered.status == HttpStatusCode.NotModified || answered.contentType()?.match(ContentType.Application.Json) == true) {
-            val block = uiBody(AppJson.parseToJsonElement(bytes.decodeToString())).single { it is UiBlock }
-            if (block !is UiBlock) error("the page $name holds no block")
-            return block
-        }
-        val text = answered.readRawBytes()
-        if (answered.status == HttpStatusCode.Unauthorized) throw UiUnauthorized(text.decodeToString())
-        if (answered.status == HttpStatusCode.NotFound) throw UiNotFound(text.decodeToString())
-        return UiBlock(
-            "screen",
-            listOf(name),
-            if (text.isEmpty()) emptyList()
-            else listOf(UiBlock("text", emptyList(), listOf(UiAttr("value", UiStr(text.decodeToString()), 0)), 0)),
-            0,
-        )
+        val block = uiBody(AppJson.parseToJsonElement(tree)).single { it is UiBlock }
+        if (block !is UiBlock) error("the page $name holds no block")
+        return block
     }
     fun goBack() {
         if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
@@ -166,101 +148,114 @@ class RouterState(private val state: State) {
 
     fun pop(transition: UiBlock, key: NavKey?): ContentTransform = enter(transition, "pop_enter", key) togetherWith exit(transition, "pop_exit", key)
 
-    private fun words(transition: UiBlock, name: String): List<String> {
-        val value = UiRun(state, "router", 0, "").scope.eval(transition.required(name))
-        return if (value is List<*>) value.map { text(it) } else listOf(text(value))
-    }
-
-    private fun millis(transition: UiBlock): Int = number(UiRun(state, "router", 0, "").scope.eval(transition.required("millis"))).toInt()
-
     private fun enter(transition: UiBlock, name: String, key: NavKey?): EnterTransition {
         // millis: every move takes that long. Else motion_scheme names Material's MotionScheme ("expressive" or
         // "standard"), and slide_animation_spec and fade_animation_spec name which of its specs a slide and a fade
         // use, by the scheme's own method names. With none of these a move uses its Compose function's own default.
-        val millis = if (transition.attr("millis") == null) null else millis(transition)
-        val scheme = when (transition.attr("motion_scheme")?.let { text(UiRun(state, "router", 0, "").scope.eval(it)) }) {
-            null -> null
+        // The transition's values are read as a part's are (UiPart.kt), on the route's own page when it is open: one
+        // that fails is left out of the move, and that page's `error` says why.
+        val reads = (runs[key] ?: UiRun(state, "router", 0, "")).scope
+        val millis = if (transition.attr("millis") == null) null else reads.amount(transition, "millis").toInt().coerceAtLeast(0)
+        val schemeName = reads.word(transition, "motion_scheme")
+        val scheme = when (schemeName) {
             "expressive" -> MotionScheme.expressive()
             "standard" -> MotionScheme.standard()
-            else -> error("motion_scheme is expressive or standard")
+            else -> null
         }
-        val slide: FiniteAnimationSpec<IntOffset>? = when (transition.attr("slide_animation_spec")?.let { text(UiRun(state, "router", 0, "").scope.eval(it)) }) {
-            null -> null
-            "default_spatial_spec" -> scheme!!.defaultSpatialSpec()
-            "fast_spatial_spec" -> scheme!!.fastSpatialSpec()
-            "slow_spatial_spec" -> scheme!!.slowSpatialSpec()
-            "default_effects_spec" -> scheme!!.defaultEffectsSpec()
-            "fast_effects_spec" -> scheme!!.fastEffectsSpec()
-            "slow_effects_spec" -> scheme!!.slowEffectsSpec()
-            else -> error("slide_animation_spec is one of MotionScheme's six specs")
+        if (schemeName != "" && scheme == null) reads.run.values["error"] = "motion_scheme is expressive or standard"
+        val slideName = reads.word(transition, "slide_animation_spec")
+        val slide: FiniteAnimationSpec<IntOffset>? = when (slideName) {
+            "default_spatial_spec" -> scheme?.defaultSpatialSpec()
+            "fast_spatial_spec" -> scheme?.fastSpatialSpec()
+            "slow_spatial_spec" -> scheme?.slowSpatialSpec()
+            "default_effects_spec" -> scheme?.defaultEffectsSpec()
+            "fast_effects_spec" -> scheme?.fastEffectsSpec()
+            "slow_effects_spec" -> scheme?.slowEffectsSpec()
+            else -> null
         }
-        val fade: FiniteAnimationSpec<Float>? = when (transition.attr("fade_animation_spec")?.let { text(UiRun(state, "router", 0, "").scope.eval(it)) }) {
-            null -> null
-            "default_spatial_spec" -> scheme!!.defaultSpatialSpec()
-            "fast_spatial_spec" -> scheme!!.fastSpatialSpec()
-            "slow_spatial_spec" -> scheme!!.slowSpatialSpec()
-            "default_effects_spec" -> scheme!!.defaultEffectsSpec()
-            "fast_effects_spec" -> scheme!!.fastEffectsSpec()
-            "slow_effects_spec" -> scheme!!.slowEffectsSpec()
-            else -> error("fade_animation_spec is one of MotionScheme's six specs")
+        if (slideName != "" && slide == null) reads.run.values["error"] = "slide_animation_spec is one of MotionScheme's six specs, with a motion_scheme"
+        val fadeName = reads.word(transition, "fade_animation_spec")
+        val fade: FiniteAnimationSpec<Float>? = when (fadeName) {
+            "default_spatial_spec" -> scheme?.defaultSpatialSpec()
+            "fast_spatial_spec" -> scheme?.fastSpatialSpec()
+            "slow_spatial_spec" -> scheme?.slowSpatialSpec()
+            "default_effects_spec" -> scheme?.defaultEffectsSpec()
+            "fast_effects_spec" -> scheme?.fastEffectsSpec()
+            "slow_effects_spec" -> scheme?.slowEffectsSpec()
+            else -> null
         }
+        if (fadeName != "" && fade == null) reads.run.values["error"] = "fade_animation_spec is one of MotionScheme's six specs, with a motion_scheme"
         // distance = dp moves a slide only that far; with none it moves the whole width.
-        val distance = transition.attr("distance")?.let { (number(UiRun(state, "router", 0, "").scope.eval(it)) * density).toInt() }
-        return words(transition, name).fold(EnterTransition.None) { all, word ->
+        val distance = if (transition.attr("distance") == null) null else (reads.amount(transition, "distance") * density).toInt()
+        return reads.words(transition, name).fold(EnterTransition.None) { all, word ->
             all + when (word) {
                 "grow_in" -> {
-                    if (key == null) error("grow_in needs the route it opens")
-                    val from = opened.getValue(key)
-                    scaleIn(tween(millis ?: error("grow_in needs millis")), initialScale = from.width, transformOrigin = TransformOrigin(from.center.x, from.center.y))
+                    val from = if (key == null) null else opened[key]
+                    if (from == null || millis == null) {
+                        reads.run.values["error"] = "grow_in needs the route it opens and millis"
+                        EnterTransition.None
+                    } else scaleIn(tween(millis), initialScale = from.width, transformOrigin = TransformOrigin(from.center.x, from.center.y))
                 }
                 "fade_in" -> if (millis != null) fadeIn(tween(millis)) else if (fade != null) fadeIn(fade) else fadeIn()
                 "slide_in_from_end" -> if (millis != null) slideInHorizontally(tween(millis)) { distance ?: it } else if (slide != null) slideInHorizontally(slide) { distance ?: it } else slideInHorizontally { distance ?: it }
                 "slide_in_from_start" -> if (millis != null) slideInHorizontally(tween(millis)) { -(distance ?: it) } else if (slide != null) slideInHorizontally(slide) { -(distance ?: it) } else slideInHorizontally { -(distance ?: it) }
-                else -> error("no enter transition named ")
+                else -> {
+                    reads.run.values["error"] = "no enter transition named $word"
+                    EnterTransition.None
+                }
             }
         }
     }
 
     private fun exit(transition: UiBlock, name: String, key: NavKey?): ExitTransition {
-        val millis = if (transition.attr("millis") == null) null else millis(transition)
-        val scheme = when (transition.attr("motion_scheme")?.let { text(UiRun(state, "router", 0, "").scope.eval(it)) }) {
-            null -> null
+        val reads = (runs[key] ?: UiRun(state, "router", 0, "")).scope
+        val millis = if (transition.attr("millis") == null) null else reads.amount(transition, "millis").toInt().coerceAtLeast(0)
+        val schemeName = reads.word(transition, "motion_scheme")
+        val scheme = when (schemeName) {
             "expressive" -> MotionScheme.expressive()
             "standard" -> MotionScheme.standard()
-            else -> error("motion_scheme is expressive or standard")
+            else -> null
         }
-        val slide: FiniteAnimationSpec<IntOffset>? = when (transition.attr("slide_animation_spec")?.let { text(UiRun(state, "router", 0, "").scope.eval(it)) }) {
-            null -> null
-            "default_spatial_spec" -> scheme!!.defaultSpatialSpec()
-            "fast_spatial_spec" -> scheme!!.fastSpatialSpec()
-            "slow_spatial_spec" -> scheme!!.slowSpatialSpec()
-            "default_effects_spec" -> scheme!!.defaultEffectsSpec()
-            "fast_effects_spec" -> scheme!!.fastEffectsSpec()
-            "slow_effects_spec" -> scheme!!.slowEffectsSpec()
-            else -> error("slide_animation_spec is one of MotionScheme's six specs")
+        if (schemeName != "" && scheme == null) reads.run.values["error"] = "motion_scheme is expressive or standard"
+        val slideName = reads.word(transition, "slide_animation_spec")
+        val slide: FiniteAnimationSpec<IntOffset>? = when (slideName) {
+            "default_spatial_spec" -> scheme?.defaultSpatialSpec()
+            "fast_spatial_spec" -> scheme?.fastSpatialSpec()
+            "slow_spatial_spec" -> scheme?.slowSpatialSpec()
+            "default_effects_spec" -> scheme?.defaultEffectsSpec()
+            "fast_effects_spec" -> scheme?.fastEffectsSpec()
+            "slow_effects_spec" -> scheme?.slowEffectsSpec()
+            else -> null
         }
-        val fade: FiniteAnimationSpec<Float>? = when (transition.attr("fade_animation_spec")?.let { text(UiRun(state, "router", 0, "").scope.eval(it)) }) {
-            null -> null
-            "default_spatial_spec" -> scheme!!.defaultSpatialSpec()
-            "fast_spatial_spec" -> scheme!!.fastSpatialSpec()
-            "slow_spatial_spec" -> scheme!!.slowSpatialSpec()
-            "default_effects_spec" -> scheme!!.defaultEffectsSpec()
-            "fast_effects_spec" -> scheme!!.fastEffectsSpec()
-            "slow_effects_spec" -> scheme!!.slowEffectsSpec()
-            else -> error("fade_animation_spec is one of MotionScheme's six specs")
+        if (slideName != "" && slide == null) reads.run.values["error"] = "slide_animation_spec is one of MotionScheme's six specs, with a motion_scheme"
+        val fadeName = reads.word(transition, "fade_animation_spec")
+        val fade: FiniteAnimationSpec<Float>? = when (fadeName) {
+            "default_spatial_spec" -> scheme?.defaultSpatialSpec()
+            "fast_spatial_spec" -> scheme?.fastSpatialSpec()
+            "slow_spatial_spec" -> scheme?.slowSpatialSpec()
+            "default_effects_spec" -> scheme?.defaultEffectsSpec()
+            "fast_effects_spec" -> scheme?.fastEffectsSpec()
+            "slow_effects_spec" -> scheme?.slowEffectsSpec()
+            else -> null
         }
-        val distance = transition.attr("distance")?.let { (number(UiRun(state, "router", 0, "").scope.eval(it)) * density).toInt() }
-        return words(transition, name).fold(ExitTransition.None) { all, word ->
+        if (fadeName != "" && fade == null) reads.run.values["error"] = "fade_animation_spec is one of MotionScheme's six specs, with a motion_scheme"
+        val distance = if (transition.attr("distance") == null) null else (reads.amount(transition, "distance") * density).toInt()
+        return reads.words(transition, name).fold(ExitTransition.None) { all, word ->
             all + when (word) {
                 "shrink_out" -> {
-                    if (key == null) error("shrink_out needs the route it closes")
-                    val from = opened.getValue(key)
-                    scaleOut(tween(millis ?: error("shrink_out needs millis")), targetScale = from.width, transformOrigin = TransformOrigin(from.center.x, from.center.y))
+                    val from = if (key == null) null else opened[key]
+                    if (from == null || millis == null) {
+                        reads.run.values["error"] = "shrink_out needs the route it closes and millis"
+                        ExitTransition.None
+                    } else scaleOut(tween(millis), targetScale = from.width, transformOrigin = TransformOrigin(from.center.x, from.center.y))
                 }
                 "fade_out" -> if (millis != null) fadeOut(tween(millis)) else if (fade != null) fadeOut(fade) else fadeOut()
                 "slide_out_to_end" -> if (millis != null) slideOutHorizontally(tween(millis)) { distance ?: it } else if (slide != null) slideOutHorizontally(slide) { distance ?: it } else slideOutHorizontally { distance ?: it }
                 "slide_out_to_start" -> if (millis != null) slideOutHorizontally(tween(millis)) { -(distance ?: it) } else if (slide != null) slideOutHorizontally(slide) { -(distance ?: it) } else slideOutHorizontally { -(distance ?: it) }
-                else -> error("no exit transition named ")
+                else -> {
+                    reads.run.values["error"] = "no exit transition named $word"
+                    ExitTransition.None
+                }
             }
         }
     }
@@ -276,9 +271,17 @@ fun Router(state: State) {
     nav.density = LocalDensity.current.density
     state.windowSizeClass = androidx.compose.material3.adaptive.currentWindowAdaptiveInfo().windowSizeClass
     HttpImages(state)
-    // With no page asked for, the app opens at the site's root, the page named nothing; a browser opened at
+    // At start, a device that keeps no chat.hcl is given one: firstPageHcl, the text that is part of the app's own
+    // code (market/femi/FirstPage.kt). A chat.hcl that is there is left as it is, so starting again changes nothing.
+    // Then, with no page asked for, the app opens on the page named nothing, which is that file; a browser opened at
     // another address has asked for that page already.
-    LaunchedEffect(Unit) { if (nav.backStack.isEmpty() && nav.opening == 0) nav.navigateTo(UiRoute("", 0, "")) }
+    LaunchedEffect(Unit) {
+        if (fileSize("chat.hcl") < 0) {
+            fileWrite("chat.hcl", 0, firstPageHcl.encodeToByteArray())
+            fileClose("chat.hcl")
+        }
+        if (nav.backStack.isEmpty() && nav.opening == 0) nav.navigateTo(UiRoute("", 0, ""))
+    }
     if (nav.backStack.isEmpty()) return
     // backdrop = colour: every open page that names one has that colour of its own scheme drawn behind the screens, in
     // the order the pages were opened. The reader picks none: it draws what each page asks for.
@@ -291,7 +294,7 @@ fun Router(state: State) {
             Box(
                 modifier =
                     Modifier.fillMaxSize()
-                        .background(SCHEME_COLORS.getValue(text(UiRun(state, "router", 0, "").scope.eval(backdrop)))(rememberDynamicColorScheme(seedColor = seed, isDark = isSystemInDarkTheme(), style = state.uiStyles[route.name] ?: com.materialkolor.PaletteStyle.TonalSpot)))
+                        .background((SCHEME_COLORS[(nav.runs[key] ?: UiRun(state, "router", 0, "")).scope.word(nav.pages.getValue(key), "backdrop")] ?: SCHEME_COLORS.getValue("surface"))(rememberDynamicColorScheme(seedColor = seed, isDark = isSystemInDarkTheme(), style = state.uiStyles[route.name] ?: com.materialkolor.PaletteStyle.TonalSpot)))
             )
     }
     // Elements that carry the same `shared` name on two screens move between them as one, as Compose's shared

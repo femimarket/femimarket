@@ -5,8 +5,11 @@ import io.github.vinceglb.filekit.filesDir
 import io.github.vinceglb.filekit.path
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.okio.decodeBufferedSourceToSequence
+import kotlinx.serialization.json.okio.encodeToBufferedSink
 import okio.FileSystem
 import okio.Path.Companion.toPath
+import okio.buffer
 
 // A table is a file in the app's folder, read and written at a position through Okio's FileHandle, off the main
 // thread as DataStore's own writes were.
@@ -44,6 +47,28 @@ actual suspend fun tableReplace(name: String, bytes: ByteArray) {
     }
 }
 
+actual suspend fun tableCut(name: String, size: Long) {
+    withContext(Dispatchers.IO) { FileSystem.SYSTEM.openReadWrite(FileKit.filesDir.path.toPath() / "tables" / name).use { it.resize(size) } }
+}
+
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+actual suspend fun <T> tableEncode(name: String, at: Long, json: kotlinx.serialization.json.Json, serializer: kotlinx.serialization.SerializationStrategy<T>, value: T) {
+    withContext(Dispatchers.IO) {
+        FileSystem.SYSTEM.createDirectories(FileKit.filesDir.path.toPath() / "tables")
+        FileSystem.SYSTEM.openReadWrite(FileKit.filesDir.path.toPath() / "tables" / name).use { file ->
+            file.sink(at).buffer().use { json.encodeToBufferedSink(serializer, value, it) }
+            file.flush()
+        }
+    }
+}
+
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+actual suspend fun <T> tableDecode(name: String, json: kotlinx.serialization.json.Json, deserializer: kotlinx.serialization.DeserializationStrategy<T>): List<T> =
+    withContext(Dispatchers.IO) {
+        if (!FileSystem.SYSTEM.exists(FileKit.filesDir.path.toPath() / "tables" / name)) return@withContext emptyList()
+        FileSystem.SYSTEM.source(FileKit.filesDir.path.toPath() / "tables" / name).buffer().use { json.decodeBufferedSourceToSequence(it, deserializer, kotlinx.serialization.json.DecodeSequenceMode.WHITESPACE_SEPARATED).toList() }
+    }
+
 actual suspend fun tableFind(name: String, stride: Int, at: Int, value: ByteArray): Long =
     withContext(Dispatchers.IO) {
         if (!FileSystem.SYSTEM.exists("${FileKit.filesDir.path}/tables/$name".toPath())) return@withContext -1L
@@ -65,6 +90,11 @@ actual suspend fun tableRename(from: String, to: String) {
         FileSystem.SYSTEM.atomicMove("${FileKit.filesDir.path}/tables/$from".toPath(), "${FileKit.filesDir.path}/tables/$to".toPath())
     }
 }
+
+actual suspend fun tableList(prefix: String): List<String> =
+    withContext(Dispatchers.IO) {
+        (FileSystem.SYSTEM.listOrNull("${FileKit.filesDir.path}/tables".toPath()) ?: emptyList()).map { it.name }.filter { it.startsWith(prefix) && !it.endsWith(".journal") && !it.endsWith(".new") }
+    }
 
 actual suspend fun tableDelete(name: String) {
     withContext(Dispatchers.IO) {

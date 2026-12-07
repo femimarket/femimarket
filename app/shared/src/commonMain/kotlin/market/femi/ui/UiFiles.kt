@@ -29,3 +29,11 @@ expect suspend fun fileAppend(name: String, bytes: ByteArray)
 
 /** `name` cut to its first `size` bytes. */
 expect suspend fun fileCut(name: String, size: Long)
+
+/** `name` removed from the device; nothing happens when there is no such file. */
+expect suspend fun fileDelete(name: String)
+
+/** A folder made among the files this device keeps, the folders above it with it, as `mkdir -p` makes one; nothing
+ *  happens when it is there already. A file's name may hold folders, `folder/file`: it is read and written inside
+ *  them, and a write never makes a folder, so a file in a folder that is not there fails. */
+expect suspend fun folderCreate(name: String)

@@ -59,7 +59,7 @@ fun DrawSegmentedRow(scope: UiScope, block: UiBlock, modifier: Modifier = Modifi
         for ((position, button) in buttons.withIndex()) {
             val click = button.blocks("on_click").singleOrNull()
             SegmentedButton(
-                selected = truth(scope.eval(button.required("selected"))),
+                selected = scope.flag(button, "selected"),
                 onClick = { if (click != null) scope.run.fire(click, scope.locals) },
                 shape =
                     SegmentedButtonDefaults.itemShape(
@@ -67,7 +67,7 @@ fun DrawSegmentedRow(scope: UiScope, block: UiBlock, modifier: Modifier = Modifi
                         count = buttons.size,
                     ),
                 enabled =
-                    button.attr("enabled") == null || truth(scope.eval(button.required("enabled"))),
+                    button.attr("enabled") == null || scope.flag(button, "enabled"),
                 // The row's border_color, active_container_color, inactive_container_color, active_content_color and
                 // inactive_content_color, each else Material's own.
                 colors =
@@ -79,7 +79,7 @@ fun DrawSegmentedRow(scope: UiScope, block: UiBlock, modifier: Modifier = Modifi
                         activeContentColor = scope.colorAttr(block, "active_content_color", SegmentedButtonDefaults.colors().activeContentColor),
                         inactiveContentColor = scope.colorAttr(block, "inactive_content_color", SegmentedButtonDefaults.colors().inactiveContentColor),
                     ),
-                label = { Text(text(scope.eval(button.required("label")))) },
+                label = { Text(scope.shown(button, "label")) },
             )
         }
     }
@@ -93,28 +93,28 @@ fun DrawDropdown(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) 
         onExpandedChange = { opened -> scope.fireWith(block, "on_expand", opened) },
     ) {
         OutlinedTextField(
-            value = text(scope.eval(block.required("value"))),
+            value = scope.shown(block, "value"),
             onValueChange = {},
             readOnly = true,
             label =
                 if (block.attr("label") == null) null
                 else {
-                    { Text(scope.word(block, "label")) }
+                    { Text(scope.shown(block, "label")) }
                 },
             placeholder =
                 if (block.attr("placeholder") == null) null
                 else {
-                    { Text(scope.word(block, "placeholder")) }
+                    { Text(scope.shown(block, "placeholder")) }
                 },
             supportingText =
                 if (block.attr("supporting") == null) null
                 else {
-                    { Text(scope.word(block, "supporting")) }
+                    { Text(scope.shown(block, "supporting")) }
                 },
             leadingIcon =
                 if (block.attr("icon") == null) null
                 else {
-                    { Icon(iconOf(scope.word(block, "icon")), contentDescription = null) }
+                    { Icon(scope.icon(block, "icon"), contentDescription = null) }
                 },
             singleLine = scope.flag(block, "single_line"),
             modifier =
@@ -141,8 +141,8 @@ fun DrawMenu(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
         // anchor_x and anchor_y move where the menu opens from its parent's bottom-left corner, in dp; either may be negative.
         offset =
             DpOffset(
-                if (block.attr("anchor_x") == null) 0.dp else number(scope.eval(block.required("anchor_x"))).dp,
-                if (block.attr("anchor_y") == null) 0.dp else number(scope.eval(block.required("anchor_y"))).dp,
+                if (block.attr("anchor_x") == null) 0.dp else scope.amount(block, "anchor_x").dp,
+                if (block.attr("anchor_y") == null) 0.dp else scope.amount(block, "anchor_y").dp,
             ),
         modifier = scope.modifier(block, modifier),
     ) {
@@ -153,17 +153,17 @@ fun DrawMenu(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
 @Composable
 fun DrawItem(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
     DropdownMenuItem(
-        text = { Text(text(scope.eval(block.required("label")))) },
+        text = { Text(scope.shown(block, "label")) },
         onClick = { scope.fire(block, "on_click") },
         leadingIcon =
             if (block.attr("icon") == null) null
             else {
-                { Icon(iconOf(scope.word(block, "icon")), contentDescription = null) }
+                { Icon(scope.icon(block, "icon"), contentDescription = null) }
             },
         trailingIcon =
             if (block.attr("trailing_icon") == null) null
             else {
-                { Icon(iconOf(scope.word(block, "trailing_icon")), contentDescription = null) }
+                { Icon(scope.icon(block, "trailing_icon"), contentDescription = null) }
             },
         modifier = scope.modifier(block, modifier),
     )
@@ -263,7 +263,7 @@ fun DrawLazyColumn(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier
     val listState =
         if (named == null) rememberLazyListState()
         else {
-            val name = text(scope.eval(named))
+            val name = scope.word(block, "name")
             remember(name) { scope.run.lists.getOrPut(name) { LazyListState() } }
         }
     LazyColumn(
@@ -305,8 +305,8 @@ fun DrawListDetail(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier
     val wide = navigator.scaffoldDirective.maxHorizontalPartitions > 1
     val into = block.attr("into")
     if (into != null) {
-        val key = text(scope.eval(into))
-        SideEffect { if (scope.run.values[key] != wide) scope.run.values[key] = wide }
+        val key = scope.word(block, "into")
+        SideEffect { if (key != "" && scope.run.values[key] != wide) scope.run.values[key] = wide }
     }
     ListDetailPaneScaffold(
         directive = navigator.scaffoldDirective,

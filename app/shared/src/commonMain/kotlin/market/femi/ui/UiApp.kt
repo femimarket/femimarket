@@ -7,4 +7,5 @@ import androidx.compose.runtime.Composable
 fun UiApp(state: State) {
     Router(state)
     AudioSync(state)
+    MediaSync(state)
 }

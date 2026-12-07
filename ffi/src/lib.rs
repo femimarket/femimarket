@@ -26,6 +26,10 @@ pub mod codec_ops;
 // because the portable `AudioEngine` type exists on every target.
 pub mod audio_ops;
 
+// The HCL converter, on every target: portable and binding-agnostic like the ops above; each shim below hands it
+// text and takes the tree back.
+pub mod hcl_ops;
+
 // The audio engine is available at `audio_ops::AudioEngine` for shims that
 // need the type directly (JNI/capi box/unbox it).
 

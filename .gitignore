@@ -161,6 +161,8 @@ captures/
 # Uncomment the following lines if you do not want to check your keystore files in.
 #*.jks
 #*.keystore
+# The Play upload key's place and passwords, read by app/androidApp/build.gradle.kts.
+/keystore.properties
 
 # External native build folder generated in Android Studio 2.2 and later
 .externalNativeBuild

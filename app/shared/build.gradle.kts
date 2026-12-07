@@ -34,6 +34,17 @@ kotlin {
                 "-libraryPath", rootProject.rootDir.resolve("ffi/target/$cargoTriple/release").absolutePath,
             )
         }
+        // media cinterop: the timeline engine's sound engine, sound-file decoder, mp4 decoder and video view
+        // (src/nativeInterop/media), as libmedia.a built by that folder's build_ios.sh, one folder per SDK.
+        val mediaSdk = if (iosTarget.name == "iosArm64") "iphoneos" else "iphonesimulator"
+        iosTarget.compilations.getByName("main").cinterops.create("media") {
+            defFile(project.file("src/nativeInterop/cinterop/media.def"))
+            includeDirs(project.file("src/nativeInterop/media"))
+            extraOpts(
+                "-staticLibrary", "libmedia.a",
+                "-libraryPath", project.file("src/nativeInterop/media/build/$mediaSdk").absolutePath,
+            )
+        }
     }
 
     jvm()
@@ -62,6 +73,11 @@ kotlin {
        }
        withHostTest {
            isIncludeAndroidResources = true
+       }
+       // The tests that run on a device or emulator, in src/androidDeviceTest: the media engine's Android bodies.
+       withDeviceTest {
+           instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+           targetSdk { version = release(libs.versions.android.targetSdk.get().toInt()) }
        }
     }
 
@@ -146,9 +162,11 @@ kotlin {
             implementation(libs.coil.network.ktor3)
 
             implementation(libs.material.kolor)
+            implementation(libs.markdown.renderer.m3)
 
             implementation(libs.human.readable)
 
+            implementation(libs.kotlinx.serialization.json.okio)
             implementation(libs.koog.agents)
             implementation(libs.koog.agents.additions)
         }
@@ -179,6 +197,13 @@ kotlin {
         jvmMain.dependencies {
             implementation(libs.ktor.client.okhttp)
 //            implementation(libs.sqlite.driver)
+        }
+        getByName("androidDeviceTest").dependencies {
+            implementation(libs.kotlin.testJunit)
+            implementation(libs.androidx.testExt.junit)
+            implementation(libs.androidx.activity.compose)
+            implementation("androidx.test:runner:1.7.0")
+            implementation("androidx.test:core:1.7.0")
         }
         jvmTest.dependencies {
             implementation(libs.compose.uiTest)

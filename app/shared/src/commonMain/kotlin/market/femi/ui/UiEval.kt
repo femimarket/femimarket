@@ -1,5 +1,12 @@
 package market.femi.ui
 
+import femi.app.shared.generated.resources.Res
+import femi.app.shared.generated.resources.allPluralStringResources
+import femi.app.shared.generated.resources.allStringResources
+
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import io.ktor.client.request.get
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -61,6 +68,8 @@ val FUNCTIONS: Map<String, UiScope.(List<Any?>) -> Any?> =
         "initials" to { args -> functionInitials(args) },
         "chr" to { args -> functionChr(args) },
         "append" to { args -> functionAppend(args) },
+        "mutable_shared_flow" to { args -> kotlinx.coroutines.flow.MutableSharedFlow<Any?>(replay = number(args.single()).toInt()) },
+        "try_emit" to { args -> @Suppress("UNCHECKED_CAST") (args[0] as kotlinx.coroutines.flow.MutableSharedFlow<Any?>).tryEmit(args[1]) },
         "remove" to { args -> functionRemove(args) },
         "remove_at" to { args -> functionRemoveAt(args) },
         "set_at" to { args -> functionSetAt(args) },
@@ -119,12 +128,43 @@ val FUNCTIONS: Map<String, UiScope.(List<Any?>) -> Any?> =
         "rows_without" to { args -> functionRowsWithout(args) },
         // kept(key): the text saved on this device under that key, "" when none (the settings store, one read).
         "kept" to { args -> run.state.kv.getStringOrNull(text(args.single())) ?: "" },
+        // string(name, values…): the app's own text of that name (Compose resources, a <string> of
+        // composeResources/values*/), with its %1$s, %2$s … filled by the values. It hands over the entry Compose
+        // resources made for the name, with the values as text when there are any, and loads no text: a part asks
+        // Compose resources for the text where it draws it (UiScope.shown), in the device's language.
+        "string" to { args -> if (args.size == 1) Res.allStringResources.getValue(text(args[0])) else Array<Any>(args.size) { at -> if (at == 0) Res.allStringResources.getValue(text(args[0])) else text(args[at]) } },
+        // plural(name, count, values…): the app's own text of that name for a count (a <plurals>), in the form the
+        // device's language has for that count, with %1$d filled by the count and %2$s … by the values. It hands over
+        // the entry, the count, and the count and values as text; UiScope.shown asks Compose resources where it draws.
+        "plural" to { args -> Array<Any>(args.size + 1) { at -> if (at == 0) Res.allPluralStringResources.getValue(text(args[0])) else if (at == 1) number(args[1]).toInt() else text(args[at - 1]) } },
         "audio_playing" to { _ -> functionAudioPlaying() },
         "audio_position" to { _ -> functionAudioPosition() },
         "audio_duration" to { _ -> functionAudioDuration() },
         "audio_failed" to { _ -> functionAudioFailed() },
+        // The timeline engine's own values under their own names: AudioEngine.currentFrame, currentMs and isPlaying as
+        // MediaSync last read them, SAMPLE_RATE, and Timeline's two handle lists.
+        "audio_engine_current_frame" to { _ -> run.state.media.currentFrame.toDouble() },
+        "audio_engine_current_ms" to { _ -> run.state.media.currentFrame * 1000.0 / SAMPLE_RATE },
+        "audio_engine_is_playing" to { _ -> run.state.media.isPlaying },
+        "sample_rate" to { _ -> SAMPLE_RATE.toDouble() },
+        "timeline_audio_handles" to { _ -> run.state.media.timeline.audioHandles.map { it.toDouble() } },
+        "timeline_video_handles" to { _ -> run.state.media.timeline.videoHandles.map { it.toDouble() } },
         "scroll_offset" to { args -> functionScrollOffset(args) },
         "scroll_max" to { args -> functionScrollMax(args) },
+        "last_scrolled_backward" to { args -> run.scroll(text(args.single())).lastScrolledBackward },
+        "key" to { args -> when (androidx.compose.ui.input.key.KeyEvent(args.single() as androidx.compose.ui.input.key.NativeKeyEvent).key) { androidx.compose.ui.input.key.Key.Enter -> "Enter"; androidx.compose.ui.input.key.Key.NumPadEnter -> "NumPadEnter"; else -> "" } },
+        "type" to { args -> when (androidx.compose.ui.input.key.KeyEvent(args.single() as androidx.compose.ui.input.key.NativeKeyEvent).type) { androidx.compose.ui.input.key.KeyEventType.KeyDown -> "KeyDown"; androidx.compose.ui.input.key.KeyEventType.KeyUp -> "KeyUp"; else -> "Unknown" } },
+        "is_shift_pressed" to { args -> androidx.compose.ui.input.key.KeyEvent(args.single() as androidx.compose.ui.input.key.NativeKeyEvent).isShiftPressed },
+        // The fields of a message as Koog holds it, read where it is: Koog's Message.role (by its name) and
+        // Message.parts, and of a part MessagePart.Text.text, MessagePart.Tool.tool, MessagePart.Tool.Call.args and
+        // MessagePart.Tool.Result.output and .isError. A part that has no such field gives null.
+        "role" to { args -> (args.single() as ai.koog.prompt.message.Message).role.name },
+        "parts" to { args -> (args.single() as ai.koog.prompt.message.Message).parts },
+        "text" to { args -> (args.single() as? ai.koog.prompt.message.MessagePart.Text)?.text },
+        "tool" to { args -> (args.single() as? ai.koog.prompt.message.MessagePart.Tool)?.tool },
+        "args" to { args -> (args.single() as? ai.koog.prompt.message.MessagePart.Tool.Call)?.args },
+        "output" to { args -> (args.single() as? ai.koog.prompt.message.MessagePart.Tool.Result)?.output },
+        "is_error" to { args -> (args.single() as? ai.koog.prompt.message.MessagePart.Tool.Result)?.isError },
         "can_scroll_forward" to { args -> functionCanScrollForward(args) },
         "visible_keys" to { args -> functionVisibleKeys(args) },
     )
@@ -136,12 +176,14 @@ val STEPS: Map<String, suspend UiScope.(UiBlock) -> Unit> =
         "navigate" to { block -> stepNavigate(block) },
         "back" to { _ -> stepBack() },
         "reopen" to { _ -> stepReopen() },
+        "reload" to { block -> stepReload(block) },
         "open_uri" to { block -> stepOpenUri(block) },
         "pick_file" to { block -> stepPickFile(block) },
         "scroll_to" to { block -> stepScrollTo(block) },
         "snackbar" to { block -> stepSnackbar(block) },
         "wait" to { block -> stepWait(block) },
         "launch" to { block -> stepLaunch(block) },
+        "cancel" to { block -> stepCancel(block) },
         "while" to { block -> stepWhile(block) },
         "run" to { block -> stepRun(block) },
         "if" to { block -> stepIf(block) },
@@ -265,6 +307,7 @@ fun truth(value: Any?): Boolean =
 fun same(left: Any?, right: Any?): Boolean =
     when {
         left is Double && right is Double -> left == right
+        left is ByteArray && right is ByteArray -> left.contentEquals(right)
         left == null || right == null -> left == null && right == null
         isWord(left) || isWord(right) -> left == right
         isCollection(left) || isCollection(right) -> left == right

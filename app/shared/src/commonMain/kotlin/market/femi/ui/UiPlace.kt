@@ -11,40 +11,39 @@ fun UiScope.columnPlace(
     block: UiBlock,
     column: androidx.compose.foundation.layout.ColumnScope,
 ): Modifier {
-    val weight = block.attr("weight")
+    val weight = amount(block, "weight")
     return with(column) {
-        if (weight == null || number(eval(weight)) <= 0.0) Modifier
-        else Modifier.weight(number(eval(weight)).toFloat())
+        if (weight <= 0.0) Modifier
+        else Modifier.weight(weight.toFloat())
     }
 }
 
+// weight_fill = false is Compose's weight(fill = false): the part gets at most its share of the row and is no wider than
+// what it holds.
 fun UiScope.rowPlace(block: UiBlock, row: androidx.compose.foundation.layout.RowScope): Modifier {
-    val weight = block.attr("weight")
+    val weight = amount(block, "weight")
     return with(row) {
-        if (weight == null || number(eval(weight)) <= 0.0) Modifier
-        else Modifier.weight(number(eval(weight)).toFloat())
+        if (weight <= 0.0) Modifier
+        else Modifier.weight(weight.toFloat(), fill = block.attr("weight_fill") == null || flag(block, "weight_fill"))
     }
 }
 
 fun UiScope.boxPlace(block: UiBlock, box: androidx.compose.foundation.layout.BoxScope): Modifier {
-    val align = block.attr("align")
-    val match = block.attr("match_parent_size")
     return with(box) {
         Modifier.then(
-                if (align == null) Modifier else Modifier.align(alignmentOf(text(eval(align)))),
+                if (block.attr("align") == null) Modifier else Modifier.align(alignment(block, "align")),
             )
-            .then(if (match != null && truth(eval(match))) Modifier.matchParentSize() else Modifier)
+            .then(if (flag(block, "match_parent_size")) Modifier.matchParentSize() else Modifier)
     }
 }
 
 fun UiScope.columnArrangement(block: UiBlock): Arrangement.Vertical {
     val spaced = block.attr("spaced_by")
-    val arrangement = block.attr("arrangement")
-    val word = if (arrangement == null) "" else text(eval(arrangement))
+    val word = word(block, "arrangement")
     return when {
         spaced != null && word == "center" ->
-            Arrangement.spacedBy(number(eval(spaced)).dp, Alignment.CenterVertically)
-        spaced != null -> Arrangement.spacedBy(number(eval(spaced)).dp)
+            Arrangement.spacedBy(amount(block, "spaced_by").dp, Alignment.CenterVertically)
+        spaced != null -> Arrangement.spacedBy(amount(block, "spaced_by").dp)
         word == "center" -> Arrangement.Center
         word == "bottom" -> Arrangement.Bottom
         word == "space_between" -> Arrangement.SpaceBetween
@@ -54,14 +53,13 @@ fun UiScope.columnArrangement(block: UiBlock): Arrangement.Vertical {
 
 fun UiScope.rowArrangement(block: UiBlock): Arrangement.Horizontal {
     val spaced = block.attr("spaced_by")
-    val arrangement = block.attr("arrangement")
-    val word = if (arrangement == null) "" else text(eval(arrangement))
+    val word = word(block, "arrangement")
     return when {
         spaced != null && word == "end" ->
-            Arrangement.spacedBy(number(eval(spaced)).dp, Alignment.End)
+            Arrangement.spacedBy(amount(block, "spaced_by").dp, Alignment.End)
         spaced != null && word == "center" ->
-            Arrangement.spacedBy(number(eval(spaced)).dp, Alignment.CenterHorizontally)
-        spaced != null -> Arrangement.spacedBy(number(eval(spaced)).dp)
+            Arrangement.spacedBy(amount(block, "spaced_by").dp, Alignment.CenterHorizontally)
+        spaced != null -> Arrangement.spacedBy(amount(block, "spaced_by").dp)
         word == "space_between" -> Arrangement.SpaceBetween
         word == "center" -> Arrangement.Center
         word == "end" -> Arrangement.End

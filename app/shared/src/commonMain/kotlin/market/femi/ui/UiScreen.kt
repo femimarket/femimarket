@@ -5,6 +5,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +31,10 @@ fun UiScreen(state: State, name: String, a: Long, b: String, modifier: Modifier 
         return
     }
     val run = remember(name, a, b, uiReopens.intValue) { UiRun(state, name, a, b) }
+    DisposableEffect(run) {
+        state.nav.runs[UiRoute(name, a, b)] = run
+        onDispose { if (state.nav.runs[UiRoute(name, a, b)] === run) state.nav.runs.remove(UiRoute(name, a, b)) }
+    }
     LaunchedEffect(run) {
         try {
             run.open()
@@ -39,13 +44,7 @@ fun UiScreen(state: State, name: String, a: Long, b: String, modifier: Modifier 
             state.nav.unauthorized[UiRoute(name, a, b)] = e.text
         } catch (e: UiNotFound) {
             state.nav.notFound[UiRoute(name, a, b)] = e.text
-        } catch (e: IllegalStateException) {
-            state.logger.e(e) { "[UiScreen] ${e.message}" }
-            run.values["error"] = e.message ?: e.toString()
-        } catch (e: IllegalArgumentException) {
-            state.logger.e(e) { "[UiScreen] ${e.message}" }
-            run.values["error"] = e.message ?: e.toString()
-        } catch (e: NoSuchElementException) {
+        } catch (e: RuntimeException) {
             state.logger.e(e) { "[UiScreen] ${e.message}" }
             run.values["error"] = e.message ?: e.toString()
         } catch (e: IOException) {

@@ -1,5 +1,8 @@
 package market.femi.ui
 
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.runtime.MutableState
 
 /** An expression made once, per run, into a Kotlin function: its functions and operators are found when it is made,
@@ -103,7 +106,8 @@ fun UiRun.compileIndex(expr: UiIndex): UiCompiled {
     return { scope -> scope.index(of(scope), at(scope)) }
 }
 
-// A function's arguments are built into one list; floor, max and min of numbers skip the list, as operators do.
+// A function's arguments are built into one list; floor, max and min of numbers, try_emit, last_scrolled_backward and
+// the readings of a key event skip the list, as operators do.
 fun UiRun.compileCall(expr: UiCall): UiCompiled {
     val function = FUNCTIONS[expr.name]
     val args = expr.args.map { compile(it) }.toTypedArray()
@@ -112,6 +116,11 @@ fun UiRun.compileCall(expr: UiCall): UiCompiled {
         args.size == 1 && expr.name == "floor" -> { scope -> kotlin.math.floor(number(args[0](scope))) }
         args.size == 2 && expr.name == "max" -> { scope -> maxOf(number(args[0](scope)), number(args[1](scope))) }
         args.size == 2 && expr.name == "min" -> { scope -> minOf(number(args[0](scope)), number(args[1](scope))) }
+        args.size == 2 && expr.name == "try_emit" -> { scope -> @Suppress("UNCHECKED_CAST") (args[0](scope) as kotlinx.coroutines.flow.MutableSharedFlow<Any?>).tryEmit(args[1](scope)) }
+        args.size == 1 && expr.name == "last_scrolled_backward" -> { scope -> scroll(text(args[0](scope))).lastScrolledBackward }
+        args.size == 1 && expr.name == "key" -> { scope -> when (androidx.compose.ui.input.key.KeyEvent(args[0](scope) as androidx.compose.ui.input.key.NativeKeyEvent).key) { androidx.compose.ui.input.key.Key.Enter -> "Enter"; androidx.compose.ui.input.key.Key.NumPadEnter -> "NumPadEnter"; else -> "" } }
+        args.size == 1 && expr.name == "type" -> { scope -> when (androidx.compose.ui.input.key.KeyEvent(args[0](scope) as androidx.compose.ui.input.key.NativeKeyEvent).type) { androidx.compose.ui.input.key.KeyEventType.KeyDown -> "KeyDown"; androidx.compose.ui.input.key.KeyEventType.KeyUp -> "KeyUp"; else -> "Unknown" } }
+        args.size == 1 && expr.name == "is_shift_pressed" -> { scope -> androidx.compose.ui.input.key.KeyEvent(args[0](scope) as androidx.compose.ui.input.key.NativeKeyEvent).isShiftPressed }
         else -> { scope ->
             val values = ArrayList<Any?>(args.size)
             for (arg in args) values.add(arg(scope))

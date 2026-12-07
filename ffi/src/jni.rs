@@ -4,27 +4,22 @@
 //! `market.femi.Ffi`. The JNI symbol name encodes
 //! the fully-qualified class: `Java_<pkg with _>_Ffi_<method>`.
 //!
-//! The MetadataService JVM/Android adapter (jvmMain/androidMain — written by the
-//! platform agents) constructs `Id3Tags` from the read* calls and returns the
-//! byte arrays from the write* calls, exactly like the web `WasmId3` object.
-//!
 //! Edition 2024: `no_mangle` must be spelled `#[unsafe(no_mangle)]`.
 //!
 //! CONSOLIDATION NOTE: this module was folded VERBATIM from the former
 //! `metadata-jni` crate. Its function bodies call portable ops via
-//! fully-qualified paths (`crate::id3_ops::read_lyrics(..)`); no glob
+//! fully-qualified paths (`crate::id3_ops::read_id3(..)`); no glob
 //! re-exports are used.
 
 use jni::objects::{JByteArray, JClass, JString};
-use jni::sys::{jboolean, jbyteArray, jdouble, jint, jlong, jstring};
+use jni::sys::{jboolean, jdouble, jint, jlong, jstring};
 use jni::JNIEnv;
 
 // The stateful audio engine, reached through the flat crate module (`audio_ops`,
 // re-exported at the crate root). The audio transport methods folded in at the
 // bottom of this file box an `AudioEngine` and pass its raw pointer back and forth
 // as a `jlong` handle — the same ONE `market.femi.Ffi` JNI class now
-// carries BOTH the stateless metadata reads/writes above AND the stateful audio
-// transport below.
+// carries BOTH the stateless metadata calls AND the stateful audio transport.
 use crate::audio_ops::AudioEngine;
 
 // ── marshalling helpers (the ONLY FFI-aware code) ────────────────────────────
@@ -37,32 +32,6 @@ fn opt_string_to_jstring(env: &mut JNIEnv, value: Option<String>) -> jstring {
             .map(|j| j.into_raw())
             .unwrap_or(std::ptr::null_mut()),
         None => std::ptr::null_mut(),
-    }
-}
-
-/// `Option<Vec<u8>>` -> a Java `byte[]` reference, or Java `null` for `None`.
-fn opt_bytes_to_jbytearray(env: &mut JNIEnv, value: Option<Vec<u8>>) -> jbyteArray {
-    match value {
-        Some(b) => env
-            .byte_array_from_slice(&b)
-            .map(|a| a.into_raw())
-            .unwrap_or(std::ptr::null_mut()),
-        None => std::ptr::null_mut(),
-    }
-}
-
-/// `Result<Vec<u8>, String>` -> a Java `byte[]`; on `Err`, throw a
-/// `RuntimeException` (the Kotlin side surfaces it) and return `null`.
-fn result_bytes_to_jbytearray(env: &mut JNIEnv, value: Result<Vec<u8>, String>) -> jbyteArray {
-    match value {
-        Ok(b) => env
-            .byte_array_from_slice(&b)
-            .map(|a| a.into_raw())
-            .unwrap_or(std::ptr::null_mut()),
-        Err(msg) => {
-            let _ = env.throw_new("java/lang/RuntimeException", msg);
-            std::ptr::null_mut()
-        }
     }
 }
 
@@ -80,129 +49,24 @@ fn string_of(env: &mut JNIEnv, input: &JString) -> String {
     }
 }
 
-// ── id3 reads (metadata-core/src/id3_ops.rs) ─────────────────────────────────
+// ── hcl (src/hcl_ops.rs) ──────────────────────────────────────────────────────
 
+/// HCL text in, the page's tree out as its JSON text. A text that is not a page throws a `RuntimeException` that
+/// carries the line and the parser's own words, and returns `null`.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_market_femi_Ffi_id3ReadLyrics<'l>(
+pub extern "system" fn Java_market_femi_Ffi_hclToAst<'l>(
     mut env: JNIEnv<'l>,
     _class: JClass<'l>,
-    input: JByteArray<'l>,
-) -> jstring {
-    let bytes = bytes_of(&mut env, &input);
-    opt_string_to_jstring(&mut env, crate::id3_ops::read_lyrics(&bytes))
-}
-
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_market_femi_Ffi_id3ReadEditedLyrics<'l>(
-    mut env: JNIEnv<'l>,
-    _class: JClass<'l>,
-    input: JByteArray<'l>,
-) -> jstring {
-    let bytes = bytes_of(&mut env, &input);
-    opt_string_to_jstring(&mut env, crate::id3_ops::read_edited_lyrics(&bytes))
-}
-
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_market_femi_Ffi_id3ReadAlbum<'l>(
-    mut env: JNIEnv<'l>,
-    _class: JClass<'l>,
-    input: JByteArray<'l>,
-) -> jstring {
-    let bytes = bytes_of(&mut env, &input);
-    opt_string_to_jstring(&mut env, crate::id3_ops::read_album(&bytes))
-}
-
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_market_femi_Ffi_id3ReadGenre<'l>(
-    mut env: JNIEnv<'l>,
-    _class: JClass<'l>,
-    input: JByteArray<'l>,
-) -> jstring {
-    let bytes = bytes_of(&mut env, &input);
-    opt_string_to_jstring(&mut env, crate::id3_ops::read_genre(&bytes))
-}
-
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_market_femi_Ffi_id3ReadSunoClipId<'l>(
-    mut env: JNIEnv<'l>,
-    _class: JClass<'l>,
-    input: JByteArray<'l>,
-) -> jstring {
-    let bytes = bytes_of(&mut env, &input);
-    opt_string_to_jstring(&mut env, crate::id3_ops::read_suno_clip_id(&bytes))
-}
-
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_market_femi_Ffi_id3ReadCover<'l>(
-    mut env: JNIEnv<'l>,
-    _class: JClass<'l>,
-    input: JByteArray<'l>,
-) -> jbyteArray {
-    let bytes = bytes_of(&mut env, &input);
-    opt_bytes_to_jbytearray(&mut env, crate::id3_ops::read_cover_bytes(&bytes))
-}
-
-// ── SYLT read (edited descriptor — single JSON string) ───────────────────────
-//
-// Returns a JSON string of `List<WordAlignment>`: `[{"text":"...","start":0.123,"end":0.456}, ...]`.
-// Rust does all the SYLT parsing and word-boundary plumbing; Kotlin just deserializes.
-
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_market_femi_Ffi_id3ReadEditedSyncedLyrics<'l>(
-    mut env: JNIEnv<'l>,
-    _class: JClass<'l>,
-    input: JByteArray<'l>,
-) -> jstring {
-    let bytes = bytes_of(&mut env, &input);
-
-    let json_str = crate::id3_ops::read_edited_synced_lyrics(&bytes);
-    opt_string_to_jstring(&mut env, json_str)
-}
-
-// ── id3 writes (metadata-core/src/id3_ops.rs) ─────────────────────────────────
-
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_market_femi_Ffi_id3WriteEditedLyrics<'l>(
-    mut env: JNIEnv<'l>,
-    _class: JClass<'l>,
-    input: JByteArray<'l>,
     text: JString<'l>,
-) -> jbyteArray {
-    let bytes = bytes_of(&mut env, &input);
-    let text = string_of(&mut env, &text);
-    result_bytes_to_jbytearray(&mut env, crate::id3_ops::write_edited_lyrics(&bytes, &text))
-}
-
-/// `writeProtagonist(bytes, picture: byte[])` — embeds `picture` as the APIC
-/// LeadArtist frame, leaving cover/lyrics/other frames intact. Returns the new
-/// file bytes (throws a RuntimeException on core error, e.g. inference failure).
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_market_femi_Ffi_id3WriteProtagonist<'l>(
-    mut env: JNIEnv<'l>,
-    _class: JClass<'l>,
-    input: JByteArray<'l>,
-    picture: JByteArray<'l>,
-) -> jbyteArray {
-    let bytes = bytes_of(&mut env, &input);
-    let picture = bytes_of(&mut env, &picture);
-    result_bytes_to_jbytearray(
-        &mut env,
-        crate::id3_ops::write_picture_lead_artist_protagonist(&bytes, &picture),
-    )
-}
-
-/// `writeEditedSyncedLyrics(bytes, content)` — `content` is a JSON string of
-/// `[{"timestamp_ms":N,"token":"..."}, ...]`.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_market_femi_Ffi_id3WriteEditedSyncedLyrics<'l>(
-    mut env: JNIEnv<'l>,
-    _class: JClass<'l>,
-    input: JByteArray<'l>,
-    content: JString<'l>,
-) -> jbyteArray {
-    let bytes = bytes_of(&mut env, &input);
-    let content = string_of(&mut env, &content);
-    result_bytes_to_jbytearray(&mut env, crate::id3_ops::write_edited_synced_lyrics(&bytes, &content))
+) -> jstring {
+    let source = string_of(&mut env, &text);
+    match crate::hcl_ops::to_ast(&source) {
+        Ok(tree) => opt_string_to_jstring(&mut env, String::from_utf8(tree).ok()),
+        Err(message) => {
+            let _ = env.throw_new("java/lang/RuntimeException", message);
+            std::ptr::null_mut()
+        }
+    }
 }
 
 // ── infer (metadata-core/src/infer_ops.rs) ────────────────────────────────────
@@ -221,7 +85,7 @@ pub extern "system" fn Java_market_femi_Ffi_inferExtension<'l>(
 //
 // SCAFFOLD (M0/U01). The audio engine no longer has its own JNI class: the crate
 // consolidation gives ONE native crate with ONE JNI class, `market.femi.Ffi`,
-// that carries BOTH the stateless metadata reads/writes above AND these stateful
+// that carries BOTH the stateless metadata calls AND these stateful
 // audio transport methods — the same class that already owns the
 // `decodeTo16kMonoF32` decode-to-PCM method (ANCHOR §5). Every `extern "system"`
 // function therefore maps 1:1 to a Kotlin `external` method of
@@ -391,7 +255,6 @@ pub extern "system" fn Java_market_femi_Ffi_audState<'l>(
     engine.state() as jint
 }
 
-
 // ── codec frame extraction (JNI) ──────────────────────────────────────────────
 
 #[unsafe(no_mangle)]
@@ -423,57 +286,107 @@ pub extern "system" fn Java_market_femi_Ffi_audDecodeTo16kMonoF32<'l>(
     -1
 }
 
-// ── xmp reads (metadata-core/src/xmp_ops.rs — xmpkit std API, U51 "+ XMP"). ──
-// Five independent projections over the same file bytes (same shape as the id3
-// reads above), one per field the webMain `XmpItem.fromXmp` factory reads.
-// null == the file carries no XMP packet, or the packet lacks that property.
+// ── the metadata calls (src/id3_ops.rs, src/xmp_ops.rs) ───────────────────
+//
+// The reader's metadata calls, each one function of id3_ops or xmp_ops under its own name. Each takes the file's
+// path: Rust opens the file, reads only the part that holds the metadata, and for a write puts the file with its new
+// metadata into `<path>.new` and renames that over the file. A failure throws a `RuntimeException` that carries the
+// function's own words.
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_market_femi_Ffi_xmpReadOriginalDocumentId<'l>(
-    mut env: JNIEnv<'l>,
-    _class: JClass<'l>,
-    input: JByteArray<'l>,
-) -> jstring {
-    let bytes = bytes_of(&mut env, &input);
-    opt_string_to_jstring(&mut env, crate::xmp_ops::read_xmp_original_document_id(&bytes))
+pub extern "system" fn Java_market_femi_Ffi_readId3<'l>(mut env: JNIEnv<'l>, _class: JClass<'l>, path: JString<'l>) -> jstring {
+    let path = string_of(&mut env, &path);
+    match crate::id3_ops::read_id3(&path) {
+        Ok(json) => opt_string_to_jstring(&mut env, Some(json)),
+        Err(message) => {
+            let _ = env.throw_new("java/lang/RuntimeException", message);
+            std::ptr::null_mut()
+        }
+    }
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_market_femi_Ffi_xmpReadGenre<'l>(
-    mut env: JNIEnv<'l>,
-    _class: JClass<'l>,
-    input: JByteArray<'l>,
-) -> jstring {
-    let bytes = bytes_of(&mut env, &input);
-    opt_string_to_jstring(&mut env, crate::xmp_ops::read_xmp_genre(&bytes))
+pub extern "system" fn Java_market_femi_Ffi_writeId3<'l>(mut env: JNIEnv<'l>, _class: JClass<'l>, path: JString<'l>, patch: JString<'l>) {
+    let path = string_of(&mut env, &path);
+    let patch = string_of(&mut env, &patch);
+    if let Err(message) = crate::id3_ops::write_id3(&path, &patch) {
+        let _ = env.throw_new("java/lang/RuntimeException", message);
+    }
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_market_femi_Ffi_xmpReadLyrics<'l>(
-    mut env: JNIEnv<'l>,
-    _class: JClass<'l>,
-    input: JByteArray<'l>,
-) -> jstring {
-    let bytes = bytes_of(&mut env, &input);
-    opt_string_to_jstring(&mut env, crate::xmp_ops::read_xmp_lyrics(&bytes))
+pub extern "system" fn Java_market_femi_Ffi_readXmp<'l>(mut env: JNIEnv<'l>, _class: JClass<'l>, path: JString<'l>) -> jstring {
+    let path = string_of(&mut env, &path);
+    match crate::xmp_ops::read_xmp(&path) {
+        Ok(xml) => opt_string_to_jstring(&mut env, Some(xml)),
+        Err(message) => {
+            let _ = env.throw_new("java/lang/RuntimeException", message);
+            std::ptr::null_mut()
+        }
+    }
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_market_femi_Ffi_xmpReadRating<'l>(
-    mut env: JNIEnv<'l>,
-    _class: JClass<'l>,
-    input: JByteArray<'l>,
-) -> jstring {
-    let bytes = bytes_of(&mut env, &input);
-    opt_string_to_jstring(&mut env, crate::xmp_ops::read_xmp_rating(&bytes))
+pub extern "system" fn Java_market_femi_Ffi_writeXmp<'l>(mut env: JNIEnv<'l>, _class: JClass<'l>, path: JString<'l>, namespace: JString<'l>, key: JString<'l>, value: JString<'l>) {
+    let path = string_of(&mut env, &path);
+    let namespace = string_of(&mut env, &namespace);
+    let key = string_of(&mut env, &key);
+    let value = string_of(&mut env, &value);
+    if let Err(message) = crate::xmp_ops::write_xmp(&path, &namespace, &key, &value) {
+        let _ = env.throw_new("java/lang/RuntimeException", message);
+    }
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_market_femi_Ffi_xmpReadProjectName<'l>(
-    mut env: JNIEnv<'l>,
-    _class: JClass<'l>,
-    input: JByteArray<'l>,
-) -> jstring {
-    let bytes = bytes_of(&mut env, &input);
-    opt_string_to_jstring(&mut env, crate::xmp_ops::read_xmp_project_name(&bytes))
+pub extern "system" fn Java_market_femi_Ffi_deleteXmp<'l>(mut env: JNIEnv<'l>, _class: JClass<'l>, path: JString<'l>, namespace: JString<'l>, key: JString<'l>) {
+    let path = string_of(&mut env, &path);
+    let namespace = string_of(&mut env, &namespace);
+    let key = string_of(&mut env, &key);
+    if let Err(message) = crate::xmp_ops::delete_xmp(&path, &namespace, &key) {
+        let _ = env.throw_new("java/lang/RuntimeException", message);
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_market_femi_Ffi_extractId3Picture<'l>(mut env: JNIEnv<'l>, _class: JClass<'l>, path: JString<'l>, kind: JString<'l>, out_path: JString<'l>) {
+    let path = string_of(&mut env, &path);
+    let kind = string_of(&mut env, &kind);
+    let out_path = string_of(&mut env, &out_path);
+    if let Err(message) = crate::id3_ops::extract_id3_picture(&path, &kind, &out_path) {
+        let _ = env.throw_new("java/lang/RuntimeException", message);
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_market_femi_Ffi_extractId3Object<'l>(mut env: JNIEnv<'l>, _class: JClass<'l>, path: JString<'l>, description: JString<'l>, out_path: JString<'l>) {
+    let path = string_of(&mut env, &path);
+    let description = string_of(&mut env, &description);
+    let out_path = string_of(&mut env, &out_path);
+    if let Err(message) = crate::id3_ops::extract_id3_object(&path, &description, &out_path) {
+        let _ = env.throw_new("java/lang/RuntimeException", message);
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_market_femi_Ffi_embedId3Picture<'l>(mut env: JNIEnv<'l>, _class: JClass<'l>, path: JString<'l>, in_path: JString<'l>, mime: JString<'l>, kind: JString<'l>, description: JString<'l>) {
+    let path = string_of(&mut env, &path);
+    let in_path = string_of(&mut env, &in_path);
+    let mime = string_of(&mut env, &mime);
+    let kind = string_of(&mut env, &kind);
+    let description = string_of(&mut env, &description);
+    if let Err(message) = crate::id3_ops::embed_id3_picture(&path, &in_path, &mime, &kind, &description) {
+        let _ = env.throw_new("java/lang/RuntimeException", message);
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_market_femi_Ffi_embedId3Object<'l>(mut env: JNIEnv<'l>, _class: JClass<'l>, path: JString<'l>, in_path: JString<'l>, mime: JString<'l>, file_name: JString<'l>, description: JString<'l>) {
+    let path = string_of(&mut env, &path);
+    let in_path = string_of(&mut env, &in_path);
+    let mime = string_of(&mut env, &mime);
+    let file_name = string_of(&mut env, &file_name);
+    let description = string_of(&mut env, &description);
+    if let Err(message) = crate::id3_ops::embed_id3_object(&path, &in_path, &mime, &file_name, &description) {
+        let _ = env.throw_new("java/lang/RuntimeException", message);
+    }
 }

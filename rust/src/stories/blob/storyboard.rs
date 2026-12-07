@@ -34,7 +34,7 @@
 //!     and optics overrides are strictly opt-in (`has_*_override` + `override_*`).
 //!   - THE BIRTHPLACE RULE: No orphaned or opaque media can sit directly on the
 //!     timeline. External assets enter strictly through structured Storyboard
-//!     interfaces (such as `AudioTrack` URIs paired with beat/energy curves) so
+//!     interfaces (such as `AudioTrack` asset ids paired with beat/energy curves) so
 //!     the Storyboard remains the single source of truth.
 //!   - DECLARATIVE CREATIVE LINEAGE: A `Storyboard` can cite up to
 //!     `MAX_BASE_STORYBOARDS` reference boards (`base_storyboard_ids`). These
@@ -529,7 +529,7 @@ const _: () = assert!(std::mem::offset_of!(CutTransition, operator) == 36);
 //   entire edit automatically re-time and re-modulate without manual re-cutting.
 
 /// Decomposed audio stem lane sitting on the master timeline.
-/// Accepts external audio files (`asset_uri`) alongside extracted beat
+/// Accepts external audio files (`asset_id`, a row of the asset table) alongside extracted beat
 /// transients and energy curves.
 #[repr(C)]
 #[derive(zerocopy::FromBytes, zerocopy::IntoBytes, zerocopy::KnownLayout, zerocopy::Immutable)]
@@ -558,8 +558,10 @@ pub struct AudioTrack {
     pub _pad: [u8; 3], // Offset 24605..24608 (3 bytes)
     /// This track's id.
     pub id: NodeId, // Offset 24608..24624 (16 bytes)
-    /// Where the audio file is, as UTF-8, zero padded.
-    pub asset_uri: [u8; MAX_URI_LEN], // Offset 24624..24880 (256 bytes)
+    /// The track's sound file: the id of its row in the asset table. `NodeId::NIL` when it has none.
+    pub asset_id: NodeId, // Offset 24624..24640 (16 bytes)
+    /// Unused: the rest of the 256 bytes the file's address took, kept so no offset after it moves.
+    pub _pad_2: [u8; 240], // Offset 24640..24880 (240 bytes)
 }
 
 impl AudioTrack {
@@ -642,7 +644,8 @@ const _: () = assert!(std::mem::offset_of!(AudioTrack, energy_envelope) == 8_192
 const _: () = assert!(std::mem::offset_of!(AudioTrack, harmonic_tension_curve) == 16_384);
 const _: () = assert!(std::mem::offset_of!(AudioTrack, timeline_offset_ms) == 24_576);
 const _: () = assert!(std::mem::offset_of!(AudioTrack, id) == 24_608);
-const _: () = assert!(std::mem::offset_of!(AudioTrack, asset_uri) == 24_624);
+const _: () = assert!(std::mem::offset_of!(AudioTrack, asset_id) == 24_624);
+const _: () = assert!(std::mem::offset_of!(AudioTrack, _pad_2) == 24_640);
 const _: () = assert!(std::mem::size_of::<ModulationPatch>() == 44);
 const _: () = assert!(std::mem::offset_of!(ModulationPatch, source) == 40);
 const _: () = assert!(std::mem::size_of::<ReelSlot>() == 40);

@@ -1,56 +1,14 @@
 use wasm_bindgen::prelude::*;
 use crate::audio_ops::AudioEngine;
 
-// ── id3 reads & writes ───────────────────────────────────────────────────────
+// ── hcl (src/hcl_ops.rs) ──────────────────────────────────────────────────────
 
+/// HCL text in, the page's tree out as its JSON text. A text that is not a page throws an `Error` that carries the
+/// line and the parser's own words.
 #[wasm_bindgen]
-pub fn id3_read_lyrics(bytes: &[u8]) -> Option<String> {
-    crate::id3_ops::read_lyrics(bytes)
-}
-
-#[wasm_bindgen]
-pub fn id3_read_edited_lyrics(bytes: &[u8]) -> Option<String> {
-    crate::id3_ops::read_edited_lyrics(bytes)
-}
-
-#[wasm_bindgen]
-pub fn id3_read_album(bytes: &[u8]) -> Option<String> {
-    crate::id3_ops::read_album(bytes)
-}
-
-#[wasm_bindgen]
-pub fn id3_read_genre(bytes: &[u8]) -> Option<String> {
-    crate::id3_ops::read_genre(bytes)
-}
-
-#[wasm_bindgen]
-pub fn id3_read_suno_clip_id(bytes: &[u8]) -> Option<String> {
-    crate::id3_ops::read_suno_clip_id(bytes)
-}
-
-#[wasm_bindgen]
-pub fn id3_read_cover(bytes: &[u8]) -> Option<Vec<u8>> {
-    crate::id3_ops::read_cover_bytes(bytes)
-}
-
-#[wasm_bindgen]
-pub fn id3_read_edited_synced_lyrics(bytes: &[u8]) -> Option<String> {
-    crate::id3_ops::read_edited_synced_lyrics(bytes)
-}
-
-#[wasm_bindgen]
-pub fn id3_write_edited_lyrics(bytes: &[u8], text: String) -> Result<Vec<u8>, String> {
-    crate::id3_ops::write_edited_lyrics(bytes, &text)
-}
-
-#[wasm_bindgen]
-pub fn id3_write_edited_synced_lyrics(bytes: &[u8], content: String) -> Result<Vec<u8>, String> {
-    crate::id3_ops::write_edited_synced_lyrics(bytes, &content)
-}
-
-#[wasm_bindgen]
-pub fn id3_write_protagonist(bytes: &[u8], picture: &[u8]) -> Result<Vec<u8>, String> {
-    crate::id3_ops::write_picture_lead_artist_protagonist(bytes, picture)
+pub fn hcl_to_ast(text: &str) -> Result<String, JsError> {
+    let tree = crate::hcl_ops::to_ast(text).map_err(|message| JsError::new(&message))?;
+    String::from_utf8(tree).map_err(|_| JsError::new("the tree is not utf-8"))
 }
 
 // ── infer ────────────────────────────────────────────────────────────────────
@@ -59,37 +17,6 @@ pub fn id3_write_protagonist(bytes: &[u8], picture: &[u8]) -> Result<Vec<u8>, St
 pub fn inf_read_extension(bytes: &[u8]) -> Option<String> {
     crate::infer_ops::read_extension(bytes)
 }
-
-// ── xmp reads ────────────────────────────────────────────────────────────────
-
-#[wasm_bindgen]
-pub fn xmp_read_original_document_id(bytes: &[u8]) -> Option<String> {
-    crate::xmp_ops::read_xmp_original_document_id(bytes)
-}
-
-#[wasm_bindgen]
-pub fn xmp_read_genre(bytes: &[u8]) -> Option<String> {
-    crate::xmp_ops::read_xmp_genre(bytes)
-}
-
-#[wasm_bindgen]
-pub fn xmp_read_lyrics(bytes: &[u8]) -> Option<String> {
-    crate::xmp_ops::read_xmp_lyrics(bytes)
-}
-
-#[wasm_bindgen]
-pub fn xmp_read_rating(bytes: &[u8]) -> Option<String> {
-    crate::xmp_ops::read_xmp_rating(bytes)
-}
-
-#[wasm_bindgen]
-pub fn xmp_read_project_name(bytes: &[u8]) -> Option<String> {
-    crate::xmp_ops::read_xmp_project_name(bytes)
-}
-
-
-
-///
 
 // ── audio engine handle marshalling ──────────────────────────────────────────
 
@@ -196,4 +123,100 @@ pub fn aud_decode_to_16k_mono_f32(_input_path: String, _out_pcm_path: String) ->
 #[wasm_bindgen]
 pub fn cod_extract_rgba(input_path: String, output_path: String) {
     crate::codec_ops::extract_video_to_rgba(&input_path, &output_path);
+}
+// ── the metadata calls (src/id3_ops.rs, src/xmp_ops.rs) ───────────────────
+//
+// The reader's metadata calls, each one function of id3_ops or xmp_ops under its own name. A browser has no paths:
+// each takes the file itself, the storage's own open file (a FileSystemSyncAccessHandle), which reads and writes at a
+// place without waiting and which the browser gives only to a worker (ffi_worker.js opens the files, and for a write
+// the new file `to` that then takes the file's place). `OpfsFile` is that open file as Rust reads, writes and seeks a
+// file, as Adobe's XMP SDK takes a file the app opened (XMP_IO: read, write, seek, length). A megabyte is read and
+// written at a time; a failure throws an `Error` that carries the function's own words.
+struct OpfsFile {
+    handle: web_sys::FileSystemSyncAccessHandle,
+    at: u64,
+}
+
+impl std::io::Read for OpfsFile {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        let options = web_sys::FileSystemReadWriteOptions::new();
+        options.set_at(self.at as f64);
+        let read = self.handle.read_with_u8_array_and_options(buffer, &options).map_err(|problem| std::io::Error::other(format!("{problem:?}")))? as usize;
+        self.at += read as u64;
+        Ok(read)
+    }
+}
+
+impl std::io::Write for OpfsFile {
+    fn write(&mut self, buffer: &[u8]) -> std::io::Result<usize> {
+        let options = web_sys::FileSystemReadWriteOptions::new();
+        options.set_at(self.at as f64);
+        let written = self.handle.write_with_u8_array_and_options(buffer, &options).map_err(|problem| std::io::Error::other(format!("{problem:?}")))? as usize;
+        self.at += written as u64;
+        Ok(written)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.handle.flush().map_err(|problem| std::io::Error::other(format!("{problem:?}")))
+    }
+}
+
+impl std::io::Seek for OpfsFile {
+    fn seek(&mut self, to: std::io::SeekFrom) -> std::io::Result<u64> {
+        let place = match to {
+            std::io::SeekFrom::Start(place) => place as i64,
+            std::io::SeekFrom::End(by) => self.handle.get_size().map_err(|problem| std::io::Error::other(format!("{problem:?}")))? as i64 + by,
+            std::io::SeekFrom::Current(by) => self.at as i64 + by,
+        };
+        if place < 0 {
+            return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "a place before the file's start"));
+        }
+        self.at = place as u64;
+        Ok(self.at)
+    }
+}
+
+#[wasm_bindgen]
+pub fn read_id3(file: web_sys::FileSystemSyncAccessHandle) -> Result<String, JsError> {
+    crate::id3_ops::id3_from_file(&mut std::io::BufReader::with_capacity(1 << 20, OpfsFile { handle: file, at: 0 })).map_err(|message| JsError::new(&message))
+}
+
+#[wasm_bindgen]
+pub fn write_id3(file: web_sys::FileSystemSyncAccessHandle, to: web_sys::FileSystemSyncAccessHandle, patch: &str) -> Result<(), JsError> {
+    crate::id3_ops::id3_into_file(&mut std::io::BufReader::with_capacity(1 << 20, OpfsFile { handle: file, at: 0 }), &mut std::io::BufWriter::with_capacity(1 << 20, OpfsFile { handle: to, at: 0 }), patch).map_err(|message| JsError::new(&message))
+}
+
+#[wasm_bindgen]
+pub fn read_xmp(file: web_sys::FileSystemSyncAccessHandle) -> Result<String, JsError> {
+    crate::xmp_ops::xmp_from_file(&mut std::io::BufReader::with_capacity(1 << 20, OpfsFile { handle: file, at: 0 })).map_err(|message| JsError::new(&message))
+}
+
+#[wasm_bindgen]
+pub fn write_xmp(file: web_sys::FileSystemSyncAccessHandle, to: web_sys::FileSystemSyncAccessHandle, namespace: &str, key: &str, value: &str) -> Result<(), JsError> {
+    crate::xmp_ops::xmp_into_file(&mut std::io::BufReader::with_capacity(1 << 20, OpfsFile { handle: file, at: 0 }), &mut std::io::BufWriter::with_capacity(1 << 20, OpfsFile { handle: to, at: 0 }), namespace, key, value).map_err(|message| JsError::new(&message))
+}
+
+#[wasm_bindgen]
+pub fn delete_xmp(file: web_sys::FileSystemSyncAccessHandle, to: web_sys::FileSystemSyncAccessHandle, namespace: &str, key: &str) -> Result<(), JsError> {
+    crate::xmp_ops::xmp_out_of_file(&mut std::io::BufReader::with_capacity(1 << 20, OpfsFile { handle: file, at: 0 }), &mut std::io::BufWriter::with_capacity(1 << 20, OpfsFile { handle: to, at: 0 }), namespace, key).map_err(|message| JsError::new(&message))
+}
+
+#[wasm_bindgen]
+pub fn extract_id3_picture(file: web_sys::FileSystemSyncAccessHandle, to: web_sys::FileSystemSyncAccessHandle, kind: &str) -> Result<(), JsError> {
+    crate::id3_ops::picture_from_file(&mut std::io::BufReader::with_capacity(1 << 20, OpfsFile { handle: file, at: 0 }), &mut std::io::BufWriter::with_capacity(1 << 20, OpfsFile { handle: to, at: 0 }), kind).map_err(|message| JsError::new(&message))
+}
+
+#[wasm_bindgen]
+pub fn extract_id3_object(file: web_sys::FileSystemSyncAccessHandle, to: web_sys::FileSystemSyncAccessHandle, description: &str) -> Result<(), JsError> {
+    crate::id3_ops::object_from_file(&mut std::io::BufReader::with_capacity(1 << 20, OpfsFile { handle: file, at: 0 }), &mut std::io::BufWriter::with_capacity(1 << 20, OpfsFile { handle: to, at: 0 }), description).map_err(|message| JsError::new(&message))
+}
+
+#[wasm_bindgen]
+pub fn embed_id3_picture(file: web_sys::FileSystemSyncAccessHandle, data: web_sys::FileSystemSyncAccessHandle, to: web_sys::FileSystemSyncAccessHandle, mime: &str, kind: &str, description: &str) -> Result<(), JsError> {
+    crate::id3_ops::picture_into_file(&mut std::io::BufReader::with_capacity(1 << 20, OpfsFile { handle: file, at: 0 }), &mut OpfsFile { handle: data, at: 0 }, &mut std::io::BufWriter::with_capacity(1 << 20, OpfsFile { handle: to, at: 0 }), mime, kind, description).map_err(|message| JsError::new(&message))
+}
+
+#[wasm_bindgen]
+pub fn embed_id3_object(file: web_sys::FileSystemSyncAccessHandle, data: web_sys::FileSystemSyncAccessHandle, to: web_sys::FileSystemSyncAccessHandle, mime: &str, file_name: &str, description: &str) -> Result<(), JsError> {
+    crate::id3_ops::object_into_file(&mut std::io::BufReader::with_capacity(1 << 20, OpfsFile { handle: file, at: 0 }), &mut OpfsFile { handle: data, at: 0 }, &mut std::io::BufWriter::with_capacity(1 << 20, OpfsFile { handle: to, at: 0 }), mime, file_name, description).map_err(|message| JsError::new(&message))
 }

@@ -1,7 +1,7 @@
 [versions]
 agp = "9.3.3"
 android-compileSdk = "37"
-android-minSdk = "24"
+android-minSdk = "26"
 android-targetSdk = "36"
 androidx-activity = "1.13.0"
 androidx-appcompat = "1.8.0"
@@ -33,6 +33,7 @@ kotlinxBrowser = "0.5.0"
 kotlinxIoCore = "0.9.1"
 kotlinxSerialization = "1.11.0"
 materialKolor = "5.0.1"
+markdownRenderer = "0.46.0"
 navigationCompose = "2.9.1"
 openaiClient = "4.1.0"
 ortools = "9.14.6206"
@@ -122,7 +123,9 @@ ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "kto
 ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
 
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
+kotlinx-serialization-json-okio = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json-okio", version.ref = "kotlinxSerialization" }
 material-kolor = { module = "com.materialkolor:material-kolor", version.ref = "materialKolor" }
+markdown-renderer-m3 = { module = "com.mikepenz:multiplatform-markdown-renderer-m3", version.ref = "markdownRenderer" }
 material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "material3" }
 multiplatform-settings-no-arg = { module = "com.russhwolf:multiplatform-settings-no-arg", version.ref = "multiplatformSettingsNoArg" }
 

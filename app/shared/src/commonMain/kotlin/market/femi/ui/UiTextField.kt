@@ -33,7 +33,7 @@ import io.ktor.client.statement.readRawBytes
 fun textSlot(scope: UiScope, block: UiBlock, name: String): (@Composable () -> Unit)? =
     if (block.attr(name) == null) null
     else {
-        { Text(scope.word(block, name)) }
+        { Text(scope.shown(block, name)) }
     }
 
 fun trailingSlot(scope: UiScope, block: UiBlock): (@Composable () -> Unit)? =
@@ -63,7 +63,7 @@ fun UiTextField(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
     val keyboardActions =
         if (submit == null) KeyboardActions.Default
         else KeyboardActions(onDone = { scope.run.fire(submit, scope.locals) })
-    val value = text(scope.eval(block.required("value")))
+    val value = scope.shown(block, "value")
     val pressed = remember { MutableInteractionSource() }
     val press = block.blocks("on_click").singleOrNull()
     LaunchedEffect(pressed, press) {
@@ -106,15 +106,7 @@ fun FilledUiTextField(
     modifier: Modifier = Modifier,
 ) {
     // fallback_fonts as on a text: a letter in a font's ranges is drawn in that font, fetched once it is needed.
-    val fallbacks =
-        if (block.attr("fallback_fonts") == null) emptyList()
-        else
-            (scope.eval(block.required("fallback_fonts")) as List<*>).map { fallback ->
-                text(scope.get(fallback, "url")) to
-                    text(scope.get(fallback, "ranges")).split(" ").map { range ->
-                        range.substringBefore("-").toInt(16)..range.substringAfter("-").toInt(16)
-                    }
-            }
+    val fallbacks = scope.fonts(block)
     val needed = fallbacks.filter { (_, ranges) -> value.any { letter -> ranges.any { letter.code in it } } }.map { it.first }
     LaunchedEffect(needed) {
         for (url in needed) if (loadedFonts[url] == null)
@@ -153,7 +145,7 @@ fun FilledUiTextField(
         leadingIcon =
             if (block.attr("icon") == null) null
             else {
-                { Icon(iconOf(scope.word(block, "icon")), contentDescription = null) }
+                { Icon(scope.icon(block, "icon"), contentDescription = null) }
             },
         trailingIcon = trailingSlot(scope, block),
         keyboardOptions = keyboardOptions,
@@ -200,7 +192,7 @@ fun OutlinedUiTextField(
     modifier: Modifier = Modifier,
 ) {
     val supporting =
-        block.attr("supporting") != null && scope.eval(block.required("supporting")) != null
+        scope.given(block, "supporting") != null
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
@@ -218,10 +210,10 @@ fun OutlinedUiTextField(
             else {
                 {
                     Icon(
-                        iconOf(scope.word(block, "icon")),
+                        scope.icon(block, "icon"),
                         contentDescription =
                             if (block.attr("icon_description") == null) null
-                            else scope.word(block, "icon_description"),
+                            else scope.shown(block, "icon_description"),
                     )
                 }
             },

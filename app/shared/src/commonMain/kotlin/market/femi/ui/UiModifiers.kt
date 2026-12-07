@@ -1,5 +1,6 @@
 package market.femi.ui
 
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.animation.SharedTransitionScope
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.compose.ui.input.pointer.pointerInput
@@ -68,18 +69,28 @@ fun UiScope.modifier(
     // shared_bounds = key is Compose's Modifier.sharedBounds with that key, in the Router's shared transition and this
     // screen's own visibility scope. resize_mode = "scale_to_bounds" or "remeasure_to_bounds" is its resizeMode, by
     // ResizeMode's own names; with none, sharedBounds' own default.
-    val sharedBounds = if (block.attr("shared_bounds") == null) "" else text(eval(block.required("shared_bounds")))
+    val sharedBounds = word(block, "shared_bounds")
     val sharedScope = LocalSharedTransition.current
+    // on_preview_key_event is Compose's Modifier.onPreviewKeyEvent. Its `return` is the lambda's own answer, read for
+    // each key event with `it` the event: true takes the event, so nothing under this part gets the key, and then the
+    // block's steps run. The event is read with key(it), type(it) and is_shift_pressed(it). `return` is read as any
+    // flag is (UiPart.kt: kept compiled by the run), on one scope kept for the part, so a key that is not taken makes
+    // nothing, and a `return` that fails takes no key.
+    val keyed = block.blocks("on_preview_key_event").singleOrNull()
+    val keyedKept = if (keyed == null) null else remember(keyed, locals) { HashMap(locals) }
+    val keyedScope = if (keyedKept == null) null else remember(keyedKept) { UiScope(run, keyedKept) }
     return modifier
         .then(marginModifier(block))
         .then(
             if (sharedBounds == "" || sharedScope == null) Modifier
             else with(sharedScope) {
-                when (if (block.attr("resize_mode") == null) "" else text(eval(block.required("resize_mode")))) {
-                    "" -> Modifier.sharedBounds(rememberSharedContentState(sharedBounds), LocalNavAnimatedContentScope.current)
+                // A resize_mode that is neither word is sharedBounds' own default, and the page's `error` says so.
+                val resize = word(block, "resize_mode")
+                if (resize != "" && resize != "scale_to_bounds" && resize != "remeasure_to_bounds") run.values["error"] = "resize_mode is scale_to_bounds or remeasure_to_bounds"
+                when (resize) {
                     "scale_to_bounds" -> Modifier.sharedBounds(rememberSharedContentState(sharedBounds), LocalNavAnimatedContentScope.current, resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds())
                     "remeasure_to_bounds" -> Modifier.sharedBounds(rememberSharedContentState(sharedBounds), LocalNavAnimatedContentScope.current, resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds)
-                    else -> error("resize_mode is scale_to_bounds or remeasure_to_bounds")
+                    else -> Modifier.sharedBounds(rememberSharedContentState(sharedBounds), LocalNavAnimatedContentScope.current)
                 }
             }
         )
@@ -100,7 +111,18 @@ fun UiScope.modifier(
                     }
                 },
         )
+        .then(
+            if (keyed == null || keyedKept == null || keyedScope == null) Modifier
+            else
+                Modifier.onPreviewKeyEvent { event ->
+                    keyedKept["it"] = event.nativeKeyEvent
+                    val taken = keyedScope.flag(keyed, "return")
+                    if (taken) run.fire(keyed, keyedKept)
+                    taken
+                },
+        )
         .then(clickModifier(block, clicks))
+        .then(tapModifier(block, clicks))
         .then(dragModifier(block, clicks))
         .then(zoomModifier(block, clicks))
         .then(paddingModifier(block))
@@ -111,10 +133,17 @@ fun UiScope.modifier(
 fun <T> UiScope.motion(block: UiBlock): FiniteAnimationSpec<T>? {
     val animate = block.attr("animate")
     if (animate == null) return null
-    val spec = map(eval(animate))
-    val bounce = spec["spring"]
-    return if (bounce == null) tween(number(spec["millis"]).toInt())
-    else spring(number(map(bounce)["damping"]).toFloat(), number(map(bounce)["stiffness"]).toFloat())
+    // An animate that cannot be worked out is none: the attribute jumps.
+    return try {
+        val spec = map(eval(animate))
+        val bounce = spec["spring"]
+        if (bounce == null) tween(number(spec["millis"]).toInt())
+        else spring(number(map(bounce)["damping"]).toFloat(), number(map(bounce)["stiffness"]).toFloat())
+    } catch (e: RuntimeException) {
+        run.state.logger.e(e) { "[UiDraw] ${e.message}" }
+        run.values["error"] = (e.message ?: e.toString()).take(300)
+        null
+    }
 }
 
 @Composable
@@ -166,7 +195,12 @@ fun UiScope.marginModifier(block: UiBlock): Modifier {
 @Composable
 fun UiScope.fillModifier(block: UiBlock): Modifier {
     return Modifier.then(if (flag(block, "fill_max_size")) Modifier.fillMaxSize() else Modifier)
-        .then(if (flag(block, "fill_max_height")) Modifier.fillMaxHeight() else Modifier)
+        .then(
+            if (flag(block, "fill_max_height")) Modifier.fillMaxHeight()
+            else if (amount(block, "fill_height") >= 0.0)
+                Modifier.fillMaxHeight(amount(block, "fill_height").toFloat())
+            else Modifier,
+        )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -316,8 +350,8 @@ fun UiScope.surfaceModifier(block: UiBlock): Modifier {
             else
                 Modifier.onGloballyPositioned {
                     val y = it.positionInParent().y.toDouble()
-                    if (run.values[block.literal("into_y")] != y)
-                        run.values[block.literal("into_y")] = y
+                    val into = word(block, "into_y")
+                    if (into != "" && run.values[into] != y) run.values[into] = y
                 },
         )
         .then(
@@ -326,11 +360,12 @@ fun UiScope.surfaceModifier(block: UiBlock): Modifier {
             else Modifier,
         )
         .then(
-            if (block.attr("gradient") == null) Modifier
+            // A gradient that cannot be worked out, or has fewer than the two colours a gradient is made of, is none.
+            if (words(block, "gradient").size < 2) Modifier
             else
                 Modifier.background(
                     Brush.linearGradient(
-                        list(eval(block.required("gradient"))).map { movingColor(block, colorOf(text(it))) },
+                        words(block, "gradient").map { movingColor(block, colorOf(it)) },
                     ),
                 ),
         )

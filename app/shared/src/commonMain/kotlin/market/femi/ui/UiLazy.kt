@@ -21,22 +21,22 @@ fun uiLazyListScope(receiver: LazyListScope, scope: UiScope, nodes: List<UiNode>
 fun lazyStickyHeader(receiver: LazyListScope, scope: UiScope, node: UiBlock) {
     receiver.stickyHeader(
         key =
-            if (node.attr("key") == null) "line:${node.line}"
-            else text(scope.eval(node.required("key"))),
+            if (node.attr("key") == null) null
+            else scope.word(node, "key").ifEmpty { null },
     ) {
         UiDraw(scope, node.body)
     }
 }
 
 fun lazyIf(receiver: LazyListScope, scope: UiScope, node: UiBlock) {
-    if (truth(scope.eval(node.required("when"))))
+    if (scope.flag(node, "when"))
         uiLazyListScope(receiver, scope, node.body.filterNot { it is UiBlock && it.kind == "else" })
     else for (otherwise in node.blocks("else")) uiLazyListScope(receiver, scope, otherwise.body)
 }
 
 fun lazyFor(receiver: LazyListScope, scope: UiScope, node: UiBlock) {
-    val over = scope.eval(node.required("over"))
-    val name = node.literal("as")
+    val over = scope.rows(node, "over")
+    val name = scope.word(node, "as")
     for (position in 0 until scope.size(over)) uiLazyListScope(
         receiver,
         scope.with(name, scope.item(over, position)),
@@ -47,9 +47,9 @@ fun lazyFor(receiver: LazyListScope, scope: UiScope, node: UiBlock) {
 fun lazyItem(receiver: LazyListScope, scope: UiScope, node: UiBlock) {
     if (SLOTS.contains(node.kind) || node.kind.startsWith("on_")) return
     val keyExpr = node.attr("key")
-    val key: Any = if (keyExpr == null) "line:${node.line}" else text(scope.eval(keyExpr))
+    val key: Any? = if (keyExpr == null) null else scope.word(node, "key").ifEmpty { null }
     val animated =
-        node.attr("animate_item") != null && truth(scope.eval(node.required("animate_item")))
+        node.attr("animate_item") != null && scope.flag(node, "animate_item")
     receiver.item(key = key) {
         UiDrawBlock(scope, node, if (animated) Modifier.animateItem() else Modifier)
     }

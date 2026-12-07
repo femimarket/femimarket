@@ -1,299 +1,347 @@
-//! id3 read/write, ported from `wasm-id3/src/lib.rs`.
-//!
-//! Behaviour is identical to the web shim; the ONLY change is the error type
-//! (`String` instead of `JsValue`) so the code is binding-agnostic. The web
-//! shim now delegates here and maps `String` -> `JsValue`; the JNI/C-ABI shims
-//! map `String` -> a thrown Java exception / a C error-out respectively.
+//! The ID3 tag of an MP3, through the id3 library: read as JSON, patched, its pictures and objects taken out and put
+//! in. Binding-agnostic: a failure is a `String`, and each binding (jni, capi, wasm) turns it into its own failure.
 
 use std::io::Cursor;
-use id3::{Tag, TagLike, Version};
+use id3::{Content, Frame, Tag, TagLike};
 use id3::frame::{
-    ExtendedText, Lyrics, Picture, PictureType, SynchronisedLyrics, SynchronisedLyricsType,
-    TimestampFormat,
+    Comment, EncapsulatedObject, ExtendedLink, ExtendedText, Lyrics, Picture, PictureType,
+    SynchronisedLyrics, SynchronisedLyricsType, TimestampFormat,
 };
 
-/// The descriptor under which we store USER-EDITED lyrics/alignments, distinct
-/// from the original (`""`) frame so the source is never overwritten. Mirrors
-/// the `MetadataService` port contract ("edited" descriptor, original intact).
-const EDITED_DESCRIPTOR: &str = "edited";
 const LANG_ENG: &str = "eng";
 
-/// Mirror of Kotlin's WordAlignment — serializable and deserializable.
-#[derive(serde::Serialize, serde::Deserialize)]
-struct WordAlignment {
-    text: String,
-    start: f64,
-    end: f64,
-}
+// ── THE WHOLE TAG: READ AS JSON, PATCHED, ITS BINARIES TAKEN OUT AND PUT IN ──
+//
+// These take the tag as the id3 library holds one (`Tag`), never the file: `tag_from_file` reads it out of the file
+// and `tag_into_file` writes it back, both through the library's own functions.
 
-/// Compile updated tags and re-attach the original trailing MP3 audio stream so
-/// the audio payload is never stripped. Identical to the web `save_tag`.
-fn save_tag(original_bytes: &[u8], tag: Tag) -> Result<Vec<u8>, String> {
-    let mut out = Vec::new();
+/// TagLib's names for the text and link frames (taglib/mpeg/id3v2/id3v2frame.cpp, `frameTranslation`), in lower
+/// case. A frame not named here is keyed by its own id.
+const FRAME_NAMES: [(&str, &str); 55] = [
+    ("TALB", "album"), ("TBPM", "bpm"), ("TCOM", "composer"), ("TCON", "genre"), ("TCOP", "copyright"),
+    ("TDEN", "encodingtime"), ("TDLY", "playlistdelay"), ("TDOR", "originaldate"), ("TDRC", "date"),
+    ("TDRL", "releasedate"), ("TDTG", "taggingdate"), ("TENC", "encodedby"), ("TEXT", "lyricist"),
+    ("TFLT", "filetype"), ("TIT1", "work"), ("TIT2", "title"), ("TIT3", "subtitle"), ("TKEY", "initialkey"),
+    ("TLAN", "language"), ("TLEN", "length"), ("TMED", "media"), ("TMOO", "mood"), ("TOAL", "originalalbum"),
+    ("TOFN", "originalfilename"), ("TOLY", "originallyricist"), ("TOPE", "originalartist"), ("TOWN", "owner"),
+    ("TPE1", "artist"), ("TPE2", "albumartist"), ("TPE3", "conductor"), ("TPE4", "remixer"), ("TPOS", "discnumber"),
+    ("TPRO", "producednotice"), ("TPUB", "label"), ("TRCK", "tracknumber"), ("TRSN", "radiostation"),
+    ("TRSO", "radiostationowner"), ("TSOA", "albumsort"), ("TSOC", "composersort"), ("TSOP", "artistsort"),
+    ("TSOT", "titlesort"), ("TSO2", "albumartistsort"), ("TSRC", "isrc"), ("TSSE", "encoding"),
+    ("TSST", "discsubtitle"), ("WCOP", "copyrighturl"), ("WOAF", "filewebpage"), ("WOAR", "artistwebpage"),
+    ("WOAS", "audiosourcewebpage"), ("WORS", "radiostationwebpage"), ("WPAY", "paymentwebpage"),
+    ("WPUB", "publisherwebpage"), ("TCAT", "podcastcategory"), ("TDES", "podcastdesc"), ("TGID", "podcastid"),
+];
 
-    // 1. Write the ID3v2.4 tag block.
-    tag.write_to(&mut out, Version::Id3v24)
-        .map_err(|e| format!("ID3 compile write failure: {}", e))?;
+/// TagLib's names for the picture types (taglib/toolkit/tpicturetype.h), each with the tag library's own type.
+const PICTURE_KINDS: [(&str, PictureType); 21] = [
+    ("Other", PictureType::Other), ("FileIcon", PictureType::Icon), ("OtherFileIcon", PictureType::OtherIcon),
+    ("FrontCover", PictureType::CoverFront), ("BackCover", PictureType::CoverBack), ("LeafletPage", PictureType::Leaflet),
+    ("Media", PictureType::Media), ("LeadArtist", PictureType::LeadArtist), ("Artist", PictureType::Artist),
+    ("Conductor", PictureType::Conductor), ("Band", PictureType::Band), ("Composer", PictureType::Composer),
+    ("Lyricist", PictureType::Lyricist), ("RecordingLocation", PictureType::RecordingLocation),
+    ("DuringRecording", PictureType::DuringRecording), ("DuringPerformance", PictureType::DuringPerformance),
+    ("MovieScreenCapture", PictureType::ScreenCapture), ("ColouredFish", PictureType::BrightFish),
+    ("Illustration", PictureType::Illustration), ("BandLogo", PictureType::BandLogo), ("PublisherLogo", PictureType::PublisherLogo),
+];
 
-    // 2. Skip the OLD tag structure on the source to find where audio begins.
-    let mut reader = Cursor::new(original_bytes);
-    let _ = id3::Tag::skip(&mut reader);
-    let audio_payload_start = reader.position() as usize;
-
-    // 3. Append the untouched raw audio stream onto the back.
-    if audio_payload_start < original_bytes.len() {
-        out.extend_from_slice(&original_bytes[audio_payload_start..]);
-    }
-
-    Ok(out)
-}
-
-// ── ALBUM / PROJECT NAME (TALB) ──────────────────────────────────────────────
-
-pub fn read_album(mp3_bytes: &[u8]) -> Option<String> {
-    Tag::read_from2(Cursor::new(mp3_bytes))
-        .ok()
-        .and_then(|t| t.album().map(String::from))
-}
-
-pub fn write_album(mp3_bytes: &[u8], value: &str) -> Result<Vec<u8>, String> {
-    let mut tag = Tag::read_from2(Cursor::new(mp3_bytes)).unwrap_or_default();
-    tag.set_album(value);
-    save_tag(mp3_bytes, tag)
-}
-
-// ── UNSYNCHRONISED LYRICS (USLT) ─────────────────────────────────────────────
-
-/// The ORIGINAL lyrics — the first USLT frame (descriptor `""`).
-pub fn read_lyrics(mp3_bytes: &[u8]) -> Option<String> {
-    Tag::read_from2(Cursor::new(mp3_bytes))
-        .ok()
-        .and_then(|t| t.lyrics().next().map(|l| l.text.clone()))
-}
-
-/// Overwrites ALL lyrics with a single original-descriptor frame. This is the
-/// source-lyrics writer used at import time; the ports deliberately do NOT
-/// expose it to the user (source is immutable once edited descriptors exist).
-pub fn write_lyrics(mp3_bytes: &[u8], value: &str) -> Result<Vec<u8>, String> {
-    let mut tag = Tag::read_from2(Cursor::new(mp3_bytes)).unwrap_or_default();
-    tag.remove_all_lyrics();
-    tag.add_frame(Lyrics {
-        lang: LANG_ENG.to_string(),
-        description: String::new(),
-        text: value.to_string(),
-    });
-    save_tag(mp3_bytes, tag)
-}
-
-/// The EDITED lyrics — the USLT frame under the "edited" descriptor. Reading
-/// this is how the journey proves `commitLyrics` wrote INTO the file.
-pub fn read_edited_lyrics(mp3_bytes: &[u8]) -> Option<String> {
-    Tag::read_from2(Cursor::new(mp3_bytes))
-        .ok()
-        .and_then(|t| {
-            t.lyrics()
-                .find(|l| l.description == EDITED_DESCRIPTOR)
-                .map(|l| l.text.clone())
-        })
-}
-
-/// `MetadataService.writeEditedLyrics` — adds/replaces ONLY the "edited" USLT
-/// frame, leaving the original (`""`) frame and everything else byte-intact.
-/// `add_frame` replaces a frame with the same unique key (lang + descriptor),
-/// so the original descriptor `""` is untouched.
-pub fn write_edited_lyrics(mp3_bytes: &[u8], text: &str) -> Result<Vec<u8>, String> {
-    let mut tag = Tag::read_from2(Cursor::new(mp3_bytes)).unwrap_or_default();
-    tag.add_frame(Lyrics {
-        lang: LANG_ENG.to_string(),
-        description: EDITED_DESCRIPTOR.to_string(),
-        text: text.to_string(),
-    });
-    save_tag(mp3_bytes, tag)
-}
-
-// ── SYNCHRONISED LYRICS (SYLT) ───────────────────────────────────────────────
-
-/// The EDITED alignment — the SYLT frame under the "edited" descriptor.
-/// Parses SYLT `(timestamp_ms, token)` pairs, applies word-boundary detection
-/// (empty token = word end, `\n` splits words), and returns `List<WordAlignment>`
-/// as JSON. `None` when no aligned frame exists yet.
-pub fn read_edited_synced_lyrics(mp3_bytes: &[u8]) -> Option<String> {
-    let pairs = Tag::read_from2(Cursor::new(mp3_bytes))
-        .ok()
-        .and_then(|t| {
-            t.synchronised_lyrics()
-                .find(|s| s.description == EDITED_DESCRIPTOR)
-                .map(|s| s.content.clone())
-        })?;
-
-    let mut result: Vec<WordAlignment> = Vec::new();
-
-    let mut cur_text: Option<String> = None;
-    let mut cur_start: Option<f64> = None;
-
-    for (ms_u32, token) in pairs {
-        let sec = ms_u32 as f64 / 1000.0;
-
-        if token.is_empty() {
-            // Empty token provides the end time and completes the word
-            if let (Some(text), Some(start)) = (cur_text.take(), cur_start.take()) {
-                result.push(WordAlignment {
-                    text,
-                    start,
-                    end: sec,
-                });
+/// The tag as JSON text. Every text frame is a key with its text: a named frame under TagLib's name (`title`,
+/// `artist`), any other text or link frame under its id (`TYER`), a user text frame (TXXX) under its description,
+/// a comment under `comment`, lyrics under `lyrics`, a user link under `url`, synchronised lyrics under
+/// `synced_lyrics` as `[time, text]` pairs; the last four take `:<description>` when the frame has one
+/// (`lyrics:edited`). A frame with several values, or several frames under one key, give a list. Every binary is one
+/// line of `attachments`, by reference: `id` (the frame's id: `APIC` a picture, `GEOB` an object, `PRIV` a private
+/// frame), `size_bytes`, and the frame's own details as the tag library holds them: a picture's `kind` (its type by
+/// TagLib's name), `description` and `mime`; an object's `file_name`, `description` and `mime`; a private frame's
+/// `owner`. A frame that is neither is named in `unsupported`. A tag with no frames is `{"attachments":[]}`.
+pub fn tag_to_json(tag: &Tag) -> Result<String, String> {
+    let mut out = serde_json::Map::new();
+    let mut attachments = Vec::new();
+    let mut unsupported = Vec::new();
+    for frame in tag.frames() {
+        let named = FRAME_NAMES.iter().find(|(id, _)| *id == frame.id()).map(|(_, name)| *name).unwrap_or(frame.id());
+        let (key, value) = match frame.content() {
+            Content::Text(text) if text.contains('\0') => (named.to_string(), serde_json::Value::Array(text.split('\0').map(|one| serde_json::Value::String(one.to_string())).collect())),
+            Content::Text(text) => (named.to_string(), serde_json::Value::String(text.clone())),
+            Content::Link(link) => (named.to_string(), serde_json::Value::String(link.clone())),
+            Content::ExtendedText(held) => (if held.description.is_empty() { "TXXX".to_string() } else { held.description.clone() }, serde_json::Value::String(held.value.clone())),
+            Content::ExtendedLink(held) => (if held.description.is_empty() { "url".to_string() } else { format!("url:{}", held.description) }, serde_json::Value::String(held.link.clone())),
+            Content::Comment(held) => (if held.description.is_empty() { "comment".to_string() } else { format!("comment:{}", held.description) }, serde_json::Value::String(held.text.clone())),
+            Content::Lyrics(held) => (if held.description.is_empty() { "lyrics".to_string() } else { format!("lyrics:{}", held.description) }, serde_json::Value::String(held.text.clone())),
+            Content::SynchronisedLyrics(held) => (if held.description.is_empty() { "synced_lyrics".to_string() } else { format!("synced_lyrics:{}", held.description) }, serde_json::Value::Array(held.content.iter().map(|(at, text)| serde_json::json!([at, text])).collect())),
+            Content::Picture(held) => {
+                attachments.push(serde_json::json!({ "id": frame.id(), "kind": PICTURE_KINDS.iter().find(|(_, picture_type)| *picture_type == held.picture_type).map(|(name, _)| *name).unwrap_or("Other"), "description": held.description, "mime": held.mime_type, "size_bytes": held.data.len() }));
+                continue;
             }
-        } else {
-            // Non-empty token sets the text and start time for the next word
-            cur_text = Some(token);
-            cur_start = Some(sec);
+            Content::EncapsulatedObject(held) => {
+                attachments.push(serde_json::json!({ "id": frame.id(), "file_name": held.filename, "description": held.description, "mime": held.mime_type, "size_bytes": held.data.len() }));
+                continue;
+            }
+            Content::Private(held) => {
+                attachments.push(serde_json::json!({ "id": frame.id(), "owner": held.owner_identifier, "size_bytes": held.private_data.len() }));
+                continue;
+            }
+            Content::Unknown(held) => {
+                attachments.push(serde_json::json!({ "id": frame.id(), "size_bytes": held.data.len() }));
+                continue;
+            }
+            _ => {
+                unsupported.push(serde_json::Value::String(frame.id().to_string()));
+                continue;
+            }
+        };
+        match out.get_mut(&key) {
+            None => {
+                out.insert(key, value);
+            }
+            Some(serde_json::Value::Array(held)) if !matches!(frame.content(), Content::SynchronisedLyrics(_)) => held.push(value),
+            Some(held) => *held = serde_json::Value::Array(vec![held.take(), value]),
         }
     }
-
-    serde_json::to_string(&result).ok()
-}
-/// `MetadataService.writeEditedSyncedLyrics` — adds/replaces ONLY the "edited"
-/// SYLT frame. `content` is a JSON string of `WordAlignment` list: `[{"text":"...","start":0.123,"end":0.456}, ...]`.
-pub fn write_edited_synced_lyrics(
-    mp3_bytes: &[u8],
-    content: &str,
-) -> Result<Vec<u8>, String> {
-    let words: Vec<WordAlignment> = serde_json::from_str(content)
-        .map_err(|e| format!("failed to parse synced lyrics JSON: {e}"))?;
-    let mut tag = Tag::read_from2(Cursor::new(mp3_bytes)).unwrap_or_default();
-    tag.add_frame(SynchronisedLyrics {
-        lang: LANG_ENG.to_string(),
-        timestamp_format: TimestampFormat::Ms,
-        content_type: SynchronisedLyricsType::Lyrics,
-        description: EDITED_DESCRIPTOR.to_string(),
-        content: words
-            .into_iter()
-            .flat_map(|w| {
-                vec![
-                    ((w.start * 1000.0) as u32, w.text.clone()),
-                    ((w.end * 1000.0) as u32, String::new()),
-                ]
-            })
-            .collect(),
-    });
-    save_tag(mp3_bytes, tag)
-}
-
-// ── SUNO CLIP ID (TXXX: suno_clip_id) ────────────────────────────────────────
-
-pub fn read_suno_clip_id(mp3_bytes: &[u8]) -> Option<String> {
-    Tag::read_from2(Cursor::new(mp3_bytes)).ok().and_then(|t| {
-        t.extended_texts()
-            .find(|tx| tx.description == "suno_clip_id")
-            .map(|tx| tx.value.clone())
-    })
-}
-
-pub fn write_suno_clip_id(mp3_bytes: &[u8], value: &str) -> Result<Vec<u8>, String> {
-    let mut tag = Tag::read_from2(Cursor::new(mp3_bytes)).unwrap_or_default();
-    tag.remove_extended_text(Some("suno_clip_id"), None);
-    tag.add_frame(ExtendedText {
-        description: "suno_clip_id".to_string(),
-        value: value.to_string(),
-    });
-    save_tag(mp3_bytes, tag)
-}
-
-// ── GENRE (TCON) ─────────────────────────────────────────────────────────────
-
-pub fn read_genre(mp3_bytes: &[u8]) -> Option<String> {
-eprintln!("[FFI DEBUG] input");
-    Tag::read_from2(Cursor::new(mp3_bytes))
-        .ok()
-        .and_then(|t| t.genre().map(String::from))
-}
-
-pub fn write_genre(mp3_bytes: &[u8], value: &str) -> Result<Vec<u8>, String> {
-    let mut tag = Tag::read_from2(Cursor::new(mp3_bytes)).unwrap_or_default();
-    tag.set_genre(value);
-    save_tag(mp3_bytes, tag)
-}
-
-// ── COVER ART (APIC: CoverFront) ─────────────────────────────────────────────
-
-pub fn read_cover_bytes(mp3_bytes: &[u8]) -> Option<Vec<u8>> {
-    Tag::read_from2(Cursor::new(mp3_bytes)).ok().and_then(|t| {
-        t.pictures()
-            .find(|p| p.picture_type == PictureType::CoverFront)
-            .map(|p| p.data.clone())
-    })
-}
-
-// ── LEAD ARTIST PROTAGONIST PICTURE (APIC: LeadArtist "protagonist") ─────────
-
-pub fn read_picture_lead_artist_protagonist(mp3_bytes: &[u8]) -> Option<Vec<u8>> {
-    Tag::read_from2(Cursor::new(mp3_bytes)).ok().and_then(|t| {
-        t.pictures()
-            .find(|p| {
-                p.picture_type == PictureType::LeadArtist && p.description == "protagonist"
-            })
-            .map(|p| p.data.clone())
-    })
-}
-
-pub fn write_picture_lead_artist_protagonist(
-    mp3_bytes: &[u8],
-    picture_data: &[u8],
-) -> Result<Vec<u8>, String> {
-    let mut tag = Tag::read_from2(Cursor::new(mp3_bytes)).unwrap_or_default();
-
-    // Explode instantly if inference fails (matches the web behaviour).
-    let mime_type = infer::get(picture_data)
-        .map(|t| t.mime_type().to_string())
-        .ok_or_else(|| "Image type inference failed".to_string())?;
-
-    tag.add_frame(Picture {
-        mime_type,
-        picture_type: PictureType::LeadArtist,
-        description: "protagonist".to_string(),
-        data: picture_data.to_vec(),
-    });
-
-    save_tag(mp3_bytes, tag)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    // A round-trip that needs NO real mp3: writing to empty bytes creates a
-    // fresh tag; reading it back proves the edited descriptor survives to file.
-    #[test]
-    fn edited_lyrics_round_trip() {
-        let written = write_edited_lyrics(b"", "hello\nworld").unwrap();
-        // The "edited"-descriptor frame is present and readable back from file.
-        assert_eq!(read_edited_lyrics(&written).as_deref(), Some("hello\nworld"));
-        // (read_lyrics returns the FIRST USLT frame regardless of descriptor;
-        //  with only the edited frame present it returns that text — see the
-        //  original_and_edited_coexist test for the descriptor-isolation proof.)
+    out.insert("attachments".to_string(), serde_json::Value::Array(attachments));
+    if !unsupported.is_empty() {
+        out.insert("unsupported".to_string(), serde_json::Value::Array(unsupported));
     }
+    serde_json::to_string(&out).map_err(|e| format!("the tag cannot be written as JSON: {e}"))
+}
 
-    #[test]
-    fn edited_synced_round_trip() {
-        // Timestamps are stored as u32 seconds (rounded from f64).
-        let content = vec![
-            WordAlignment { text: "hello".into(), start: 0.0, end: 1.0 },
-            WordAlignment { text: "world".into(), start: 1.0, end: 2.0 },
-        ];
-        let written = write_edited_synced_lyrics(b"", &serde_json::to_string(&content).unwrap()).unwrap();
-        let read_back: Vec<WordAlignment> = serde_json::from_str(&read_edited_synced_lyrics(&written).unwrap()).unwrap();
-        assert_eq!(read_back.len(), 2);
-        assert_eq!(read_back[0].text, "hello");
-        assert_eq!(read_back[0].start, 0.0);
-        assert_eq!(read_back[1].text, "world");
-        assert_eq!(read_back[1].start, 1.0);
+/// `patch` applied to the tag: `patch` is a JSON object whose keys are the ones `tag_to_json` gives. A text sets that frame, a list of texts sets a text frame's several values, a list of `[time, text]` pairs
+/// sets synchronised lyrics, `null` removes the frame. A key that names no frame is a user text frame (TXXX) with the
+/// key as its description, as TagLib's `setProperties` writes one. Every frame the patch does not name stays as it
+/// is, the XMP's with them: a frame is taken out and put in by its key alone, never through the library's `add_frame`,
+/// which replaces a frame it holds to be the same one (synchronised lyrics of another description).
+pub fn patch_tag(tag: &mut Tag, patch: &str) -> Result<(), String> {
+    let patch: serde_json::Map<String, serde_json::Value> = serde_json::from_str(patch).map_err(|e| format!("a patch is a JSON object: {e}"))?;
+    for (key, value) in &patch {
+        if key == "attachments" || key == "unsupported" {
+            return Err(format!("{key} is not patched: a binary is put in with embedId3Picture or embedId3Object"));
+        }
+        let described = ["comment", "lyrics", "url", "synced_lyrics"].into_iter().find(|word| key == word || key.starts_with(&format!("{word}:")));
+        let description = described.map(|word| if key.len() > word.len() { &key[word.len() + 1..] } else { "" }).unwrap_or(if key == "TXXX" { "" } else { key.as_str() });
+        let id = FRAME_NAMES.iter().find(|(_, name)| name == key).map(|(id, _)| *id).or(if key.len() == 4 && key != "TXXX" && key != "WXXX" && (key.starts_with('T') || key.starts_with('W')) && key.bytes().all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit()) { Some(key.as_str()) } else { None });
+        match (described, id, value) {
+            (Some("comment"), _, serde_json::Value::String(_) | serde_json::Value::Null) => {
+                let lang = tag.comments().find(|held| held.description == description).map(|held| held.lang.clone()).unwrap_or(LANG_ENG.to_string());
+                tag.frames_vec_mut().retain(|frame| !matches!(frame.content(), Content::Comment(held) if held.description == description));
+                if let Some(text) = value.as_str() {
+                    tag.frames_vec_mut().push(Comment { lang, description: description.to_string(), text: text.to_string() }.into());
+                }
+            }
+            (Some("lyrics"), _, serde_json::Value::String(_) | serde_json::Value::Null) => {
+                let lang = tag.lyrics().find(|held| held.description == description).map(|held| held.lang.clone()).unwrap_or(LANG_ENG.to_string());
+                tag.frames_vec_mut().retain(|frame| !matches!(frame.content(), Content::Lyrics(held) if held.description == description));
+                if let Some(text) = value.as_str() {
+                    tag.frames_vec_mut().push(Lyrics { lang, description: description.to_string(), text: text.to_string() }.into());
+                }
+            }
+            (Some("url"), _, serde_json::Value::String(_) | serde_json::Value::Null) => {
+                tag.frames_vec_mut().retain(|frame| !matches!(frame.content(), Content::ExtendedLink(held) if held.description == description));
+                if let Some(link) = value.as_str() {
+                    tag.frames_vec_mut().push(ExtendedLink { description: description.to_string(), link: link.to_string() }.into());
+                }
+            }
+            (Some("synced_lyrics"), _, serde_json::Value::Array(_) | serde_json::Value::Null) => {
+                let old = tag.synchronised_lyrics().find(|held| held.description == description).map(|held| (held.lang.clone(), held.timestamp_format, held.content_type)).unwrap_or((LANG_ENG.to_string(), TimestampFormat::Ms, SynchronisedLyricsType::Lyrics));
+                tag.frames_vec_mut().retain(|frame| !matches!(frame.content(), Content::SynchronisedLyrics(held) if held.description == description));
+                if let Some(pairs) = value.as_array() {
+                    let mut content = Vec::with_capacity(pairs.len());
+                    for pair in pairs {
+                        content.push((
+                            pair.get(0).and_then(|at| at.as_u64()).ok_or(format!("{key} takes [time, text] pairs"))? as u32,
+                            pair.get(1).and_then(|text| text.as_str()).ok_or(format!("{key} takes [time, text] pairs"))?.to_string(),
+                        ));
+                    }
+                    tag.frames_vec_mut().push(SynchronisedLyrics { lang: old.0, timestamp_format: old.1, content_type: old.2, description: description.to_string(), content }.into());
+                }
+            }
+            (None, Some(id), serde_json::Value::Null) => {
+                tag.remove(id);
+            }
+            (None, Some(id), serde_json::Value::String(text)) if id.starts_with('W') => {
+                tag.remove(id);
+                tag.frames_vec_mut().push(Frame::link(id, text.as_str()));
+            }
+            (None, Some(id), serde_json::Value::String(text)) => tag.set_text(id, text.as_str()),
+            (None, Some(id), serde_json::Value::Array(texts)) if id.starts_with('T') && texts.iter().all(|text| text.is_string()) => tag.set_text_values(id, texts.iter().map(|text| text.as_str().unwrap_or(""))),
+            (None, None, serde_json::Value::String(_) | serde_json::Value::Null) => {
+                tag.remove_extended_text(Some(description), None);
+                if let Some(text) = value.as_str() {
+                    tag.frames_vec_mut().push(ExtendedText { description: description.to_string(), value: text.to_string() }.into());
+                }
+            }
+            _ => return Err(format!("{key} does not take {value}")),
+        }
     }
+    Ok(())
+}
 
-    #[test]
-    fn original_and_edited_coexist() {
-        let with_original = write_lyrics(b"", "the source").unwrap();
-        let with_both = write_edited_lyrics(&with_original, "the edit").unwrap();
-        assert_eq!(read_lyrics(&with_both).as_deref(), Some("the source"));
-        assert_eq!(read_edited_lyrics(&with_both).as_deref(), Some("the edit"));
+// ── THE FOUR ID3 CALLS, THROUGH THE FILE ITSELF ──────────────────────────────
+//
+// As xmp_ops's file functions take a file: these take the open file, never bytes the caller read out of it. What kind
+// of file it is comes from `infer`; the tag is read, skipped and written by the id3 library's own functions
+// (`Tag::read_from2`, `Tag::skip`, `Tag::write_to`). Only the tag is read into memory; a
+// write puts the new tag in `out` and copies the audio after it a piece at a time.
+
+/// The ID3 tag of the open file: a tag with no frames when it is MP3 audio with no tag before it, none when the file
+/// is not an MP3.
+pub fn tag_from_file<R: std::io::Read + std::io::Seek>(file: &mut R) -> Result<Option<Tag>, String> {
+    let mut head = [0u8; 12];
+    let held = file.read(&mut head).map_err(|e| format!("the file cannot be read: {e}"))?;
+    file.rewind().map_err(|e| format!("the file cannot be read: {e}"))?;
+    if infer::get(&head[..held]).map(|kind| kind.mime_type()) != Some("audio/mpeg") {
+        return Ok(None);
     }
+    match Tag::read_from2(&mut *file) {
+        Ok(tag) => Ok(Some(tag)),
+        Err(id3::Error { kind: id3::ErrorKind::NoTag, .. }) => Ok(Some(Tag::new())),
+        Err(e) => Err(format!("the ID3 tag cannot be read: {e}")),
+    }
+}
+
+/// The open MP3 written to `out` with `tag` in place of the tag it holds; the audio stays as it is.
+pub fn tag_into_file<R: std::io::Read + std::io::Seek, W: std::io::Write>(tag: &Tag, file: &mut R, out: &mut W) -> Result<(), String> {
+    let mut bytes = Vec::new();
+    tag.write_to(&mut bytes, tag.version()).map_err(|e| format!("the ID3 tag cannot be written: {e}"))?;
+    // The tag library, reading a tag, keeps one picture of a type, one synchronised lyrics of a language and kind and
+    // one object of a description: a write after which it would read fewer frames than were written is refused.
+    if Tag::read_from2(Cursor::new(&bytes)).map_err(|e| format!("the ID3 tag cannot be read back: {e}"))?.frames().count() != tag.frames().count() {
+        return Err("this write would lose a frame: the tag library keeps one picture of a type, one synchronised lyrics of a language and kind, and one object of a description".to_string());
+    }
+    out.write_all(&bytes).map_err(|e| format!("the new file cannot be written: {e}"))?;
+    file.rewind().map_err(|e| format!("the file cannot be read: {e}"))?;
+    if !Tag::skip(&mut *file).map_err(|e| format!("the ID3 tag cannot be read: {e}"))? {
+        file.rewind().map_err(|e| format!("the file cannot be read: {e}"))?;
+    }
+    std::io::copy(file, out).map_err(|e| format!("the audio cannot be copied: {e}"))?;
+    out.flush().map_err(|e| format!("the new file cannot be written: {e}"))
+}
+
+/// The open MP3's ID3 tag as the JSON text `tag_to_json` gives.
+pub fn id3_from_file<R: std::io::Read + std::io::Seek>(file: &mut R) -> Result<String, String> {
+    tag_to_json(&tag_from_file(file)?.ok_or("the file is not an MP3: only an MP3's ID3 tag is read and written")?)
+}
+
+/// The open MP3 written to `out` with `patch` applied to its tag as `patch_tag` applies one; the audio stays as it is.
+pub fn id3_into_file<R: std::io::Read + std::io::Seek, W: std::io::Write>(file: &mut R, out: &mut W, patch: &str) -> Result<(), String> {
+    let mut tag = tag_from_file(file)?.ok_or("the file is not an MP3: only an MP3's ID3 tag is read and written")?;
+    patch_tag(&mut tag, patch)?;
+    tag_into_file(&tag, file, out)
+}
+
+/// The picture of the type `kind` names (TagLib's name, as `tag_to_json` lists it) in the open MP3's tag, written to
+/// `out`. The tag library holds one picture of a type.
+pub fn picture_from_file<R: std::io::Read + std::io::Seek, W: std::io::Write>(file: &mut R, out: &mut W, kind: &str) -> Result<(), String> {
+    let tag = tag_from_file(file)?.ok_or("the file is not an MP3: only an MP3's ID3 tag is read and written")?;
+    let picture_type = PICTURE_KINDS.iter().find(|(name, _)| *name == kind).map(|(_, picture_type)| *picture_type).ok_or(format!("{kind} is not a picture's kind: one is {}", PICTURE_KINDS.map(|(name, _)| name).join(", ")))?;
+    out.write_all(&tag.pictures().find(|picture| picture.picture_type == picture_type).ok_or(format!("the tag has no picture of the kind {kind}"))?.data).map_err(|e| format!("the new file cannot be written: {e}"))?;
+    out.flush().map_err(|e| format!("the new file cannot be written: {e}"))
+}
+
+/// The object with the description `description` in the open MP3's tag, written to `out`. The tag library holds one
+/// object of a description.
+pub fn object_from_file<R: std::io::Read + std::io::Seek, W: std::io::Write>(file: &mut R, out: &mut W, description: &str) -> Result<(), String> {
+    let tag = tag_from_file(file)?.ok_or("the file is not an MP3: only an MP3's ID3 tag is read and written")?;
+    out.write_all(&tag.encapsulated_objects().find(|held| held.description == description).ok_or(format!("the tag has no object with the description {description}"))?.data).map_err(|e| format!("the new file cannot be written: {e}"))?;
+    out.flush().map_err(|e| format!("the new file cannot be written: {e}"))
+}
+
+/// The open MP3 written to `out` with the open file `data` put into its tag as a picture: `mime` its type, `kind` the
+/// picture's type by TagLib's name (`LeadArtist`, as `tag_to_json` lists it), `description` its description. The tag
+/// library keeps one picture of a type (`TagLike::add_frame`): a picture of that type that is there is replaced. The
+/// audio stays as it is.
+pub fn picture_into_file<R: std::io::Read + std::io::Seek, D: std::io::Read, W: std::io::Write>(file: &mut R, data: &mut D, out: &mut W, mime: &str, kind: &str, description: &str) -> Result<(), String> {
+    let mut tag = tag_from_file(file)?.ok_or("the file is not an MP3: only an MP3's ID3 tag is read and written")?;
+    let picture_type = PICTURE_KINDS.iter().find(|(name, _)| *name == kind).map(|(_, picture_type)| *picture_type).ok_or(format!("{kind} is not a picture's kind: one is {}", PICTURE_KINDS.map(|(name, _)| name).join(", ")))?;
+    let mut held = Vec::new();
+    data.read_to_end(&mut held).map_err(|e| format!("the file to put in cannot be read: {e}"))?;
+    tag.add_frame(Picture { mime_type: mime.to_string(), picture_type, description: description.to_string(), data: held });
+    tag_into_file(&tag, file, out)
+}
+
+/// The open MP3 written to `out` with the open file `data` put into its tag as an object: `mime` its type, `file_name`
+/// its file name, `description` its description. The tag library keeps one object of a description
+/// (`TagLike::add_frame`): an object of that description that is there is replaced. The audio stays as it is.
+pub fn object_into_file<R: std::io::Read + std::io::Seek, D: std::io::Read, W: std::io::Write>(file: &mut R, data: &mut D, out: &mut W, mime: &str, file_name: &str, description: &str) -> Result<(), String> {
+    let mut tag = tag_from_file(file)?.ok_or("the file is not an MP3: only an MP3's ID3 tag is read and written")?;
+    let mut held = Vec::new();
+    data.read_to_end(&mut held).map_err(|e| format!("the file to put in cannot be read: {e}"))?;
+    tag.add_frame(EncapsulatedObject { mime_type: mime.to_string(), filename: file_name.to_string(), description: description.to_string(), data: held });
+    tag_into_file(&tag, file, out)
+}
+
+// The calls as a phone or a desktop makes them, by the file's path: Rust opens the file itself. A write goes to
+// `<path>.new` and that is renamed over the file in one step, as ExifTool writes a file ("renaming a temporary file to
+// replace the original"): a write that fails or stops half way leaves the file as it was. A browser has no paths: there
+// the worker opens the files and hands them to the same file functions above (src/wasm.rs).
+
+/// readId3: the ID3 tag of the MP3 at `path`, as JSON text.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn read_id3(path: &str) -> Result<String, String> {
+    id3_from_file(&mut std::io::BufReader::new(std::fs::File::open(path).map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { format!("this device keeps no file {path}") } else { format!("the file cannot be opened: {e}") })?))
+}
+
+/// writeId3: the JSON object `patch` applied to the tag of the MP3 at `path`.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn write_id3(path: &str, patch: &str) -> Result<(), String> {
+    let file = std::fs::File::open(path).map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { format!("this device keeps no file {path}") } else { format!("the file cannot be opened: {e}") })?;
+    let new = format!("{path}.new");
+    let done = std::fs::File::create(&new).map_err(|e| format!("the new file cannot be made: {e}")).and_then(|out| id3_into_file(&mut std::io::BufReader::new(file), &mut std::io::BufWriter::new(out), patch)).and_then(|()| std::fs::rename(&new, path).map_err(|e| format!("the new file cannot take the file's place: {e}")));
+    if done.is_err() {
+        let _ = std::fs::remove_file(&new);
+    }
+    done
+}
+
+/// extractId3Picture: the picture of the type `kind` names in the tag of the MP3 at `path`, written as the file at
+/// `out_path`.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn extract_id3_picture(path: &str, kind: &str, out_path: &str) -> Result<(), String> {
+    let file = std::fs::File::open(path).map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { format!("this device keeps no file {path}") } else { format!("the file cannot be opened: {e}") })?;
+    let new = format!("{out_path}.new");
+    let done = std::fs::File::create(&new).map_err(|e| format!("the new file cannot be made: {e}")).and_then(|out| picture_from_file(&mut std::io::BufReader::new(file), &mut std::io::BufWriter::new(out), kind)).and_then(|()| std::fs::rename(&new, out_path).map_err(|e| format!("the new file cannot take the file's place: {e}")));
+    if done.is_err() {
+        let _ = std::fs::remove_file(&new);
+    }
+    done
+}
+
+/// extractId3Object: the object with the description `description` in the tag of the MP3 at `path`, written as the
+/// file at `out_path`.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn extract_id3_object(path: &str, description: &str, out_path: &str) -> Result<(), String> {
+    let file = std::fs::File::open(path).map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { format!("this device keeps no file {path}") } else { format!("the file cannot be opened: {e}") })?;
+    let new = format!("{out_path}.new");
+    let done = std::fs::File::create(&new).map_err(|e| format!("the new file cannot be made: {e}")).and_then(|out| object_from_file(&mut std::io::BufReader::new(file), &mut std::io::BufWriter::new(out), description)).and_then(|()| std::fs::rename(&new, out_path).map_err(|e| format!("the new file cannot take the file's place: {e}")));
+    if done.is_err() {
+        let _ = std::fs::remove_file(&new);
+    }
+    done
+}
+
+/// embedId3Picture: the file at `in_path` put into the tag of the MP3 at `path` as a picture, as `picture_into_file`
+/// puts one in.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn embed_id3_picture(path: &str, in_path: &str, mime: &str, kind: &str, description: &str) -> Result<(), String> {
+    let file = std::fs::File::open(path).map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { format!("this device keeps no file {path}") } else { format!("the file cannot be opened: {e}") })?;
+    let mut data = std::fs::File::open(in_path).map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { format!("this device keeps no file {in_path}") } else { format!("the file cannot be opened: {e}") })?;
+    let new = format!("{path}.new");
+    let done = std::fs::File::create(&new).map_err(|e| format!("the new file cannot be made: {e}")).and_then(|out| picture_into_file(&mut std::io::BufReader::new(file), &mut data, &mut std::io::BufWriter::new(out), mime, kind, description)).and_then(|()| std::fs::rename(&new, path).map_err(|e| format!("the new file cannot take the file's place: {e}")));
+    if done.is_err() {
+        let _ = std::fs::remove_file(&new);
+    }
+    done
+}
+
+/// embedId3Object: the file at `in_path` put into the tag of the MP3 at `path` as an object, as `object_into_file`
+/// puts one in.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn embed_id3_object(path: &str, in_path: &str, mime: &str, file_name: &str, description: &str) -> Result<(), String> {
+    let file = std::fs::File::open(path).map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { format!("this device keeps no file {path}") } else { format!("the file cannot be opened: {e}") })?;
+    let mut data = std::fs::File::open(in_path).map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { format!("this device keeps no file {in_path}") } else { format!("the file cannot be opened: {e}") })?;
+    let new = format!("{path}.new");
+    let done = std::fs::File::create(&new).map_err(|e| format!("the new file cannot be made: {e}")).and_then(|out| object_into_file(&mut std::io::BufReader::new(file), &mut data, &mut std::io::BufWriter::new(out), mime, file_name, description)).and_then(|()| std::fs::rename(&new, path).map_err(|e| format!("the new file cannot take the file's place: {e}")));
+    if done.is_err() {
+        let _ = std::fs::remove_file(&new);
+    }
+    done
 }

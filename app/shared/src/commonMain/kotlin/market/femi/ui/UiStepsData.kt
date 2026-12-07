@@ -54,15 +54,12 @@ suspend fun UiScope.stepLaunch(block: UiBlock) {
     state.jobs[name] = state.scope.launch {
         try {
             scope.steps(body)
+            // What the job set is kept on the device when it ends, as an event's steps are: a `local` state set
+            // here is there after a restart even when nothing on the page is pressed again.
+            run.keep()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
-        } catch (e: IllegalStateException) {
-            state.logger.e(e) { "[launch $name] ${e.message}" }
-            run.values["error"] = e.message ?: e.toString()
-        } catch (e: IllegalArgumentException) {
-            state.logger.e(e) { "[launch $name] ${e.message}" }
-            run.values["error"] = e.message ?: e.toString()
-        } catch (e: NoSuchElementException) {
+        } catch (e: RuntimeException) {
             state.logger.e(e) { "[launch $name] ${e.message}" }
             run.values["error"] = e.message ?: e.toString()
         } catch (e: kotlinx.io.IOException) {
@@ -70,6 +67,12 @@ suspend fun UiScope.stepLaunch(block: UiBlock) {
             run.values["error"] = e.message ?: e.toString()
         }
     }
+}
+
+// cancel { name = "send" }: the background job `launch` started under that name is stopped where it is, as a
+// coroutine's Job is cancelled; with no such job running, nothing happens.
+suspend fun UiScope.stepCancel(block: UiBlock) {
+    run.state.jobs[block.literal("name")]?.cancel()
 }
 
 // while { when = … }: the body runs again while `when` holds, as Kotlin's while.

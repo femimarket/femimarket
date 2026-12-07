@@ -35,6 +35,12 @@ class UiValues {
         return state
     }
 
+    // Every name there is now; a reader of it reads again once a name is added.
+    fun names(): List<String> {
+        added.intValue
+        return states.keys.toList()
+    }
+
     fun containsKey(name: String): Boolean {
         if (states.containsKey(name)) return true
         added.intValue

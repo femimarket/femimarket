@@ -45,7 +45,8 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun DrawTimePicker(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
-    val initial = number(scope.eval(block.required("value"))).toInt()
+    // The minutes of the day, 0 to 1439: the picker cannot be made with a time outside the day.
+    val initial = scope.amount(block, "value").toInt().coerceIn(0, 1439)
     val picker =
         rememberTimePickerState(
             initialHour = initial / 60,
@@ -83,12 +84,12 @@ internal fun DrawTimePickerDialog(scope: UiScope, block: UiBlock) {
             confirmButton = {
                 TextButton(onClick = { scope.fire(block, "on_confirm") }) {
                     Text(
-                        if (scope.word(block, "confirm_label") == "") "Done"
-                        else scope.word(block, "confirm_label"),
+                        if (block.attr("confirm_label") == null) "Done"
+                        else scope.shown(block, "confirm_label"),
                     )
                 }
             },
-            title = { Text(scope.word(block, "title")) },
+            title = { Text(if (block.attr("title") == null) "" else scope.shown(block, "title")) },
         ) {
             UiDraw(scope, block.body)
         }
@@ -97,16 +98,16 @@ internal fun DrawTimePickerDialog(scope: UiScope, block: UiBlock) {
 
 @Composable
 fun DrawDatePicker(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
-    val value = block.attr("value")
-    val selected = if (value == null) null else scope.eval(value)
+    // The day picked, in ms: one not given, or that is no number, is none.
+    val selected = (scope.given(block, "value") as? Number)?.toLong()
     val min = scope.amount(block, "min")
     val max = scope.amount(block, "max")
     val picker =
         rememberDatePickerState(
-            initialSelectedDateMillis = if (selected == null) null else number(selected).toLong(),
+            initialSelectedDateMillis = selected,
             initialDisplayedMonthMillis =
                 if (scope.amount(block, "display") >= 0.0) scope.amount(block, "display").toLong()
-                else if (selected == null) null else number(selected).toLong(),
+                else selected,
             selectableDates =
                 object : SelectableDates {
                     override fun isSelectableDate(utcTimeMillis: Long): Boolean =
@@ -134,12 +135,9 @@ fun DrawDatePicker(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier
 @Composable
 fun DrawDatePickerDialog(scope: UiScope, block: UiBlock) {
     if (scope.flag(block, "visible")) {
-        val value = block.attr("value")
-        val selected = if (value == null) null else scope.eval(value)
         val picker =
             rememberDatePickerState(
-                initialSelectedDateMillis =
-                    if (selected == null) null else number(selected).toLong(),
+                initialSelectedDateMillis = (scope.given(block, "value") as? Number)?.toLong(),
             )
         DatePickerDialog(
             onDismissRequest = { scope.fire(block, "on_dismiss") },
@@ -162,7 +160,7 @@ fun DrawDatePickerDialog(scope: UiScope, block: UiBlock) {
                 state = picker,
                 title = {
                     Text(
-                        text = scope.word(block, "title"),
+                        text = if (block.attr("title") == null) "" else scope.shown(block, "title"),
                         modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp),
                     )
                 },
@@ -173,15 +171,12 @@ fun DrawDatePickerDialog(scope: UiScope, block: UiBlock) {
 
 @Composable
 fun DrawSlider(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
-    val description = scope.word(block, "description")
+    val description = if (block.attr("description") == null) "" else scope.shown(block, "description")
     Slider(
-        value = number(scope.eval(block.required("value"))).toFloat(),
+        value = scope.amount(block, "value").toFloat(),
         onValueChange = { scope.fireWith(block, "on_change", it.toDouble()) },
-        valueRange =
-            number(scope.eval(block.required("min"))).toFloat()..number(
-                        scope.eval(block.required("max")),
-                    )
-                    .toFloat(),
+        // A max that is not over the min (or a range that failed) is the min and one more.
+        valueRange = scope.amount(block, "min").toFloat()..(if (scope.amount(block, "max") > scope.amount(block, "min")) scope.amount(block, "max") else scope.amount(block, "min") + 1.0).toFloat(),
         steps =
             if (scope.amount(block, "steps") >= 0.0) scope.amount(block, "steps").toInt() else 0,
         enabled = block.attr("enabled") == null || scope.flag(block, "enabled"),
@@ -197,7 +192,7 @@ fun DrawSlider(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
 @Composable
 fun DrawVerticalSlider(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
     val slider = remember { SliderState() }
-    val value = number(scope.eval(block.required("value"))).toFloat()
+    val value = scope.amount(block, "value").toFloat()
     slider.onValueChange = { scope.fireWith(block, "on_change", it.toDouble()) }
     LaunchedEffect(value) { slider.value = value }
     VerticalSlider(state = slider, modifier = scope.modifier(block, modifier))

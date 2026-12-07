@@ -5,16 +5,14 @@
 //! Two output shapes, each with an ownership rule the Kotlin/Native caller
 //! relies on:
 //!
-//!  * STRING readers (`id3_read_lyrics` / `id3_read_edited_lyrics` / `id3_read_album`
-//!    / `id3_read_genre` / `inf_read_extension`): CALLER-ALLOCATED out-buffer. The
+//!  * STRING readers (`inf_read_extension`): CALLER-ALLOCATED out-buffer. The
 //!    caller passes `(out, out_cap)`; we write the UTF-8 bytes + a NUL when they
 //!    fit and ALWAYS return the number of bytes needed (excluding the NUL). No
 //!    heap crosses the boundary, so there is nothing to free. Because a metadata
 //!    string is always <= the source file length, the caller sizes `out` to the
 //!    input length and calls exactly ONCE (no null-probe, no double parse).
 //!
-//!  * BYTE outputs (`id3_read_cover`, `id3_write_edited_lyrics`,
-//!    `id3_write_protagonist`, `id3_write_edited_synced_lyrics`): OWNED-POINTER
+//!  * BYTE outputs (`hcl_to_ast`, `read_id3`, `read_xmp`): OWNED-POINTER
 //!    shape. We hand out a raw
 //!    `*mut u8` produced by `Box::into_raw(bytes.into_boxed_slice())` and write
 //!    the length to `*out_len`; `null` (with `*out_len = 0`) means "no value" /
@@ -24,7 +22,7 @@
 //!    `Data(deallocator: .free)`). There is deliberately NO `md_free_*` fn.
 //!
 //! CONSOLIDATION NOTE: as with `jni.rs`, the bodies call the portable functions
-//! via fully-qualified paths (`crate::id3_ops::read_lyrics(..)`); no glob
+//! via fully-qualified paths (`crate::id3_ops::read_id3(..)`); no glob
 //! re-exports are used.
 
 use std::os::raw::{c_char, c_int};
@@ -105,75 +103,29 @@ fn out_bytes(value: Option<Vec<u8>>, out_len: *mut usize) -> *mut u8 {
     }
 }
 
-// ── id3 STRING readers (caller-allocated out-buffer) ─────────────────────────
+// ── hcl (src/hcl_ops.rs) ──────────────────────────────────────────────────────
 
+/// HCL text `(input, input_len)` in; the page's tree out as its JSON text, caller-owned bytes of `*out_len` length
+/// (freed with `free()`, as `out_bytes` hands every buffer over). A text that is not a page gives a null pointer with
+/// `*out_len = 0`, and the line and the parser's own words are written into `error` as `write_str` writes a string.
 #[unsafe(no_mangle)]
-pub extern "C" fn id3_read_lyrics(
+pub extern "C" fn hcl_to_ast(
     input: *const u8,
-    in_len: usize,
-    out: *mut c_char,
-    out_cap: c_int,
-) -> c_int {
-    let bytes = unsafe { slice_from(input, in_len) };
-    match crate::id3_ops::read_lyrics(bytes) {
-        Some(s) => unsafe { write_str(out, out_cap, &s) },
-        None => -1,
-    }
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn id3_read_edited_lyrics(
-    input: *const u8,
-    in_len: usize,
-    out: *mut c_char,
-    out_cap: c_int,
-) -> c_int {
-    let bytes = unsafe { slice_from(input, in_len) };
-    match crate::id3_ops::read_edited_lyrics(bytes) {
-        Some(s) => unsafe { write_str(out, out_cap, &s) },
-        None => -1,
-    }
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn id3_read_album(
-    input: *const u8,
-    in_len: usize,
-    out: *mut c_char,
-    out_cap: c_int,
-) -> c_int {
-    let bytes = unsafe { slice_from(input, in_len) };
-    match crate::id3_ops::read_album(bytes) {
-        Some(s) => unsafe { write_str(out, out_cap, &s) },
-        None => -1,
-    }
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn id3_read_genre(
-    input: *const u8,
-    in_len: usize,
-    out: *mut c_char,
-    out_cap: c_int,
-) -> c_int {
-    let bytes = unsafe { slice_from(input, in_len) };
-    match crate::id3_ops::read_genre(bytes) {
-        Some(s) => unsafe { write_str(out, out_cap, &s) },
-        None => -1,
-    }
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn id3_read_suno_clip_id(
-    input: *const u8,
-    in_len: usize,
-    out: *mut c_char,
-    out_cap: c_int,
-) -> c_int {
-    let bytes = unsafe { slice_from(input, in_len) };
-    match crate::id3_ops::read_suno_clip_id(bytes) {
-        Some(s) => unsafe { write_str(out, out_cap, &s) },
-        None => -1,
+    input_len: usize,
+    out_len: *mut usize,
+    error: *mut c_char,
+    error_len: c_int,
+) -> *mut u8 {
+    let bytes = unsafe { slice_from(input, input_len) };
+    match std::str::from_utf8(bytes)
+        .map_err(|_| "the hcl is not utf-8".to_string())
+        .and_then(crate::hcl_ops::to_ast)
+    {
+        Ok(tree) => out_bytes(Some(tree), out_len),
+        Err(message) => {
+            unsafe { write_str(error, error_len, &message) };
+            out_bytes(None, out_len)
+        }
     }
 }
 
@@ -191,71 +143,6 @@ pub extern "C" fn inf_read_extension(
         Some(s) => unsafe { write_str(out, out_cap, &s) },
         None => -1,
     }
-}
-
-// ── id3 BYTE outputs (owned pointer + out_len; caller frees with free()) ─────
-
-#[unsafe(no_mangle)]
-pub extern "C" fn id3_read_cover(
-    input: *const u8,
-    in_len: usize,
-    out_len: *mut usize,
-) -> *mut u8 {
-    let bytes = unsafe { slice_from(input, in_len) };
-    out_bytes(crate::id3_ops::read_cover_bytes(bytes), out_len)
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn id3_write_edited_lyrics(
-    input: *const u8,
-    in_len: usize,
-    text: *const c_char,
-    out_len: *mut usize,
-) -> *mut u8 {
-    let bytes = unsafe { slice_from(input, in_len) };
-    let text = unsafe { str_from(text) };
-    out_bytes(
-        crate::id3_ops::write_edited_lyrics(bytes, &text).ok(),
-        out_len,
-    )
-}
-
-/// Protagonist-picture write. Embeds `picture` (raw image bytes) as the APIC
-/// LeadArtist frame, leaving cover/lyrics/other frames intact. Both `input` and
-/// `picture` are borrowed `(ptr, len)` inputs; returns the new file bytes via the
-/// owned-pointer shape (null on error, e.g. image-type inference failure).
-#[unsafe(no_mangle)]
-pub extern "C" fn id3_write_protagonist(
-    input: *const u8,
-    in_len: usize,
-    picture: *const u8,
-    picture_len: usize,
-    out_len: *mut usize,
-) -> *mut u8 {
-    let bytes = unsafe { slice_from(input, in_len) };
-    let picture = unsafe { slice_from(picture, picture_len) };
-    out_bytes(
-        crate::id3_ops::write_picture_lead_artist_protagonist(bytes, picture).ok(),
-        out_len,
-    )
-}
-
-/// SYLT edited-alignment write. `content` is a JSON string of `WordAlignment`
-/// list: `[{"text":"...","start":0.123,"end":0.456}, ...]`. Returns new file
-/// bytes via the owned-pointer shape (null on error).
-#[unsafe(no_mangle)]
-pub extern "C" fn id3_write_edited_synced_lyrics(
-    input: *const u8,
-    in_len: usize,
-    content: *const c_char,
-    out_len: *mut usize,
-) -> *mut u8 {
-    let bytes = unsafe { slice_from(input, in_len) };
-    let content = unsafe { str_from(content) };
-    out_bytes(
-        crate::id3_ops::write_edited_synced_lyrics(bytes, &content).ok(),
-        out_len,
-    )
 }
 
 // ── audio engine transport (folded in from the former `src/audio/capi.rs`) ────
@@ -374,7 +261,6 @@ pub extern "C" fn aud_state(handle: u64) -> u8 {
     engine.state()
 }
 
-
 // ── codec frame extraction ────────────────────────────────────────────────────
 
 /// Extract raw RGBA frames from `input_path` and write them to `output_path`.
@@ -385,24 +271,6 @@ pub extern "C" fn cod_extract_rgba(input_path: *const c_char, output_path: *cons
     let input_path = unsafe { str_from(input_path) };
     let output_path = unsafe { str_from(output_path) };
     crate::codec_ops::extract_video_to_rgba(&input_path, &output_path);
-}
-
-// ── SYLT edited-synced lyrics (single JSON string — caller-allocated buffer) ──
-/// Returns a JSON string of `List<WordAlignment>`: `[{"text":"...","start":0.123,"end":0.456}, ...]`.
-/// `null` (return -1) when no edited SYLT frame exists.
-/// Rust does all the SYLT parsing and word-boundary plumbing; Kotlin just deserializes.
-#[unsafe(no_mangle)]
-pub extern "C" fn id3_read_edited_synced_lyrics(
-    input: *const u8,
-    in_len: usize,
-    out: *mut c_char,
-    out_cap: c_int,
-) -> c_int {
-    let bytes = unsafe { slice_from(input, in_len) };
-    match crate::id3_ops::read_edited_synced_lyrics(bytes) {
-        Some(json) => unsafe { write_str(out, out_cap, &json) },
-        None => -1,
-    }
 }
 
 // ── audio: load from file path ────────────────────────────────────────────────
@@ -432,77 +300,110 @@ pub extern "C" fn aud_decode_to_16k_mono_f32(
     -1
 }
 
-// ── xmp reads (metadata-core/src/xmp_ops.rs — xmpkit std API, U51 "+ XMP"). ──
-// Five independent projections over the same file bytes (same shape as the id3
-// reads above), one per field the webMain `XmpItem.fromXmp` factory reads.
-// null == the file carries no XMP packet, or the packet lacks that property.
+// ── the metadata calls (src/id3_ops.rs, src/xmp_ops.rs) ───────────────────
+//
+// The reader's metadata calls, each one function of id3_ops or xmp_ops under its own name. Each takes the file's
+// path: Rust opens the file, reads only the part that holds the metadata, and for a write puts the file with its new
+// metadata into `<path>.new` and renames that over the file. A text goes in as its utf-8 bytes `(ptr, len)`, as
+// `hcl_to_ast` takes its text. A read answers caller-owned bytes of `*out_len` length (freed with `free()`, as
+// `out_bytes` hands every buffer over), a null pointer on a failure; a write answers 0, -1 on a failure. A failure
+// writes the function's own words into `error` as `write_str` writes a string.
 
 #[unsafe(no_mangle)]
-pub extern "C" fn xmp_read_original_document_id(
-    input: *const u8,
-    in_len: usize,
-    out: *mut c_char,
-    out_cap: c_int,
-) -> c_int {
-    let bytes = unsafe { slice_from(input, in_len) };
-    match crate::xmp_ops::read_xmp_original_document_id(bytes) {
-        Some(s) => unsafe { write_str(out, out_cap, &s) },
-        None => -1,
+pub extern "C" fn read_id3(path: *const u8, path_len: usize, out_len: *mut usize, error: *mut c_char, error_len: c_int) -> *mut u8 {
+    match crate::id3_ops::read_id3(&String::from_utf8_lossy(unsafe { slice_from(path, path_len) })) {
+        Ok(json) => out_bytes(Some(json.into_bytes()), out_len),
+        Err(message) => {
+            unsafe { write_str(error, error_len, &message) };
+            out_bytes(None, out_len)
+        }
     }
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn xmp_read_genre(
-    input: *const u8,
-    in_len: usize,
-    out: *mut c_char,
-    out_cap: c_int,
-) -> c_int {
-    let bytes = unsafe { slice_from(input, in_len) };
-    match crate::xmp_ops::read_xmp_genre(bytes) {
-        Some(s) => unsafe { write_str(out, out_cap, &s) },
-        None => -1,
+pub extern "C" fn write_id3(path: *const u8, path_len: usize, patch: *const u8, patch_len: usize, error: *mut c_char, error_len: c_int) -> c_int {
+    match crate::id3_ops::write_id3(&String::from_utf8_lossy(unsafe { slice_from(path, path_len) }), &String::from_utf8_lossy(unsafe { slice_from(patch, patch_len) })) {
+        Ok(()) => 0,
+        Err(message) => {
+            unsafe { write_str(error, error_len, &message) };
+            -1
+        }
     }
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn xmp_read_lyrics(
-    input: *const u8,
-    in_len: usize,
-    out: *mut c_char,
-    out_cap: c_int,
-) -> c_int {
-    let bytes = unsafe { slice_from(input, in_len) };
-    match crate::xmp_ops::read_xmp_lyrics(bytes) {
-        Some(s) => unsafe { write_str(out, out_cap, &s) },
-        None => -1,
+pub extern "C" fn read_xmp(path: *const u8, path_len: usize, out_len: *mut usize, error: *mut c_char, error_len: c_int) -> *mut u8 {
+    match crate::xmp_ops::read_xmp(&String::from_utf8_lossy(unsafe { slice_from(path, path_len) })) {
+        Ok(xml) => out_bytes(Some(xml.into_bytes()), out_len),
+        Err(message) => {
+            unsafe { write_str(error, error_len, &message) };
+            out_bytes(None, out_len)
+        }
     }
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn xmp_read_rating(
-    input: *const u8,
-    in_len: usize,
-    out: *mut c_char,
-    out_cap: c_int,
-) -> c_int {
-    let bytes = unsafe { slice_from(input, in_len) };
-    match crate::xmp_ops::read_xmp_rating(bytes) {
-        Some(s) => unsafe { write_str(out, out_cap, &s) },
-        None => -1,
+pub extern "C" fn write_xmp(path: *const u8, path_len: usize, namespace: *const u8, namespace_len: usize, key: *const u8, key_len: usize, value: *const u8, value_len: usize, error: *mut c_char, error_len: c_int) -> c_int {
+    match crate::xmp_ops::write_xmp(&String::from_utf8_lossy(unsafe { slice_from(path, path_len) }), &String::from_utf8_lossy(unsafe { slice_from(namespace, namespace_len) }), &String::from_utf8_lossy(unsafe { slice_from(key, key_len) }), &String::from_utf8_lossy(unsafe { slice_from(value, value_len) })) {
+        Ok(()) => 0,
+        Err(message) => {
+            unsafe { write_str(error, error_len, &message) };
+            -1
+        }
     }
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn xmp_read_project_name(
-    input: *const u8,
-    in_len: usize,
-    out: *mut c_char,
-    out_cap: c_int,
-) -> c_int {
-    let bytes = unsafe { slice_from(input, in_len) };
-    match crate::xmp_ops::read_xmp_project_name(bytes) {
-        Some(s) => unsafe { write_str(out, out_cap, &s) },
-        None => -1,
+pub extern "C" fn delete_xmp(path: *const u8, path_len: usize, namespace: *const u8, namespace_len: usize, key: *const u8, key_len: usize, error: *mut c_char, error_len: c_int) -> c_int {
+    match crate::xmp_ops::delete_xmp(&String::from_utf8_lossy(unsafe { slice_from(path, path_len) }), &String::from_utf8_lossy(unsafe { slice_from(namespace, namespace_len) }), &String::from_utf8_lossy(unsafe { slice_from(key, key_len) })) {
+        Ok(()) => 0,
+        Err(message) => {
+            unsafe { write_str(error, error_len, &message) };
+            -1
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn extract_id3_picture(path: *const u8, path_len: usize, kind: *const u8, kind_len: usize, out_path: *const u8, out_path_len: usize, error: *mut c_char, error_len: c_int) -> c_int {
+    match crate::id3_ops::extract_id3_picture(&String::from_utf8_lossy(unsafe { slice_from(path, path_len) }), &String::from_utf8_lossy(unsafe { slice_from(kind, kind_len) }), &String::from_utf8_lossy(unsafe { slice_from(out_path, out_path_len) })) {
+        Ok(()) => 0,
+        Err(message) => {
+            unsafe { write_str(error, error_len, &message) };
+            -1
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn extract_id3_object(path: *const u8, path_len: usize, description: *const u8, description_len: usize, out_path: *const u8, out_path_len: usize, error: *mut c_char, error_len: c_int) -> c_int {
+    match crate::id3_ops::extract_id3_object(&String::from_utf8_lossy(unsafe { slice_from(path, path_len) }), &String::from_utf8_lossy(unsafe { slice_from(description, description_len) }), &String::from_utf8_lossy(unsafe { slice_from(out_path, out_path_len) })) {
+        Ok(()) => 0,
+        Err(message) => {
+            unsafe { write_str(error, error_len, &message) };
+            -1
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn embed_id3_picture(path: *const u8, path_len: usize, in_path: *const u8, in_path_len: usize, mime: *const u8, mime_len: usize, kind: *const u8, kind_len: usize, description: *const u8, description_len: usize, error: *mut c_char, error_len: c_int) -> c_int {
+    match crate::id3_ops::embed_id3_picture(&String::from_utf8_lossy(unsafe { slice_from(path, path_len) }), &String::from_utf8_lossy(unsafe { slice_from(in_path, in_path_len) }), &String::from_utf8_lossy(unsafe { slice_from(mime, mime_len) }), &String::from_utf8_lossy(unsafe { slice_from(kind, kind_len) }), &String::from_utf8_lossy(unsafe { slice_from(description, description_len) })) {
+        Ok(()) => 0,
+        Err(message) => {
+            unsafe { write_str(error, error_len, &message) };
+            -1
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn embed_id3_object(path: *const u8, path_len: usize, in_path: *const u8, in_path_len: usize, mime: *const u8, mime_len: usize, file_name: *const u8, file_name_len: usize, description: *const u8, description_len: usize, error: *mut c_char, error_len: c_int) -> c_int {
+    match crate::id3_ops::embed_id3_object(&String::from_utf8_lossy(unsafe { slice_from(path, path_len) }), &String::from_utf8_lossy(unsafe { slice_from(in_path, in_path_len) }), &String::from_utf8_lossy(unsafe { slice_from(mime, mime_len) }), &String::from_utf8_lossy(unsafe { slice_from(file_name, file_name_len) }), &String::from_utf8_lossy(unsafe { slice_from(description, description_len) })) {
+        Ok(()) => 0,
+        Err(message) => {
+            unsafe { write_str(error, error_len, &message) };
+            -1
+        }
     }
 }

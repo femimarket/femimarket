@@ -90,7 +90,7 @@ fun DrawAlertDialog(scope: UiScope, block: UiBlock, modifier: Modifier = Modifie
             title =
                 if (block.attr("title") == null) null
                 else {
-                    { Text(scope.word(block, "title")) }
+                    { Text(scope.shown(block, "title")) }
                 },
             text =
                 if (block.attr("text") == null && block.blocks("content").isEmpty()) null
@@ -123,13 +123,13 @@ fun DrawBottomSheet(scope: UiScope, block: UiBlock) {
 // while the ones for the new key come in with enter. enter and exit are lists of slide_up, slide_down, fade and scale.
 @Composable
 fun DrawAnimatedContent(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
-    val name = block.literal("as")
+    val name = scope.word(block, "as")
     val offsets = scope.motion<IntOffset>(block) ?: tween()
     val floats = scope.motion<Float>(block) ?: tween()
-    val enters = scope.list(scope.eval(block.required("enter"))).map { text(it) }
-    val exits = scope.list(scope.eval(block.required("exit"))).map { text(it) }
+    val enters = scope.words(block, "enter")
+    val exits = scope.words(block, "exit")
     AnimatedContent(
-        targetState = scope.eval(block.required("key")),
+        targetState = scope.given(block, "key"),
         transitionSpec = {
             enters.fold(EnterTransition.None) { all, word ->
                 all + when (word) {
@@ -137,7 +137,11 @@ fun DrawAnimatedContent(scope: UiScope, block: UiBlock, modifier: Modifier = Mod
                     "slide_down" -> slideInVertically(offsets) { -it }
                     "fade" -> fadeIn(floats)
                     "scale" -> scaleIn(floats)
-                    else -> error("animated_content enters with slide_up, slide_down, fade or scale, not $word")
+                    // A word that is none of the four is no move, and the page's `error` says so.
+                    else -> {
+                        scope.run.values["error"] = "animated_content enters with slide_up, slide_down, fade or scale, not $word"
+                        EnterTransition.None
+                    }
                 }
             } togetherWith
                 exits.fold(ExitTransition.None) { all, word ->
@@ -146,7 +150,10 @@ fun DrawAnimatedContent(scope: UiScope, block: UiBlock, modifier: Modifier = Mod
                         "slide_down" -> slideOutVertically(offsets) { it }
                         "fade" -> fadeOut(floats)
                         "scale" -> scaleOut(floats)
-                        else -> error("animated_content exits with slide_up, slide_down, fade or scale, not $word")
+                        else -> {
+                            scope.run.values["error"] = "animated_content exits with slide_up, slide_down, fade or scale, not $word"
+                            ExitTransition.None
+                        }
                     }
                 }
         },
@@ -207,10 +214,10 @@ internal fun DrawExpandedSearch(scope: UiScope, block: UiBlock) {
     val searchBarState = rememberSearchBarState()
     val textFieldState = rememberTextFieldState()
     val coroutine = rememberCoroutineScope()
-    val into = block.literal("into")
-    val expanded = block.literal("expanded")
+    val into = scope.word(block, "into")
+    val expanded = scope.word(block, "expanded")
     val typed = textFieldState.text.toString()
-    val open = truth(scope.run.values[expanded])
+    val open = (scope.run.values[expanded] == true)
     LaunchedEffect(typed) {
         if (scope.run.values[into] != typed.trim()) scope.run.values[into] = typed.trim()
     }
@@ -220,7 +227,7 @@ internal fun DrawExpandedSearch(scope: UiScope, block: UiBlock) {
     LaunchedEffect(searchBarState.currentValue) {
         if (
             searchBarState.currentValue == SearchBarValue.Collapsed &&
-                truth(scope.run.values[expanded])
+                (scope.run.values[expanded] == true)
         )
             scope.run.values[expanded] = false
     }
@@ -231,7 +238,7 @@ internal fun DrawExpandedSearch(scope: UiScope, block: UiBlock) {
                 textFieldState = textFieldState,
                 searchBarState = searchBarState,
                 onSearch = {},
-                placeholder = { Text(scope.word(block, "placeholder")) },
+                placeholder = { Text(if (block.attr("placeholder") == null) "" else scope.shown(block, "placeholder")) },
                 leadingIcon = {
                     IconButton(
                         onClick = {
@@ -260,8 +267,8 @@ internal fun DrawExpandedSearch(scope: UiScope, block: UiBlock) {
 
 @Composable
 fun SearchExpandedSync(scope: UiScope, block: UiBlock, searchBarState: SearchBarState) {
-    val expanded = block.literal("expanded")
-    val open = truth(scope.run.values[expanded])
+    val expanded = scope.word(block, "expanded")
+    val open = (scope.run.values[expanded] == true)
     LaunchedEffect(searchBarState.currentValue) {
         scope.run.values[expanded] = searchBarState.currentValue == SearchBarValue.Expanded
     }
@@ -273,7 +280,7 @@ fun DrawSearchBar(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier)
     val searchBarState = rememberSearchBarState()
     val textFieldState = rememberTextFieldState()
     val coroutine = rememberCoroutineScope()
-    val into = block.literal("into")
+    val into = scope.word(block, "into")
     val typed = textFieldState.text.toString()
     val results = block.blocks("results")
     LaunchedEffect(typed) {
@@ -290,13 +297,13 @@ fun DrawSearchBar(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier)
                     if (results.isNotEmpty())
                         coroutine.launch { searchBarState.animateToCollapsed() }
                 },
-                placeholder = { Text(scope.word(block, "placeholder")) },
+                placeholder = { Text(if (block.attr("placeholder") == null) "" else scope.shown(block, "placeholder")) },
                 leadingIcon = {
                     Icon(
                         Icons.Filled.Search,
                         contentDescription =
                             if (block.attr("description") == null) null
-                            else scope.word(block, "description"),
+                            else scope.shown(block, "description"),
                     )
                 },
                 trailingIcon = {
@@ -329,19 +336,16 @@ fun DrawSearchBar(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier)
 fun DrawConstraints(scope: UiScope, block: UiBlock, modifier: Modifier = Modifier) {
     BoxWithConstraints(
         modifier = scope.modifier(block, modifier, clicks = true),
-        contentAlignment = alignmentOf(scope.word(block, "content_align")),
+        contentAlignment = scope.alignment(block, "content_align"),
     ) {
         val width = maxWidth.value.toDouble()
         val height = maxHeight.value.toDouble()
         SideEffect {
             scope.run.boxes[block.line] = width to height
-            if (block.attr("into") != null && scope.run.values[block.literal("into")] != width)
-                scope.run.values[block.literal("into")] = width
-            if (
-                block.attr("into_height") != null &&
-                    scope.run.values[block.literal("into_height")] != height
-            )
-                scope.run.values[block.literal("into_height")] = height
+            val into = if (block.attr("into") == null) "" else scope.word(block, "into")
+            if (into != "" && scope.run.values[into] != width) scope.run.values[into] = width
+            val intoHeight = if (block.attr("into_height") == null) "" else scope.word(block, "into_height")
+            if (intoHeight != "" && scope.run.values[intoHeight] != height) scope.run.values[intoHeight] = height
         }
         UiDrawChildren(
             scope.with("max_width", width).with("max_height", height),

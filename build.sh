@@ -4,7 +4,7 @@
 #   desktop  -> app/shared/src/jvmMain/resources/natives/          (System.load via extracted resource)
 #   android  -> app/shared/src/androidMain/jniLibs/<abi>/          (System.loadLibrary("ffi"))
 #   ios      -> app/shared/src/nativeInterop/cinterop/             (metadata_ffi.h beside ffi.def; .a in target/)
-#   wasm     -> app/webApp/src/webMain/resources/ffi_bg.wasm       (wasm-pack on ffi itself)
+#   wasm     -> app/webApp/src/webMain/resources/ffi_bg.wasm + ffi.js   (wasm-pack on ffi itself)
 set -euo pipefail
 
 export PATH="$HOME/.cargo/bin:$PATH"
@@ -78,9 +78,11 @@ echo ">> wasm"
 mkdir -p "$WEB_RESOURCES"
 (cd "$FFI" && npx wasm-pack build --target web --out-dir pkg --out-name ffi)
 cp "$FFI/pkg/ffi_bg.wasm" "$WEB_RESOURCES/ffi_bg.wasm"
+# The script that loads ffi_bg.wasm and holds its functions: the web app takes it from beside the .wasm.
+cp "$FFI/pkg/ffi.js" "$WEB_RESOURCES/ffi.js"
 
 echo
 echo "✓ desktop  → $SHARED_SRC/jvmMain/resources/natives/$HOST_LIB"
 echo "✓ android  → $SHARED_SRC/androidMain/jniLibs/<abi>/libffi.so"
 echo "✓ ios      → $CINTEROP_DIR/ffi.h (+ .a in ffi/target/<triple>/release)"
-echo "✓ wasm     → $WEB_RESOURCES/ffi_bg.wasm (glue JS in ffi/pkg/)"
+echo "✓ wasm     → $WEB_RESOURCES/ffi_bg.wasm + ffi.js"
